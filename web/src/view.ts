@@ -6,7 +6,7 @@ import { Ribbon } from './ribbon'
 import { CELLS, HEIGHT, LEGS, WIDTH, What, type Cell, type Sim } from './sim'
 
 const WHITE = new THREE.Color(1, 1, 1)
-const SLAG = new THREE.Color('#69707f')
+const SLAG = new THREE.Color('#a3abbc')
 const STONE = new THREE.Color('#4a5468')
 const CHILLED = new THREE.Color('#58b8ff')
 const VENOMED = new THREE.Color('#4be06f')
@@ -43,43 +43,93 @@ interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: n
 interface Bolt { x: number; z: number; x2: number; z2: number; life: number; color: THREE.Color }
 interface Ring { x: number; z: number; from: number; to: number; life: number; full: number; color: THREE.Color }
 
-function label(text: string): THREE.Sprite {
+/** The part of the window the HUD leaves free, in pixels: beside the hand and under the header. */
+const HUD_LEFT = 226
+const HUD_TOP = 66
+const MARGIN = 14
+
+/** The camera's angle above the floor. */
+const TILT = 1.1
+
+/** Height of a waystone. The route and the marks on the ground run just above it. */
+const TILE = 0.1
+
+/** A number on a dark disc, lying flat. */
+function label(text: string, color: string): THREE.Mesh {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const pen = canvas.getContext('2d')!
-  pen.fillStyle = 'rgb(10 14 24 / 85%)'
+  pen.fillStyle = '#0b101c'
   pen.beginPath()
-  pen.arc(64, 64, 52, 0, Math.PI * 2)
+  pen.arc(64, 64, 62, 0, Math.PI * 2)
   pen.fill()
-  pen.lineWidth = 7
-  pen.strokeStyle = pen.fillStyle = '#ffd89a'
-  pen.stroke()
-  pen.font = '700 66px ui-sans-serif, system-ui, sans-serif'
+  pen.fillStyle = color
+  pen.font = '700 96px ui-sans-serif, system-ui, sans-serif'
   pen.textAlign = 'center'
   pen.textBaseline = 'middle'
-  pen.fillText(text, 64, 69)
+  pen.fillText(text, 64, 70)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }))
-  sprite.renderOrder = 10
-  return sprite
+  map.anisotropy = 8
+  return new THREE.Mesh(
+    new THREE.CircleGeometry(0.46, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+  )
 }
 
-function groundTexture(terrain: Uint8Array): THREE.CanvasTexture {
+/** A T whose stem ends in a point, lying flat and pointing along +x from the middle of its bar. */
+function waystoneShape(): THREE.BufferGeometry {
+  const outline = [[-0.38, -1.38], [0.38, -1.38], [0.38, -0.38], [0.95, -0.38], [1.42, 0], [0.95, 0.38], [0.38, 0.38], [0.38, 1.38], [-0.38, 1.38]]
+  const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))
+  const bevel = 0.04
+  return new THREE.ExtrudeGeometry(shape, { depth: TILE - bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 }).rotateX(-Math.PI / 2)
+}
+
+/** The floor: where building is possible, and the straight walk between the stops. */
+function groundTexture(terrain: Uint8Array, stops: number[]): THREE.CanvasTexture {
   const size = 32
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH * size
   canvas.height = HEIGHT * size
   const pen = canvas.getContext('2d')!
+  const straight = new Set<number>()
+  for (let leg = 0; leg < LEGS; leg++) {
+    const [from, to] = [stops[leg]!, stops[leg + 1]!]
+    const step = Math.sign(to - from) * (Math.floor(from / WIDTH) === Math.floor(to / WIDTH) ? 1 : WIDTH)
+    for (let cell = from; cell !== to; cell += step) straight.add(cell)
+  }
   for (let cell = 0; cell < CELLS; cell++) {
     const x = cell % WIDTH
     const y = Math.floor(cell / WIDTH)
     const shade = (x + y) % 2 === 0 ? 0 : 5
-    pen.fillStyle = terrain[cell] === 2 ? `rgb(${66 + shade} ${62 + shade} ${66 + shade})` : `rgb(${36 + shade} ${45 + shade} ${62 + shade})`
+    const [red, green, blue] = terrain[cell] !== 0 ? [66, 62, 66] : straight.has(cell) ? [66, 78, 100] : [40, 50, 68]
+    pen.fillStyle = `rgb(${red! + shade} ${green! + shade} ${blue! + shade})`
     pen.fillRect(x * size, y * size, size, size)
     pen.strokeStyle = 'rgb(0 0 0 / 22%)'
     pen.strokeRect(x * size + 0.5, y * size + 0.5, size - 1, size - 1)
   }
+  // Light the waystones spill on the floor around them.
+  pen.fillStyle = pen.shadowColor = '#c98a3e'
+  pen.shadowBlur = 0.9 * size
+  const tiles = (): void => {
+    for (let cell = 0; cell < CELLS; cell++) {
+      if (terrain[cell] === 2) pen.fillRect((cell % WIDTH) * size, Math.floor(cell / WIDTH) * size, size, size)
+    }
+  }
+  tiles()
+  pen.shadowBlur = 0
+  // Dark under the waystones, so that the point of the stem stands out.
+  pen.fillStyle = '#33291f'
+  tiles()
+  // The breach is a hole in the floor, lit from below.
+  const [x, y] = [((stops[0]! % WIDTH) + 0.5) * size, (Math.floor(stops[0]! / WIDTH) + 0.5) * size]
+  const glow = pen.createRadialGradient(x, y, 0, x, y, 1.5 * size)
+  glow.addColorStop(0, '#0a0614')
+  glow.addColorStop(0.45, '#2a1450')
+  glow.addColorStop(0.75, '#8d55f0')
+  glow.addColorStop(1, 'rgb(141 85 240 / 0%)')
+  pen.fillStyle = glow
+  pen.fillRect(x - 1.5 * size, y - 1.5 * size, 3 * size, 3 * size)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
@@ -88,8 +138,8 @@ function groundTexture(terrain: Uint8Array): THREE.CanvasTexture {
 
 export class View {
   readonly renderer: THREE.WebGPURenderer
-  readonly route = new Ribbon(0.03)
-  readonly trial = new Ribbon(0.04)
+  readonly route = new Ribbon(TILE + 0.03)
+  readonly trial = new Ribbon(TILE + 0.04)
   /** The cell under the pointer, or -1. */
   hover = -1
   /** The selected cell, or -1. */
@@ -103,6 +153,8 @@ export class View {
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200)
   private readonly focus = new THREE.Vector3(0, 0, 0)
   private distance = 0
+  /** Cells below the focus to aim for, per cell of distance, so that the board looks centred. */
+  private lean = 0
   private shake = 0
   private clock = 0
   private cells: Cell[] = []
@@ -145,7 +197,7 @@ export class View {
     moon.shadow.mapSize.set(2048, 2048)
     Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 22, bottom: -22, near: 1, far: 60 })
     moon.shadow.normalBias = 0.04
-    this.scene.add(moon, new THREE.HemisphereLight('#8fa8d8', '#1c1a24', 1.5))
+    this.scene.add(moon, new THREE.HemisphereLight('#8fa8d8', '#1c1a24', 1.9))
 
     const gemMaterial = () => new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.1, flatShading: true })
     this.gems = gemShapes().map((shape, family) => {
@@ -191,28 +243,21 @@ export class View {
     this.stops = stops
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(WIDTH, HEIGHT).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map: groundTexture(terrain), roughness: 0.75 }),
+      new THREE.MeshStandardMaterial({ map: groundTexture(terrain, stops), roughness: 0.75 }),
     )
     ground.receiveShadow = true
     const slab = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 1, 1, HEIGHT + 1), new THREE.MeshStandardMaterial({ color: '#1a2130', roughness: 0.9 }))
     slab.position.y = -0.52
     this.scene.add(ground, slab)
 
-    const pillar = new THREE.MeshStandardMaterial({ color: '#7d879c', roughness: 0.85, flatShading: true })
-    for (let cell = 0; cell < CELLS; cell++) {
-      if (terrain[cell] !== 1) continue
-      const height = 0.9 + ((cell * 37) % 10) / 9
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.48, height, 7), pillar)
-      mesh.position.set(worldX(cell % WIDTH), height / 2, worldZ(Math.floor(cell / WIDTH)))
-      mesh.rotation.y = cell
-      mesh.castShadow = mesh.receiveShadow = true
-      this.scene.add(mesh)
-    }
+    const tile = waystoneShape()
+    const glow = new THREE.MeshStandardMaterial({ color: '#b98a45', emissive: '#ff9f3d', emissiveIntensity: 0.4, roughness: 0.6 })
     stops.forEach((cell, i) => {
       const x = worldX(cell % WIDTH)
       const z = worldZ(Math.floor(cell / WIDTH))
       if (i === stops.length - 1) {
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.75, 0.9, 8), pillar)
+        const stone = new THREE.MeshStandardMaterial({ color: '#7d879c', roughness: 0.85, flatShading: true })
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.75, 0.9, 8), stone)
         base.position.set(x, 0.45, z)
         base.castShadow = true
         this.lantern.position.set(x, 1.35, z)
@@ -220,14 +265,18 @@ export class View {
         this.scene.add(base, this.lantern, this.lamp)
         return
       }
-      const mark = new THREE.Mesh(
-        new THREE.TorusGeometry(i === 0 ? 0.9 : 0.55, 0.07, 8, 32).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: i === 0 ? '#9a5cff' : '#ffd89a' }),
-      )
-      mark.position.set(x, 0.08, z)
-      const sprite = label(i === 0 ? '▶' : String(i))
-      sprite.position.set(x, 1.3, z)
-      this.scene.add(mark, sprite)
+      if (i > 0) {
+        const next = stops[i + 1]!
+        const mark = new THREE.Mesh(tile, glow)
+        mark.position.set(x, 0, z)
+        mark.rotation.y = -Math.atan2(worldZ(Math.floor(next / WIDTH)) - z, worldX(next % WIDTH) - x)
+        mark.receiveShadow = true
+        this.scene.add(mark)
+      }
+      const number = label(i === 0 ? '▶' : String(i), i === 0 ? '#c9a4ff' : '#ffd89a')
+      number.position.set(x, TILE + 0.05, z)
+      number.renderOrder = 2
+      this.scene.add(number)
     })
   }
 
@@ -260,15 +309,35 @@ export class View {
   }
 
   resize(): void {
+    const [left, top] = this.hud()
     this.renderer.setSize(innerWidth, innerHeight, false)
     this.camera.aspect = innerWidth / innerHeight
-    this.camera.updateProjectionMatrix()
-    if (this.distance === 0) this.distance = this.fit()
+    // Slides the picture so that the camera looks at the middle of what the HUD leaves free.
+    this.camera.setViewOffset(innerWidth, innerHeight, -left / 2, -top / 2, innerWidth, innerHeight)
+    const fit = this.fit()
+    if (this.distance === 0) this.distance = fit
     this.aim()
   }
 
-  /** The distance from which the whole board fits under the top bar. */
-  private fit(): number { return Math.max(49, 84 / this.camera.aspect) }
+  /** Pixels the HUD covers at the left and the top. */
+  private hud(): [number, number] { return [Math.min(HUD_LEFT, innerWidth * 0.2), HUD_TOP] }
+
+  /** The distance from which the whole board fits in what the HUD leaves free. */
+  private fit(): number {
+    const [left, top] = this.hud()
+    const pixels = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    const wide = (innerWidth - left) / 2 - MARGIN
+    const high = (innerHeight - top) / 2 - MARGIN
+    const edge = HEIGHT / 2 + 0.5
+    // Nearer rows look bigger. The aim moves towards them, which changes the distance a little: settle both.
+    let distance = 50
+    for (let i = 0; i < 8; i++) {
+      this.lean = (edge * edge * Math.cos(TILT)) / (distance * distance)
+      const near = edge - this.lean * distance
+      distance = near * Math.cos(TILT) + Math.max(((WIDTH / 2 + 0.5) * pixels) / wide, (near * Math.sin(TILT) * pixels) / high)
+    }
+    return distance
+  }
 
   zoom(factor: number): void { this.distance = Math.max(12, Math.min(this.fit() * 1.15, this.distance * factor)) }
 
@@ -279,11 +348,9 @@ export class View {
   }
 
   private aim(): void {
-    const tilt = 1.1
     const jitter = (): number => (Math.random() - 0.5) * this.shake
-    // Nearer rows look bigger, so aim a little below the middle to centre the board.
-    const z = this.focus.z + this.distance * 0.012
-    this.camera.position.set(this.focus.x + jitter(), Math.sin(tilt) * this.distance + jitter(), z + Math.cos(tilt) * this.distance)
+    const z = this.focus.z + this.distance * this.lean
+    this.camera.position.set(this.focus.x + jitter(), Math.sin(TILT) * this.distance + jitter(), z + Math.cos(TILT) * this.distance)
     this.camera.lookAt(this.focus.x, 0, z)
     this.camera.updateMatrixWorld()
   }
@@ -432,7 +499,7 @@ export class View {
       const share = 1 - r.life / r.full
       const size = r.from + (r.to - r.from) * (1 - (1 - share) ** 3)
       this.tint.copy(r.color).multiplyScalar(1 - share)
-      this.rings.add(r.x, 0.07, r.z, size, 1, size, 0, this.tint)
+      this.rings.add(r.x, TILE + 0.06, r.z, size, 1, size, 0, this.tint)
       return true
     })
     this.rings.end()
@@ -441,20 +508,20 @@ export class View {
   private drawMarks(): void {
     this.cursor.visible = this.hover >= 0
     if (this.hover >= 0) {
-      this.cursor.position.set(worldX(this.hover % WIDTH), 0.06, worldZ(Math.floor(this.hover / WIDTH)))
+      this.cursor.position.set(worldX(this.hover % WIDTH), TILE + 0.02, worldZ(Math.floor(this.hover / WIDTH)))
       ;(this.cursor.material as THREE.MeshBasicMaterial).color.set(this.hoverBad ? '#ff4a40' : '#dfe9ff')
     }
     if (this.selected >= 0) {
       const pulse = 0.62 + Math.sin(this.clock * 6) * 0.04
       this.rings.mesh.visible = true
-      this.rings.add(worldX(this.selected % WIDTH), 0.08, worldZ(Math.floor(this.selected / WIDTH)), pulse, 1, pulse, 0, WHITE)
+      this.rings.add(worldX(this.selected % WIDTH), TILE + 0.06, worldZ(Math.floor(this.selected / WIDTH)), pulse, 1, pulse, 0, WHITE)
       this.rings.end()
     }
     this.rangeRing.visible = this.rangeFill.visible = this.range !== undefined
     if (this.range) {
       const { cell, radius, color } = this.range
       for (const mesh of [this.rangeRing, this.rangeFill]) {
-        mesh.position.set(worldX(cell % WIDTH), 0.05, worldZ(Math.floor(cell / WIDTH)))
+        mesh.position.set(worldX(cell % WIDTH), TILE + 0.01, worldZ(Math.floor(cell / WIDTH)))
         mesh.scale.setScalar(radius)
         ;(mesh.material as THREE.MeshBasicMaterial).color.copy(color)
       }

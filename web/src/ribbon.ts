@@ -50,7 +50,7 @@ export class Ribbon {
         return [(cell % WIDTH) - (WIDTH - 1) / 2, Math.floor(cell / WIDTH) - (HEIGHT - 1) / 2]
       }
       // Legs that share cells sit side by side.
-      const shift = (leg - 2.5) * 0.07
+      const shift = (leg - (LEGS.length - 1) / 2) * 0.055
       for (let i = 0; i < count; i++) {
         const [x, z] = at(i)
         const [ax, az] = at(i - 1)

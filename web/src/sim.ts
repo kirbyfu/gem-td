@@ -4,7 +4,7 @@ import wasmUrl from '../../build/sim.wasm?url'
 export const WIDTH = 40
 export const HEIGHT = 32
 export const CELLS = WIDTH * HEIGHT
-export const LEGS = 6
+export const LEGS = 8
 export const TICK = 1 / 30
 
 export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Won: 4, Lost: 5 } as const

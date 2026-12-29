@@ -25,13 +25,13 @@ console.log('backend:', await ask(() => {
 await page.waitForTimeout(600)
 await page.screenshot({ path: `${out}/start.png` })
 
-/** The cell near the middle whose wall lengthens the route most, worked out by asking the simulation. */
+/** The cell near the crossing whose wall lengthens the route most, worked out by asking the simulation. */
 const bestCell = () => ask(() => {
   const { sim } = window.facetfall
   let best = -1
   let bestScore = -Infinity
   for (const cell of new Set(sim.route().cells)) {
-    const off = Math.hypot((cell % 40) - 20, Math.floor(cell / 40) - 16)
+    const off = Math.hypot((cell % 40) - 23, Math.floor(cell / 40) - 16)
     if (off > 11) continue
     const trial = sim.route(1, cell)
     if (trial.code === 0 && trial.length - 3 * off > bestScore) [best, bestScore] = [cell, trial.length - 3 * off]
@@ -102,32 +102,32 @@ for (let wave = 1; wave <= waves; wave++) {
 await page.waitForTimeout(500)
 await page.screenshot({ path: `${out}/end.png` })
 
-// Wall in waystone 5 with the mouse, then hover over and click the last gap.
+// Wall in waystone 2 with the mouse, then hover over and click the last gap.
 await page.goto('http://localhost:5173/?seed=7')
 await page.waitForFunction(() => window.facetfall)
 await page.waitForTimeout(300)
-const ring = [[-2, -1], [-2, 0], [-2, 1], [-1, 2], [0, 2], [1, 2], [2, 1], [2, 0], [2, -1], [1, -2], [0, -2]]
+const walls = [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]]
 const click = async (x, y) => {
   const at = await ask((cell) => window.facetfall.view.project(cell), y * 40 + x)
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y)
 }
-for (let i = 0; i < ring.length; i++) {
-  await click(4 + ring[i][0], 16 + ring[i][1])
+for (let i = 0; i < walls.length; i++) {
+  await click(...walls[i])
   if (i % 5 === 4) {
-    await click(4 + ring[i][0], 16 + ring[i][1])
+    await click(...walls[i])
     await page.keyboard.press(' ')
     await page.keyboard.press(' ')
     await ask(() => { while (window.facetfall.state().phase === 3) window.facetfall.advance(30) })
   }
 }
 const placed = await ask(() => window.facetfall.state().placed)
-await click(3, 14)
+await click(15, 18)
 await page.waitForTimeout(150)
 await page.screenshot({ path: `${out}/blocked.png` })
 const after = await ask(() => window.facetfall.state().placed)
 const reason = await page.locator('#toast').textContent()
-if (placed !== 1 || after !== 1 || !reason.startsWith('That would cut off')) throw new Error(`the last gap: ${placed} placed, then ${after}: ${reason}`)
+if (placed !== 2 || after !== 2 || !reason.startsWith('That would cut off')) throw new Error(`the last gap: ${placed} placed, then ${after}: ${reason}`)
 console.log(`blocked placement refused: "${reason}"`)
 await browser.close()
 console.log(problems.length ? `console:\n${[...new Set(problems)].join('\n')}` : 'console clean')

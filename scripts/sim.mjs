@@ -5,6 +5,7 @@ export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, WON: 4, LOST: 5 }
 export const COMMAND = { PLACE: 1, KEEP: 2, MERGE: 3, CLEAR: 4, START: 5, LEVEL_UP: 6 }
 export const WIDTH = 40
 export const CELLS = 1280
+export const LEGS = 8
 
 export async function load() {
   const wasm = await readFile(new URL('../build/sim.wasm', import.meta.url))
@@ -20,7 +21,7 @@ export async function load() {
   }
   const state = buffer(Uint32Array, 32)
   const cells = buffer(Uint32Array, CELLS)
-  const route = buffer(Uint32Array, CELLS * 6 + 7)
+  const route = buffer(Uint32Array, 1 + LEGS + CELLS * LEGS)
   const events = buffer(Float32Array, 4096 * 8)
   const creatures = buffer(Float32Array, 1024 * 10)
 
@@ -49,8 +50,8 @@ export async function load() {
         route(kind = 0, cell = 0) {
           const code = sim.sim_route(handle, kind, cell, ...route.args) >>> 0
           const out = route.read()
-          const count = out.slice(1, 7).reduce((sum, n) => sum + n, 0)
-          return { code, length: out[0], cells: code === 0 ? [...out.slice(7, 7 + count)] : [] }
+          const count = out.slice(1, 1 + LEGS).reduce((sum, n) => sum + n, 0)
+          return { code, length: out[0], cells: code === 0 ? [...out.slice(1 + LEGS, 1 + LEGS + count)] : [] }
         },
         creatures() {
           const count = sim.sim_creatures(handle, ...creatures.args) >>> 0

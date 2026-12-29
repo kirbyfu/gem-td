@@ -18,26 +18,64 @@ test "a round goes draft, choose, ready, wave" {
     assert g.phase == .Wave && g.wave == 1
 }
 
-test "gems can't go on ruins, stops, other gems or off the board" {
+test "gems can't go on stops, other gems or off the board" {
     let g = Game.new(1)
-    assert place(mut g, sim.content.RUINS[0]) == .Unbuildable
     assert place(mut g, sim.content.STOPS[2]) == .Unbuildable
-    assert place(mut g, sim.content.STOPS[6] + 1) == .Unbuildable
+    assert place(mut g, sim.content.STOPS[sim.content.LEGS] + 1) == .Unbuildable
     assert place(mut g, sim.content.CELLS) == .OffBoard
     assert place(mut g, 0) == .Ok
     assert place(mut g, 0) == .Occupied
     assert g.placed == 1
 }
 
-test "sealing a stop is refused, names the leg and changes nothing" {
+test "every leg runs straight along a row or a column, 101 cells in all" {
+    for leg in 0..sim.content.LEGS {
+        let from = sim.content.STOPS[leg]
+        let to = sim.content.STOPS[leg + 1]
+        assert from != to
+        assert from / sim.content.WIDTH == to / sim.content.WIDTH || from % sim.content.WIDTH == to % sim.content.WIDTH
+    }
+    assert Game.new(1).paths.length == 1010
+}
+
+test "a waystone is a T of four cells that points at the next stop" {
+    // Facing down, right, up and left.
+    assert waystone_cells(1) == [4 * 40 + 14, 4 * 40 + 15, 4 * 40 + 16, 5 * 40 + 15]
+    assert waystone_cells(2) == [15 * 40 + 15, 16 * 40 + 15, 17 * 40 + 15, 16 * 40 + 16]
+    assert waystone_cells(3) == [16 * 40 + 30, 16 * 40 + 31, 16 * 40 + 32, 15 * 40 + 31]
+    assert waystone_cells(4) == [3 * 40 + 31, 4 * 40 + 31, 5 * 40 + 31, 4 * 40 + 30]
+}
+
+test "waystones are walkable, refuse building, and are the only thing in the way of it" {
     let g = Game.new(1)
-    // Wall the whole board off along column 24, except one gap on the first leg's side.
-    for row in 0..sim.content.HEIGHT {
-        if row != 7 { g.walls[row * 40 + 24] = 1 }
+    for stop in 1..sim.content.LEGS {
+        for cell in waystone_cells(stop) {
+            assert g.terrain[cell] == WAYSTONE && g.walls[cell] == 0
+            assert place(mut g, cell) == .Unbuildable
+        }
+    }
+    let waystones: u64 = 0
+    let clear: u64 = 0
+    for cell in 0..sim.content.CELLS {
+        assert g.walls[cell] == 0
+        if g.terrain[cell] == WAYSTONE { waystones += 1 }
+        if g.terrain[cell] == CLEAR { clear += 1 }
+    }
+    assert waystones == 4 * 7 && clear == 9 * 2
+}
+
+test "sealing a waystone is refused, names the leg and changes nothing" {
+    let g = Game.new(1)
+    // Everything beside waystone 2, except the gap at (15, 18).
+    let beside: [u64; 7] = [
+        14 * 40 + 15, 15 * 40 + 14, 15 * 40 + 16, 16 * 40 + 14, 16 * 40 + 17, 17 * 40 + 14, 17 * 40 + 16,
+    ]
+    for cell in beside {
+        assert try_place(mut g, cell) == .Ok
+        g.walls[cell] = 1
     }
     let before = g.walls.clone()
-    let answer = place(mut g, 7 * 40 + 24)
-    assert answer is .Blocks(_)
+    assert place(mut g, 18 * 40 + 15) == .Blocks { leg: 2 }
     assert g.walls == before && g.placed == 0 && g.phase == .Draft
 }
 

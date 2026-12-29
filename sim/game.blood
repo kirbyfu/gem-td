@@ -20,7 +20,7 @@ pub enum Answer {
     Ok
     WrongPhase
     OffBoard
-    /// Ruins, or the clear ground around a stop.
+    /// A waystone, or the clear ground round the breach and the lantern.
     Unbuildable
     Occupied
     /// It would cut leg `leg` of the route.
@@ -40,9 +40,10 @@ pub const TOWER: u8 = 3
 
 /// Terrain: what the map itself allows.
 pub const OPEN: u8 = 0
-pub const RUIN: u8 = 1
-/// Clear ground around the stops: walkable, but not buildable.
-pub const PLAZA: u8 = 2
+/// Clear ground round the breach and the lantern: walkable, but not buildable.
+pub const CLEAR: u8 = 1
+/// Part of a waystone: walkable, but not buildable.
+pub const WAYSTONE: u8 = 2
 
 /// Event kinds. An event is `EVENT_SIZE` floats: kind, a, x, y, x2, y2, value, b.
 pub const EVENT_SIZE: u64 = 8
@@ -149,9 +150,9 @@ pub struct Paths {
     pub dist: Vec<u16>
     pub route: Vec<u64>
     /// Route cells in each leg, counting both ends.
-    pub leg_cells: [u64; 6]
+    pub leg_cells: [u64; 8]
     /// Distance from the start of each leg's successor to the lantern, in cells.
-    pub after: [f32; 7]
+    pub after: [f32; 9]
     /// Length of the whole route in tenths of a cell.
     pub length: u64
 }
@@ -171,7 +172,7 @@ pub struct Game {
     pub drafted: [u64; 5]
     pub terrain: Vec<u8>
     pub what: Vec<u8>
-    /// 1 where nothing can walk: ruins and everything built.
+    /// 1 where something built stops walking.
     pub walls: Vec<u8>
     pub gems: Vec<Gem>
     pub towers: Vec<Tower>
@@ -183,7 +184,7 @@ pub struct Game {
     pub trial: Paths
     pub scratch: sim.flow.Scratch
     /// Straight-line distance from each stop to the lantern, for fliers.
-    pub flight_after: [f32; 7]
+    pub flight_after: [f32; 9]
     pub events: Vec<f32>
 }
 
@@ -200,8 +201,8 @@ priv fn new_paths() -> Paths {
     Paths {
         dist: Vec.filled(sim.content.CELLS * sim.content.LEGS, 0)
         route: Vec.with_capacity(sim.content.CELLS * sim.content.LEGS)
-        leg_cells: [0; 6]
-        after: [0.0; 7]
+        leg_cells: [0; 8]
+        after: [0.0; 9]
         length: 0
     }
 }
@@ -234,6 +235,18 @@ priv fn new_creatures() -> Creatures {
     }
 }
 
+/// The flat T of waystone `stop`: a bar of three across its heading, then a stem one step towards the next stop.
+pub fn waystone_cells(stop: u64) -> [u64; 4]
+requires stop > 0 && stop < sim.content.LEGS
+{
+    let here = sim.content.STOPS[stop]
+    let next = sim.content.STOPS[stop + 1]
+    let sideways = here / sim.content.WIDTH == next / sim.content.WIDTH
+    let ahead: u64 = if sideways { 1 } else { sim.content.WIDTH }
+    let across: u64 = if sideways { sim.content.WIDTH } else { 1 }
+    [here - across, here, here + across, if next > here { here + ahead } else { here - ahead }]
+}
+
 pub fn Game.new(seed: u32) -> Game {
     let none = Gem { family: 0, cut: 0 }
     let g = Game {
@@ -260,19 +273,18 @@ pub fn Game.new(seed: u32) -> Game {
         paths: new_paths()
         trial: new_paths()
         scratch: sim.flow.Scratch.new(sim.content.CELLS)
-        flight_after: [0.0; 7]
+        flight_after: [0.0; 9]
         events: Vec.with_capacity(MAX_EVENTS * EVENT_SIZE)
     }
     for cell in 0..sim.content.CELLS {
-        for stop in sim.content.STOPS {
+        for stop in [sim.content.STOPS[0], sim.content.STOPS[sim.content.LEGS]] {
             let dx = (column(cell) - column(stop)).abs()
             let dy = (row(cell) - row(stop)).abs()
-            if dx <= 1.0 && dy <= 1.0 { g.terrain[cell] = PLAZA }
+            if dx <= 1.0 && dy <= 1.0 { g.terrain[cell] = CLEAR }
         }
     }
-    for cell in sim.content.RUINS {
-        g.terrain[cell] = RUIN
-        g.walls[cell] = 1
+    for stop in 1..sim.content.LEGS {
+        for cell in waystone_cells(stop) { g.terrain[cell] = WAYSTONE }
     }
     for i in 0..sim.content.LEGS {
         let leg = sim.content.LEGS - 1 - i

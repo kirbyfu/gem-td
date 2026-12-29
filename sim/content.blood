@@ -7,34 +7,21 @@ pub const WIDTH: u64 = 40
 pub const HEIGHT: u64 = 32
 pub const CELLS: u64 = 1280
 
-/// The route's fixed points in visiting order: the breach, five waystones, the lantern.
-pub const STOPS: [u64; 7] = [
-    3 * 40 + 2,
-    6 * 40 + 32,
-    26 * 40 + 9,
-    24 * 40 + 34,
-    3 * 40 + 18,
-    16 * 40 + 4,
-    16 * 40 + 20,
-]
-pub const LEGS: u64 = 6
+/// The array sizes in `game.Paths` and `Game.flight_after` have to be written out, so change them with this.
+pub const LEGS: u64 = 8
 
-/// Broken pillars of the observatory. They block movement and building.
-pub const RUINS: [u64; 14] = [
-    9 * 40 + 13,
-    9 * 40 + 14,
-    10 * 40 + 13,
-    8 * 40 + 26,
-    9 * 40 + 27,
-    13 * 40 + 30,
-    14 * 40 + 30,
-    20 * 40 + 29,
-    22 * 40 + 26,
-    22 * 40 + 25,
-    23 * 40 + 14,
-    22 * 40 + 13,
-    19 * 40 + 11,
-    12 * 40 + 11,
+/// The route's fixed points in visiting order: the breach, seven waystones, the lantern.
+/// Neighbours share a row or a column, which is what gives a waystone its heading.
+pub const STOPS: [u64; 9] = [
+    4 * 40 + 1,
+    4 * 40 + 15,
+    16 * 40 + 15,
+    16 * 40 + 31,
+    4 * 40 + 31,
+    4 * 40 + 23,
+    24 * 40 + 23,
+    24 * 40 + 36,
+    30 * 40 + 36,
 ]
 
 pub const HAND: u64 = 5
@@ -153,18 +140,18 @@ pub const GROUPS: [Group; 15] = [
     Group { wave: 1, kind: WISP, count: 8, health: 26.0, gap: 30 },
     Group { wave: 2, kind: WISP, count: 12, health: 36.0, gap: 26 },
     Group { wave: 3, kind: DART, count: 12, health: 40.0, gap: 22 },
-    Group { wave: 4, kind: HUSK, count: 8, health: 85.0, gap: 40 },
-    Group { wave: 5, kind: DRIFTER, count: 8, health: 60.0, gap: 34 },
-    Group { wave: 6, kind: MOTE, count: 40, health: 48.0, gap: 9 },
+    Group { wave: 4, kind: HUSK, count: 8, health: 95.0, gap: 40 },
+    Group { wave: 5, kind: DRIFTER, count: 8, health: 100.0, gap: 34 },
+    Group { wave: 6, kind: MOTE, count: 40, health: 40.0, gap: 9 },
     Group { wave: 7, kind: WISP, count: 12, health: 135.0, gap: 24 },
     Group { wave: 7, kind: DART, count: 10, health: 100.0, gap: 20, delay: 240 },
-    Group { wave: 8, kind: HUSK, count: 12, health: 230.0, gap: 34 },
+    Group { wave: 8, kind: HUSK, count: 12, health: 260.0, gap: 34 },
     Group { wave: 8, kind: DRIFTER, count: 6, health: 130.0, gap: 40, delay: 150 },
-    Group { wave: 9, kind: MOTE, count: 50, health: 112.0, gap: 8 },
-    Group { wave: 9, kind: DART, count: 14, health: 190.0, gap: 18, delay: 200 },
-    Group { wave: 10, kind: WISP, count: 16, health: 300.0, gap: 24 },
-    Group { wave: 10, kind: WARDEN, count: 1, health: 5200.0, gap: 1, delay: 200 },
-    Group { wave: 10, kind: HUSK, count: 8, health: 380.0, gap: 36, delay: 320 },
+    Group { wave: 9, kind: MOTE, count: 50, health: 78.0, gap: 8 },
+    Group { wave: 9, kind: DART, count: 14, health: 150.0, gap: 18, delay: 200 },
+    Group { wave: 10, kind: WISP, count: 16, health: 290.0, gap: 24 },
+    Group { wave: 10, kind: WARDEN, count: 1, health: 4000.0, gap: 1, delay: 200 },
+    Group { wave: 10, kind: HUSK, count: 8, health: 350.0, gap: 36, delay: 320 },
 ]
 
 /// Gold for finishing a wave: this, plus one for each wave so far.

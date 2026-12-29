@@ -1,5 +1,7 @@
-// A simple player: puts every gem where it lengthens the route most near its middle, and keeps the best one.
+// A simple player: puts every gem where it lengthens the route most near where it crosses itself, and keeps the best one.
 import { COMMAND, PHASE, WIDTH, CELLS } from './sim.mjs'
+
+const CROSSING = { x: 23, y: 16 }
 
 export function playRound(run) {
   let state = run.state()
@@ -10,7 +12,7 @@ export function playRound(run) {
     for (const cell of route) {
       const x = cell % WIDTH
       const y = Math.floor(cell / WIDTH)
-      const reach = Math.hypot(x - 20, y - 16)
+      const reach = Math.hypot(x - CROSSING.x, y - CROSSING.y)
       if (reach < 11) near.add(cell)
     }
     let best = { cell: -1, score: -Infinity }
@@ -19,7 +21,7 @@ export function playRound(run) {
       if (trial.code !== 0) continue
       const x = cell % WIDTH
       const y = Math.floor(cell / WIDTH)
-      const score = trial.length - 3 * Math.hypot(x - 20, y - 16)
+      const score = trial.length - 3 * Math.hypot(x - CROSSING.x, y - CROSSING.y)
       if (score > best.score) best = { cell, score }
     }
     if (best.cell < 0) {

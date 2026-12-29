@@ -21,9 +21,11 @@ export const CREATURES = [
 ] as const
 
 /** One colour per leg of the route. */
-export const LEGS = ['#4fb3ff', '#46e0c0', '#a8e34d', '#ffd24a', '#ff9550', '#ff6f91'] as const
+export const LEGS = ['#4f9dff', '#35dccb', '#8fe04a', '#ffe14d', '#ff9a3d', '#ff6470', '#ff86dc', '#b18cff'] as const
 
-export const STOP_NAMES = ['the breach', 'waystone 1', 'waystone 2', 'waystone 3', 'waystone 4', 'waystone 5', 'the lantern'] as const
+export const STOP_NAMES = [
+  'the breach', 'waystone 1', 'waystone 2', 'waystone 3', 'waystone 4', 'waystone 5', 'waystone 6', 'waystone 7', 'the lantern',
+] as const
 
 /** Why the simulation refused, by answer code. */
 export function refusal(code: number): string {

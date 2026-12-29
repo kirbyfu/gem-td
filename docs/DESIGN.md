@@ -4,12 +4,13 @@ An original browser tower defense in the gem-maze genre. The player drafts gems,
 ones they don't keep, and combines the rest into stronger towers.
 
 **Originality rule.** Genre mechanics (mazing, drafting, combining) are fair game. Everything expressive is
-ours: name, map, gem families, tower names, recipes, wave roster, creature designs, numbers, UI, art, music
+ours: name, gem families, tower names, recipes, wave roster, creature designs, numbers, UI, art, music
 and sound. Don't look up another game's recipe tables, maps, unit names or assets to copy or lightly alter.
+One exception, at the user's request: the waypoint layout follows the genre's familiar StarCraft II layout.
 
 ## Theme
 
-A lantern burns at the centre of a drowned observatory. The **Hollow**, creatures made of missing light,
+A lantern burns in the far corner of a drowned observatory. The **Hollow**, creatures made of missing light,
 walk in to put it out. The player grows crystals that bend the lantern's light into weapons. Gems are the
 brightest things on screen, the ground is dark and wet, the Hollow are silhouettes with lit seams.
 Light always means something: brighter means stronger.
@@ -35,7 +36,9 @@ blocked leg flashing.
 - **Glyphs:** our take on support slates. Flat tiles that do *not* block: the Hollow walk over them. Examples:
   slow field, armour shred, delayed detonation, brief hold with cooldown, range lens for adjacent towers.
   Limited count, relocatable between waves, so where the path crosses itself matters.
-- **Map:** our own layout, about 40x32, lantern in the centre, 5 waystones ordered so legs cross.
+- **Map:** 40x32 and open, with no obstacles. Seven waystones, each a flat T whose stem points at the next stop;
+  every leg is straight, 101 cells in all. Two legs cross right of the middle, where mazes get built. The breach is
+  top left, the lantern off in the bottom right corner.
 - **Waves:** ground, fast, armoured, swarm, flier (ignores the maze), regenerating, shielded; a boss every 10.
 
 ## Modes
