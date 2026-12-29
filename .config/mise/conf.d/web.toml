@@ -32,6 +32,12 @@ dir = "{{config_root}}/web"
 usage = 'arg "[waves]" help="How many waves to play" default="3"'
 run = "node play.mjs ${usage_waves}"
 
+[tasks."web:sound"]
+description = "Check that the game can be heard: real input in a headless browser, measured output levels"
+depends = ["sim:build", "web:install"]
+dir = "{{config_root}}/web"
+run = "node sound.mjs"
+
 [tasks.serve]
 description = "Build the game and serve it on http://127.0.0.1:4320, for Tailscale; web:build refreshes it"
 depends = ["web:build"]

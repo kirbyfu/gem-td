@@ -1,6 +1,6 @@
 import './style.css'
 import * as THREE from 'three/webgpu'
-import { play, setMuted, unlock } from './audio'
+import { listen, play, setMuted, soundState } from './audio'
 import { CREATURES, CUTS, FAMILIES, refusal } from './content'
 import { Command, Event, Phase, Sim, TICK, WIDTH, What, type Cell, type Gem, type State } from './sim'
 import { creatureColors, familyColors, View } from './view'
@@ -32,7 +32,6 @@ let trialShown = false
 // ---------- Commands ----------
 
 function command(kind: number, cell = 0): boolean {
-  unlock()
   const code = sim.command(kind, cell)
   if (code !== 0) {
     refuse(code)
@@ -447,7 +446,6 @@ canvas.addEventListener('pointerleave', () => {
   hoverChanged()
 })
 canvas.addEventListener('pointerdown', (event) => {
-  unlock()
   pointAt(event)
   const cell = view.hover
   if (event.button === 1) event.preventDefault()
@@ -506,13 +504,24 @@ function setSpeed(value: number): void {
 for (const button of document.querySelectorAll<HTMLElement>('[data-speed]')) button.onclick = () => setSpeed(Number(button.dataset.speed))
 $('level').onclick = () => command(Command.LevelUp)
 $('main').onclick = mainAction
-let quiet = false
-$('mute').onclick = () => {
-  unlock()
-  quiet = !quiet
-  setMuted(quiet)
-  $('mute').textContent = quiet ? 'Sound off' : 'Sound on'
+
+const mute = $<HTMLButtonElement>('mute')
+const SOUND = {
+  on: ['Sound on', 'Turn sound off'],
+  off: ['Sound off', 'Turn sound on'],
+  blocked: ['Enable sound', 'The browser allows sound after a click, a tap or a key press'],
+} as const
+function drawMute(): void {
+  ;[mute.textContent, mute.title] = SOUND[soundState()]
 }
+// Any input unblocks sound, often before its click arrives here. A press on "Enable sound" must not then mute it.
+let wasBlocked = false
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => (wasBlocked = soundState() === 'blocked'), true)
+mute.onclick = () => {
+  if (!wasBlocked) setMuted(soundState() !== 'off')
+}
+listen(drawMute)
+drawMute()
 
 function panFromKeys(dt: number): void {
   const down = (...keys: string[]): number => (keys.some((key) => held.has(key)) ? 1 : 0)
