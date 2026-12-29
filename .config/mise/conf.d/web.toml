@@ -1,0 +1,33 @@
+# The browser host. See docs/INTERFACE.md for how it talks to the simulation.
+
+[tasks."web:install"]
+description = "Install the web packages"
+dir = "{{config_root}}/web"
+run = "pnpm install --frozen-lockfile"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.modules.yaml"]
+
+[tasks."web:check"]
+description = "Type-check the web host"
+depends = ["web:install"]
+dir = "{{config_root}}/web"
+run = "pnpm exec tsc"
+
+[tasks.dev]
+description = "Build the simulation and serve the game on http://localhost:5173"
+depends = ["sim:build", "web:install"]
+dir = "{{config_root}}/web"
+run = "pnpm exec vite"
+
+[tasks."web:build"]
+description = "Build the game to dist/"
+depends = ["sim:build", "web:check"]
+dir = "{{config_root}}/web"
+run = "pnpm exec vite build"
+
+[tasks."web:play"]
+description = "Play the page served by `mise run dev` in a headless browser; screenshots go to build/shots"
+depends = ["web:install"]
+dir = "{{config_root}}/web"
+usage = 'arg "[waves]" help="How many waves to play" default="3"'
+run = "node play.mjs ${usage_waves}"

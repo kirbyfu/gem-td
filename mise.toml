@@ -38,3 +38,9 @@ run = [
 description = "Build the simulation, then call it from Node"
 depends = ["sim:build"]
 run = "node scripts/smoke.mjs"
+
+[tasks.balance]
+description = "Play the bot over many seeds and print how the runs end"
+depends = ["sim:build"]
+usage = 'arg "[runs]" help="How many seeds" default="30"'
+run = "node scripts/balance.mjs ${usage_runs}"

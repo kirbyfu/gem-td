@@ -160,7 +160,7 @@ pub const GROUPS: [Group; 15] = [
     Group { wave: 7, kind: DART, count: 10, health: 100.0, gap: 20, delay: 240 },
     Group { wave: 8, kind: HUSK, count: 12, health: 230.0, gap: 34 },
     Group { wave: 8, kind: DRIFTER, count: 6, health: 130.0, gap: 40, delay: 150 },
-    Group { wave: 9, kind: MOTE, count: 50, health: 130.0, gap: 8 },
+    Group { wave: 9, kind: MOTE, count: 50, health: 112.0, gap: 8 },
     Group { wave: 9, kind: DART, count: 14, health: 190.0, gap: 18, delay: 200 },
     Group { wave: 10, kind: WISP, count: 16, health: 300.0, gap: 24 },
     Group { wave: 10, kind: WARDEN, count: 1, health: 5200.0, gap: 1, delay: 200 },

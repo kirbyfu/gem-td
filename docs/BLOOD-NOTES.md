@@ -51,6 +51,12 @@ Tried in a throwaway package, run in Node 26:
 
 ## Gotchas
 
+- **Names resolve from the current namespace only.** In `namespace sim`, `game.Game` works; in `namespace sim.tick`
+  it has to be `sim.game.Game`.
+- **A `with_box_mut` closure can write to a captured `mut` slice, but can't pass it on** to another function
+  (`block_expand`). Write the buffer inside the closure, as `sim_route` does.
+- Slices and arrays have no `.contains`; loop over them.
+- Lint flags `@derive(Copy)` structs over 64 bytes.
 - **Clang 23.1.0 to 23.1.6 miscompile vectorized loops**, and Arch has 23.1.5. Blood warns about it. mise
   pins conda's Clang 23.1.7, which has the fix, and `BLOOD_CC` points to it. Keep `conda:lld` on the same version.
 - **`BLOOD_CACHE_DIR` refuses any folder inside the git tree.** The default, `$XDG_CACHE_HOME/blood`, is only

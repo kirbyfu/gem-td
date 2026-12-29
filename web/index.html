@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Facetfall</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hurt"></div>
+    <div id="hud">
+      <header>
+        <h1>Facetfall</h1>
+        <dl id="stats">
+          <div><dt>Wave</dt><dd id="wave"></dd></div>
+          <div><dt>Lantern</dt><dd id="lives"></dd></div>
+          <div><dt>Gold</dt><dd id="gold"></dd></div>
+          <div><dt>Route</dt><dd id="route"></dd></div>
+        </dl>
+        <div id="controls">
+          <button data-speed="0" title="Pause (P)">❚❚</button>
+          <button data-speed="1" title="Normal speed">1×</button>
+          <button data-speed="2" title="Double speed">2×</button>
+          <button data-speed="4" title="Four times the speed">4×</button>
+          <button id="mute" title="Sound on or off">Sound on</button>
+        </div>
+      </header>
+      <aside id="panel" hidden></aside>
+      <div id="tag" hidden></div>
+      <div id="toast" role="status"></div>
+      <section id="round">
+        <p id="next"></p>
+        <div id="hand"></div>
+        <button id="main"></button>
+        <button id="level"></button>
+        <p id="hint"></p>
+      </section>
+      <section id="end" hidden></section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
