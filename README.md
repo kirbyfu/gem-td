@@ -15,5 +15,6 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7 for a 
 | `mise run balance` | plays a simple bot over many seeds |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
 | `mise run web:play 10` | with `dev` running: plays the page in headless Chromium, screenshots in `build/shots` |
+| `mise run web:sound` | checks that sound comes out: real input in headless Chromium, measured levels |
 
 Design in [docs/DESIGN.md](docs/DESIGN.md), state of the work in [docs/PROGRESS.md](docs/PROGRESS.md).

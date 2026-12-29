@@ -1,35 +1,95 @@
 // Placeholder sounds, synthesised on the spot. Milestone 3 replaces them.
 
+/** 'blocked': not muted, but the browser has yet to let the page make sound, or has stopped it. */
+export type SoundState = 'on' | 'off' | 'blocked'
+
+const LOUDNESS = 0.9
+/** Seconds of context time before the first sound: Chromium's compressor fades in from silence. */
+const WARM_UP = 0.1
+/** How long a sound waits for the browser, in ms. Later than this it no longer fits what is on screen. */
+const PATIENCE = 1000
+
 let context: AudioContext | undefined
 let master: GainNode
 let noise: AudioBuffer
 let muted = false
+/** True once the context really runs; `state` alone can say so before anything is rendered. */
+let live = false
+let waiting: { at: number; start: () => void }[] = []
+let changed = (): void => {}
 const lastPlayed = new Map<string, number>()
 
-/** Browsers only allow sound after a click or a key press. */
-export function unlock(): void {
-  if (context) {
-    void context.resume()
-    return
+export const soundState = (): SoundState => (muted ? 'off' : live ? 'on' : 'blocked')
+
+/** Starts sound with the first input of any kind, and again whenever the browser has stopped it. */
+export function listen(onChange: () => void): void {
+  changed = onChange
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+    addEventListener(type, (event) => {
+      // A finger going down doesn't count as consent to play sound yet; lifting it does.
+      if (type === 'pointerdown' && (event as PointerEvent).pointerType !== 'mouse') return
+      unlock()
+    }, { capture: true, passive: true })
   }
+  document.addEventListener('visibilitychange', () => {
+    if (context && !document.hidden) unlock()
+  })
+}
+
+/** Only works during an input event that the browser accepts as consent. */
+export function unlock(): void {
+  if (live) return
+  if (!context) build()
+  // A refusal is not an error: the next input tries again.
+  context!.resume().then(settle, () => {})
+}
+
+function build(): void {
   context = new AudioContext({ latencyHint: 'interactive' })
+  context.onstatechange = settle
   const limiter = new DynamicsCompressorNode(context, { threshold: -14, ratio: 8, attack: 0.002, release: 0.15 })
-  master = new GainNode(context, { gain: muted ? 0 : 0.7 })
-  master.connect(limiter).connect(context.destination)
+  // The limiter lets the start of a loud crowd through; this rounds off what would clip.
+  const ceiling = new WaveShaperNode(context, { curve: roundedCurve() })
+  master = new GainNode(context, { gain: muted ? 0 : LOUDNESS })
+  master.connect(limiter).connect(new GainNode(context, { gain: 1 / CURVE_RANGE })).connect(ceiling).connect(context.destination)
   noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
   const data = noise.getChannelData(0)
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
 }
 
+const CURVE_RANGE = 4
+/** Straight up to 0.7, then bending towards 0.95. */
+function roundedCurve(): Float32Array<ArrayBuffer> {
+  return Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = (i / 2048 - 1) * CURVE_RANGE
+    const over = Math.abs(x) - 0.7
+    return over <= 0 ? x : Math.sign(x) * (0.7 + 0.25 * Math.tanh(over / 0.25))
+  })
+}
+
+/** The context started or stopped: play what was waiting for it and tell the page. */
+function settle(): void {
+  const running = context!.state === 'running'
+  if (running === live) return
+  live = running
+  if (live) {
+    const oldest = performance.now() - PATIENCE
+    for (const { at, start } of waiting) if (at >= oldest) start()
+    waiting = []
+  }
+  changed()
+}
+
 export function setMuted(value: boolean): void {
   muted = value
-  if (context) master.gain.setTargetAtTime(value ? 0 : 0.7, context.currentTime, 0.02)
+  waiting = []
+  if (context) master.gain.setTargetAtTime(value ? 0 : LOUDNESS, context.currentTime, 0.02)
+  changed()
 }
 
 /** True if `name` may play again; keeps crowds of the same sound from piling up. */
 function ready(name: string, gap: number): boolean {
-  if (!context || muted) return false
-  const now = context.currentTime
+  const now = context!.currentTime
   if (now - (lastPlayed.get(name) ?? -1) < gap) return false
   lastPlayed.set(name, now)
   return true
@@ -38,7 +98,7 @@ function ready(name: string, gap: number): boolean {
 interface Voice { gain: number; length: number; delay?: number; pan?: number; attack?: number }
 
 function envelope({ gain, length, delay = 0, pan = 0, attack = 0.003 }: Voice): { start: number; end: number; out: GainNode } {
-  const start = context!.currentTime + delay
+  const start = Math.max(context!.currentTime, WARM_UP) + delay
   const end = start + length
   const out = new GainNode(context!, { gain: 0 })
   out.gain.setValueAtTime(0, start)
@@ -77,26 +137,26 @@ function bell(frequency: number, voice: Voice): void {
   tone(frequency * 2.76, frequency * 2.75, 'sine', { ...voice, gain: voice.gain * 0.3, length: voice.length * 0.4 })
 }
 
-export const play = {
+const sounds = {
   hover(): void {
-    if (ready('hover', 0.03)) tone(900, 820, 'sine', { gain: 0.03, length: 0.03 })
+    if (ready('hover', 0.03)) tone(900, 820, 'sine', { gain: 0.05, length: 0.03 })
   },
   click(): void {
-    if (ready('click', 0.03)) tone(620, 480, 'triangle', { gain: 0.14, length: 0.06 })
+    if (ready('click', 0.03)) tone(620, 480, 'triangle', { gain: 0.35, length: 0.07 })
   },
   refuse(): void {
     if (!ready('refuse', 0.08)) return
-    tone(190, 150, 'triangle', { gain: 0.25, length: 0.1 })
-    tone(150, 120, 'triangle', { gain: 0.25, length: 0.14, delay: 0.09 })
+    tone(440, 370, 'triangle', { gain: 0.8, length: 0.13 })
+    tone(330, 262, 'triangle', { gain: 0.8, length: 0.2, delay: 0.1 })
   },
   place(cut: number, family: number, pan: number): void {
     if (!ready('place', 0.02)) return
     tone(150, 48, 'sine', { gain: 0.8, length: 0.2, pan })
-    hiss(1800, 300, 'lowpass', { gain: 0.3, length: 0.12, pan })
-    bell(note(5 + cut * 2 + (family % 3)), { gain: 0.16, length: 0.7, delay: 0.03, pan })
+    hiss(1800, 300, 'lowpass', { gain: 0.6, length: 0.12, pan })
+    bell(note(5 + cut * 2 + (family % 3)), { gain: 0.32, length: 0.7, delay: 0.03, pan })
   },
   slag(index: number): void {
-    if (context && !muted) hiss(700 - index * 60, 120, 'lowpass', { gain: 0.4, length: 0.28, delay: index * 0.05 })
+    hiss(900 - index * 60, 160, 'lowpass', { gain: 1.1, length: 0.28, delay: index * 0.05 })
   },
   keep(cut: number): void {
     if (!ready('keep', 0.05)) return
@@ -108,47 +168,50 @@ export const play = {
     ;[0, 2, 3, 5, 7].forEach((step, i) => bell(note(5 + step + cut * 2), { gain: 0.2, length: 1.6, delay: 0.24 + i * 0.045 }))
   },
   clear(): void {
-    if (ready('clear', 0.03)) hiss(900, 200, 'lowpass', { gain: 0.45, length: 0.22 })
+    if (ready('clear', 0.03)) hiss(1200, 260, 'lowpass', { gain: 1.1, length: 0.22 })
   },
   level(): void {
-    if (ready('level', 0.05)) [0, 1, 2, 3].forEach((step, i) => bell(note(10 + step), { gain: 0.14, length: 0.5, delay: i * 0.06 }))
+    if (ready('level', 0.05)) [0, 1, 2, 3].forEach((step, i) => bell(note(10 + step), { gain: 0.22, length: 0.5, delay: i * 0.06 }))
   },
   wave(): void {
     if (!ready('wave', 0.2)) return
-    tone(110, 104, 'sawtooth', { gain: 0.16, length: 1.3, attack: 0.15 })
-    tone(165, 156, 'sawtooth', { gain: 0.1, length: 1.3, attack: 0.2 })
-    tone(60, 36, 'sine', { gain: 0.7, length: 0.7 })
+    tone(220, 208, 'sawtooth', { gain: 0.3, length: 1.3, attack: 0.15 })
+    tone(330, 312, 'sawtooth', { gain: 0.2, length: 1.3, attack: 0.2 })
+    tone(60, 36, 'sine', { gain: 0.6, length: 0.7 })
   },
   waveEnd(): void {
-    if (ready('waveEnd', 0.2)) [0, 2, 4, 5].forEach((step, i) => bell(note(5 + step), { gain: 0.15, length: 0.9, delay: i * 0.09 }))
+    if (ready('waveEnd', 0.2)) [0, 2, 4, 5].forEach((step, i) => bell(note(5 + step), { gain: 0.2, length: 0.9, delay: i * 0.09 }))
   },
   fire(family: number, cut: number, pan: number): void {
     if (!ready(`fire${family}`, 0.055)) return
-    const gain = 0.07 + cut * 0.015
+    const gain = 0.18 + cut * 0.02
     if (family === 0) tone(300, 110, 'sawtooth', { gain, length: 0.11, pan })
     else if (family === 1) tone(1300, 1900, 'sine', { gain, length: 0.1, pan })
     else if (family === 2) tone(420, 640, 'triangle', { gain, length: 0.09, pan })
-    else if (family === 3) hiss(6000, 1400, 'bandpass', { gain: gain * 1.6, length: 0.1, pan })
-    else if (family === 4) tone(120, 42, 'sine', { gain: gain * 4, length: 0.22, pan })
+    else if (family === 3) hiss(6000, 1400, 'bandpass', { gain: gain * 2, length: 0.1, pan })
+    else if (family === 4) {
+      tone(120, 42, 'sine', { gain: gain * 1.6, length: 0.22, pan })
+      tone(480, 170, 'triangle', { gain, length: 0.14, pan })
+    }
     else tone(1700, 600, 'triangle', { gain, length: 0.12, pan })
   },
   hit(family: number, pan: number): void {
-    if (family === 0 && ready('burst', 0.07)) hiss(1300, 160, 'lowpass', { gain: 0.22, length: 0.2, pan })
-    else if (family === 4 && ready('heavy', 0.07)) hiss(500, 90, 'lowpass', { gain: 0.35, length: 0.2, pan })
-    else if (ready('hit', 0.045)) hiss(3200, 1500, 'bandpass', { gain: 0.06, length: 0.04, pan })
+    if (family === 0 && ready('burst', 0.07)) hiss(1300, 160, 'lowpass', { gain: 0.5, length: 0.2, pan })
+    else if (family === 4 && ready('heavy', 0.07)) hiss(900, 120, 'lowpass', { gain: 0.6, length: 0.2, pan })
+    else if (ready('hit', 0.045)) hiss(3200, 1500, 'bandpass', { gain: 0.35, length: 0.05, pan })
   },
   /** Pitch climbs with the kill streak. */
   death(kind: number, streak: number, pan: number): void {
     if (kind === 5) {
       tone(90, 26, 'sine', { gain: 0.9, length: 1.1 })
-      hiss(2500, 80, 'lowpass', { gain: 0.5, length: 0.9 })
+      hiss(2500, 80, 'lowpass', { gain: 0.9, length: 0.9 })
     }
-    if (ready('death', 0.04)) bell(note(5 + Math.min(streak, 14)), { gain: 0.1, length: 0.3, pan })
+    if (ready('death', 0.04)) bell(note(5 + Math.min(streak, 14)), { gain: 0.16, length: 0.3, pan })
   },
   leak(): void {
     if (!ready('leak', 0.08)) return
-    tone(240, 70, 'sawtooth', { gain: 0.3, length: 0.45 })
-    tone(75, 40, 'sine', { gain: 0.8, length: 0.5 })
+    tone(620, 180, 'sawtooth', { gain: 0.5, length: 0.45 })
+    tone(75, 40, 'sine', { gain: 0.6, length: 0.5 })
   },
   won(): void {
     if (ready('won', 1)) [0, 2, 4, 5, 7, 9, 10].forEach((step, i) => bell(note(5 + step), { gain: 0.22, length: 2, delay: i * 0.13 }))
@@ -157,3 +220,15 @@ export const play = {
     if (ready('lost', 1)) [9, 7, 5, 2, 0].forEach((step, i) => tone(note(step) / 2, note(step) / 2.1, 'triangle', { gain: 0.3, length: 1.1, delay: i * 0.22 }))
   },
 }
+
+type Sounds = typeof sounds
+
+/** The sounds by name. One asked for before the browser allows sound waits for it briefly. */
+export const play = Object.fromEntries(Object.entries(sounds).map(([name, sound]) => [name, (...values: number[]) => {
+  if (muted) return
+  const start = (): void => (sound as (...values: number[]) => void)(...values)
+  if (live) return start()
+  const now = performance.now()
+  waiting = waiting.filter(({ at }) => now - at < PATIENCE)
+  waiting.push({ at: now, start })
+}])) as unknown as Sounds
