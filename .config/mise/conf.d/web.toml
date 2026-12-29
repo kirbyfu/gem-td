@@ -31,3 +31,9 @@ depends = ["web:install"]
 dir = "{{config_root}}/web"
 usage = 'arg "[waves]" help="How many waves to play" default="3"'
 run = "node play.mjs ${usage_waves}"
+
+[tasks.serve]
+description = "Build the game and serve it on http://127.0.0.1:4320, for Tailscale; web:build refreshes it"
+depends = ["web:build"]
+dir = "{{config_root}}/web"
+run = "pnpm exec vite preview"
