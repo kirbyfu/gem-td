@@ -21,7 +21,7 @@ const run = sim.start(seed)
 const before = performance.now()
 playGame(sim.start(seed))
 const wholeGame = performance.now() - before
-const cell = run.route().cells[12]
+const cell = run.route().points[12]
 const started = performance.now()
 for (let i = 0; i < 1000; i++) run.route(COMMAND.PLACE, cell)
 const route = (performance.now() - started) / 1000

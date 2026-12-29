@@ -1,9 +1,12 @@
 namespace sim.game
 
+/// The top left cell of a tile.
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+
 /// Places the whole hand along a row and keeps the first gem.
 priv fn draft_row(mut g: Game, row: u64) {
-    for i in 0..sim.content.HAND { assert place(mut g, row * sim.content.WIDTH + 20 + i) == .Ok }
-    assert keep(mut g, row * sim.content.WIDTH + 20, false) == .Ok
+    for i in 0..sim.content.HAND { assert place(mut g, tile(20 + i, row)) == .Ok }
+    assert keep(mut g, tile(20, row), false) == .Ok
 }
 
 test "a round goes draft, choose, ready, wave" {
@@ -12,7 +15,7 @@ test "a round goes draft, choose, ready, wave" {
     assert start_wave(mut g) == .WrongPhase
     draft_row(mut g, 28)
     assert g.phase == .Ready && g.towers.len() == 1
-    assert g.what[28 * 40 + 20] == TOWER && g.what[28 * 40 + 21] == SLAG
+    assert g.what[tile(20, 28)] == TOWER && g.what[tile(21, 28)] == SLAG
     assert place(mut g, 0) == .WrongPhase
     assert start_wave(mut g) == .Ok
     assert g.phase == .Wave && g.wave == 1
@@ -21,14 +24,14 @@ test "a round goes draft, choose, ready, wave" {
 test "gems can't go on stops, other gems or off the board" {
     let g = Game.new(1)
     assert place(mut g, sim.content.STOPS[2]) == .Unbuildable
-    assert place(mut g, sim.content.STOPS[sim.content.LEGS] + 1) == .Unbuildable
+    assert place(mut g, sim.content.STOPS[sim.content.LEGS] + 2) == .Unbuildable
     assert place(mut g, sim.content.CELLS) == .OffBoard
     assert place(mut g, 0) == .Ok
     assert place(mut g, 0) == .Occupied
     assert g.placed == 1
 }
 
-test "every leg runs straight along a row or a column, 101 cells in all" {
+test "every leg runs straight along a row or a column, 101 tiles in all" {
     for leg in 0..sim.content.LEGS {
         let from = sim.content.STOPS[leg]
         let to = sim.content.STOPS[leg + 1]
@@ -38,12 +41,18 @@ test "every leg runs straight along a row or a column, 101 cells in all" {
     assert Game.new(1).paths.length == 1010
 }
 
-test "a waystone is a T of four cells that points at the next stop" {
+test "a waystone is a T of four tiles that points at the next stop" {
     // Facing down, right, up and left.
-    assert waystone_cells(1) == [4 * 40 + 14, 4 * 40 + 15, 4 * 40 + 16, 5 * 40 + 15]
-    assert waystone_cells(2) == [15 * 40 + 15, 16 * 40 + 15, 17 * 40 + 15, 16 * 40 + 16]
-    assert waystone_cells(3) == [16 * 40 + 30, 16 * 40 + 31, 16 * 40 + 32, 15 * 40 + 31]
-    assert waystone_cells(4) == [3 * 40 + 31, 4 * 40 + 31, 5 * 40 + 31, 4 * 40 + 30]
+    let tiles: [[u64; 4]; 4] = [
+        [tile(14, 4), tile(15, 4), tile(16, 4), tile(15, 5)],
+        [tile(15, 15), tile(15, 16), tile(15, 17), tile(16, 16)],
+        [tile(30, 16), tile(31, 16), tile(32, 16), tile(31, 15)],
+        [tile(31, 3), tile(31, 4), tile(31, 5), tile(30, 4)],
+    ]
+    for i in 0..4 {
+        let cells = waystone_cells(i + 1)
+        for j in 0..16 { assert cells[j] == tiles[i][j / 4] + TILE[j % 4] }
+    }
 }
 
 test "waystones are walkable, refuse building, and are the only thing in the way of it" {
@@ -61,21 +70,21 @@ test "waystones are walkable, refuse building, and are the only thing in the way
         if g.terrain[cell] == WAYSTONE { waystones += 1 }
         if g.terrain[cell] == CLEAR { clear += 1 }
     }
-    assert waystones == 4 * 7 && clear == 9 * 2
+    assert waystones == 16 * 7 && clear == 36 * 2
 }
 
 test "sealing a waystone is refused, names the leg and changes nothing" {
     let g = Game.new(1)
     // Everything beside waystone 2, except the gap at (15, 18).
     let beside: [u64; 7] = [
-        14 * 40 + 15, 15 * 40 + 14, 15 * 40 + 16, 16 * 40 + 14, 16 * 40 + 17, 17 * 40 + 14, 17 * 40 + 16,
+        tile(15, 14), tile(14, 15), tile(16, 15), tile(14, 16), tile(17, 16), tile(14, 17), tile(16, 17),
     ]
-    for cell in beside {
-        assert try_place(mut g, cell) == .Ok
-        g.walls[cell] = 1
+    for anchor in beside {
+        assert try_place(mut g, anchor) == .Ok
+        for cell in tile_cells(anchor) { g.walls[cell] = 1 }
     }
     let before = g.walls.clone()
-    assert place(mut g, 18 * 40 + 15) == .Blocks { leg: 2 }
+    assert place(mut g, tile(15, 18)) == .Blocks { leg: 2 }
     assert g.walls == before && g.placed == 0 && g.phase == .Draft
 }
 
@@ -89,27 +98,96 @@ test "the trial route is the route after placing, and refused trials keep the re
     assert g.paths.length == start
     assert place(mut g, cell) == .Ok
     assert g.paths.length == promised && promised >= start
-    for step in g.paths.route { assert g.walls[step] == 0 }
+    for point in g.paths.route { assert point >= STOP || g.walls[point] == 0 }
 }
 
 test "the route visits every stop in order" {
     let g = Game.new(1)
     let at: u64 = 0
     for leg in 0..sim.content.LEGS {
-        assert g.paths.route[at] == sim.content.STOPS[leg]
-        at += g.paths.leg_cells[leg]
-        assert g.paths.route[at - 1] == sim.content.STOPS[leg + 1]
+        assert g.paths.route[at] == STOP + leg
+        at += g.paths.leg_points[leg]
+        assert g.paths.route[at - 1] == STOP + leg + 1
     }
     assert at == g.paths.route.len()
 }
 
-test "clearing slag opens the cell again" {
+test "clearing slag opens all four cells again" {
     let g = Game.new(1)
     let open = g.paths.length
     draft_row(mut g, 28)
-    assert clear_slag(mut g, 28 * 40 + 20) == .NotSlag
-    for i in 1..5 { assert clear_slag(mut g, 28 * 40 + 20 + i) == .Ok }
-    assert g.what[28 * 40 + 21] == EMPTY && g.paths.length <= open + 20
+    assert clear_slag(mut g, tile(20, 28)) == .NotSlag
+    for i in 1..5 { assert clear_slag(mut g, tile(20 + i, 28)) == .Ok }
+    for cell in tile_cells(tile(21, 28)) {
+        assert g.what[cell] == EMPTY && g.walls[cell] == 0
+        assert place(mut g, cell) == .WrongPhase
+    }
+    deal(mut g)
+    assert place(mut g, tile(21, 28) + 1) == .Ok
+    assert g.paths.length <= open + 20
+}
+
+test "a gem goes at any half tile, and its middle is the middle of its four cells" {
+    let g = Game.new(1)
+    let anchor = tile(20, 28) + sim.content.WIDTH + 1
+    assert place(mut g, anchor) == .Ok
+    for i in 0..4 {
+        let cell = anchor + TILE[i]
+        assert g.what[cell] == DRAFTED && g.walls[cell] == 1 && g.part[cell].to_u64() == i
+    }
+    assert g.what[tile(20, 28)] == EMPTY && g.what[anchor + 2] == EMPTY
+    assert middle_x(anchor) == 20.5 && middle_y(anchor) == 28.5
+    // Half a tile further along is taken, a whole tile isn't.
+    assert place(mut g, anchor + 1) == .Occupied
+    assert place(mut g, anchor + sim.content.WIDTH) == .Occupied
+    assert place(mut g, anchor - sim.content.WIDTH - 1) == .Occupied
+    assert place(mut g, anchor + 2) == .Ok
+    assert place(mut g, anchor + 2 * sim.content.WIDTH + 1) == .Ok
+}
+
+test "a gem beside a waystone may be half a tile along it, but not on it" {
+    let g = Game.new(1)
+    // Waystone 1 has its bar over tiles 14 to 16 of row 4.
+    assert place(mut g, tile(14, 3) + sim.content.WIDTH) == .Unbuildable
+    assert place(mut g, tile(13, 4) + 1) == .Unbuildable
+    assert place(mut g, tile(14, 3) + 1) == .Ok
+}
+
+test "a gem has to fit on the board" {
+    let g = Game.new(1)
+    let right = sim.content.WIDTH - 1
+    let bottom = (sim.content.HEIGHT - 1) * sim.content.WIDTH
+    assert place(mut g, right) == .OffBoard
+    assert place(mut g, bottom) == .OffBoard
+    assert place(mut g, bottom + right) == .OffBoard
+    assert place(mut g, 0xffff_ffff) == .OffBoard
+    assert place(mut g, 0) == .Ok
+    assert place(mut g, right - 1) == .Ok
+    assert place(mut g, bottom - sim.content.WIDTH) == .Ok
+    assert place(mut g, bottom - sim.content.WIDTH + right - 31) == .Ok
+}
+
+test "a gap of half a tile lets creatures through, and gems that touch at a corner don't" {
+    let g = Game.new(1)
+    // A wall across the first leg from edge to edge, with half a tile left open at the bottom.
+    let x: u64 = 7
+    for row in 0..31 {
+        assert try_place(mut g, tile(x, row)) == .Ok
+        for cell in tile_cells(tile(x, row)) { g.walls[cell] = 1 }
+    }
+    let last = tile(x, 31)
+    assert try_place(mut g, last) == .Blocks { leg: 0 }
+    assert try_place(mut g, last - 1) == .Blocks { leg: 0 }
+    // Touching only at the corner.
+    assert try_place(mut g, last - 2) == .Blocks { leg: 0 }
+    g.walls[last] = 1
+    g.walls[last + 1] = 1
+    assert try_place(mut g, 0) == .Ok
+    let through: u64 = 0
+    for point in g.trial.route {
+        if point == last + sim.content.WIDTH { through += 1 }
+    }
+    assert through == 1
 }
 
 test "a gem can replace slag without changing the route" {
@@ -117,8 +195,29 @@ test "a gem can replace slag without changing the route" {
     draft_row(mut g, 28)
     deal(mut g)
     let length = g.paths.length
-    assert place(mut g, 28 * 40 + 21) == .Ok
-    assert g.what[28 * 40 + 21] == DRAFTED && g.paths.length == length
+    assert place(mut g, tile(21, 28)) == .Ok
+    assert g.what[tile(21, 28)] == DRAFTED && g.paths.length == length
+}
+
+test "a gem can't cover part of some slag" {
+    let g = Game.new(1)
+    draft_row(mut g, 28)
+    deal(mut g)
+    let slag = tile(21, 28)
+    assert place(mut g, slag + sim.content.WIDTH) == .Occupied
+    assert place(mut g, slag - sim.content.WIDTH) == .Occupied
+    // All slag, but of two pieces.
+    assert place(mut g, slag + 1) == .Occupied
+    assert g.placed == 0
+}
+
+test "keeping and clearing go by the anchor" {
+    let g = Game.new(1)
+    for i in 0..5 { assert place(mut g, tile(20 + i, 28)) == .Ok }
+    assert keep(mut g, tile(20, 28) + 1, false) == .NotDrafted
+    assert keep(mut g, tile(20, 28), false) == .Ok
+    assert clear_slag(mut g, tile(21, 28) + sim.content.WIDTH) == .NotSlag
+    for cell in tile_cells(tile(20, 28)) { assert g.what[cell] == TOWER }
 }
 
 test "a pair merges one cut higher and four alike two" {
@@ -126,8 +225,8 @@ test "a pair merges one cut higher and four alike two" {
         let g = Game.new(1)
         for i in 0..5 { g.hand[i] = Gem { family: if i < alike { 2 } else { 3 + i % 2 }, cut: 0 } }
         // Keep the others from pairing with the gem being merged.
-        for i in 0..5 { assert place(mut g, 28 * 40 + 20 + i) == .Ok }
-        let answer = keep(mut g, 28 * 40 + 20, true)
+        for i in 0..5 { assert place(mut g, tile(20 + i, 28)) == .Ok }
+        let answer = keep(mut g, tile(20, 28), true)
         if alike == 1 {
             assert answer == .NoMatch && g.phase == .Choose
         } else {

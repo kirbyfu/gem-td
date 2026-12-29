@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises'
 
 export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, WON: 4, LOST: 5 }
 export const COMMAND = { PLACE: 1, KEEP: 2, MERGE: 3, CLEAR: 4, START: 5, LEVEL_UP: 6 }
-export const WIDTH = 40
-export const CELLS = 1280
+/** In cells, which are half a tile. */
+export const WIDTH = 80
+export const CELLS = 5120
 export const LEGS = 8
 
 export async function load() {
@@ -21,7 +22,7 @@ export async function load() {
   }
   const state = buffer(Uint32Array, 32)
   const cells = buffer(Uint32Array, CELLS)
-  const route = buffer(Uint32Array, 1 + LEGS + CELLS * LEGS)
+  const route = buffer(Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
   const events = buffer(Float32Array, 4096 * 8)
   const creatures = buffer(Float32Array, 1024 * 10)
 
@@ -51,7 +52,7 @@ export async function load() {
           const code = sim.sim_route(handle, kind, cell, ...route.args) >>> 0
           const out = route.read()
           const count = out.slice(1, 1 + LEGS).reduce((sum, n) => sum + n, 0)
-          return { code, length: out[0], cells: code === 0 ? [...out.slice(1 + LEGS, 1 + LEGS + count)] : [] }
+          return { code, length: out[0], points: code === 0 ? [...out.slice(1 + LEGS, 1 + LEGS + count)] : [] }
         },
         creatures() {
           const count = sim.sim_creatures(handle, ...creatures.args) >>> 0

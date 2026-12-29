@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { Batch } from './batch'
 import { CREATURES, FAMILIES } from './content'
 import { Ribbon } from './ribbon'
-import { CELLS, HEIGHT, LEGS, WIDTH, What, type Cell, type Sim } from './sim'
+import { CELLS, COLUMNS, HEIGHT, LEGS, middle, ROWS, WIDTH, What, type Cell, type Sim } from './sim'
 
 const WHITE = new THREE.Color(1, 1, 1)
 const SLAG = new THREE.Color('#a3abbc')
@@ -16,8 +16,13 @@ const HEALTH_LOW = new THREE.Color('#ff7a5c')
 
 export const familyColors = FAMILIES.map((family) => new THREE.Color(family.color))
 export const creatureColors = CREATURES.map((creature) => new THREE.Color(creature.color))
-export const worldX = (column: number): number => column - (WIDTH - 1) / 2
-export const worldZ = (row: number): number => row - (HEIGHT - 1) / 2
+export const worldX = (column: number): number => column - (COLUMNS - 1) / 2
+export const worldZ = (row: number): number => row - (ROWS - 1) / 2
+/** The middle of the tile anchored at a cell. */
+const worldOf = (anchor: number): [x: number, z: number] => {
+  const [x, y] = middle(anchor)
+  return [worldX(x), worldZ(y)]
+}
 
 const gemShapes = (): THREE.BufferGeometry[] => [
   new THREE.DodecahedronGeometry(0.36),
@@ -87,42 +92,49 @@ function waystoneShape(): THREE.BufferGeometry {
 
 /** The floor: where building is possible, and the straight walk between the stops. */
 function groundTexture(terrain: Uint8Array, stops: number[]): THREE.CanvasTexture {
-  const size = 32
+  const size = 48
   const canvas = document.createElement('canvas')
-  canvas.width = WIDTH * size
-  canvas.height = HEIGHT * size
+  canvas.width = COLUMNS * size
+  canvas.height = ROWS * size
   const pen = canvas.getContext('2d')!
+  // Everything on the bare board is whole tiles: only gems go in between.
+  const tiles = Array.from({ length: COLUMNS * ROWS }, (_, i) => ({ x: i % COLUMNS, y: Math.floor(i / COLUMNS) }))
+  const kind = (x: number, y: number): number => terrain[y * 2 * WIDTH + x * 2]!
   const straight = new Set<number>()
   for (let leg = 0; leg < LEGS; leg++) {
-    const [from, to] = [stops[leg]!, stops[leg + 1]!]
-    const step = Math.sign(to - from) * (Math.floor(from / WIDTH) === Math.floor(to / WIDTH) ? 1 : WIDTH)
-    for (let cell = from; cell !== to; cell += step) straight.add(cell)
+    let [x, y] = middle(stops[leg]!)
+    const [toX, toY] = middle(stops[leg + 1]!)
+    while (x !== toX || y !== toY) {
+      straight.add(y * COLUMNS + x)
+      x += Math.sign(toX - x)
+      y += Math.sign(toY - y)
+    }
   }
-  for (let cell = 0; cell < CELLS; cell++) {
-    const x = cell % WIDTH
-    const y = Math.floor(cell / WIDTH)
+  for (const { x, y } of tiles) {
     const shade = (x + y) % 2 === 0 ? 0 : 5
-    const [red, green, blue] = terrain[cell] !== 0 ? [66, 62, 66] : straight.has(cell) ? [66, 78, 100] : [40, 50, 68]
+    const [red, green, blue] = kind(x, y) !== 0 ? [66, 62, 66] : straight.has(y * COLUMNS + x) ? [66, 78, 100] : [40, 50, 68]
     pen.fillStyle = `rgb(${red! + shade} ${green! + shade} ${blue! + shade})`
     pen.fillRect(x * size, y * size, size, size)
-    pen.strokeStyle = 'rgb(0 0 0 / 22%)'
-    pen.strokeRect(x * size + 0.5, y * size + 0.5, size - 1, size - 1)
+    pen.fillStyle = 'rgb(0 0 0 / 17%)'
+    pen.fillRect((x + 0.5) * size - 1, y * size, 2, size)
+    pen.fillRect(x * size, (y + 0.5) * size - 1, size, 2)
+    pen.strokeStyle = 'rgb(0 0 0 / 30%)'
+    pen.lineWidth = 2
+    pen.strokeRect(x * size, y * size, size, size)
   }
   // Light the waystones spill on the floor around them.
   pen.fillStyle = pen.shadowColor = '#c98a3e'
   pen.shadowBlur = 0.9 * size
-  const tiles = (): void => {
-    for (let cell = 0; cell < CELLS; cell++) {
-      if (terrain[cell] === 2) pen.fillRect((cell % WIDTH) * size, Math.floor(cell / WIDTH) * size, size, size)
-    }
+  const waystones = (): void => {
+    for (const { x, y } of tiles) if (kind(x, y) === 2) pen.fillRect(x * size, y * size, size, size)
   }
-  tiles()
+  waystones()
   pen.shadowBlur = 0
   // Dark under the waystones, so that the point of the stem stands out.
   pen.fillStyle = '#33291f'
-  tiles()
+  waystones()
   // The breach is a hole in the floor, lit from below.
-  const [x, y] = [((stops[0]! % WIDTH) + 0.5) * size, (Math.floor(stops[0]! / WIDTH) + 0.5) * size]
+  const [x, y] = middle(stops[0]!).map((n) => (n + 0.5) * size) as [number, number]
   const glow = pen.createRadialGradient(x, y, 0, x, y, 1.5 * size)
   glow.addColorStop(0, '#0a0614')
   glow.addColorStop(0.45, '#2a1450')
@@ -142,10 +154,12 @@ export class View {
   readonly trial = new Ribbon(TILE + 0.04)
   /** The cell under the pointer, or -1. */
   hover = -1
-  /** The selected cell, or -1. */
+  /** The anchor of the tile a click would act on: what stands under the pointer, or else where a gem would go. */
+  target = -1
+  /** The anchor of the selected gem or slag, or -1. */
   selected = -1
-  /** Range circle: cell and radius. */
-  range: { cell: number; radius: number; color: THREE.Color } | undefined
+  /** Range circle: the anchor of its gem, and its radius. */
+  range: { anchor: number; radius: number; color: THREE.Color } | undefined
   hoverBad = false
   showFlight = false
 
@@ -153,7 +167,7 @@ export class View {
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200)
   private readonly focus = new THREE.Vector3(0, 0, 0)
   private distance = 0
-  /** Cells below the focus to aim for, per cell of distance, so that the board looks centred. */
+  /** Tiles below the focus to aim for, per tile of distance, so that the board looks centred. */
   private lean = 0
   private shake = 0
   private clock = 0
@@ -211,8 +225,8 @@ export class View {
       return this.batch(shape, material, kind === 5 ? 64 : 1024, true)
     })
     const stone = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true })
-    this.sockets = this.batch(new THREE.CylinderGeometry(0.36, 0.45, 0.22, 8).translate(0, 0.11, 0), stone, CELLS, true)
-    this.slag = this.batch(new THREE.DodecahedronGeometry(0.46), stone, CELLS, true)
+    this.sockets = this.batch(new THREE.CylinderGeometry(0.36, 0.45, 0.22, 8).translate(0, 0.11, 0), stone, COLUMNS * ROWS, true)
+    this.slag = this.batch(new THREE.DodecahedronGeometry(0.46), stone, COLUMNS * ROWS, true)
     this.shots = this.batch(new THREE.OctahedronGeometry(0.12), new THREE.MeshBasicMaterial(), 2048)
     this.sparksBatch = this.batch(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 1500)
     this.bolts = this.batch(new THREE.BoxGeometry(1, 0.05, 0.07), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9 }), 400)
@@ -242,19 +256,18 @@ export class View {
   setBoard(terrain: Uint8Array, stops: number[]): void {
     this.stops = stops
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(WIDTH, HEIGHT).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(COLUMNS, ROWS).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ map: groundTexture(terrain, stops), roughness: 0.75 }),
     )
     ground.receiveShadow = true
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(WIDTH + 1, 1, HEIGHT + 1), new THREE.MeshStandardMaterial({ color: '#1a2130', roughness: 0.9 }))
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(COLUMNS + 1, 1, ROWS + 1), new THREE.MeshStandardMaterial({ color: '#1a2130', roughness: 0.9 }))
     slab.position.y = -0.52
     this.scene.add(ground, slab)
 
     const tile = waystoneShape()
     const glow = new THREE.MeshStandardMaterial({ color: '#b98a45', emissive: '#ff9f3d', emissiveIntensity: 0.4, roughness: 0.6 })
     stops.forEach((cell, i) => {
-      const x = worldX(cell % WIDTH)
-      const z = worldZ(Math.floor(cell / WIDTH))
+      const [x, z] = worldOf(cell)
       if (i === stops.length - 1) {
         const stone = new THREE.MeshStandardMaterial({ color: '#7d879c', roughness: 0.85, flatShading: true })
         const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.75, 0.9, 8), stone)
@@ -266,10 +279,10 @@ export class View {
         return
       }
       if (i > 0) {
-        const next = stops[i + 1]!
+        const [nextX, nextZ] = worldOf(stops[i + 1]!)
         const mark = new THREE.Mesh(tile, glow)
         mark.position.set(x, 0, z)
-        mark.rotation.y = -Math.atan2(worldZ(Math.floor(next / WIDTH)) - z, worldX(next % WIDTH) - x)
+        mark.rotation.y = -Math.atan2(nextZ - z, nextX - x)
         mark.receiveShadow = true
         this.scene.add(mark)
       }
@@ -283,8 +296,8 @@ export class View {
   setCells(cells: Cell[]): void { this.cells = cells }
 
   /** Starts the drop animation of a new gem. */
-  drop(cell: number): void { this.bornAt[cell] = this.clock }
-  recoil(cell: number): void { this.firedAt[cell] = this.clock }
+  drop(anchor: number): void { this.bornAt[anchor] = this.clock }
+  recoil(anchor: number): void { this.firedAt[anchor] = this.clock }
   setLantern(share: number): void { this.lampStrength = 0.25 + 0.75 * share }
   jolt(amount: number): void { this.shake = Math.min(this.shake + amount, 0.6) }
 
@@ -328,13 +341,13 @@ export class View {
     const pixels = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const wide = (innerWidth - left) / 2 - MARGIN
     const high = (innerHeight - top) / 2 - MARGIN
-    const edge = HEIGHT / 2 + 0.5
+    const edge = ROWS / 2 + 0.5
     // Nearer rows look bigger. The aim moves towards them, which changes the distance a little: settle both.
     let distance = 50
     for (let i = 0; i < 8; i++) {
       this.lean = (edge * edge * Math.cos(TILT)) / (distance * distance)
       const near = edge - this.lean * distance
-      distance = near * Math.cos(TILT) + Math.max(((WIDTH / 2 + 0.5) * pixels) / wide, (near * Math.sin(TILT) * pixels) / high)
+      distance = near * Math.cos(TILT) + Math.max(((COLUMNS / 2 + 0.5) * pixels) / wide, (near * Math.sin(TILT) * pixels) / high)
     }
     return distance
   }
@@ -343,8 +356,8 @@ export class View {
 
   pan(dx: number, dz: number): void {
     const scale = this.distance / 40
-    this.focus.x = Math.max(-WIDTH / 2, Math.min(WIDTH / 2, this.focus.x + dx * scale))
-    this.focus.z = Math.max(-HEIGHT / 2, Math.min(HEIGHT / 2, this.focus.z + dz * scale))
+    this.focus.x = Math.max(-COLUMNS / 2, Math.min(COLUMNS / 2, this.focus.x + dx * scale))
+    this.focus.z = Math.max(-ROWS / 2, Math.min(ROWS / 2, this.focus.z + dz * scale))
   }
 
   private aim(): void {
@@ -355,19 +368,27 @@ export class View {
     this.camera.updateMatrixWorld()
   }
 
-  /** The cell at a point of the screen, or -1. */
-  pick(clientX: number, clientY: number): number {
+  /** Points at a place on the screen: sets `hover` and `target`. */
+  pointAt(clientX: number, clientY: number): void {
+    this.hover = this.target = -1
     const ray = new THREE.Vector3((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2, 0.5).unproject(this.camera).sub(this.camera.position)
     const t = -this.camera.position.y / ray.y
-    if (t <= 0) return -1
-    const column = Math.round(this.camera.position.x + ray.x * t + (WIDTH - 1) / 2)
-    const row = Math.round(this.camera.position.z + ray.z * t + (HEIGHT - 1) / 2)
-    return column >= 0 && column < WIDTH && row >= 0 && row < HEIGHT ? row * WIDTH + column : -1
+    if (t <= 0) return
+    // In cells from the corner of the board.
+    const x = (this.camera.position.x + ray.x * t) * 2 + WIDTH / 2
+    const y = (this.camera.position.z + ray.z * t) * 2 + HEIGHT / 2
+    if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) return
+    this.hover = Math.floor(y) * WIDTH + Math.floor(x)
+    const under = this.cells[this.hover]!
+    // The two by two cells whose middle is nearest the pointer.
+    const snap = (at: number, size: number): number => Math.max(0, Math.min(size - 2, Math.round(at) - 1))
+    this.target = under.what === What.Empty ? snap(y, HEIGHT) * WIDTH + snap(x, WIDTH) : under.anchor
   }
 
-  /** Where a cell is on the screen. */
-  project(cell: number): { x: number; y: number } {
-    const at = new THREE.Vector3(worldX(cell % WIDTH), 0, worldZ(Math.floor(cell / WIDTH))).project(this.camera)
+  /** Where the middle of the tile anchored at a cell is on the screen. */
+  project(anchor: number): { x: number; y: number } {
+    const [x, z] = worldOf(anchor)
+    const at = new THREE.Vector3(x, 0, z).project(this.camera)
     return { x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight }
   }
 
@@ -392,9 +413,8 @@ export class View {
     this.sockets.begin()
     this.slag.begin()
     this.cells.forEach((cell, at) => {
-      if (cell.what === What.Empty) return
-      const x = worldX(at % WIDTH)
-      const z = worldZ(Math.floor(at / WIDTH))
+      if (cell.what === What.Empty || cell.anchor !== at) return
+      const [x, z] = worldOf(at)
       const age = this.clock - this.bornAt[at]!
       if (cell.what === What.Slag) {
         const settle = Math.min(1, age / 0.25)
@@ -506,22 +526,25 @@ export class View {
   }
 
   private drawMarks(): void {
-    this.cursor.visible = this.hover >= 0
-    if (this.hover >= 0) {
-      this.cursor.position.set(worldX(this.hover % WIDTH), TILE + 0.02, worldZ(Math.floor(this.hover / WIDTH)))
+    this.cursor.visible = this.target >= 0
+    if (this.target >= 0) {
+      const [x, z] = worldOf(this.target)
+      this.cursor.position.set(x, TILE + 0.02, z)
       ;(this.cursor.material as THREE.MeshBasicMaterial).color.set(this.hoverBad ? '#ff4a40' : '#dfe9ff')
     }
     if (this.selected >= 0) {
       const pulse = 0.62 + Math.sin(this.clock * 6) * 0.04
       this.rings.mesh.visible = true
-      this.rings.add(worldX(this.selected % WIDTH), TILE + 0.06, worldZ(Math.floor(this.selected / WIDTH)), pulse, 1, pulse, 0, WHITE)
+      const [x, z] = worldOf(this.selected)
+      this.rings.add(x, TILE + 0.06, z, pulse, 1, pulse, 0, WHITE)
       this.rings.end()
     }
     this.rangeRing.visible = this.rangeFill.visible = this.range !== undefined
     if (this.range) {
-      const { cell, radius, color } = this.range
+      const { anchor, radius, color } = this.range
+      const [x, z] = worldOf(anchor)
       for (const mesh of [this.rangeRing, this.rangeFill]) {
-        mesh.position.set(worldX(cell % WIDTH), TILE + 0.01, worldZ(Math.floor(cell / WIDTH)))
+        mesh.position.set(x, TILE + 0.01, z)
         mesh.scale.setScalar(radius)
         ;(mesh.material as THREE.MeshBasicMaterial).color.copy(color)
       }
@@ -529,11 +552,10 @@ export class View {
     this.flight.begin()
     if (this.showFlight) {
       for (let leg = 0; leg < LEGS; leg++) {
-        const [a, b] = [this.stops[leg]!, this.stops[leg + 1]!]
-        const x = worldX(a % WIDTH)
-        const z = worldZ(Math.floor(a / WIDTH))
-        const dx = worldX(b % WIDTH) - x
-        const dz = worldZ(Math.floor(b / WIDTH)) - z
+        const [x, z] = worldOf(this.stops[leg]!)
+        const [toX, toZ] = worldOf(this.stops[leg + 1]!)
+        const dx = toX - x
+        const dz = toZ - z
         const length = Math.hypot(dx, dz)
         for (let s = (this.clock * 1.6) % 1; s < length; s += 1) {
           this.flight.add(x + (dx / length) * s, 1.1, z + (dz / length) * s, 1, 1, 1, -Math.atan2(dz, dx), creatureColors[4]!)

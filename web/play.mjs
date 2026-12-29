@@ -2,6 +2,7 @@
 // Needs `mise run dev` running. Usage: node play.mjs [waves] [output folder]
 import { chromium } from 'playwright-core'
 import { mkdirSync } from 'node:fs'
+import { candidates, reach } from '../scripts/bot.mjs'
 
 const waves = Number(process.argv[2] ?? 3)
 const out = process.argv[3] ?? '../build/shots'
@@ -25,19 +26,21 @@ console.log('backend:', await ask(() => {
 await page.waitForTimeout(600)
 await page.screenshot({ path: `${out}/start.png` })
 
-/** The cell near the crossing whose wall lengthens the route most, worked out by asking the simulation. */
-const bestCell = () => ask(() => {
-  const { sim } = window.facetfall
-  let best = -1
-  let bestScore = -Infinity
-  for (const cell of new Set(sim.route().cells)) {
-    const off = Math.hypot((cell % 40) - 23, Math.floor(cell / 40) - 16)
-    if (off > 11) continue
-    const trial = sim.route(1, cell)
-    if (trial.code === 0 && trial.length - 3 * off > bestScore) [best, bestScore] = [cell, trial.length - 3 * off]
-  }
-  return { cell: best, ...window.facetfall.view.project(best) }
-})
+/** The place near the crossing that lengthens the route most, chosen like the bot in scripts/bot.mjs does. */
+async function bestCell() {
+  const route = await ask(() => [...window.facetfall.sim.route().points])
+  const places = candidates(route).map((cell) => ({ cell, off: reach(cell) }))
+  return ask((places) => {
+    const { sim, view } = window.facetfall
+    let best = -1
+    let bestScore = -Infinity
+    for (const { cell, off } of places) {
+      const trial = sim.route(1, cell)
+      if (trial.code === 0 && trial.length - 3 * off > bestScore) [best, bestScore] = [cell, trial.length - 3 * off]
+    }
+    return { cell: best, ...view.project(best) }
+  }, places)
+}
 
 for (let wave = 1; wave <= waves; wave++) {
   let at
@@ -107,8 +110,9 @@ await page.goto('http://localhost:5173/?seed=7')
 await page.waitForFunction(() => window.facetfall)
 await page.waitForTimeout(300)
 const walls = [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]]
+/** In tiles. */
 const click = async (x, y) => {
-  const at = await ask((cell) => window.facetfall.view.project(cell), y * 40 + x)
+  const at = await ask((cell) => window.facetfall.view.project(cell), y * 2 * 80 + x * 2)
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y)
 }

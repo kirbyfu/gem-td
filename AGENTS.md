@@ -1,8 +1,11 @@
-# Facetfall
+# Gem TD
 
-An original browser gem-maze tower defense. Rules in Blood compiled to wasm, thin TypeScript host.
+A modern browser remake of the StarCraft II custom map Gem TD. Rules in Blood compiled to wasm, thin TypeScript
+host. The repository folder is still called `facetfall`.
 
-- `docs/DESIGN.md`: what we're building and why. Read it first, including the originality rule.
+- `docs/DESIGN.md`: what we're building and why. Read it first, including what we copy and what we
+  make ourselves.
+- `docs/CONTENT.md`: gems, recipes, chances and waves as tables, with the version each comes from.
 - `docs/BLOOD-NOTES.md`: commands, wasm memory, gotchas. Read `.claude/skills/blood/SKILL.md` before writing Blood.
 - `docs/INTERFACE.md`: commands, buffers and events between `sim/` and `web/`. Update it with the exports.
 - `docs/ASSETS.md`: headless Blender and audio scripts.
@@ -17,5 +20,6 @@ An original browser gem-maze tower defense. Rules in Blood compiled to wasm, thi
 - A rules change comes with a Blood test. Before each commit: `mise run sim:check`, `sim:test`, `smoke` and
   `web:check`; after a web change also `web:play` with `mise run dev` running, and look at the screenshots.
 - Asset scripts are source; generated files in `build/` are not committed.
+- Never extract, download or copy the original map's files, art, audio or text. Its rules and numbers are fine.
 - Third-party assets must be CC0 and listed in `docs/CREDITS.md`.
 - Laptop with about 5 GB of free RAM: one heavy job (Blender, release build, browser benchmark) at a time.

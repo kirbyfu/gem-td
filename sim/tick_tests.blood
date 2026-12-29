@@ -7,7 +7,7 @@ priv fn in_wave() -> sim.game.Game {
     g
 }
 
-/// A creature standing still at (x, y) with `left` cells to go.
+/// A creature standing still at (x, y) with `left` tiles to go.
 priv fn stand(mut g: sim.game.Game, kind: u64, x: f32, y: f32, left: f32, health: f32) -> u64 {
     let slot = add_creature(mut g, kind, health)
     g.creatures.x[slot] = x
@@ -96,17 +96,52 @@ test "path distance left falls by the creature's speed, down to the lantern" {
     let g = in_wave()
     let slot = add_creature(mut g, sim.content.DART, 100.0)
     let speed = sim.content.CREATURES[sim.content.DART].speed
-    assert (g.creatures.left[slot] - g.paths.length.to_f32() / 10.0).abs() < 0.05
+    let whole = g.creatures.left[slot]
+    // Getting to and from the middle of a stop counts for a little less than it is.
+    assert (whole - g.paths.length.to_f32() / 10.0).abs() < 2.0
     let ticks: u64 = 0
     while g.creatures.serial[slot] != 0 {
         let before = g.creatures.left[slot]
         walk(mut g)
         ticks += 1
-        // A diagonal is 1.414 cells long but costs 1.4, so allow for that.
+        // A diagonal step is 0.707 tiles long but costs 0.7, so allow for that.
         if g.creatures.serial[slot] != 0 { assert (before - g.creatures.left[slot] - speed).abs() < 0.03 }
     }
     assert g.lives == sim.content.START_LIVES - 1
-    assert (ticks.to_f32() * speed - g.paths.length.to_f32() / 10.0).abs() < 2.0
+    assert (ticks.to_f32() * speed - whole).abs() < 1.0
+}
+
+test "creatures walk the route point by point, through the middle of every stop" {
+    let g = in_wave()
+    g.phase = .Draft
+    let at: u64 = 20
+    while g.phase == .Draft {
+        let _ = sim.game.place(mut g, g.paths.route[at])
+        at += 11
+    }
+    g.phase = .Wave
+    let slot = add_creature(mut g, sim.content.WISP, 100.0)
+    // Slow enough to be seen on every step.
+    let step: u64 = 0
+    let start: u64 = 0
+    while g.creatures.serial[slot] != 0 {
+        if g.creatures.from[slot] != g.paths.route[step] || g.creatures.to[slot] != g.paths.route[step + 1] {
+            step += 1
+            // A leg ends on the point the next one starts with.
+            if g.paths.route[step] == g.paths.route[step + 1] { step += 1 }
+        }
+        assert g.creatures.from[slot] == g.paths.route[step] && g.creatures.to[slot] == g.paths.route[step + 1]
+        let leg = g.creatures.leg[slot]
+        if step != start && g.creatures.from[slot] == sim.game.STOP + leg {
+            // The last tick was at most one step of walking ago.
+            let dx = g.creatures.x[slot] - sim.game.middle_x(sim.content.STOPS[leg])
+            let dy = g.creatures.y[slot] - sim.game.middle_y(sim.content.STOPS[leg])
+            assert (dx * dx + dy * dy).sqrt() <= sim.content.CREATURES[sim.content.WISP].speed + 0.001
+            start = step
+        }
+        walk(mut g)
+    }
+    assert step + 2 == g.paths.route.len()
 }
 
 /// Drafts along the route, keeps the first gem and plays the wave out.

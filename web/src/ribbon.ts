@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu'
 import { abs, attribute, float, fract, mix, select, sin, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { LEGS } from './content'
-import { CELLS, HEIGHT, WIDTH, type Route } from './sim'
+import { CELLS, COLUMNS, ROWS, type Route } from './sim'
 
-const MAX_POINTS = CELLS * LEGS.length
+const MAX_POINTS = (CELLS + 2) * LEGS.length
 const HALF_WIDTH = 0.17
 const colors = LEGS.map((hex) => new THREE.Color(hex))
 
@@ -16,7 +16,7 @@ export class Ribbon {
   readonly blockedLeg = uniform(-1)
   private readonly position = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 6), 3)
   private readonly color = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 6), 3)
-  /** Cells from the start, side of the ribbon (-1 or 1), leg. */
+  /** Tiles from the start, side of the ribbon (-1 or 1), leg. */
   private readonly place = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 6), 3)
   private readonly index = new THREE.BufferAttribute(new Uint32Array(MAX_POINTS * 6), 1)
 
@@ -39,17 +39,18 @@ export class Ribbon {
     this.mesh.frustumCulled = false
   }
 
-  set(route: Route): void {
+  /** `where` answers where a point of the route is, in tiles. */
+  set(route: Route, where: (point: number) => [number, number]): void {
     let start = 0
     let vertex = 0
     let index = 0
     let walked = 0
     route.legs.forEach((count, leg) => {
       const at = (i: number): [number, number] => {
-        const cell = route.cells[start + Math.max(0, Math.min(count - 1, i))]!
-        return [(cell % WIDTH) - (WIDTH - 1) / 2, Math.floor(cell / WIDTH) - (HEIGHT - 1) / 2]
+        const [x, y] = where(route.points[start + Math.max(0, Math.min(count - 1, i))]!)
+        return [x - (COLUMNS - 1) / 2, y - (ROWS - 1) / 2]
       }
-      // Legs that share cells sit side by side.
+      // Legs that share points sit side by side.
       const shift = (leg - (LEGS.length - 1) / 2) * 0.055
       for (let i = 0; i < count; i++) {
         const [x, z] = at(i)
@@ -73,7 +74,12 @@ export class Ribbon {
       }
       start += count
     })
-    for (const attribute of [this.position, this.color, this.place, this.index]) attribute.needsUpdate = true
+    // Upload only what is drawn: the buffers hold the longest route there could be.
+    for (const [attribute, count] of [[this.position, vertex * 3], [this.color, vertex * 3], [this.place, vertex * 3], [this.index, index]] as const) {
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, count)
+      attribute.needsUpdate = true
+    }
     this.mesh.geometry.setDrawRange(0, index)
   }
 }

@@ -3,38 +3,41 @@ namespace sim.content
 
 pub const TICKS_PER_SECOND: u64 = 30
 
-pub const WIDTH: u64 = 40
-pub const HEIGHT: u64 = 32
-pub const CELLS: u64 = 1280
+/// The board in cells. A cell is half a tile wide and a gem is a tile: two cells by two. Distances, ranges,
+/// speeds and positions are in tiles everywhere.
+pub const WIDTH: u64 = 80
+pub const HEIGHT: u64 = 64
+pub const CELLS: u64 = 5120
 
 /// The array sizes in `game.Paths` and `Game.flight_after` have to be written out, so change them with this.
 pub const LEGS: u64 = 8
 
-/// The route's fixed points in visiting order: the breach, seven waystones, the lantern.
+/// The route's fixed points in visiting order: the breach, seven waystones, the lantern. Each is a tile, given
+/// by its top left cell.
 /// Neighbours share a row or a column, which is what gives a waystone its heading.
 pub const STOPS: [u64; 9] = [
-    4 * 40 + 1,
-    4 * 40 + 15,
-    16 * 40 + 15,
-    16 * 40 + 31,
-    4 * 40 + 31,
-    4 * 40 + 23,
-    24 * 40 + 23,
-    24 * 40 + 36,
-    30 * 40 + 36,
+    8 * 80 + 2,
+    8 * 80 + 30,
+    32 * 80 + 30,
+    32 * 80 + 62,
+    8 * 80 + 62,
+    8 * 80 + 46,
+    48 * 80 + 46,
+    48 * 80 + 72,
+    60 * 80 + 72,
 ]
 
 pub const HAND: u64 = 5
 pub const START_LIVES: u32 = 20
 pub const START_GOLD: u32 = 0
 
-/// One gem family at the lowest cut. Times are ticks, distances are cells.
+/// One gem family at the lowest cut. Times are ticks, distances are tiles.
 @derive(Copy)
 pub struct Family {
     pub damage: f32
     pub cooldown: u32
     pub range: f32
-    /// Cells a shot moves per tick; 0 strikes at once.
+    /// Tiles a shot moves per tick; 0 strikes at once.
     pub shot_speed: f32
     pub splash: f32 = 0.0
     /// Movement multiplier while chilled; 1 means no chill.
@@ -97,7 +100,7 @@ pub const LEVEL_COST: [u32; 6] = [30, 70, 140, 240, 380, 0]
 
 @derive(Copy)
 pub struct Creature {
-    /// Cells per tick.
+    /// Tiles per tick.
     pub speed: f32
     pub armour: f32
     pub flies: bool = false

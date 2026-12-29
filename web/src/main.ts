@@ -2,14 +2,14 @@ import './style.css'
 import * as THREE from 'three/webgpu'
 import { listen, play, setMuted, soundState } from './audio'
 import { CREATURES, CUTS, FAMILIES, refusal } from './content'
-import { Command, Event, Phase, Sim, TICK, WIDTH, What, type Cell, type Gem, type State } from './sim'
+import { COLUMNS, Command, Event, Phase, Sim, TICK, WIDTH, What, type Cell, type Gem, type State } from './sim'
 import { creatureColors, familyColors, View } from './view'
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
 const params = new URLSearchParams(location.search)
 const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!
 const gemName = (gem: Gem): string => `${CUTS[gem.cut]} ${FAMILIES[gem.family]!.name}`
-const pan = (column: number): number => ((column / WIDTH) * 2 - 1) * 0.6
+const pan = (column: number): number => ((column / COLUMNS) * 2 - 1) * 0.6
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
 
 let seed = Number(params.get('seed') ?? newSeed())
@@ -24,8 +24,9 @@ let resumeSpeed = 1
 let owed = 0
 let streak = 0
 let streakUntil = 0
-/** The cells of this round's gems, in the order they were placed. */
+/** The anchors of this round's gems, in the order they were placed. */
 let drafted: number[] = []
+const where = (point: number): [number, number] => sim.point(point)
 let pointer = { x: 0, y: 0, over: false }
 let trialShown = false
 
@@ -85,7 +86,8 @@ function handleEvents(): void {
     const y = e[at + 3]!
     const value = e[at + 6]!
     const b = e[at + 7]!
-    const cell = y * WIDTH + x
+    // For events about a gem: its middle is on a half tile, and there are two cells to a tile.
+    const cell = y * 2 * WIDTH + x * 2
     switch (kind) {
       case Event.Placed:
         play.place(b, a, pan(x))
@@ -225,7 +227,7 @@ function refresh(): void {
   state = sim.state()
   cells = sim.cells()
   view.setCells(cells)
-  view.route.set(sim.route())
+  view.route.set(sim.route(), where)
   sim.readTowers()
   sim.readMoving()
   refreshStats()
@@ -373,21 +375,23 @@ function tag(text: string, bad: boolean): void {
 
 /** Asks the simulation what a click here would do and shows it. */
 function hoverChanged(): void {
-  const cell = pointer.over ? view.hover : -1
+  const cell = pointer.over ? view.target : -1
+  const under = pointer.over && view.hover >= 0 ? cells[view.hover]!.what : What.Empty
+  const onGem = under === What.Drafted || under === What.Tower
   view.route.blockedLeg.value = -1
   view.hoverBad = false
   trialShown = false
   tag('', false)
   let shown = view.selected
-  if (cell >= 0 && state.phase === Phase.Draft && cells[cell]!.what !== What.Drafted && cells[cell]!.what !== What.Tower) {
+  if (cell >= 0 && state.phase === Phase.Draft && !onGem) {
     const trial = sim.route(Command.Place, cell)
     if (trial.code === 0) {
-      view.trial.set(trial)
+      view.trial.set(trial, where)
       trialShown = true
       const change = Math.round((trial.length - state.length) / 10)
       tag(signed(change), change < 0)
       const gem = state.hand[state.placed]!
-      view.range = { cell, radius: sim.gemStats(gem).range, color: familyColors[gem.family]! }
+      view.range = { anchor: cell, radius: sim.gemStats(gem).range, color: familyColors[gem.family]! }
       shown = -1
     } else {
       view.hoverBad = true
@@ -396,12 +400,12 @@ function hoverChanged(): void {
         tag('Blocks the way', true)
       }
     }
-  } else if (cell >= 0 && cells[cell]!.what === What.Slag && state.phase < Phase.Wave) {
+  } else if (under === What.Slag && state.phase < Phase.Wave) {
     const trial = sim.route(Command.Clear, cell)
     if (trial.code === 0) {
       const change = Math.round((trial.length - state.length) / 10)
       if (change !== 0) {
-        view.trial.set(trial)
+        view.trial.set(trial, where)
         trialShown = true
       }
       tag(`Clear: ${signed(change)}`, change < 0)
@@ -410,10 +414,10 @@ function hoverChanged(): void {
   view.trial.strength.value = trialShown ? 1 : 0
   view.route.strength.value = trialShown ? 0.22 : 1
   if (!trialShown || state.phase !== Phase.Draft) {
-    const over = cell >= 0 && (cells[cell]!.what === What.Drafted || cells[cell]!.what === What.Tower) ? cell : shown
+    const over = onGem ? cell : shown
     const gem = over >= 0 ? cells[over]! : undefined
     view.range = gem && (gem.what === What.Drafted || gem.what === What.Tower)
-      ? { cell: over, radius: sim.gemStats(gem).range, color: familyColors[gem.family]! }
+      ? { anchor: over, radius: sim.gemStats(gem).range, color: familyColors[gem.family]! }
       : undefined
   }
 }
@@ -425,10 +429,10 @@ function moveTag(): void {
 function pointAt(event: PointerEvent): void {
   pointer = { x: event.clientX, y: event.clientY, over: true }
   moveTag()
-  const cell = view.pick(event.clientX, event.clientY)
-  if (cell === view.hover) return
-  view.hover = cell
-  if (state.phase === Phase.Draft && cell >= 0) play.hover()
+  const before = view.target
+  view.pointAt(event.clientX, event.clientY)
+  if (view.target === before) return
+  if (state.phase === Phase.Draft && view.target >= 0) play.hover()
   hoverChanged()
 }
 
@@ -442,15 +446,15 @@ canvas.addEventListener('pointermove', (event) => {
 })
 canvas.addEventListener('pointerleave', () => {
   pointer.over = false
-  view.hover = -1
+  view.hover = view.target = -1
   hoverChanged()
 })
 canvas.addEventListener('pointerdown', (event) => {
   pointAt(event)
-  const cell = view.hover
+  const cell = view.target
   if (event.button === 1) event.preventDefault()
   if (cell < 0) return
-  const what = cells[cell]!.what
+  const what = cells[view.hover]!.what
   if (event.button === 2) {
     if (what === What.Slag) command(Command.Clear, cell)
   } else if (event.button === 0) {
@@ -459,7 +463,7 @@ canvas.addEventListener('pointerdown', (event) => {
   }
 })
 canvas.addEventListener('dblclick', () => {
-  if (state.phase === Phase.Choose && view.hover >= 0 && cells[view.hover]!.what === What.Drafted) keep(view.hover, false)
+  if (state.phase === Phase.Choose && view.hover >= 0 && cells[view.hover]!.what === What.Drafted) keep(view.target, false)
 })
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('wheel', (event) => {

@@ -3,13 +3,13 @@ namespace sim.flow
 priv fn field(width: u64, walls: [u8], goal: u64) -> Vec<u16> {
     let dist: Vec<u16> = Vec.filled(walls.len(), 0)
     let scratch = Scratch.new(walls.len())
-    fill(width, walls, goal, 0, mut dist, mut scratch)
+    fill(width, walls, [goal], 0, mut dist, mut scratch)
     dist
 }
 
 test "an open grid uses diagonals" {
     let walls: [u8; 9] = [0; 9]
-    assert field(3, walls, 4) == [14, 10, 14, 10, 0, 10, 14, 10, 14]
+    assert field(3, walls, 4) == [7, 5, 7, 5, 0, 5, 7, 5, 7]
 }
 
 test "routes go around walls and never cut a corner or wrap between rows" {
@@ -18,7 +18,7 @@ test "routes go around walls and never cut a corner or wrap between rows" {
         0, 1, 0,
         0, 0, 0,
     ]
-    assert field(3, walls, 2) == [60, UNREACHED, 0, 50, UNREACHED, 10, 40, 30, 20]
+    assert field(3, walls, 2) == [30, UNREACHED, 0, 25, UNREACHED, 5, 20, 15, 10]
 }
 
 test "a diagonal wall is sealed" {
@@ -37,6 +37,14 @@ test "a blocked goal reaches nothing" {
     assert field(2, walls, 0) == [UNREACHED, UNREACHED]
 }
 
+test "every goal is a distance of nothing" {
+    let walls: [u8; 6] = [0, 0, 0, 0, 0, 1]
+    let dist: Vec<u16> = Vec.filled(6, 0)
+    let scratch = Scratch.new(6)
+    fill(6, walls, [0, 3, 5], 0, mut dist, mut scratch)
+    assert dist == [0, 5, 5, 0, 5, UNREACHED]
+}
+
 test "following next_step walks exactly the distance, on random boards" (seed: u64) {
     let walls: Vec<u8> = Vec.filled(400, 0)
     let state = (seed * 7919 + 17).to_u32()
@@ -53,7 +61,7 @@ test "following next_step walks exactly the distance, on random boards" (seed: u
             let next = next_step(20, walls, 0, dist, cell)
             assert next != NOWHERE && walls[next] == 0
             let straight = next / 20 == cell / 20 || next % 20 == cell % 20
-            walked += if straight { 10 } else { 14 }
+            walked += if straight { 5 } else { 7 }
             cell = next
         }
         assert walked == dist[start].to_u64()

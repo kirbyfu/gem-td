@@ -2,9 +2,9 @@
 namespace sim.flow
 
 pub const UNREACHED: u16 = 0xffff
-/// The cost of one straight step. Distances are in tenths of a cell.
-pub const STRAIGHT: u16 = 10
-pub const DIAGONAL: u16 = 14
+/// The cost of one straight step, which is half a tile. Distances are in tenths of a tile.
+pub const STRAIGHT: u16 = 5
+pub const DIAGONAL: u16 = 7
 /// What `next_step` answers when there is no way on.
 pub const NOWHERE: u64 = 0xffff_ffff
 
@@ -18,20 +18,21 @@ pub fn Scratch.new(cells: u64) -> Scratch {
     Scratch { straight: Vec.with_capacity(cells * 4), diagonal: Vec.with_capacity(cells * 4) }
 }
 
-/// Fills `dist[base..base + walls.len()]` with each cell's distance to `goal`. Non-zero walls block.
+/// Fills `dist[base..base + walls.len()]` with each cell's distance to the nearest of `goals`. Non-zero walls block.
 /// Every step costs one of two amounts, so two queues that each stay sorted replace a heap.
-pub fn fill(width: u64, walls: [u8], goal: u64, base: u64, mut dist: [u16], mut scratch: Scratch)
-requires width > 0 && walls.len() % width == 0 && walls.len() <= 4096
-requires goal < walls.len()
+pub fn fill(width: u64, walls: [u8], goals: [u64], base: u64, mut dist: [u16], mut scratch: Scratch)
+requires width > 0 && walls.len() % width == 0 && walls.len() <= 8192 // so that no distance overflows
 requires base + walls.len() <= dist.len()
 {
     let cells = walls.len()
     for i in 0..cells { dist[base + i] = UNREACHED }
-    if walls[goal] != 0 { return }
     scratch.straight.clear()
     scratch.diagonal.clear()
-    dist[base + goal] = 0
-    scratch.straight.push(goal.to_u32())
+    for goal in goals {
+        if walls[goal] != 0 { continue }
+        dist[base + goal] = 0
+        scratch.straight.push(goal.to_u32())
+    }
     let s: u64 = 0
     let d: u64 = 0
     loop {

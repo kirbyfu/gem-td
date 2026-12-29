@@ -76,7 +76,7 @@ async function open(touch) {
     /** A buildable cell on the route that no part of the HUD covers. */
     place: async () => press(await ask(`(() => {
       const { sim, view, Command } = window.facetfall
-      for (const cell of new Set(sim.route().cells)) {
+      for (const cell of new Set(sim.route().points)) {
         const at = view.project(cell)
         if (document.elementFromPoint(at.x, at.y)?.id === 'view' && sim.route(Command.Place, cell).code === 0) return at
       }

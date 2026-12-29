@@ -51,9 +51,9 @@ pub fn add_creature(mut g: sim.game.Game, kind: u64, health: f32) -> u64 {
     while slot < g.creatures.used && g.creatures.serial[slot] != 0 { slot += 1 }
     if slot == sim.game.MAX_CREATURES { return sim.game.NONE }
     if slot == g.creatures.used { g.creatures.used += 1 }
-    let start = sim.content.STOPS[0]
-    let x = sim.game.column(start)
-    let y = sim.game.row(start)
+    let start = sim.game.STOP
+    let x = sim.game.point_x(start)
+    let y = sim.game.point_y(start)
     g.creatures.serial[slot] = g.creatures.next_serial
     g.creatures.next_serial += 1
     g.creatures.alive += 1
@@ -78,13 +78,13 @@ pub fn add_creature(mut g: sim.game.Game, kind: u64, health: f32) -> u64 {
     slot
 }
 
-/// Picks the next cell to walk to from where the creature stands.
+/// Picks the next point to walk to from where the creature stands.
 priv fn head_on(mut g: sim.game.Game, slot: u64) {
     let leg = g.creatures.leg[slot]
     let from = g.creatures.from[slot]
-    let to = sim.content.STOPS[leg + 1]
+    let to = sim.game.STOP + leg + 1
     if !sim.content.CREATURES[g.creatures.kind[slot]].flies {
-        to = sim.flow.next_step(sim.content.WIDTH, g.walls, leg * sim.content.CELLS, g.paths.dist, from)
+        to = sim.game.next_point(g.paths, g.walls, leg, from)
     }
     g.creatures.to[slot] = to
     g.creatures.span[slot] = sim.game.distance(from, to)
@@ -96,13 +96,13 @@ priv fn locate(mut g: sim.game.Game, slot: u64) {
     let to = g.creatures.to[slot]
     let leg = g.creatures.leg[slot]
     let share = g.creatures.along[slot] / g.creatures.span[slot]
-    g.creatures.x[slot] = sim.game.column(from) + (sim.game.column(to) - sim.game.column(from)) * share
-    g.creatures.y[slot] = sim.game.row(from) + (sim.game.row(to) - sim.game.row(from)) * share
+    g.creatures.x[slot] = sim.game.point_x(from) + (sim.game.point_x(to) - sim.game.point_x(from)) * share
+    g.creatures.y[slot] = sim.game.point_y(from) + (sim.game.point_y(to) - sim.game.point_y(from)) * share
     let step = g.creatures.span[slot] - g.creatures.along[slot]
     g.creatures.left[slot] = if sim.content.CREATURES[g.creatures.kind[slot]].flies {
         step + g.flight_after[leg + 1]
     } else {
-        step + g.paths.dist[leg * sim.content.CELLS + to].to_f32() / 10.0 + g.paths.after[leg + 1]
+        step + sim.game.left_from(g.paths, leg, to)
     }
 }
 
@@ -122,7 +122,7 @@ priv fn walk(mut g: sim.game.Game) {
             g.creatures.along[slot] -= g.creatures.span[slot]
             let at = g.creatures.to[slot]
             g.creatures.from[slot] = at
-            if at == sim.content.STOPS[g.creatures.leg[slot] + 1] {
+            if at == sim.game.STOP + g.creatures.leg[slot] + 1 {
                 g.creatures.leg[slot] += 1
                 if g.creatures.leg[slot] == sim.content.LEGS {
                     home = true
@@ -143,10 +143,10 @@ priv fn walk(mut g: sim.game.Game) {
 priv fn leak(mut g: sim.game.Game, slot: u64) {
     let kind = g.creatures.kind[slot]
     let cost = std.num.min(sim.content.CREATURES[kind].leak, g.lives)
-    let lantern = sim.content.STOPS[sim.content.LEGS]
+    let lantern = sim.game.STOP + sim.content.LEGS
     remove(mut g, slot)
     g.lives -= cost
-    sim.game.emit(mut g, sim.game.LEAKED, kind, sim.game.column(lantern), sim.game.row(lantern), cost.to_f32(), 0)
+    sim.game.emit(mut g, sim.game.LEAKED, kind, sim.game.point_x(lantern), sim.game.point_y(lantern), cost.to_f32(), 0)
     if g.lives == 0 {
         g.phase = .Lost
         sim.game.emit(mut g, sim.game.LOST, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)

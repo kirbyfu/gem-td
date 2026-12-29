@@ -1,75 +1,106 @@
-# Facetfall: design
+# Gem TD: design
 
-An original browser tower defense in the gem-maze genre. The player drafts gems, builds a maze out of the
-ones they don't keep, and combines the rest into stronger towers.
+A modern browser remake of the StarCraft II custom map **Gem TD** (*Gem Tower Defense* by Arieswind), itself a
+remake of Bryan K's Warcraft III map. Each round you draw five random gems, keep one, and the rest become the
+rocks you build a maze from. The right gems combine into special towers.
 
-**Originality rule.** Genre mechanics (mazing, drafting, combining) are fair game. Everything expressive is
-ours: name, gem families, tower names, recipes, wave roster, creature designs, numbers, UI, art, music
-and sound. Don't look up another game's recipe tables, maps, unit names or assets to copy or lightly alter.
-One exception, at the user's request: the waypoint layout follows the genre's familiar StarCraft II layout.
+| We copy | We make ourselves |
+|---|---|
+| name, gem types, qualities, recipes, chances | code |
+| draft, rocks, upgrades, waves, scoring | models, textures, effects |
+| the waypoint layout | sounds and music |
+| facts and numbers, in our own tables | every written description |
 
-## Theme
+Never extract or download the map files or their assets, and don't copy guide text. Being old doesn't put a
+custom map in the public domain. Rules and systems are the safe part to copy; original art, audio and text are
+not. Have the name checked before any public or commercial release.
 
-A lantern burns in the far corner of a drowned observatory. The **Hollow**, creatures made of missing light,
-walk in to put it out. The player grows crystals that bend the lantern's light into weapons. Gems are the
-brightest things on screen, the ground is dark and wet, the Hollow are silhouettes with lit seams.
-Light always means something: brighter means stronger.
+The numbers and their sources are in [CONTENT.md](CONTENT.md). Below, **SC2**, **WEB** and **WC3** say which
+version a rule comes from, and **?** marks what we couldn't confirm and propose ourselves.
 
 ## Round loop
 
-1. **Draft.** Place 5 random gems on the grid, one at a time.
-2. **Keep.** Keep one, or merge matching drafted gems into a higher cut. The rest turn to **slag**, which blocks
-   movement and does nothing else. Slag can be cleared between waves.
-3. **Combine.** Kept gems anywhere on the board that satisfy a recipe can fuse into a named tower.
-4. **Wave.** The Hollow spawn and visit every waystone in order, then the lantern. A leak dims it (lives).
+| Step | Rule | Source |
+|---|---|---|
+| Draw | Place 5 gems one at a time. Each shows its random type and quality when placed | SC2 |
+| Keep | Keep one of the five. The other four become rocks | SC2 |
+| Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great | SC2 |
+| One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
+| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood | SC2; position WEB |
+| Left behind | The other ingredients turn into rocks | WEB implies it; SC2 ? |
+| Downgrade | Lower this round's gem one quality before keeping it | WEB, WC3; SC2 ? |
+| Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | WEB, WC3 |
+| Wave | Comes when the draft is settled. There is no draft timer | SC2 |
+| Building in a wave | No drafting. Specials, upgrades and better chances are allowed | WEB; SC2 ? |
+| Blocking | A placement that fully closes a leg is refused | WEB |
 
-Gold from kills raises the draft odds level. Placement that would fully block any leg is refused, with the
-blocked leg flashing.
+Gold buys better **chances** (8 levels) and **upgrades** of special gems. Upgraded chances reach 10% Perfect.
+Towers also gain levels from kills.
 
-## Content (starting point, tune freely)
+Ours on top: the blocked leg flashes, a new gem can replace a rock directly, and the player starts the wave or
+turns on auto-start. Ready recipes are marked on the board, and every gem lists what it can still become. That
+answers a common SC2 complaint about hidden recipes.
 
-- **Cuts:** Rough, Cut, Polished, Brilliant, Radiant.
-- **Families:** Garnet (burning splash), Moonstone (chill), Malachite (stacking venom), Citrine (arcs between
-  targets), Obsidian (slow, heavy, armour piercing), Sunstone (ramps up on one target), Iolite (aura: attack
-  speed), Fluorite (long range, bonus to fliers).
-- **Recipes:** 12 original named towers, each with a mechanic rather than only bigger numbers. Data table.
-- **Glyphs:** our take on support slates. Flat tiles that do *not* block: the Hollow walk over them. Examples:
-  slow field, armour shred, delayed detonation, brief hold with cooldown, range lens for adjacent towers.
-  Limited count, relocatable between waves, so where the path crosses itself matters.
-- **Map:** 40x32 and open, with no obstacles. Seven waystones, each a flat T whose stem points at the next stop;
-  every leg is straight, 101 cells in all. Two legs cross right of the middle, where mazes get built. The breach is
-  top left, the lantern off in the bottom right corner.
-- **Waves:** ground, fast, armoured, swarm, flier (ignores the maze), regenerating, shielded; a boss every 10.
+## Content at a glance
+
+- **8 gems:** Amethyst (air only), Aquamarine (fast), Diamond (ground only, crits), Emerald (poison), Opal (speed
+  aura), Ruby (splash), Sapphire (slow), Topaz (several targets).
+- **6 qualities:** Chipped, Flawed, Normal, Flawless, Perfect, Great.
+- **13 specials** with one or two paid upgrades: Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone,
+  Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Paraiba Tourmaline.
+- **Armour colours:** each wave is weak to one damage type.
+- **Waves:** 50. Every 4th flies. SC2, WEB and WC3 creatures differ by health, speed, armour and colour. The
+  special abilities people remember (evasion, magic immunity, blink) are from the Dota 2 version.
+- **No slates:** SC2 left them out. Players asked for them often.
+
+## Map
+
+- 40x32 tiles, no obstacles. The grid is split in 4, so 80x64 cells. A gem or rock covers 2x2 cells (one tile)
+  and may sit at half-tile offsets. A T waystone covers 16 cells.
+- Seven T waystones, visited in order. The stem points at the next stop. The straight route is 101 tiles, from the
+  top left to the bottom right. SC2 players describe six checkpoints; we follow the user's reference picture.
+- Creatures fit through a gap of half a tile. The maze in the user's reference picture has corridors that narrow:
+  its spiral has no route if they need a whole tile. Gems that touch at a corner close the gap between them.
+- Fliers go straight from waystone to waystone in order and ignore the maze (SC2). One tactic is therefore to put
+  strong towers where the straight legs cross the maze.
+- The board edge is a wall. SC2's lava borders let creatures walk round the maze, its most common complaint.
 
 ## Modes
 
 A mode is data: wave table, modifiers, finale, scoring. Never branch on mode in the simulation.
 
-- **Normal:** 50 waves. Finale is **the Eclipse**, a boss with unlimited health that walks the whole maze once.
-  Score is damage dealt before it reaches the lantern.
-- **Swarm (later):** many more units per wave. The finale is a flood of small units; score is total killed.
-- **Speedrun (later):** seeded drafts, waves can be called early and overlap, split timer.
+- **Normal:** 50 waves, then a boss with unlimited health that walks the maze once. The score is the damage dealt
+  before it reaches the end. This is SC2's **Damage** mode.
+- **Swarm (later):** many more units per wave, ending in a flood of small ones. The score is total killed. SC2 has
+  a Swarm mode, but its scoring is unknown.
+- **Speedrun (later):** seeded drafts, waves can be called early and overlap, split timer. SC2 calls its version
+  **Time**: the shortest time wins.
 
-The same seed plus the same command log reproduces a run, which gives replays, verified scores and tests.
+SC2 offers six difficulties for each mode. The same seed plus the same command log reproduces a run, which gives
+replays, verified scores and tests.
 
 ## Targeting
 
-Automatic targeting is good enough to win Normal. Manual control earns higher scores.
+Automatic targeting is good enough to win Normal. Manual control earns higher scores. SC2's own rules aren't
+documented; the browser version shoots the first creature to come into range. One SC2 player complained that
+automatic targeting on emerald and sapphire couldn't be turned off.
 
-1. **Default: First, sticky.** Acquire the target in range with the least *path distance left to the lantern*.
+1. **Default: First, sticky.** Acquire the target in range with the least *path distance left to the end*.
    That one is closest to leaking. Keep it until it dies, leaves range or is doomed (below).
-   Sticky avoids flip-flopping and lets Sunstone ramp. Nearest and furthest from the tower say nothing about
-   danger in a maze that doubles back; always chasing lowest health spreads shots and lets tanks through.
+   Sticky avoids flip-flopping. Nearest and furthest from the tower say nothing about danger in a maze that
+   doubles back; always chasing lowest health spreads shots and lets tanks through.
 2. **Overkill avoidance.** Each creature tracks damage already in flight. If that kills it, it is doomed and
    towers skip it, unless nothing else is in range. Applies to projectiles, not instant hits.
-3. **Effect awareness.** Chill, venom and shred towers prefer targets without their effect, then rule 1.
-4. **Per-tower priority:** First, Strongest, Weakest, Nearest, Spread. Fluorite defaults to fliers first.
+3. **Effect awareness.** Slow, poison and armour-reducing towers prefer targets without their effect, then rule 1.
+4. **Per-tower priority:** First, Strongest, Weakest, Nearest, Spread.
 5. **Manual focus.** Order selected towers onto a creature. They hold it while in range, then go back to auto.
    Towers not in range yet remember the order for as long as the target lives.
 
+Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see ground units.
+
 **Controls:** click and drag-box select, double-click for all of a type on screen, Ctrl+1..9 sets a control
 group, Shift+1..9 adds, 1..9 recalls, double-tap centres the camera, right-click focuses fire, S clears it.
-Skill comes from focusing the armoured unit during a shred window, burst timing on the Eclipse, and holding
+Skill comes from focusing the armoured unit while its armour is down, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
 
 ## Path display
@@ -80,24 +111,40 @@ slow heavy towers off targets that are already dying.
 - **Coverage view** (hold Alt): tint the route by expected damage per second, so holes are obvious.
 - **Leak report** after each wave: markers where leaked units took their last damage, plus health remaining.
 
+## Fixing what players complained about in SC2
+
+| Complaint | Our answer |
+|---|---|
+| Creatures slip round the maze at the border, or cross to another player | solid edge, route always shown |
+| Creatures and the final boss get stuck, worst at 2x and 3x speed | fixed tick; speed only runs more ticks |
+| Fliers circle a checkpoint for ever | they reach a point by distance travelled, with no turning radius |
+| The endless boss sometimes died, and the run lost its score | damage is counted, it has no health to lose |
+| No restart without dying, progress lost | restart at any time, runs saved as seed and commands |
+| Can't see what a gem can become | recipe view per gem, ready recipes marked |
+| Too much luck | the recipe view helps planning ahead; paid rerolls are a decision below |
+| Too little gold late | tune with `mise run balance` so the last upgrades are affordable |
+
 ## Feel
 
-Every action answers within one frame with sound *and* motion. Placement: thud, dust, light bloom. Merge: gems
-drawn together, brief hush, chord and flash. Pitch rises with cut and with kill streaks. Hit-stop only on big
+Every action answers within one frame with sound *and* motion. Placement: thud, dust, light bloom. Combine: gems
+drawn together, brief hush, chord and flash. Pitch rises with quality and with kill streaks. Hit-stop only on big
 moments. Screen shake is small and can be turned off. Errors have a soft, distinct sound and a reason.
 
 **Audio:** WebAudio, positional, voices capped and grouped so 100 hits sound like a texture and not noise.
-Music in layers driven by wave intensity and lantern health. All of it synthesised or recorded by us, or CC0
+Music in layers driven by wave intensity and lives left. All of it synthesised or recorded by us, or CC0
 with the source listed in `docs/CREDITS.md`.
 
-**Look:** physically based gems with real refraction or a convincing fake, bloom, soft shadows, coloured light
-spilling from gems onto wet stone, fog, colour grading. Readability beats spectacle: creature silhouettes and
-the route stay legible with 100 towers firing.
+**Look:** polished, realistic gems are the brightest things on a dark board. Type reads from colour and cut,
+quality from size, clarity and glow, and each special has its own silhouette. Rocks are dull and quiet. Creatures
+are simple, readable shapes that show their armour colour. Physically based gems with real refraction or a
+convincing fake, bloom, soft shadows, coloured light spilling from gems onto the ground, colour grading. All
+models are ours. Readability beats spectacle: creature silhouettes and the route stay legible with 100 towers
+firing.
 
 ## Architecture
 
 - **`sim/` (Blood -> wasm):** every rule. Fixed 30 Hz tick, seeded RNG, no clock or IO, struct-of-arrays, no
-  allocation inside a tick. Input is commands. Output is render buffers plus an event list (hit, death, merge).
+  allocation inside a tick. Input is commands. Output is render buffers plus an event list (hit, death, combine).
 - **`web/` (thin TypeScript):** input, renderer, audio, UI. Reads the sim's buffers directly out of wasm memory
   and interpolates between ticks. It holds no game rules.
 - **Renderer:** three.js with WebGPU and a WebGL2 fallback, everything instanced. The Blood sim is the
@@ -107,3 +154,35 @@ the route stay legible with 100 towers firing.
 
 **Budgets (this laptop, Intel Arc integrated, 1440p):** 60 fps with 150 towers, 500 creatures and 1000
 projectiles. Sim tick under 1 ms. Route recompute under 1 ms. First load under 15 MB.
+
+## Decisions for the user
+
+| Question | Recommendation |
+|---|---|
+| Slates: SC2 has none, WC3 does | Leave them out of Normal. Add them later as an optional rule |
+| "Normal" is a mode here and a difficulty in SC2 | Call the modes Damage, Swarm and Time, and use SC2's six difficulties |
+| A boss wave at 30 and 50, before the final boss | Yes, but one player's word is the only source. Check in the map |
+| Creature abilities from the Dota 2 version | No. Armour colours and fliers are the SC2 system |
+| MVP awards: only found in the Dota 2 version | No bonus damage. Show best tower per wave and per run as statistics |
+| Kills level towers; SC2 players say weak towers steal them | Give each tower credit for its share of the damage |
+| Paid reroll or "Lucky Chance" (a late SC2 purchase whose details we couldn't find) | Not in the first version |
+| RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
+| Lives: 20 in the build, 10 in the browser version, SC2 unknown | 10, one per leak |
+| Removing rocks during a wave | No. It allows opening and closing the maze under creatures, and at least one older SC2 version didn't allow it |
+
+Several unknowns could be settled by playing the SC2 map for one evening and noting tower stats, wave health,
+lives and what a special leaves behind.
+
+## Sources
+
+- SC2: [arcade page of the original](https://sc2arcade.com/map/1/136921/) (how to play, patch notes, reviews),
+  [European copy](https://sc2arcade.com/map/2/95563/) (reviews with strategy),
+  [RMK](https://sc2arcade.com/map/1/293032/)
+- SC2, read only through search excerpts because the site refuses automated reading:
+  [TL.net thread with the 2.x changelog](https://tl.net/forum/sc2-maps/272756-ums-gem-tower-defense),
+  [Beating Extreme](https://tl.net/forum/closed-threads/273375-ums-gem-td-beating-extreme)
+- WEB: [classic rules](https://www.gemtowerdefense.com/classic-details/),
+  [slate rules](https://www.gemtowerdefense.com/season-2-details/),
+  [fan wiki](https://gemtowerdefense.fandom.com/wiki/Special_gems)
+- WC3: [Gem TD+ changelog](https://github.com/nvs/gem/blob/master/CHANGELOG.md),
+  [old tutorial](http://gemtd.blogspot.com/p/tutorial.html), [Gem TD+ helper](https://gemtd.top/)

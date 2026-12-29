@@ -1,8 +1,12 @@
 // The only caller of the wasm simulation. See docs/INTERFACE.md for every buffer's layout.
 import wasmUrl from '../../build/sim.wasm?url'
 
-export const WIDTH = 40
-export const HEIGHT = 32
+/** The board in tiles. A gem covers one. Positions and lengths are in tiles too. */
+export const COLUMNS = 40
+export const ROWS = 32
+/** The board in cells, which are half a tile. */
+export const WIDTH = COLUMNS * 2
+export const HEIGHT = ROWS * 2
 export const CELLS = WIDTH * HEIGHT
 export const LEGS = 8
 export const TICK = 1 / 30
@@ -16,15 +20,19 @@ export const Event = {
 } as const
 
 export interface Gem { family: number; cut: number }
-export interface Cell extends Gem { what: number; gain: number }
+/** `anchor` is the top left cell of the gem or slag here, which names it in commands. */
+export interface Cell extends Gem { what: number; anchor: number; gain: number }
 export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
   level: number; levelCost: number; kills: number; alive: number; length: number; placed: number; hand: Gem[]
 }
-export interface Route { code: number; length: number; legs: number[]; cells: Uint32Array }
+export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
 export interface GemStats {
   damage: number; range: number; rate: number; splash: number; chill: number; venom: number; arcs: number; flierDamage: number
 }
+
+/** The middle of the tile anchored at a cell, in tiles. */
+export const middle = (anchor: number): [x: number, y: number] => [(anchor % WIDTH) / 2, Math.floor(anchor / WIDTH) / 2]
 
 interface Exports {
   memory: WebAssembly.Memory
@@ -87,6 +95,7 @@ export class Sim {
 
   private readonly wasm: Exports
   private run: bigint
+  private readonly stopCells: number[]
   private readonly u32: Shared<Uint32Array>
   private readonly u8: Shared<Uint8Array>
   private readonly f32: Shared<Float32Array>
@@ -109,11 +118,12 @@ export class Sim {
     this.u32 = new Shared(wasm, Uint32Array, CELLS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 64)
-    this.routeBuffer = new Shared(wasm, Uint32Array, CELLS * LEGS + 1 + LEGS)
-    this.towerBuffer = new Shared(wasm, Float32Array, CELLS * 8)
+    this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
+    this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * 8)
     this.creatureBuffer = new Shared(wasm, Float32Array, 1024 * 10)
     this.shotBuffer = new Shared(wasm, Float32Array, 2048 * 6)
     this.eventBuffer = new Shared(wasm, Float32Array, 4096 * 8)
+    this.stopCells = this.stops()
   }
 
   restart(seed: number): void {
@@ -146,17 +156,24 @@ export class Sim {
 
   cells(): Cell[] {
     this.wasm.sim_cells(this.run, this.u32.at, this.u32.length)
-    return Array.from(this.u32.view, (c) => ({ what: c & 255, family: (c >> 8) & 255, cut: (c >> 16) & 255, gain: c >>> 24 }))
+    return Array.from(this.u32.view, (c, cell) => ({ what: c & 15, anchor: cell - ((c >> 4) & 1) - ((c >> 5) & 1) * WIDTH, family: (c >> 8) & 255, cut: (c >> 16) & 255, gain: c >>> 24 }))
+  }
+
+  /** Where a point of the route is, in tiles: the middle of a cell, or past those the middle of a stop. */
+  point(point: number): [x: number, y: number] {
+    if (point >= CELLS) return middle(this.stopCells[point - CELLS]!)
+    const [x, y] = middle(point)
+    return [x - 0.25, y - 0.25]
   }
 
   /** The route now, or as it would be after a place or clear command on `cell`. */
   route(command: number = Command.Now, cell = 0): Route {
     const code = this.wasm.sim_route(this.run, command, cell, this.routeBuffer.at, this.routeBuffer.length) >>> 0
-    if (code !== 0) return { code, length: 0, legs: [], cells: new Uint32Array() }
+    if (code !== 0) return { code, length: 0, legs: [], points: new Uint32Array() }
     const out = this.routeBuffer.view
     const legs = Array.from(out.subarray(1, 1 + LEGS))
     const count = legs.reduce((sum, n) => sum + n, 0)
-    return { code, length: out[0]!, legs, cells: out.slice(1 + LEGS, 1 + LEGS + count) }
+    return { code, length: out[0]!, legs, points: out.slice(1 + LEGS, 1 + LEGS + count) }
   }
 
   gemStats(gem: Gem): GemStats {

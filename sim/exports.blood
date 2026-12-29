@@ -107,7 +107,7 @@ pub fn read_cells(handle: u64, mut out: [u32]) {
         for cell in 0..content.CELLS {
             let gem = g.gems[cell]
             let gain: u64 = if g.phase == .Choose && g.what[cell] == game.DRAFTED { game.merge_gain(g, cell) } else { 0 }
-            out[cell] = (g.what[cell].to_u64() | (gem.family << 8) | (gem.cut << 16) | (gain << 24)).to_u32()
+            out[cell] = (g.what[cell].to_u64() | (g.part[cell].to_u64() << 4) | (gem.family << 8) | (gem.cut << 16) | (gain << 24)).to_u32()
         }
     }
 }
@@ -187,7 +187,7 @@ pub fn take_events(handle: u64, mut out: [f32]) -> u32 {
 }
 
 /// The route now (`command` 0), or as it would be after placing or clearing on `cell`.
-/// Writes the length in tenths of a cell, the cell count of each leg, then the cells.
+/// Writes the length in tenths of a tile, the point count of each leg, then the points.
 @export("sim_route")
 pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
@@ -198,7 +198,7 @@ pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
             let now = command == 0
             out[0] = (if now { g.paths.length } else { g.trial.length }).to_u32()
             for leg in 0..content.LEGS {
-                out[1 + leg] = (if now { g.paths.leg_cells[leg] } else { g.trial.leg_cells[leg] }).to_u32()
+                out[1 + leg] = (if now { g.paths.leg_points[leg] } else { g.trial.leg_points[leg] }).to_u32()
             }
             for i in 0..(if now { g.paths.route.len() } else { g.trial.route.len() }) {
                 out[1 + content.LEGS + i] = (if now { g.paths.route[i] } else { g.trial.route[i] }).to_u32()

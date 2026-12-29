@@ -38,6 +38,18 @@ pub const SLAG: u8 = 1
 pub const DRAFTED: u8 = 2
 pub const TOWER: u8 = 3
 
+/// Gems and slag are named by their anchor, the top left of their four cells. These are the steps from there.
+pub const TILE: [u64; 4] = [0, 1, sim.content.WIDTH, sim.content.WIDTH + 1]
+
+/// Creatures walk from the middle of one cell to the next. The middle of a stop is a corner between cells, so
+/// it is a point of its own: `STOP + stop`. Points below that are cells.
+pub const STOP: u64 = sim.content.CELLS
+/// From the middle of a tile to the middle of any of its cells, in tiles.
+const HOP: f32 = 0.353_553_4
+/// What the two hops of a leg add to its length in tenths. Less than they measure, so that a straight leg is as
+/// long as its stops are apart.
+const HOPS: u64 = 5
+
 /// Terrain: what the map itself allows.
 pub const OPEN: u8 = 0
 /// Clear ground round the breach and the lantern: walkable, but not buildable.
@@ -83,6 +95,7 @@ pub struct Gem {
 
 @derive(Copy)
 pub struct Tower {
+    /// Its anchor.
     pub cell: u64
     pub gem: Gem
     pub x: f32
@@ -123,16 +136,17 @@ pub struct Creatures {
     pub serial: Vec<u32>
     pub kind: Vec<u64>
     pub leg: Vec<u64>
+    /// The points it walks between.
     pub from: Vec<u64>
     pub to: Vec<u64>
-    /// Cells walked of the step between `from` and `to`, and that step's length.
+    /// Tiles walked of the step between `from` and `to`, and that step's length.
     pub along: Vec<f32>
     pub span: Vec<f32>
     pub x: Vec<f32>
     pub y: Vec<f32>
     pub px: Vec<f32>
     pub py: Vec<f32>
-    /// Path distance left to the lantern, in cells.
+    /// Path distance left to the lantern, in tiles.
     pub left: Vec<f32>
     pub health: Vec<f32>
     pub full_health: Vec<f32>
@@ -148,12 +162,15 @@ pub struct Creatures {
 /// Distances to the end of every leg, `CELLS` per leg, with the route they give.
 pub struct Paths {
     pub dist: Vec<u16>
+    /// Points in order. A leg starts and ends in the middle of its stops.
     pub route: Vec<u64>
-    /// Route cells in each leg, counting both ends.
-    pub leg_cells: [u64; 8]
-    /// Distance from the start of each leg's successor to the lantern, in cells.
+    /// Route points in each leg, counting both ends.
+    pub leg_points: [u64; 8]
+    /// The cell each leg goes to from the middle of its first stop.
+    pub first: [u64; 8]
+    /// Distance from each stop to the lantern, in tiles.
     pub after: [f32; 9]
-    /// Length of the whole route in tenths of a cell.
+    /// Length of the whole route in tenths of a tile.
     pub length: u64
 }
 
@@ -169,11 +186,15 @@ pub struct Game {
     pub rng: u32
     pub hand: [Gem; 5]
     pub placed: u64
+    /// Anchors of the gems placed this round.
     pub drafted: [u64; 5]
     pub terrain: Vec<u8>
     pub what: Vec<u8>
+    /// Which of the four cells of its gem or slag a cell is, as an index into `TILE`.
+    pub part: Vec<u8>
     /// 1 where something built stops walking.
     pub walls: Vec<u8>
+    /// The gem over each cell.
     pub gems: Vec<Gem>
     pub towers: Vec<Tower>
     pub creatures: Creatures
@@ -188,20 +209,31 @@ pub struct Game {
     pub events: Vec<f32>
 }
 
-pub fn column(cell: u64) -> f32 { (cell % sim.content.WIDTH).to_f32() }
-pub fn row(cell: u64) -> f32 { (cell / sim.content.WIDTH).to_f32() }
+/// Where a point is, in tiles. (0, 0) is the middle of the top left tile.
+pub fn point_x(point: u64) -> f32 {
+    if point >= STOP { middle_x(sim.content.STOPS[point - STOP]) } else { middle_x(point) - 0.25 }
+}
+
+pub fn point_y(point: u64) -> f32 {
+    if point >= STOP { middle_y(sim.content.STOPS[point - STOP]) } else { middle_y(point) - 0.25 }
+}
+
+/// The middle of the tile anchored at a cell.
+pub fn middle_x(anchor: u64) -> f32 { (anchor % sim.content.WIDTH).to_f32() / 2.0 }
+pub fn middle_y(anchor: u64) -> f32 { (anchor / sim.content.WIDTH).to_f32() / 2.0 }
 
 pub fn distance(from: u64, to: u64) -> f32 {
-    let dx = column(to) - column(from)
-    let dy = row(to) - row(from)
+    let dx = point_x(to) - point_x(from)
+    let dy = point_y(to) - point_y(from)
     (dx * dx + dy * dy).sqrt()
 }
 
 priv fn new_paths() -> Paths {
     Paths {
         dist: Vec.filled(sim.content.CELLS * sim.content.LEGS, 0)
-        route: Vec.with_capacity(sim.content.CELLS * sim.content.LEGS)
-        leg_cells: [0; 8]
+        route: Vec.with_capacity((sim.content.CELLS + 2) * sim.content.LEGS)
+        leg_points: [0; 8]
+        first: [0; 8]
         after: [0.0; 9]
         length: 0
     }
@@ -235,16 +267,19 @@ priv fn new_creatures() -> Creatures {
     }
 }
 
-/// The flat T of waystone `stop`: a bar of three across its heading, then a stem one step towards the next stop.
-pub fn waystone_cells(stop: u64) -> [u64; 4]
+/// The flat T of waystone `stop`: a bar of three tiles across its heading, then a stem of one towards the next stop.
+pub fn waystone_cells(stop: u64) -> [u64; 16]
 requires stop > 0 && stop < sim.content.LEGS
 {
     let here = sim.content.STOPS[stop]
     let next = sim.content.STOPS[stop + 1]
     let sideways = here / sim.content.WIDTH == next / sim.content.WIDTH
-    let ahead: u64 = if sideways { 1 } else { sim.content.WIDTH }
-    let across: u64 = if sideways { sim.content.WIDTH } else { 1 }
-    [here - across, here, here + across, if next > here { here + ahead } else { here - ahead }]
+    let ahead: u64 = if sideways { 2 } else { 2 * sim.content.WIDTH }
+    let across: u64 = if sideways { 2 * sim.content.WIDTH } else { 2 }
+    let tiles: [u64; 4] = [here - across, here, here + across, if next > here { here + ahead } else { here - ahead }]
+    let cells: [u64; 16] = [0; 16]
+    for i in 0..16 { cells[i] = tiles[i / 4] + TILE[i % 4] }
+    cells
 }
 
 pub fn Game.new(seed: u32) -> Game {
@@ -264,6 +299,7 @@ pub fn Game.new(seed: u32) -> Game {
         drafted: [NONE; 5]
         terrain: Vec.filled(sim.content.CELLS, OPEN)
         what: Vec.filled(sim.content.CELLS, EMPTY)
+        part: Vec.filled(sim.content.CELLS, 0)
         walls: Vec.filled(sim.content.CELLS, 0)
         gems: Vec.filled(sim.content.CELLS, none)
         towers: Vec.with_capacity(256)
@@ -277,10 +313,10 @@ pub fn Game.new(seed: u32) -> Game {
         events: Vec.with_capacity(MAX_EVENTS * EVENT_SIZE)
     }
     for cell in 0..sim.content.CELLS {
-        for stop in [sim.content.STOPS[0], sim.content.STOPS[sim.content.LEGS]] {
-            let dx = (column(cell) - column(stop)).abs()
-            let dy = (row(cell) - row(stop)).abs()
-            if dx <= 1.0 && dy <= 1.0 { g.terrain[cell] = CLEAR }
+        for stop in [STOP, STOP + sim.content.LEGS] {
+            let dx = (point_x(cell) - point_x(stop)).abs()
+            let dy = (point_y(cell) - point_y(stop)).abs()
+            if dx < 1.5 && dy < 1.5 { g.terrain[cell] = CLEAR }
         }
     }
     for stop in 1..sim.content.LEGS {
@@ -288,7 +324,7 @@ pub fn Game.new(seed: u32) -> Game {
     }
     for i in 0..sim.content.LEGS {
         let leg = sim.content.LEGS - 1 - i
-        g.flight_after[leg] = g.flight_after[leg + 1] + distance(sim.content.STOPS[leg], sim.content.STOPS[leg + 1])
+        g.flight_after[leg] = g.flight_after[leg + 1] + distance(STOP + leg, STOP + leg + 1)
     }
     let _ = find_paths(g.walls, mut g.paths, mut g.scratch)
     deal(mut g)
@@ -303,23 +339,46 @@ priv fn find_paths(walls: Vec<u8>, mut paths: Paths, mut scratch: sim.flow.Scrat
     for i in 0..sim.content.LEGS {
         let leg = sim.content.LEGS - 1 - i
         let base = leg * sim.content.CELLS
-        let start = sim.content.STOPS[leg]
-        sim.flow.fill(sim.content.WIDTH, walls, sim.content.STOPS[leg + 1], base, mut paths.dist, mut scratch)
-        let length = paths.dist[base + start]
+        sim.flow.fill(sim.content.WIDTH, walls, tile_cells(sim.content.STOPS[leg + 1]), base, mut paths.dist, mut scratch)
+        let first = sim.content.STOPS[leg]
+        for cell in tile_cells(first) {
+            if paths.dist[base + cell] < paths.dist[base + first] { first = cell }
+        }
+        let length = paths.dist[base + first]
         if length == sim.flow.UNREACHED { return leg }
-        paths.length += length.to_u64()
-        paths.after[leg] = paths.after[leg + 1] + length.to_f32() / 10.0
+        paths.first[leg] = first
+        paths.length += length.to_u64() + HOPS
+        paths.after[leg] = paths.after[leg + 1] + length.to_f32() / 10.0 + 2.0 * HOP
     }
     for leg in 0..sim.content.LEGS {
         let before = paths.route.len()
-        let cell = sim.content.STOPS[leg]
-        while cell != sim.flow.NOWHERE {
-            paths.route.push(cell)
-            cell = sim.flow.next_step(sim.content.WIDTH, walls, leg * sim.content.CELLS, paths.dist, cell)
+        let point = STOP + leg
+        paths.route.push(point)
+        while point != STOP + leg + 1 {
+            point = next_point(paths, walls, leg, point)
+            paths.route.push(point)
         }
-        paths.leg_cells[leg] = paths.route.len() - before
+        paths.leg_points[leg] = paths.route.len() - before
     }
     NONE
+}
+
+/// The point after `point` on a leg that has a way through.
+pub fn next_point(paths: Paths, walls: Vec<u8>, leg: u64, point: u64) -> u64 {
+    if point == STOP + leg { return paths.first[leg] }
+    let next = sim.flow.next_step(sim.content.WIDTH, walls, leg * sim.content.CELLS, paths.dist, point)
+    if next == sim.flow.NOWHERE { STOP + leg + 1 } else { next }
+}
+
+/// Distance from a point on a leg to the lantern, in tiles.
+pub fn left_from(paths: Paths, leg: u64, point: u64) -> f32 {
+    if point == STOP + leg + 1 { return paths.after[leg + 1] }
+    paths.dist[leg * sim.content.CELLS + point].to_f32() / 10.0 + HOP + paths.after[leg + 1]
+}
+
+/// The four cells of the tile anchored at a cell.
+pub fn tile_cells(anchor: u64) -> [u64; 4] {
+    [anchor + TILE[0], anchor + TILE[1], anchor + TILE[2], anchor + TILE[3]]
 }
 
 @overflow(wrap)
@@ -364,52 +423,71 @@ pub fn emit_line(mut g: Game, kind: u32, a: u64, x: f32, y: f32, x2: f32, y2: f3
     g.events.push(b.to_f32())
 }
 
-priv fn emit_cell(mut g: Game, kind: u32, cell: u64) {
+priv fn emit_tile(mut g: Game, kind: u32, cell: u64) {
     let gem = g.gems[cell]
-    emit(mut g, kind, gem.family, column(cell), row(cell), 0.0, gem.cut)
+    emit(mut g, kind, gem.family, middle_x(cell), middle_y(cell), 0.0, gem.cut)
 }
 
-/// Whether the next gem can go on `cell`. On `Ok` the route it would give is in `g.trial`.
+/// Whether the tile anchored at `cell` is on the board.
+priv fn fits(cell: u64) -> bool {
+    cell < sim.content.CELLS - sim.content.WIDTH && cell % sim.content.WIDTH + 1 < sim.content.WIDTH
+}
+
+/// Whether the next gem can go on the tile anchored at `cell`. It may replace slag, but only all of it. On `Ok` the route it would give is in `g.trial`.
 pub fn try_place(mut g: Game, cell: u64) -> Answer {
     if g.phase != .Draft { return .WrongPhase }
-    if cell >= sim.content.CELLS { return .OffBoard }
-    if g.terrain[cell] != OPEN { return .Unbuildable }
-    if g.what[cell] == DRAFTED || g.what[cell] == TOWER { return .Occupied }
+    if !fits(cell) { return .OffBoard }
+    for part in tile_cells(cell) {
+        if g.terrain[part] != OPEN { return .Unbuildable }
+    }
+    if !(g.what[cell] == SLAG && g.part[cell] == 0) {
+        for part in tile_cells(cell) {
+            if g.what[part] != EMPTY { return .Occupied }
+        }
+    }
     try_wall(mut g, cell, 1)
 }
 
-/// Whether `cell` holds slag that can be cleared now. On `Ok` the new route is in `g.trial`.
+/// Whether `cell` is the anchor of slag that can be cleared now. On `Ok` the new route is in `g.trial`.
 pub fn try_clear(mut g: Game, cell: u64) -> Answer {
     if g.phase != .Draft && g.phase != .Choose && g.phase != .Ready { return .WrongPhase }
     if cell >= sim.content.CELLS { return .OffBoard }
-    if g.what[cell] != SLAG { return .NotSlag }
+    if g.what[cell] != SLAG || g.part[cell] != 0 { return .NotSlag }
     try_wall(mut g, cell, 0)
 }
 
-/// Routes the board as if `cell` were a wall (1) or not (0).
+/// Routes the board as if the tile anchored at `cell` were a wall (1) or not (0). All of it is one or the other now.
 priv fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
     let old = g.walls[cell]
-    g.walls[cell] = wall
+    for part in tile_cells(cell) { g.walls[part] = wall }
     let cut = find_paths(g.walls, mut g.trial, mut g.scratch)
-    g.walls[cell] = old
+    for part in tile_cells(cell) { g.walls[part] = old }
     if cut == NONE { .Ok } else { .Blocks { leg: cut } }
 }
 
-/// Changes a cell to what `try_wall` has just routed.
+/// Changes a tile to what `try_wall` has just routed.
 priv fn commit_wall(mut g: Game, cell: u64, wall: u8) {
-    g.walls[cell] = wall
+    for part in tile_cells(cell) { g.walls[part] = wall }
     std.mem.swap(mut g.paths, mut g.trial)
+}
+
+/// Records what stands on the tile anchored at `cell`.
+priv fn set_tile(mut g: Game, cell: u64, what: u8, gem: Gem) {
+    for i in 0..4 {
+        g.what[cell + TILE[i]] = what
+        g.part[cell + TILE[i]] = i.to_u8()
+        g.gems[cell + TILE[i]] = gem
+    }
 }
 
 pub fn place(mut g: Game, cell: u64) -> Answer {
     let answer = try_place(mut g, cell)
     if answer != .Ok { return answer }
     commit_wall(mut g, cell, 1)
-    g.what[cell] = DRAFTED
-    g.gems[cell] = g.hand[g.placed]
+    set_tile(mut g, cell, DRAFTED, g.hand[g.placed])
     g.drafted[g.placed] = cell
     g.placed += 1
-    emit_cell(mut g, PLACED, cell)
+    emit_tile(mut g, PLACED, cell)
     if g.placed == sim.content.HAND { g.phase = .Choose }
     .Ok
 }
@@ -418,8 +496,8 @@ pub fn clear_slag(mut g: Game, cell: u64) -> Answer {
     let answer = try_clear(mut g, cell)
     if answer != .Ok { return answer }
     commit_wall(mut g, cell, 0)
-    g.what[cell] = EMPTY
-    emit_cell(mut g, CLEARED, cell)
+    set_tile(mut g, cell, EMPTY, g.gems[cell])
+    emit_tile(mut g, CLEARED, cell)
     .Ok
 }
 
@@ -440,11 +518,11 @@ pub fn merge_gain(g: Game, cell: u64) -> u64 {
     std.num.min(gain, sim.content.CUTS.len() - 1 - g.gems[cell].cut)
 }
 
-/// Ends the draft: the gem on `cell` becomes a tower and the others slag.
+/// Ends the draft: the gem anchored at `cell` becomes a tower and the others slag.
 pub fn keep(mut g: Game, cell: u64, merge: bool) -> Answer {
     if g.phase != .Choose { return .WrongPhase }
     if cell >= sim.content.CELLS { return .OffBoard }
-    if g.what[cell] != DRAFTED { return .NotDrafted }
+    if g.what[cell] != DRAFTED || g.part[cell] != 0 { return .NotDrafted }
     if merge {
         let gain = merge_gain(g, cell)
         if gain == 0 { return .NoMatch }
@@ -453,22 +531,22 @@ pub fn keep(mut g: Game, cell: u64, merge: bool) -> Answer {
     for i in 0..sim.content.HAND {
         let other = g.drafted[i]
         if other == cell { continue }
-        g.what[other] = SLAG
-        emit_cell(mut g, SLAGGED, other)
+        set_tile(mut g, other, SLAG, g.gems[other])
+        emit_tile(mut g, SLAGGED, other)
     }
     add_tower(mut g, cell)
-    emit_cell(mut g, if merge { MERGED } else { KEPT }, cell)
+    emit_tile(mut g, if merge { MERGED } else { KEPT }, cell)
     g.phase = .Ready
     .Ok
 }
 
 priv fn add_tower(mut g: Game, cell: u64) {
-    g.what[cell] = TOWER
+    set_tile(mut g, cell, TOWER, g.gems[cell])
     g.towers.push(Tower {
         cell
         gem: g.gems[cell]
-        x: column(cell)
-        y: row(cell)
+        x: middle_x(cell)
+        y: middle_y(cell)
         cooldown: 0
         target: NONE
         target_serial: 0

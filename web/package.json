@@ -1,5 +1,5 @@
 {
-  "name": "facetfall-web",
+  "name": "gem-td-web",
   "private": true,
   "type": "module",
   "dependencies": { "three": "0.188.0" },
