@@ -1,0 +1,40 @@
+# Project toolchain. See docs/BLOOD-NOTES.md for why each setting is the way it is.
+
+[tools]
+"github:anomalyco/blood" = "0.0.26"
+"conda:clang" = "23.1.7" # Clang 23.1.0-23.1.6 miscompile vectorized loops; Arch has 23.1.5
+"conda:lld" = "23.1.7" # wasm-ld, same LLVM as clang
+"github:WebAssembly/binaryen" = { version = "133", version_prefix = "version_" }
+node = "26.14.0"
+pnpm = "12.30.1"
+
+[env]
+# Blood's cache goes to .cache/blood. BLOOD_CACHE_DIR can't be used: it refuses any path inside the git tree.
+XDG_CACHE_HOME = "{{config_root}}/.cache"
+BLOOD_CC = { value = "{{ tools['conda:clang'].path }}/bin/clang", tools = true }
+BLOOD_WASM_LD = { value = "{{ tools['conda:lld'].path }}/bin/wasm-ld", tools = true }
+
+[tasks."sim:test"]
+description = "Run the simulation's Blood tests"
+dir = "{{config_root}}/sim"
+run = "blood test"
+
+[tasks."sim:check"]
+description = "Type-check and lint the simulation"
+dir = "{{config_root}}/sim"
+run = ["blood check", "blood lint"]
+
+[tasks."sim:build"]
+description = "Build the simulation to build/sim.wasm"
+dir = "{{config_root}}/sim"
+run = [
+  "mkdir -p ../build",
+  "blood build sim --release --emit cdylib --target wasm32-unknown-unknown -o ../build/sim.raw.wasm",
+  # Blood strips the module's feature list, so wasm-opt has to be told what it may contain.
+  "wasm-opt -O3 --enable-simd --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int ../build/sim.raw.wasm -o ../build/sim.wasm",
+]
+
+[tasks.smoke]
+description = "Build the simulation, then call it from Node"
+depends = ["sim:build"]
+run = "node scripts/smoke.mjs"

@@ -1,0 +1,10 @@
+/.blood/
+/.cache/
+/.tools/
+/node_modules/
+/dist/
+/build/
+*.wasm
+*.blend1
+.env
+.DS_Store

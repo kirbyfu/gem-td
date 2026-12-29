@@ -1,0 +1,8 @@
+/// The WebAssembly surface. Slices cross as a pointer and an item count into linear memory that
+/// the host allocated with `blood_alloc`. Bad sizes trap.
+namespace sim
+
+@export("sim_fill_distances")
+pub fn fill_distances(width: u32, blocked: [u8], goal: u32, mut dist: [u16]) -> u32 {
+    flow.fill_distances(width.to_u64(), blocked, goal.to_u64(), mut dist).to_u32()
+}

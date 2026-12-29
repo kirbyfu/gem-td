@@ -1,0 +1,28 @@
+# Art and audio asset tools. See docs/ASSETS.md.
+
+[tools]
+"http:blender" = { version = "5.3.1", url = "https://download.blender.org/release/Blender5.3/blender-{{version}}-linux-x64.tar.xz", checksum = "sha256:32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe", strip_components = 1 }
+"http:gltfpack" = { version = "1.3", url = "https://github.com/zeux/meshoptimizer/releases/download/v{{version}}/gltfpack-ubuntu.zip", checksum = "sha256:0666d9dc40d60fe5b9a45f3fc24f8e6ca87112974bd5de9ca57152aa13d06017" }
+uv = "0.14.0"
+
+[env]
+BLENDER_USER_RESOURCES = "{{config_root}}/.cache/blender"
+UV_CACHE_DIR = "{{config_root}}/.cache/uv"
+UV_PYTHON_INSTALL_DIR = "{{config_root}}/.tools/python"
+UV_PYTHON_PREFERENCE = "only-managed"
+
+[tasks."art:gem"]
+description = "Generate build/art/gem.glb (options: --cut 1-5, --color '#rrggbb', --name)"
+dir = "{{config_root}}"
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/gem.py --"
+
+[tasks."art:preview"]
+description = "Render a PNG beside every GLB in build/art, or only the ones given"
+dir = "{{config_root}}"
+usage = 'arg "[glb]" var=#true help="GLB files, default all of build/art"'
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/preview.py -- ${usage_glb:-build/art/*.glb}"
+
+[tasks."audio:build"]
+description = "Synthesise build/audio/*.ogg and check length, peak and clipping"
+dir = "{{config_root}}"
+run = "uv run --locked --script tools/audio/synth.py"

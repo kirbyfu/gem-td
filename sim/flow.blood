@@ -1,0 +1,39 @@
+/// Distance fields over the build grid: how many steps each cell is from the goal.
+namespace sim.flow
+
+/// The distance of a cell that is blocked or cut off from the goal.
+pub const UNREACHED: u16 = 0xffff
+
+/// Fills `dist` with each cell's distance to `goal`, moving in four directions around `blocked`
+/// (non-zero) cells. Cells are row-major. Returns how many cells can reach the goal.
+pub fn fill_distances(width: u64, blocked: [u8], goal: u64, mut dist: [u16]) -> u64
+requires width > 0 && blocked.len() % width == 0
+requires blocked.len() < 0xffff
+requires dist.len() == blocked.len()
+requires goal < blocked.len()
+{
+    for i in 0..dist.len() { dist[i] = UNREACHED }
+    if blocked[goal] != 0 { return 0 }
+
+    let queue: Vec<u64> = Vec.with_capacity(blocked.len())
+    dist[goal] = 0
+    queue.push(goal)
+    let head: u64 = 0
+    while head < queue.len() {
+        let cell = queue[head]
+        head += 1
+        let next = dist[cell] + 1
+        let column = cell % width
+        if cell >= width { visit(cell - width, next, blocked, mut dist, mut queue) }
+        if column > 0 { visit(cell - 1, next, blocked, mut dist, mut queue) }
+        if column + 1 < width { visit(cell + 1, next, blocked, mut dist, mut queue) }
+        if cell + width < blocked.len() { visit(cell + width, next, blocked, mut dist, mut queue) }
+    }
+    queue.len()
+}
+
+priv fn visit(cell: u64, distance: u16, blocked: [u8], mut dist: [u16], mut queue: Vec<u64>) {
+    if blocked[cell] != 0 || dist[cell] != UNREACHED { return }
+    dist[cell] = distance
+    queue.push(cell)
+}

@@ -1,0 +1,6 @@
+Package {
+    name: "sim"
+    entry: "sim"
+    caps: []
+    ffi: Ffi { symbols: ["sim_*"] }
+}

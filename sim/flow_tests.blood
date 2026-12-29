@@ -1,0 +1,33 @@
+namespace sim.flow
+
+test "distance counts steps on an open grid" {
+    let blocked: [u8; 9] = [0; 9]
+    let dist: [u16; 9] = [0; 9]
+    assert fill_distances(3, blocked, 4, mut dist) == 9
+    assert dist == [2, 1, 2, 1, 0, 1, 2, 1, 2]
+}
+
+test "distance goes around walls and never wraps between rows" {
+    let blocked: [u8; 9] = [
+        0, 1, 0,
+        0, 1, 0,
+        0, 0, 0,
+    ]
+    let dist: [u16; 9] = [0; 9]
+    assert fill_distances(3, blocked, 2, mut dist) == 7
+    assert dist == [6, UNREACHED, 0, 5, UNREACHED, 1, 4, 3, 2]
+}
+
+test "cells cut off from the goal are unreached" {
+    let blocked: [u8; 3] = [0, 1, 0]
+    let dist: [u16; 3] = [0; 3]
+    assert fill_distances(3, blocked, 0, mut dist) == 1
+    assert dist == [0, UNREACHED, UNREACHED]
+}
+
+test "a blocked goal reaches nothing" {
+    let blocked: [u8; 2] = [1, 0]
+    let dist: [u16; 2] = [0; 2]
+    assert fill_distances(2, blocked, 0, mut dist) == 0
+    assert dist == [UNREACHED, UNREACHED]
+}
