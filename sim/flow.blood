@@ -1,39 +1,106 @@
-/// Distance fields over the build grid: how many steps each cell is from the goal.
+/// Distance fields and routes over the board. Movement is in eight directions and never cuts a corner.
 namespace sim.flow
 
-/// The distance of a cell that is blocked or cut off from the goal.
 pub const UNREACHED: u16 = 0xffff
+/// The cost of one straight step. Distances are in tenths of a cell.
+pub const STRAIGHT: u16 = 10
+pub const DIAGONAL: u16 = 14
+/// What `next_step` answers when there is no way on.
+pub const NOWHERE: u64 = 0xffff_ffff
 
-/// Fills `dist` with each cell's distance to `goal`, moving in four directions around `blocked`
-/// (non-zero) cells. Cells are row-major. Returns how many cells can reach the goal.
-pub fn fill_distances(width: u64, blocked: [u8], goal: u64, mut dist: [u16]) -> u64
-requires width > 0 && blocked.len() % width == 0
-requires blocked.len() < 0xffff
-requires dist.len() == blocked.len()
-requires goal < blocked.len()
-{
-    for i in 0..dist.len() { dist[i] = UNREACHED }
-    if blocked[goal] != 0 { return 0 }
-
-    let queue: Vec<u64> = Vec.with_capacity(blocked.len())
-    dist[goal] = 0
-    queue.push(goal)
-    let head: u64 = 0
-    while head < queue.len() {
-        let cell = queue[head]
-        head += 1
-        let next = dist[cell] + 1
-        let column = cell % width
-        if cell >= width { visit(cell - width, next, blocked, mut dist, mut queue) }
-        if column > 0 { visit(cell - 1, next, blocked, mut dist, mut queue) }
-        if column + 1 < width { visit(cell + 1, next, blocked, mut dist, mut queue) }
-        if cell + width < blocked.len() { visit(cell + width, next, blocked, mut dist, mut queue) }
-    }
-    queue.len()
+/// Buffers a fill reuses, so routing doesn't allocate.
+pub struct Scratch {
+    priv straight: Vec<u32>
+    priv diagonal: Vec<u32>
 }
 
-priv fn visit(cell: u64, distance: u16, blocked: [u8], mut dist: [u16], mut queue: Vec<u64>) {
-    if blocked[cell] != 0 || dist[cell] != UNREACHED { return }
-    dist[cell] = distance
-    queue.push(cell)
+pub fn Scratch.new(cells: u64) -> Scratch {
+    Scratch { straight: Vec.with_capacity(cells * 4), diagonal: Vec.with_capacity(cells * 4) }
+}
+
+/// Fills `dist[base..base + walls.len()]` with each cell's distance to `goal`. Non-zero walls block.
+/// Every step costs one of two amounts, so two queues that each stay sorted replace a heap.
+pub fn fill(width: u64, walls: [u8], goal: u64, base: u64, mut dist: [u16], mut scratch: Scratch)
+requires width > 0 && walls.len() % width == 0 && walls.len() <= 4096
+requires goal < walls.len()
+requires base + walls.len() <= dist.len()
+{
+    let cells = walls.len()
+    for i in 0..cells { dist[base + i] = UNREACHED }
+    if walls[goal] != 0 { return }
+    scratch.straight.clear()
+    scratch.diagonal.clear()
+    dist[base + goal] = 0
+    scratch.straight.push(goal.to_u32())
+    let s: u64 = 0
+    let d: u64 = 0
+    loop {
+        let from_straight = s < scratch.straight.len()
+        if from_straight && d < scratch.diagonal.len() {
+            from_straight = scratch.straight[s] <= scratch.diagonal[d]
+        } else if !from_straight && d >= scratch.diagonal.len() {
+            break
+        }
+        let entry: u32 = 0
+        if from_straight {
+            entry = scratch.straight[s]
+            s += 1
+        } else {
+            entry = scratch.diagonal[d]
+            d += 1
+        }
+        let cell = (entry & 0xffff).to_u64()
+        let here = (entry >> 16).to_u16()
+        if dist[base + cell] != here { continue }
+
+        let column = cell % width
+        let up = cell >= width && walls[cell - width] == 0
+        let down = cell + width < cells && walls[cell + width] == 0
+        let left = column > 0 && walls[cell - 1] == 0
+        let right = column + 1 < width && walls[cell + 1] == 0
+        let near = here + STRAIGHT
+        if up { reach(cell - width, near, base, mut dist, mut scratch.straight) }
+        if down { reach(cell + width, near, base, mut dist, mut scratch.straight) }
+        if left { reach(cell - 1, near, base, mut dist, mut scratch.straight) }
+        if right { reach(cell + 1, near, base, mut dist, mut scratch.straight) }
+        let far = here + DIAGONAL
+        if up && left && walls[cell - width - 1] == 0 { reach(cell - width - 1, far, base, mut dist, mut scratch.diagonal) }
+        if up && right && walls[cell - width + 1] == 0 { reach(cell - width + 1, far, base, mut dist, mut scratch.diagonal) }
+        if down && left && walls[cell + width - 1] == 0 { reach(cell + width - 1, far, base, mut dist, mut scratch.diagonal) }
+        if down && right && walls[cell + width + 1] == 0 { reach(cell + width + 1, far, base, mut dist, mut scratch.diagonal) }
+    }
+}
+
+@inline
+priv fn reach(cell: u64, distance: u16, base: u64, mut dist: [u16], mut queue: Vec<u32>) {
+    if distance < dist[base + cell] {
+        dist[base + cell] = distance
+        queue.push((distance.to_u32() << 16) | cell.to_u32())
+    }
+}
+
+/// The neighbour a creature on `cell` walks to next, or `NOWHERE`. Ties always break the same way.
+pub fn next_step(width: u64, walls: [u8], base: u64, dist: [u16], cell: u64) -> u64
+requires width > 0 && cell < walls.len() && base + walls.len() <= dist.len()
+{
+    let here = dist[base + cell]
+    if here == 0 || here == UNREACHED { return NOWHERE }
+    let column = cell % width
+    let up = cell >= width && walls[cell - width] == 0
+    let down = cell + width < walls.len() && walls[cell + width] == 0
+    let left = column > 0 && walls[cell - 1] == 0
+    let right = column + 1 < width && walls[cell + 1] == 0
+    if here >= DIAGONAL {
+        let far = here - DIAGONAL
+        if up && left && dist[base + cell - width - 1] == far { return cell - width - 1 }
+        if up && right && dist[base + cell - width + 1] == far { return cell - width + 1 }
+        if down && left && dist[base + cell + width - 1] == far { return cell + width - 1 }
+        if down && right && dist[base + cell + width + 1] == far { return cell + width + 1 }
+    }
+    let near = here - STRAIGHT
+    if up && dist[base + cell - width] == near { return cell - width }
+    if down && dist[base + cell + width] == near { return cell + width }
+    if left && dist[base + cell - 1] == near { return cell - 1 }
+    if right && dist[base + cell + 1] == near { return cell + 1 }
+    NOWHERE
 }

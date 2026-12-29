@@ -1,0 +1,486 @@
+/// The state of a run and the commands that change it. `tick.blood` moves a wave forward.
+namespace sim.game
+
+/// Each value crosses to the host as its position in the list.
+@derive(Copy, Eq)
+pub enum Phase {
+    /// Placing the hand of random gems.
+    Draft
+    /// Every gem is placed; one has to be kept.
+    Choose
+    /// Waiting for the wave to be started.
+    Ready
+    Wave
+    Won
+    Lost
+}
+
+@derive(Copy, Eq)
+pub enum Answer {
+    Ok
+    WrongPhase
+    OffBoard
+    /// Ruins, or the clear ground around a stop.
+    Unbuildable
+    Occupied
+    /// It would cut leg `leg` of the route.
+    Blocks { leg: u64 }
+    NotDrafted
+    NoMatch
+    NotSlag
+    TooPoor
+    TopLevel
+}
+
+/// What stands on a cell. Everything but `EMPTY` blocks movement.
+pub const EMPTY: u8 = 0
+pub const SLAG: u8 = 1
+pub const DRAFTED: u8 = 2
+pub const TOWER: u8 = 3
+
+/// Terrain: what the map itself allows.
+pub const OPEN: u8 = 0
+pub const RUIN: u8 = 1
+/// Clear ground around the stops: walkable, but not buildable.
+pub const PLAZA: u8 = 2
+
+/// Event kinds. An event is `EVENT_SIZE` floats: kind, a, x, y, x2, y2, value, b.
+pub const EVENT_SIZE: u64 = 8
+pub const PLACED: u32 = 1
+pub const KEPT: u32 = 2
+pub const SLAGGED: u32 = 3
+pub const MERGED: u32 = 4
+pub const CLEARED: u32 = 5
+pub const WAVE_STARTED: u32 = 6
+pub const SPAWNED: u32 = 7
+/// A tower fired: a is the family, b the cut.
+pub const FIRED: u32 = 8
+/// Damage landed: a is the family, value the damage.
+pub const HIT: u32 = 9
+/// A creature died: a is its kind, value the gold.
+pub const DIED: u32 = 10
+/// A creature reached the lantern: a is its kind, value the lives lost.
+pub const LEAKED: u32 = 11
+pub const WAVE_ENDED: u32 = 12
+pub const WON: u32 = 13
+pub const LOST: u32 = 14
+pub const LEVELLED: u32 = 15
+/// An instant strike from (x, y) to (x2, y2).
+pub const ARC: u32 = 16
+/// Events the host doesn't collect are dropped past this many. No rule reads them.
+const MAX_EVENTS: u64 = 4096
+
+pub const MAX_CREATURES: u64 = 1024
+pub const MAX_SHOTS: u64 = 2048
+pub const NONE: u64 = 0xffff_ffff
+
+@derive(Copy)
+pub struct Gem {
+    pub family: u64
+    pub cut: u64
+}
+
+@derive(Copy)
+pub struct Tower {
+    pub cell: u64
+    pub gem: Gem
+    pub x: f32
+    pub y: f32
+    pub cooldown: u32
+    /// Slot and serial of the creature it holds; `NONE` when it has none.
+    pub target: u64
+    pub target_serial: u32
+    pub damage: f32
+    pub kills: u32
+}
+
+@derive(Copy)
+pub struct Shot {
+    pub tower: u32
+    pub gem: Gem
+    pub x: f32
+    pub y: f32
+    pub px: f32
+    pub py: f32
+    /// Where the target was last seen.
+    pub tx: f32
+    pub ty: f32
+    pub target: u64
+    /// 0 when this shot has landed and its place is free.
+    pub target_serial: u32
+    pub damage: f32
+    /// What was added to the target's `pending`, to take off again on landing.
+    pub promised: f32
+}
+
+/// One column per property; a slot is free when its serial is 0.
+pub struct Creatures {
+    /// Slots at and above this one have never been used.
+    pub used: u64
+    pub alive: u64
+    pub next_serial: u32
+    pub serial: Vec<u32>
+    pub kind: Vec<u64>
+    pub leg: Vec<u64>
+    pub from: Vec<u64>
+    pub to: Vec<u64>
+    /// Cells walked of the step between `from` and `to`, and that step's length.
+    pub along: Vec<f32>
+    pub span: Vec<f32>
+    pub x: Vec<f32>
+    pub y: Vec<f32>
+    pub px: Vec<f32>
+    pub py: Vec<f32>
+    /// Path distance left to the lantern, in cells.
+    pub left: Vec<f32>
+    pub health: Vec<f32>
+    pub full_health: Vec<f32>
+    /// Damage of shots in flight at it.
+    pub pending: Vec<f32>
+    pub chill: Vec<f32>
+    pub chill_ticks: Vec<u32>
+    pub venom: Vec<f32>
+    pub venom_ticks: Vec<u32>
+    pub venom_tower: Vec<u64>
+}
+
+/// Distances to the end of every leg, `CELLS` per leg, with the route they give.
+pub struct Paths {
+    pub dist: Vec<u16>
+    pub route: Vec<u64>
+    /// Route cells in each leg, counting both ends.
+    pub leg_cells: [u64; 6]
+    /// Distance from the start of each leg's successor to the lantern, in cells.
+    pub after: [f32; 7]
+    /// Length of the whole route in tenths of a cell.
+    pub length: u64
+}
+
+pub struct Game {
+    pub phase: Phase
+    pub tick: u64
+    pub wave: u32
+    pub wave_tick: u64
+    pub lives: u32
+    pub gold: u32
+    pub level: u64
+    pub kills: u32
+    pub rng: u32
+    pub hand: [Gem; 5]
+    pub placed: u64
+    pub drafted: [u64; 5]
+    pub terrain: Vec<u8>
+    pub what: Vec<u8>
+    /// 1 where nothing can walk: ruins and everything built.
+    pub walls: Vec<u8>
+    pub gems: Vec<Gem>
+    pub towers: Vec<Tower>
+    pub creatures: Creatures
+    pub shots: Vec<Shot>
+    pub shots_used: u64
+    pub paths: Paths
+    /// The route a placement would give, kept apart from the real one.
+    pub trial: Paths
+    pub scratch: sim.flow.Scratch
+    /// Straight-line distance from each stop to the lantern, for fliers.
+    pub flight_after: [f32; 7]
+    pub events: Vec<f32>
+}
+
+pub fn column(cell: u64) -> f32 { (cell % sim.content.WIDTH).to_f32() }
+pub fn row(cell: u64) -> f32 { (cell / sim.content.WIDTH).to_f32() }
+
+pub fn distance(from: u64, to: u64) -> f32 {
+    let dx = column(to) - column(from)
+    let dy = row(to) - row(from)
+    (dx * dx + dy * dy).sqrt()
+}
+
+priv fn new_paths() -> Paths {
+    Paths {
+        dist: Vec.filled(sim.content.CELLS * sim.content.LEGS, 0)
+        route: Vec.with_capacity(sim.content.CELLS * sim.content.LEGS)
+        leg_cells: [0; 6]
+        after: [0.0; 7]
+        length: 0
+    }
+}
+
+priv fn new_creatures() -> Creatures {
+    Creatures {
+        used: 0
+        alive: 0
+        next_serial: 1
+        serial: Vec.filled(MAX_CREATURES, 0)
+        kind: Vec.filled(MAX_CREATURES, 0)
+        leg: Vec.filled(MAX_CREATURES, 0)
+        from: Vec.filled(MAX_CREATURES, 0)
+        to: Vec.filled(MAX_CREATURES, 0)
+        along: Vec.filled(MAX_CREATURES, 0.0)
+        span: Vec.filled(MAX_CREATURES, 0.0)
+        x: Vec.filled(MAX_CREATURES, 0.0)
+        y: Vec.filled(MAX_CREATURES, 0.0)
+        px: Vec.filled(MAX_CREATURES, 0.0)
+        py: Vec.filled(MAX_CREATURES, 0.0)
+        left: Vec.filled(MAX_CREATURES, 0.0)
+        health: Vec.filled(MAX_CREATURES, 0.0)
+        full_health: Vec.filled(MAX_CREATURES, 0.0)
+        pending: Vec.filled(MAX_CREATURES, 0.0)
+        chill: Vec.filled(MAX_CREATURES, 1.0)
+        chill_ticks: Vec.filled(MAX_CREATURES, 0)
+        venom: Vec.filled(MAX_CREATURES, 0.0)
+        venom_ticks: Vec.filled(MAX_CREATURES, 0)
+        venom_tower: Vec.filled(MAX_CREATURES, 0)
+    }
+}
+
+pub fn Game.new(seed: u32) -> Game {
+    let none = Gem { family: 0, cut: 0 }
+    let g = Game {
+        phase: .Draft
+        tick: 0
+        wave: 0
+        wave_tick: 0
+        lives: sim.content.START_LIVES
+        gold: sim.content.START_GOLD
+        level: 0
+        kills: 0
+        rng: seed ^ 0x5bd1_e995
+        hand: [none; 5]
+        placed: 0
+        drafted: [NONE; 5]
+        terrain: Vec.filled(sim.content.CELLS, OPEN)
+        what: Vec.filled(sim.content.CELLS, EMPTY)
+        walls: Vec.filled(sim.content.CELLS, 0)
+        gems: Vec.filled(sim.content.CELLS, none)
+        towers: Vec.with_capacity(256)
+        creatures: new_creatures()
+        shots: Vec.with_capacity(MAX_SHOTS)
+        shots_used: 0
+        paths: new_paths()
+        trial: new_paths()
+        scratch: sim.flow.Scratch.new(sim.content.CELLS)
+        flight_after: [0.0; 7]
+        events: Vec.with_capacity(MAX_EVENTS * EVENT_SIZE)
+    }
+    for cell in 0..sim.content.CELLS {
+        for stop in sim.content.STOPS {
+            let dx = (column(cell) - column(stop)).abs()
+            let dy = (row(cell) - row(stop)).abs()
+            if dx <= 1.0 && dy <= 1.0 { g.terrain[cell] = PLAZA }
+        }
+    }
+    for cell in sim.content.RUINS {
+        g.terrain[cell] = RUIN
+        g.walls[cell] = 1
+    }
+    for i in 0..sim.content.LEGS {
+        let leg = sim.content.LEGS - 1 - i
+        g.flight_after[leg] = g.flight_after[leg + 1] + distance(sim.content.STOPS[leg], sim.content.STOPS[leg + 1])
+    }
+    let _ = find_paths(g.walls, mut g.paths, mut g.scratch)
+    deal(mut g)
+    g
+}
+
+/// Routes every leg around `walls`. Answers the first leg that has no way through, or `NONE`.
+priv fn find_paths(walls: Vec<u8>, mut paths: Paths, mut scratch: sim.flow.Scratch) -> u64 {
+    paths.route.clear()
+    paths.length = 0
+    paths.after[sim.content.LEGS] = 0.0
+    for i in 0..sim.content.LEGS {
+        let leg = sim.content.LEGS - 1 - i
+        let base = leg * sim.content.CELLS
+        let start = sim.content.STOPS[leg]
+        sim.flow.fill(sim.content.WIDTH, walls, sim.content.STOPS[leg + 1], base, mut paths.dist, mut scratch)
+        let length = paths.dist[base + start]
+        if length == sim.flow.UNREACHED { return leg }
+        paths.length += length.to_u64()
+        paths.after[leg] = paths.after[leg + 1] + length.to_f32() / 10.0
+    }
+    for leg in 0..sim.content.LEGS {
+        let before = paths.route.len()
+        let cell = sim.content.STOPS[leg]
+        while cell != sim.flow.NOWHERE {
+            paths.route.push(cell)
+            cell = sim.flow.next_step(sim.content.WIDTH, walls, leg * sim.content.CELLS, paths.dist, cell)
+        }
+        paths.leg_cells[leg] = paths.route.len() - before
+    }
+    NONE
+}
+
+@overflow(wrap)
+priv fn roll(mut g: Game, sides: u32) -> u32 {
+    g.rng = g.rng + 0x9e37_79b9
+    let z = g.rng
+    z = (z ^ (z >> 16)) * 0x85eb_ca6b
+    z = (z ^ (z >> 13)) * 0xc2b2_ae35
+    (z ^ (z >> 16)) % sides
+}
+
+/// Rolls a new hand and opens the draft.
+pub fn deal(mut g: Game) {
+    for i in 0..sim.content.HAND {
+        let family = roll(mut g, sim.content.FAMILIES.len().to_u32()).to_u64()
+        let chance = roll(mut g, 100)
+        let cut: u64 = 0
+        while chance >= sim.content.ODDS[g.level][cut] {
+            chance -= sim.content.ODDS[g.level][cut]
+            cut += 1
+        }
+        g.hand[i] = Gem { family, cut }
+        g.drafted[i] = NONE
+    }
+    g.placed = 0
+    g.phase = .Draft
+}
+
+pub fn emit(mut g: Game, kind: u32, a: u64, x: f32, y: f32, value: f32, b: u64) {
+    emit_line(mut g, kind, a, x, y, x, y, value, b)
+}
+
+pub fn emit_line(mut g: Game, kind: u32, a: u64, x: f32, y: f32, x2: f32, y2: f32, value: f32, b: u64) {
+    if g.events.len() >= MAX_EVENTS * EVENT_SIZE { return }
+    g.events.push(kind.to_f32())
+    g.events.push(a.to_f32())
+    g.events.push(x)
+    g.events.push(y)
+    g.events.push(x2)
+    g.events.push(y2)
+    g.events.push(value)
+    g.events.push(b.to_f32())
+}
+
+priv fn emit_cell(mut g: Game, kind: u32, cell: u64) {
+    let gem = g.gems[cell]
+    emit(mut g, kind, gem.family, column(cell), row(cell), 0.0, gem.cut)
+}
+
+/// Whether the next gem can go on `cell`. On `Ok` the route it would give is in `g.trial`.
+pub fn try_place(mut g: Game, cell: u64) -> Answer {
+    if g.phase != .Draft { return .WrongPhase }
+    if cell >= sim.content.CELLS { return .OffBoard }
+    if g.terrain[cell] != OPEN { return .Unbuildable }
+    if g.what[cell] == DRAFTED || g.what[cell] == TOWER { return .Occupied }
+    try_wall(mut g, cell, 1)
+}
+
+/// Whether `cell` holds slag that can be cleared now. On `Ok` the new route is in `g.trial`.
+pub fn try_clear(mut g: Game, cell: u64) -> Answer {
+    if g.phase != .Draft && g.phase != .Choose && g.phase != .Ready { return .WrongPhase }
+    if cell >= sim.content.CELLS { return .OffBoard }
+    if g.what[cell] != SLAG { return .NotSlag }
+    try_wall(mut g, cell, 0)
+}
+
+/// Routes the board as if `cell` were a wall (1) or not (0).
+priv fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
+    let old = g.walls[cell]
+    g.walls[cell] = wall
+    let cut = find_paths(g.walls, mut g.trial, mut g.scratch)
+    g.walls[cell] = old
+    if cut == NONE { .Ok } else { .Blocks { leg: cut } }
+}
+
+/// Changes a cell to what `try_wall` has just routed.
+priv fn commit_wall(mut g: Game, cell: u64, wall: u8) {
+    g.walls[cell] = wall
+    std.mem.swap(mut g.paths, mut g.trial)
+}
+
+pub fn place(mut g: Game, cell: u64) -> Answer {
+    let answer = try_place(mut g, cell)
+    if answer != .Ok { return answer }
+    commit_wall(mut g, cell, 1)
+    g.what[cell] = DRAFTED
+    g.gems[cell] = g.hand[g.placed]
+    g.drafted[g.placed] = cell
+    g.placed += 1
+    emit_cell(mut g, PLACED, cell)
+    if g.placed == sim.content.HAND { g.phase = .Choose }
+    .Ok
+}
+
+pub fn clear_slag(mut g: Game, cell: u64) -> Answer {
+    let answer = try_clear(mut g, cell)
+    if answer != .Ok { return answer }
+    commit_wall(mut g, cell, 0)
+    g.what[cell] = EMPTY
+    emit_cell(mut g, CLEARED, cell)
+    .Ok
+}
+
+/// How many of the drafted gems are the same as the one on `cell`, itself included.
+pub fn matches(g: Game, cell: u64) -> u64 {
+    let gem = g.gems[cell]
+    let count: u64 = 0
+    for other in g.drafted {
+        if other != NONE && g.gems[other].family == gem.family && g.gems[other].cut == gem.cut { count += 1 }
+    }
+    count
+}
+
+/// How many cuts higher a merge on `cell` would make the gem: one for a pair, two for four alike.
+pub fn merge_gain(g: Game, cell: u64) -> u64 {
+    let alike = matches(g, cell)
+    let gain: u64 = if alike >= 4 { 2 } else if alike >= 2 { 1 } else { 0 }
+    std.num.min(gain, sim.content.CUTS.len() - 1 - g.gems[cell].cut)
+}
+
+/// Ends the draft: the gem on `cell` becomes a tower and the others slag.
+pub fn keep(mut g: Game, cell: u64, merge: bool) -> Answer {
+    if g.phase != .Choose { return .WrongPhase }
+    if cell >= sim.content.CELLS { return .OffBoard }
+    if g.what[cell] != DRAFTED { return .NotDrafted }
+    if merge {
+        let gain = merge_gain(g, cell)
+        if gain == 0 { return .NoMatch }
+        g.gems[cell].cut += gain
+    }
+    for i in 0..sim.content.HAND {
+        let other = g.drafted[i]
+        if other == cell { continue }
+        g.what[other] = SLAG
+        emit_cell(mut g, SLAGGED, other)
+    }
+    add_tower(mut g, cell)
+    emit_cell(mut g, if merge { MERGED } else { KEPT }, cell)
+    g.phase = .Ready
+    .Ok
+}
+
+priv fn add_tower(mut g: Game, cell: u64) {
+    g.what[cell] = TOWER
+    g.towers.push(Tower {
+        cell
+        gem: g.gems[cell]
+        x: column(cell)
+        y: row(cell)
+        cooldown: 0
+        target: NONE
+        target_serial: 0
+        damage: 0.0
+        kills: 0
+    })
+}
+
+pub fn start_wave(mut g: Game) -> Answer {
+    if g.phase != .Ready { return .WrongPhase }
+    g.wave += 1
+    g.wave_tick = 0
+    g.phase = .Wave
+    emit(mut g, WAVE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
+    .Ok
+}
+
+pub fn level_up(mut g: Game) -> Answer {
+    if g.phase == .Won || g.phase == .Lost { return .WrongPhase }
+    if g.level + 1 >= sim.content.LEVEL_COST.len() { return .TopLevel }
+    let cost = sim.content.LEVEL_COST[g.level]
+    if g.gold < cost { return .TooPoor }
+    g.gold -= cost
+    g.level += 1
+    emit(mut g, LEVELLED, g.level, 0.0, 0.0, 0.0, 0)
+    .Ok
+}

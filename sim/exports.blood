@@ -1,8 +1,239 @@
-/// The WebAssembly surface. Slices cross as a pointer and an item count into linear memory that
-/// the host allocated with `blood_alloc`. Bad sizes trap.
+/// The WebAssembly surface, described for the host in docs/INTERFACE.md. Slices cross as a pointer
+/// and an item count into memory the host got from `blood_alloc`. Buffers that are too small trap.
 namespace sim
 
-@export("sim_fill_distances")
-pub fn fill_distances(width: u32, blocked: [u8], goal: u32, mut dist: [u16]) -> u32 {
-    flow.fill_distances(width.to_u64(), blocked, goal.to_u64(), mut dist).to_u32()
+pub const COMMAND_PLACE: u32 = 1
+pub const COMMAND_KEEP: u32 = 2
+pub const COMMAND_MERGE: u32 = 3
+pub const COMMAND_CLEAR: u32 = 4
+pub const COMMAND_START: u32 = 5
+pub const COMMAND_LEVEL_UP: u32 = 6
+const UNKNOWN_COMMAND: u32 = 255
+
+@export("sim_new")
+pub fn new_game(seed: u32) -> u64 { std.hot.box_new(game.Game.new(seed)) }
+
+@export("sim_free")
+pub fn free_game(handle: u64) { std.hot.box_drop<game.Game>(handle) }
+
+/// The low byte says what happened; for a blocked leg the next byte is the leg.
+priv fn answer_code(answer: game.Answer) -> u32 {
+    match answer {
+        .Ok => 0
+        .WrongPhase => 1
+        .OffBoard => 2
+        .Unbuildable => 3
+        .Occupied => 4
+        .Blocks(leg) => 5 | (leg.to_u32() << 8)
+        .NotDrafted => 6
+        .NoMatch => 7
+        .NotSlag => 8
+        .TooPoor => 9
+        .TopLevel => 10
+    }
+}
+
+@export("sim_command")
+pub fn command(handle: u64, command: u32, cell: u32) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g => run_command(mut g, command, cell.to_u64()) }
+}
+
+pub fn run_command(mut g: game.Game, command: u32, cell: u64) -> u32 {
+    if command == COMMAND_PLACE { return answer_code(game.place(mut g, cell)) }
+    if command == COMMAND_KEEP { return answer_code(game.keep(mut g, cell, false)) }
+    if command == COMMAND_MERGE { return answer_code(game.keep(mut g, cell, true)) }
+    if command == COMMAND_CLEAR { return answer_code(game.clear_slag(mut g, cell)) }
+    if command == COMMAND_START { return answer_code(game.start_wave(mut g)) }
+    if command == COMMAND_LEVEL_UP { return answer_code(game.level_up(mut g)) }
+    UNKNOWN_COMMAND
+}
+
+@export("sim_tick")
+pub fn run_ticks(handle: u64, count: u32) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        for _ in 0..count { tick.tick(mut g) }
+    }
+}
+
+priv fn phase_code(phase: game.Phase) -> u32 {
+    match phase {
+        .Draft => 0
+        .Choose => 1
+        .Ready => 2
+        .Wave => 3
+        .Won => 4
+        .Lost => 5
+    }
+}
+
+@export("sim_state")
+pub fn read_state(handle: u64, mut out: [u32]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        out[0] = phase_code(g.phase)
+        out[1] = g.wave
+        out[2] = content.WAVES
+        out[3] = g.lives
+        out[4] = content.START_LIVES
+        out[5] = g.gold
+        out[6] = g.level.to_u32()
+        out[7] = content.LEVEL_COST[g.level]
+        out[8] = g.kills
+        out[9] = g.creatures.alive.to_u32()
+        out[10] = g.paths.length.to_u32()
+        out[11] = g.tick.to_u32()
+        out[12] = g.placed.to_u32()
+        for i in 0..content.HAND {
+            out[13 + i] = (g.hand[i].family | (g.hand[i].cut << 8)).to_u32()
+        }
+    }
+}
+
+@export("sim_terrain")
+pub fn read_terrain(handle: u64, mut out: [u8]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        for cell in 0..content.CELLS { out[cell] = g.terrain[cell] }
+    }
+}
+
+@export("sim_stops")
+pub fn read_stops(mut out: [u32]) -> u32 {
+    for i in 0..content.STOPS.len() { out[i] = content.STOPS[i].to_u32() }
+    content.STOPS.len().to_u32()
+}
+
+@export("sim_cells")
+pub fn read_cells(handle: u64, mut out: [u32]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        for cell in 0..content.CELLS {
+            let gem = g.gems[cell]
+            let gain: u64 = if g.phase == .Choose && g.what[cell] == game.DRAFTED { game.merge_gain(g, cell) } else { 0 }
+            out[cell] = (g.what[cell].to_u64() | (gem.family << 8) | (gem.cut << 16) | (gain << 24)).to_u32()
+        }
+    }
+}
+
+@export("sim_towers")
+pub fn read_towers(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        for i in 0..g.towers.len() {
+            let tower = g.towers[i]
+            let at = i * 8
+            let holds = tower.target != game.NONE && g.creatures.serial[tower.target] == tower.target_serial
+            out[at] = tower.cell.to_f32()
+            out[at + 1] = tower.gem.family.to_f32()
+            out[at + 2] = tower.gem.cut.to_f32()
+            out[at + 3] = tower.cooldown.to_f32() / content.FAMILIES[tower.gem.family].cooldown.to_f32()
+            out[at + 4] = if holds { g.creatures.x[tower.target] } else { -1.0 }
+            out[at + 5] = if holds { g.creatures.y[tower.target] } else { -1.0 }
+            out[at + 6] = tower.damage
+            out[at + 7] = tower.kills.to_f32()
+        }
+        g.towers.len().to_u32()
+    }
+}
+
+@export("sim_creatures")
+pub fn read_creatures(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let count: u64 = 0
+        for slot in 0..g.creatures.used {
+            if g.creatures.serial[slot] == 0 { continue }
+            let at = count * 10
+            out[at] = g.creatures.serial[slot].to_f32()
+            out[at + 1] = g.creatures.kind[slot].to_f32()
+            out[at + 2] = g.creatures.px[slot]
+            out[at + 3] = g.creatures.py[slot]
+            out[at + 4] = g.creatures.x[slot]
+            out[at + 5] = g.creatures.y[slot]
+            out[at + 6] = g.creatures.health[slot] / g.creatures.full_health[slot]
+            out[at + 7] = if g.creatures.chill_ticks[slot] > 0 { 1.0 } else { 0.0 }
+            out[at + 8] = g.creatures.venom[slot]
+            out[at + 9] = g.creatures.left[slot]
+            count += 1
+        }
+        count.to_u32()
+    }
+}
+
+@export("sim_shots")
+pub fn read_shots(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let count: u64 = 0
+        for i in 0..g.shots_used {
+            let shot = g.shots[i]
+            if shot.target_serial == 0 { continue }
+            let at = count * 6
+            out[at] = shot.gem.family.to_f32()
+            out[at + 1] = shot.gem.cut.to_f32()
+            out[at + 2] = shot.px
+            out[at + 3] = shot.py
+            out[at + 4] = shot.x
+            out[at + 5] = shot.y
+            count += 1
+        }
+        count.to_u32()
+    }
+}
+
+/// Copies the events since the last call and forgets them.
+@export("sim_events")
+pub fn take_events(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let count = g.events.len()
+        for i in 0..count { out[i] = g.events[i] }
+        g.events.clear()
+        (count / game.EVENT_SIZE).to_u32()
+    }
+}
+
+/// The route now (`command` 0), or as it would be after placing or clearing on `cell`.
+/// Writes the length in tenths of a cell, the cell count of each leg, then the cells.
+@export("sim_route")
+pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let answer: game.Answer = .Ok
+        if command == COMMAND_PLACE { answer = game.try_place(mut g, cell.to_u64()) }
+        if command == COMMAND_CLEAR { answer = game.try_clear(mut g, cell.to_u64()) }
+        if answer == .Ok {
+            let now = command == 0
+            out[0] = (if now { g.paths.length } else { g.trial.length }).to_u32()
+            for leg in 0..content.LEGS {
+                out[1 + leg] = (if now { g.paths.leg_cells[leg] } else { g.trial.leg_cells[leg] }).to_u32()
+            }
+            for i in 0..(if now { g.paths.route.len() } else { g.trial.route.len() }) {
+                out[1 + content.LEGS + i] = (if now { g.paths.route[i] } else { g.trial.route[i] }).to_u32()
+            }
+        }
+        answer_code(answer)
+    }
+}
+
+/// Damage, range, attacks per second, splash, chill, venom per second, arcs, flier damage.
+@export("sim_gem_stats")
+pub fn read_gem_stats(family: u32, cut: u32, mut out: [f32]) {
+    let gem = game.Gem { family: family.to_u64(), cut: cut.to_u64() }
+    let stats = content.FAMILIES[gem.family]
+    out[0] = tick.damage_of(gem)
+    out[1] = tick.reach_of(gem)
+    out[2] = content.TICKS_PER_SECOND.to_f32() / stats.cooldown.to_f32()
+    out[3] = stats.splash
+    out[4] = 1.0 - stats.chill
+    out[5] = stats.venom * content.CUTS[gem.cut].damage
+    out[6] = stats.arcs.to_f32()
+    out[7] = stats.flier_damage
+}
+
+/// Groups of one wave, four numbers each: kind, count, health, and whether they fly.
+@export("sim_wave")
+pub fn read_wave(wave: u32, mut out: [f32]) -> u32 {
+    let count: u64 = 0
+    for group in content.GROUPS {
+        if group.wave != wave { continue }
+        out[count * 4] = group.kind.to_f32()
+        out[count * 4 + 1] = group.count.to_f32()
+        out[count * 4 + 2] = group.health
+        out[count * 4 + 3] = if content.CREATURES[group.kind].flies { 1.0 } else { 0.0 }
+        count += 1
+    }
+    count.to_u32()
 }

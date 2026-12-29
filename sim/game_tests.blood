@@ -1,0 +1,129 @@
+namespace sim.game
+
+/// Places the whole hand along a row and keeps the first gem.
+priv fn draft_row(mut g: Game, row: u64) {
+    for i in 0..sim.content.HAND { assert place(mut g, row * sim.content.WIDTH + 20 + i) == .Ok }
+    assert keep(mut g, row * sim.content.WIDTH + 20, false) == .Ok
+}
+
+test "a round goes draft, choose, ready, wave" {
+    let g = Game.new(1)
+    assert g.phase == .Draft
+    assert start_wave(mut g) == .WrongPhase
+    draft_row(mut g, 28)
+    assert g.phase == .Ready && g.towers.len() == 1
+    assert g.what[28 * 40 + 20] == TOWER && g.what[28 * 40 + 21] == SLAG
+    assert place(mut g, 0) == .WrongPhase
+    assert start_wave(mut g) == .Ok
+    assert g.phase == .Wave && g.wave == 1
+}
+
+test "gems can't go on ruins, stops, other gems or off the board" {
+    let g = Game.new(1)
+    assert place(mut g, sim.content.RUINS[0]) == .Unbuildable
+    assert place(mut g, sim.content.STOPS[2]) == .Unbuildable
+    assert place(mut g, sim.content.STOPS[6] + 1) == .Unbuildable
+    assert place(mut g, sim.content.CELLS) == .OffBoard
+    assert place(mut g, 0) == .Ok
+    assert place(mut g, 0) == .Occupied
+    assert g.placed == 1
+}
+
+test "sealing a stop is refused, names the leg and changes nothing" {
+    let g = Game.new(1)
+    // Wall the whole board off along column 24, except one gap on the first leg's side.
+    for row in 0..sim.content.HEIGHT {
+        if row != 7 { g.walls[row * 40 + 24] = 1 }
+    }
+    let before = g.walls.clone()
+    let answer = place(mut g, 7 * 40 + 24)
+    assert answer is .Blocks(_)
+    assert g.walls == before && g.placed == 0 && g.phase == .Draft
+}
+
+test "the trial route is the route after placing, and refused trials keep the real one" {
+    let g = Game.new(1)
+    let start = g.paths.length
+    // Straight on the first leg, so the route has to bend.
+    let cell = g.paths.route[12]
+    assert try_place(mut g, cell) == .Ok
+    let promised = g.trial.length
+    assert g.paths.length == start
+    assert place(mut g, cell) == .Ok
+    assert g.paths.length == promised && promised >= start
+    for step in g.paths.route { assert g.walls[step] == 0 }
+}
+
+test "the route visits every stop in order" {
+    let g = Game.new(1)
+    let at: u64 = 0
+    for leg in 0..sim.content.LEGS {
+        assert g.paths.route[at] == sim.content.STOPS[leg]
+        at += g.paths.leg_cells[leg]
+        assert g.paths.route[at - 1] == sim.content.STOPS[leg + 1]
+    }
+    assert at == g.paths.route.len()
+}
+
+test "clearing slag opens the cell again" {
+    let g = Game.new(1)
+    let open = g.paths.length
+    draft_row(mut g, 28)
+    assert clear_slag(mut g, 28 * 40 + 20) == .NotSlag
+    for i in 1..5 { assert clear_slag(mut g, 28 * 40 + 20 + i) == .Ok }
+    assert g.what[28 * 40 + 21] == EMPTY && g.paths.length <= open + 20
+}
+
+test "a gem can replace slag without changing the route" {
+    let g = Game.new(1)
+    draft_row(mut g, 28)
+    deal(mut g)
+    let length = g.paths.length
+    assert place(mut g, 28 * 40 + 21) == .Ok
+    assert g.what[28 * 40 + 21] == DRAFTED && g.paths.length == length
+}
+
+test "a pair merges one cut higher and four alike two" {
+    for alike in 1..6 {
+        let g = Game.new(1)
+        for i in 0..5 { g.hand[i] = Gem { family: if i < alike { 2 } else { 3 + i % 2 }, cut: 0 } }
+        // Keep the others from pairing with the gem being merged.
+        for i in 0..5 { assert place(mut g, 28 * 40 + 20 + i) == .Ok }
+        let answer = keep(mut g, 28 * 40 + 20, true)
+        if alike == 1 {
+            assert answer == .NoMatch && g.phase == .Choose
+        } else {
+            assert answer == .Ok
+            assert g.towers[0].gem.cut == if alike >= 4 { 2 } else { 1 }
+        }
+    }
+}
+
+test "draft levels cost gold and stop at the top" {
+    let g = Game.new(1)
+    assert level_up(mut g) == .TooPoor
+    g.gold = 10000
+    for _ in 1..sim.content.LEVEL_COST.len() { assert level_up(mut g) == .Ok }
+    assert level_up(mut g) == .TopLevel
+}
+
+test "tables add up" {
+    for level in sim.content.ODDS {
+        let sum: u32 = 0
+        for chance in level { sum += chance }
+        assert sum == 100
+    }
+    for group in sim.content.GROUPS { assert group.wave >= 1 && group.wave <= sim.content.WAVES }
+}
+
+test "the same seed deals the same hands and another seed doesn't" {
+    let a = Game.new(5)
+    let b = Game.new(5)
+    let c = Game.new(6)
+    let same = true
+    for i in 0..5 {
+        assert a.hand[i].family == b.hand[i].family
+        if a.hand[i].family != c.hand[i].family { same = false }
+    }
+    assert !same
+}

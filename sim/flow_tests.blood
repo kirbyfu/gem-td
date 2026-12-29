@@ -1,33 +1,61 @@
 namespace sim.flow
 
-test "distance counts steps on an open grid" {
-    let blocked: [u8; 9] = [0; 9]
-    let dist: [u16; 9] = [0; 9]
-    assert fill_distances(3, blocked, 4, mut dist) == 9
-    assert dist == [2, 1, 2, 1, 0, 1, 2, 1, 2]
+priv fn field(width: u64, walls: [u8], goal: u64) -> Vec<u16> {
+    let dist: Vec<u16> = Vec.filled(walls.len(), 0)
+    let scratch = Scratch.new(walls.len())
+    fill(width, walls, goal, 0, mut dist, mut scratch)
+    dist
 }
 
-test "distance goes around walls and never wraps between rows" {
-    let blocked: [u8; 9] = [
+test "an open grid uses diagonals" {
+    let walls: [u8; 9] = [0; 9]
+    assert field(3, walls, 4) == [14, 10, 14, 10, 0, 10, 14, 10, 14]
+}
+
+test "routes go around walls and never cut a corner or wrap between rows" {
+    let walls: [u8; 9] = [
         0, 1, 0,
         0, 1, 0,
         0, 0, 0,
     ]
-    let dist: [u16; 9] = [0; 9]
-    assert fill_distances(3, blocked, 2, mut dist) == 7
-    assert dist == [6, UNREACHED, 0, 5, UNREACHED, 1, 4, 3, 2]
+    assert field(3, walls, 2) == [60, UNREACHED, 0, 50, UNREACHED, 10, 40, 30, 20]
 }
 
-test "cells cut off from the goal are unreached" {
-    let blocked: [u8; 3] = [0, 1, 0]
-    let dist: [u16; 3] = [0; 3]
-    assert fill_distances(3, blocked, 0, mut dist) == 1
-    assert dist == [0, UNREACHED, UNREACHED]
+test "a diagonal wall is sealed" {
+    let walls: [u8; 9] = [
+        0, 0, 1,
+        0, 1, 0,
+        1, 0, 0,
+    ]
+    let dist = field(3, walls, 0)
+    assert dist[8] == UNREACHED
+    assert next_step(3, walls, 0, dist, 8) == NOWHERE
 }
 
 test "a blocked goal reaches nothing" {
-    let blocked: [u8; 2] = [1, 0]
-    let dist: [u16; 2] = [0; 2]
-    assert fill_distances(2, blocked, 0, mut dist) == 0
-    assert dist == [UNREACHED, UNREACHED]
+    let walls: [u8; 2] = [1, 0]
+    assert field(2, walls, 0) == [UNREACHED, UNREACHED]
+}
+
+test "following next_step walks exactly the distance, on random boards" (seed: u64) {
+    let walls: Vec<u8> = Vec.filled(400, 0)
+    let state = (seed * 7919 + 17).to_u32()
+    for i in 1..400 {
+        state = std.u32.wrapping_mul(state, 1664525).wrapping_add(1013904223)
+        if (state >> 24) < 70 { walls[i] = 1 }
+    }
+    let dist = field(20, walls, 0)
+    for start in 0..400 {
+        if dist[start] == UNREACHED { continue }
+        let cell = start
+        let walked: u64 = 0
+        while cell != 0 {
+            let next = next_step(20, walls, 0, dist, cell)
+            assert next != NOWHERE && walls[next] == 0
+            let straight = next / 20 == cell / 20 || next % 20 == cell % 20
+            walked += if straight { 10 } else { 14 }
+            cell = next
+        }
+        assert walked == dist[start].to_u64()
+    }
 }

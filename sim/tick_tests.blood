@@ -1,0 +1,159 @@
+namespace sim.tick
+
+priv fn in_wave() -> sim.game.Game {
+    let g = sim.game.Game.new(3)
+    g.phase = .Wave
+    g.wave = 1
+    g
+}
+
+/// A creature standing still at (x, y) with `left` cells to go.
+priv fn stand(mut g: sim.game.Game, kind: u64, x: f32, y: f32, left: f32, health: f32) -> u64 {
+    let slot = add_creature(mut g, kind, health)
+    g.creatures.x[slot] = x
+    g.creatures.y[slot] = y
+    g.creatures.left[slot] = left
+    slot
+}
+
+priv fn tower(family: u64) -> sim.game.Tower {
+    sim.game.Tower {
+        cell: 0
+        gem: sim.game.Gem { family, cut: 0 }
+        x: 10.0
+        y: 10.0
+        cooldown: 0
+        target: sim.game.NONE
+        target_serial: 0
+        damage: 0.0
+        kills: 0
+    }
+}
+
+const GARNET: u64 = 0
+const MOONSTONE: u64 = 1
+const FLUORITE: u64 = 5
+
+test "a tower takes the creature with the least path left, not the nearest" {
+    let g = in_wave()
+    let _ = stand(mut g, sim.content.WISP, 10.5, 10.0, 50.0, 100.0)
+    let first = stand(mut g, sim.content.WISP, 12.5, 10.0, 20.0, 100.0)
+    let _ = stand(mut g, sim.content.WISP, 20.0, 10.0, 5.0, 100.0)
+    assert choose_target(g, tower(GARNET)) == first
+}
+
+test "a target is held until it is doomed, gone or out of range" {
+    let g = in_wave()
+    let held = stand(mut g, sim.content.WISP, 11.0, 10.0, 50.0, 100.0)
+    let other = stand(mut g, sim.content.WISP, 12.0, 10.0, 20.0, 100.0)
+    let t = tower(GARNET)
+    t.target = held
+    t.target_serial = g.creatures.serial[held]
+    assert choose_target(g, t) == held
+    g.creatures.pending[held] = 100.0
+    assert choose_target(g, t) == other
+    g.creatures.pending[held] = 0.0
+    g.creatures.x[held] = 30.0
+    assert choose_target(g, t) == other
+    g.creatures.x[held] = 11.0
+    t.target_serial += 100
+    assert choose_target(g, t) == other
+}
+
+test "a doomed creature is still shot when nothing else is in range" {
+    let g = in_wave()
+    let only = stand(mut g, sim.content.WISP, 11.0, 10.0, 50.0, 100.0)
+    g.creatures.pending[only] = 500.0
+    assert choose_target(g, tower(GARNET)) == only
+}
+
+test "chill goes to creatures without it first" {
+    let g = in_wave()
+    let front = stand(mut g, sim.content.WISP, 11.0, 10.0, 20.0, 100.0)
+    let back = stand(mut g, sim.content.WISP, 12.0, 10.0, 50.0, 100.0)
+    let t = tower(MOONSTONE)
+    assert choose_target(g, t) == front
+    g.creatures.chill_ticks[front] = 30
+    assert choose_target(g, t) == back
+    g.creatures.chill_ticks[back] = 30
+    assert choose_target(g, t) == front
+}
+
+test "fluorite prefers fliers" {
+    let g = in_wave()
+    let _ = stand(mut g, sim.content.WISP, 11.0, 10.0, 5.0, 100.0)
+    let flier = stand(mut g, sim.content.DRIFTER, 13.0, 10.0, 90.0, 100.0)
+    assert choose_target(g, tower(FLUORITE)) == flier
+}
+
+test "nothing in range is no target" {
+    let g = in_wave()
+    let _ = stand(mut g, sim.content.WISP, 30.0, 30.0, 5.0, 100.0)
+    assert choose_target(g, tower(GARNET)) == sim.game.NONE
+}
+
+test "path distance left falls by the creature's speed, down to the lantern" {
+    let g = in_wave()
+    let slot = add_creature(mut g, sim.content.DART, 100.0)
+    let speed = sim.content.CREATURES[sim.content.DART].speed
+    assert (g.creatures.left[slot] - g.paths.length.to_f32() / 10.0).abs() < 0.05
+    let ticks: u64 = 0
+    while g.creatures.serial[slot] != 0 {
+        let before = g.creatures.left[slot]
+        walk(mut g)
+        ticks += 1
+        // A diagonal is 1.414 cells long but costs 1.4, so allow for that.
+        if g.creatures.serial[slot] != 0 { assert (before - g.creatures.left[slot] - speed).abs() < 0.03 }
+    }
+    assert g.lives == sim.content.START_LIVES - 1
+    assert (ticks.to_f32() * speed - g.paths.length.to_f32() / 10.0).abs() < 2.0
+}
+
+/// Drafts along the route, keeps the first gem and plays the wave out.
+priv fn play(seed: u32, waves: u32) -> sim.game.Game {
+    let g = sim.game.Game.new(seed)
+    while g.wave < waves && g.phase != .Lost {
+        let kept: u64 = sim.game.NONE
+        let at: u64 = 60
+        while g.phase == .Draft {
+            let cell = g.paths.route[at % g.paths.route.len()] + sim.content.WIDTH
+            if cell < sim.content.CELLS && sim.game.place(mut g, cell) == .Ok && kept == sim.game.NONE { kept = cell }
+            at += 7
+        }
+        let _ = sim.game.keep(mut g, kept, false)
+        let _ = sim.game.start_wave(mut g)
+        while g.phase == .Wave { tick(mut g) }
+    }
+    g
+}
+
+priv fn same(a: sim.game.Game, b: sim.game.Game) -> bool {
+    a.tick == b.tick && a.lives == b.lives && a.gold == b.gold && a.kills == b.kills && a.rng == b.rng
+        && a.walls == b.walls && a.creatures.x == b.creatures.x && a.creatures.health == b.creatures.health
+        && a.events == b.events
+}
+
+test "the same seed and commands give the same run" {
+    let a = play(11, 3)
+    let b = play(11, 3)
+    assert a.kills > 0
+    assert same(a, b)
+    assert !same(a, play(12, 3))
+}
+
+test "pending damage is settled when a wave ends" {
+    let g = play(11, 2)
+    assert g.creatures.alive == 0 && g.shots_used == 0
+}
+
+test "losing every life ends the run" {
+    let g = in_wave()
+    g.lives = 1
+    let slot = add_creature(mut g, sim.content.WARDEN, 100.0)
+    while g.phase == .Wave { tick(mut g) }
+    assert g.phase == .Lost && g.lives == 0
+    let at = g.tick
+    let x = g.creatures.x[slot]
+    tick(mut g)
+    assert g.creatures.x[slot] == x && g.tick == at + 1
+}
