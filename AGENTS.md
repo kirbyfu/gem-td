@@ -20,6 +20,7 @@ host. The repository folder is still called `facetfall`.
 - A rules change comes with a Blood test. Before each commit: `mise run sim:check`, `sim:test`, `smoke` and
   `web:check`; after a web change also `web:play` with `mise run dev` running, and look at the screenshots.
 - Asset scripts are source; generated files in `build/` are not committed.
-- Never extract, download or copy the original map's files, art, audio or text. Its rules and numbers are fine.
+- Never copy the original map's art, audio or text, and never commit its files. Its rules and numbers are fine,
+  including ones read from a copy the user supplies.
 - Third-party assets must be CC0 and listed in `docs/CREDITS.md`.
 - Laptop with about 5 GB of free RAM: one heavy job (Blender, release build, browser benchmark) at a time.

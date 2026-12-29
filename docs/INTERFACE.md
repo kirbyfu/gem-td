@@ -19,33 +19,58 @@ route, points below 5120 are cells and 5120 + n is the middle of stop n. A strai
 diagonal 7, and getting from the middle of a stop to a cell or back 2.5, so that a straight leg is as long as its
 stops are apart.
 
-A gem packs as `family | cut << 8`. All buffers are the host's (docs/BLOOD-NOTES.md).
+**Kinds.** Every tower is a row of one table, `KINDS` in `sim/content.blood`, and `kind` is its row number: first
+the basic gems as `type * 6 + quality` (types in CONTENT.md's order, Chipped to Great), then each special followed
+by its upgrades. Everything a tower does is in its row's columns, so no rule asks which gem it is. Names, colours
+and descriptions belong to the host (`web/src/content.ts`), by the same numbers.
+
+All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 
 | Export | Answers |
 |---|---|
-| `sim_new(seed)` / `sim_free(handle)` | a run's handle (`BigInt`) |
-| `sim_command(handle, command, cell)` | answer code, below |
+| `sim_new(seed, mode, difficulty)` / `sim_free(handle)` | a run's handle (`BigInt`). Mode 0 is Damage; difficulty 0 to 5 is Easy to Absurd |
+| `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
-| `sim_state(handle, u32[18])` | phase, wave, waves, lives, full lives, gold, draft level, next level's cost, kills, alive, route tenths, tick, gems placed, hand x5 |
-| `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the breach and lantern, 2 waystone; 1 and 2 are walkable but not buildable |
-| `sim_stops(u32[9])` | anchors of the breach, 7 waystones and lantern, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
-| `sim_cells(handle, u32[5120])` | `what \| part << 4 \| family << 8 \| cut << 16 \| merge gain << 24`; what: 0 empty, 1 slag, 2 drafted, 3 tower. All four cells of a gem or slag report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right |
-| `sim_towers(handle, f32[n * 8])` | anchor, family, cut, cooldown 0..1, target x, y (-1 for none), damage, kills |
-| `sim_creatures(handle, f32[n * 10])` | id, kind, last x, y, x, y, health 0..1, chilled, venom, path left |
-| `sim_shots(handle, f32[n * 6])` | family, cut, last x, y, x, y |
-| `sim_events(handle, f32[n * 8])` | events since the last call: kind, a, x, y, x2, y2, value, b |
+| `sim_state(handle, u32[24])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score |
+| `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end, 2 waystone; 1 and 2 are walkable but not buildable |
+| `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
+| `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine or special can be made here now |
+| `sim_options(handle, cell, u32[32])` | what can be done with the gem at an anchor: can keep, combine result (kind or `NONE`), downgrade result, upgrade result, upgrade price, count n, then n recipe numbers that can be made here now |
+| `sim_recipes(u32[n * 5])` | count; result kind, then 4 ingredient kinds (`NONE` pads) |
+| `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are |
+| `sim_towers(handle, f32[n * 10])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills, level, priority, focused creature's id (0 for none) |
+| `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 armour down), armour colour, path left |
+| `sim_shots(handle, f32[n * 5])` | kind, last x, y, x, y |
+| `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
 | `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place or clear previews it |
-| `sim_gem_stats(family, cut, f32[8])` | damage, range, attacks/s, splash, chill, venom/s, arcs, flier damage |
-| `sim_wave(wave, f32[n * 4])` | kind, count, health, flies, per group |
+| `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there |
+| `sim_kind(kind, f32[32])` | the row of a kind; the columns are listed in `sim/exports.blood` |
+| `sim_wave(handle, wave, f32[8])` | look, count, health, speed in tiles/s, armour, armour colour, flies, boss, for this run's difficulty |
 
 Buffers sized for the most the sim holds: 1024 creatures, 2048 shots, 4096 events, 1280 towers.
 Interpolate between the last and current position with the time since the tick.
 
-**Phases:** 0 draft, 1 choose, 2 ready, 3 wave, 4 won, 5 lost.
+**Phases:** 0 draft, 1 choose, 2 ready, 3 wave, 4 over (the finale has been scored), 5 lost.
 
-**Commands:** 1 place, 2 keep, 3 merge and keep, 4 clear slag, 5 start wave, 6 raise draft level.
+**Commands**
 
-**Answers (low byte):** 0 done, 1 wrong phase, 2 off the board, 3 unbuildable, 4 occupied, even in part, 5 blocks a leg (the
-leg is in the next byte), 6 not the anchor of a drafted gem, 7 nothing to merge, 8 not the anchor of slag, 9 too poor, 10 top level, 255 unknown.
+| Command | When | Does |
+|---|---|---|
+| 1 place | draft | puts the next gem at `cell` |
+| 2 keep | choose | keeps the gem; the other drafted gems become rocks |
+| 3 combine | choose | 2 alike in the draft make one a quality higher, 4 two higher; that is the keep |
+| 4 clear | before a wave | removes the rock |
+| 5 start | ready | starts the wave |
+| 6 raise chances | not over | pays for the next chance level |
+| 7 downgrade | choose | keeps the gem one quality lower |
+| 8 special | any time but draft and over | makes recipe `arg` at `cell`, whose gem must be an ingredient. Other ingredients become rocks. If any ingredient is from this draft, it is the keep |
+| 9 upgrade | not over | pays to upgrade the special |
+| 10 priority | any time | 0 First, 1 Strongest, 2 Weakest, 3 Nearest, 4 Spread |
+| 11 focus | wave | the tower attacks creature id `arg` whenever it can; 0 forgets |
+
+**Answers (low byte):** 0 done, 1 wrong phase, 2 off the board, 3 unbuildable, 4 occupied, even in part, 5 blocks
+a leg (the leg is in the next byte), 6 no drafted gem there, 7 nothing to combine, 8 no rock there, 9 too poor,
+10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature,
+255 unknown.
 
 **Events:** listed with their fields at the top of `sim/game.blood`.

@@ -11,7 +11,8 @@ rocks you build a maze from. The right gems combine into special towers.
 | the waypoint layout | sounds and music |
 | facts and numbers, in our own tables | every written description |
 
-Never extract or download the map files or their assets, and don't copy guide text. Being old doesn't put a
+Never ship or copy the map's assets or text, and don't copy guide text. Numbers may be read from a copy of the map
+that the user supplies. Being old doesn't put a
 custom map in the public domain. Rules and systems are the safe part to copy; original art, audio and text are
 not. Have the name checked before any public or commercial release.
 
@@ -51,7 +52,7 @@ answers a common SC2 complaint about hidden recipes.
 - **Armour colours:** each wave is weak to one damage type.
 - **Waves:** 50. Every 4th flies. SC2, WEB and WC3 creatures differ by health, speed, armour and colour. The
   special abilities people remember (evasion, magic immunity, blink) are from the Dota 2 version.
-- **No slates:** SC2 left them out. Players asked for them often.
+- **Slates:** SC2 left them out and players asked for them often. We add them later, from the WC3 version.
 
 ## Map
 
@@ -69,19 +70,19 @@ answers a common SC2 complaint about hidden recipes.
 
 A mode is data: wave table, modifiers, finale, scoring. Never branch on mode in the simulation.
 
-- **Normal:** 50 waves, then a boss with unlimited health that walks the maze once. The score is the damage dealt
-  before it reaches the end. This is SC2's **Damage** mode.
+- **Damage:** 50 waves, then a boss with unlimited health that walks the maze once. The score is the damage dealt
+  before it reaches the end. 
 - **Swarm (later):** many more units per wave, ending in a flood of small ones. The score is total killed. SC2 has
   a Swarm mode, but its scoring is unknown.
-- **Speedrun (later):** seeded drafts, waves can be called early and overlap, split timer. SC2 calls its version
-  **Time**: the shortest time wins.
+- **Time (later):** seeded drafts, waves can be called early and overlap, split timer. The
+  shortest time wins.
 
 SC2 offers six difficulties for each mode. The same seed plus the same command log reproduces a run, which gives
 replays, verified scores and tests.
 
 ## Targeting
 
-Automatic targeting is good enough to win Normal. Manual control earns higher scores. SC2's own rules aren't
+Automatic targeting is good enough to win on Normal. Manual control earns higher scores. SC2's own rules aren't
 documented; the browser version shoots the first creature to come into range. One SC2 player complained that
 automatic targeting on emerald and sapphire couldn't be turned off.
 
@@ -155,20 +156,24 @@ firing.
 **Budgets (this laptop, Intel Arc integrated, 1440p):** 60 fps with 150 towers, 500 creatures and 1000
 projectiles. Sim tick under 1 ms. Route recompute under 1 ms. First load under 15 MB.
 
-## Decisions for the user
+## Decisions
 
-| Question | Recommendation |
+The user decided the first three and accepted the rest on 2026-12-30.
+
+| Question | Decision |
 |---|---|
-| Slates: SC2 has none, WC3 does | Leave them out of Normal. Add them later as an optional rule |
-| "Normal" is a mode here and a difficulty in SC2 | Call the modes Damage, Swarm and Time, and use SC2's six difficulties |
-| A boss wave at 30 and 50, before the final boss | Yes, but one player's word is the only source. Check in the map |
+| Slates | Yes, later. Not in milestone 2, but nothing may rule them out |
+| Modes | Damage, Swarm and Time, each with SC2's six difficulties |
+| Lives | 10 for now, one per leak |
+| Boss waves at 30 and 50 | Yes. One player's word is the only source, so check in the map |
 | Creature abilities from the Dota 2 version | No. Armour colours and fliers are the SC2 system |
-| MVP awards: only found in the Dota 2 version | No bonus damage. Show best tower per wave and per run as statistics |
+| MVP awards (Dota 2 only) | No bonus damage. Show the best tower per wave and per run as statistics |
 | Kills level towers; SC2 players say weak towers steal them | Give each tower credit for its share of the damage |
-| Paid reroll or "Lucky Chance" (a late SC2 purchase whose details we couldn't find) | Not in the first version |
+| Paid reroll, "Lucky Chance" | Not in the first version |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
-| Lives: 20 in the build, 10 in the browser version, SC2 unknown | 10, one per leak |
-| Removing rocks during a wave | No. It allows opening and closing the maze under creatures, and at least one older SC2 version didn't allow it |
+| Removing rocks during a wave | No |
+
+The foundation comes first. Numbers are provisional and live in tables, to be replaced when we have SC2's.
 
 Several unknowns could be settled by playing the SC2 map for one evening and noting tower stats, wave health,
 lives and what a special leaves behind.
