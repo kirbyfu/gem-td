@@ -20,6 +20,7 @@ const PATIENCE = 90
 let chosen = recall('quality', -1)
 let level = chosen < 0 ? FIRST : chosen
 let shake = recall('shake', !matchMedia('(prefers-reduced-motion: reduce)').matches)
+let numbers = recall('numbers', true)
 
 function apply(): void {
   const { scale, most, detail } = LEVELS[level]!
@@ -30,6 +31,9 @@ function apply(): void {
   view.shaking = shake ? 1 : 0
   $('shake').innerHTML = `Screen shake <b>${shake ? 'On' : 'Off'}</b>`
   $('shake').setAttribute('aria-pressed', String(shake))
+  view.numbers.on = numbers
+  $('numbers').innerHTML = `Damage numbers <b>${numbers ? 'Crits' : 'Off'}</b>`
+  $('numbers').setAttribute('aria-pressed', String(numbers))
   $('quality').innerHTML = `Quality <b>${chosen < 0 ? `Auto (${LEVELS[level]!.name.toLowerCase()})` : LEVELS[level]!.name}</b>`
 }
 
@@ -62,6 +66,12 @@ $('shake').onclick = () => {
   play.click()
   apply()
   view.jolt(0.3)
+}
+$('numbers').onclick = () => {
+  numbers = !numbers
+  remember('numbers', numbers)
+  play.click()
+  apply()
 }
 $('quality').onclick = () => {
   chosen = chosen === LEVELS.length - 1 ? -1 : chosen + 1

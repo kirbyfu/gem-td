@@ -356,12 +356,12 @@ async function effects() {
     ]
     const frequent = [...types.map((type) => ['fire', type, 0, 0]), ...specials.map((shape) => ['fire', shape, 0, 0]), ...types.map((type) => ['hit', type, 0])]
     const occasional = [
-      ['waveEnd'], ['rocks', 1], ['rocks', 4], ['clear'], ['crit', 0], ['stun', 0], ['storm', 20, 0], ['storm', 13, 0], ['gold'], ['level'],
+      ['waveEnd'], ['rocks', 1], ['rocks', 4], ['clear'], ['crit', 0, false, 0], ['crit', 1, false, 0], ['crit', 2, false, 0], ['crit', 2, true, 0], ['stun', 0], ['storm', 20, 0], ['storm', 13, 0], ['gold'], ['level'],
       ['death', 0, 0, 0], ['death', 0, 8, 0], ['death', 0, 30, 0], ['click'],
     ]
     const faint = [['hover']]
     /** Sounds with notes, which have to be the key's. */
-    const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'upgrade', 'chances', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level']
+    const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'upgrade', 'chances', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level', 'crit']
     const rows = []
     for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {
       for (const [name, ...args] of sounds) {
@@ -373,7 +373,7 @@ async function effects() {
       for (let i = 3; i < 170; i++) at(i / 30, () => {
         for (const shape of [...types, ...specials]) play.fire(shape, 5, 0)
         for (const type of types) play.hit(type, 0)
-        play.crit(0); play.stun(0); play.storm(20, 0); play.storm(13, 0); play.gold(); play.level()
+        play.crit(i % 3, i % 2 === 0, 0); play.stun(0); play.storm(20, 0); play.storm(13, 0); play.gold(); play.level()
         play.death(0, i % 14, 0)
         if (i % 30 === 0 && i > 90) { play.leak(); play.death(1, 0, 0); play.boss(); play.finale(); play.special(); play.upgrade(); play.combine(4); play.place(4, 0, 0) }
       })
@@ -396,7 +396,19 @@ async function effects() {
       }, 4)
       rates.push([rate, Math.sqrt(power(await audible(buffer), 1.5, 3.5)), save && packed(buffer)])
     }
-    return { rows, crowd: peak(crowd), rates, wav: save && packed(crowd) }
+    /** Critical hits alone, mostly small with a middle one in five and a huge one in twenty, at so many a second. */
+    const hails = []
+    for (const rate of [3, 10, 30, 120]) {
+      const buffer = await render((play, at) => {
+        let owed = 0
+        let n = 0
+        for (let i = 3; i < 110; i++) at(i / 30, () => {
+          for (owed += rate / 30; owed >= 1; owed--, n++) play.crit(n % 20 === 7 ? 2 : n % 5 === 0 ? 1 : 0, n % 9 === 0, 0)
+        })
+      }, 4)
+      hails.push([rate, Math.sqrt(power(await audible(buffer), 0.5, 3.5)), peak(buffer), save && packed(buffer)])
+    }
+    return { rows, crowd: peak(crowd), rates, hails, wav: save && packed(crowd) }
   }, save)
   keepWav('crowd', levels.wav)
   const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudness)))
@@ -412,6 +424,12 @@ async function effects() {
     check(FITS[group](level) && peak < 1 && foreign < 0.12, `${name}: loudness ${level.toFixed(1)} dB, peak ${db(peak).toFixed(1)} dB${key}`)
   }
   check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)
+  const crits = levels.rows.filter((row) => row.name.startsWith('crit')).map((row) => db(row.loudness))
+  check(crits.every((level, i) => i === 0 || level > crits[i - 1] + (i < 3 ? 2 : -0.5)), `critical hits grow with their size: ${crits.map((level) => level.toFixed(1)).join(', ')} dB`)
+  const hail = levels.hails.map(([, volume]) => db(volume))
+  for (const [rate, , , wav] of levels.hails) keepWav(`crits-${rate}-a-second`, wav)
+  check(hail.at(-1) < -24 && hail.at(-1) - hail[1] < 5 && levels.hails.every(([, , peak]) => peak < 0.9),
+    `critical hits at ${levels.hails.map(([rate]) => rate).join(', ')} a second are ${hail.map((v) => v.toFixed(1)).join(', ')} dB loud`)
   const volumes = levels.rates.map(([, volume]) => db(volume))
   for (const [rate, , wav] of levels.rates) keepWav(`battle-${rate}-a-second`, wav)
   check(volumes.at(-1) < -21 && volumes.at(-1) - volumes[2] < 4 && volumes.every((v, i) => i === 0 || v > volumes[i - 1] - 1),

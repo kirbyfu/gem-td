@@ -321,11 +321,43 @@ def cast(rng, special, variant):
 
 # ---------- What hits do ----------
 
-def crit(rng):
-    out = struck(rng, 0.34, note(13), ((1, 0.7, 0.05), (1.5, 0.5, 0.045), (2.76, 0.5, 0.03)), 0.0005)
-    out += noise(rng, 0.34, 1800, 8000) * (np.exp(-clock(0.34) / 0.012) * 1.1)[:, None]
-    add(out, thump(0.25, 320, 110, 0.02, 0.035), 0, 1.0)
-    return out
+# Glass that rings in the key: octaves, a fifth, and only a trace of the bar's own overtone.
+GLASS = ((1, 1, 1.0), (2, 0.42, 0.7), (3, 0.24, 0.45), (4, 0.16, 0.35), (5.404, 0.05, 0.12))
+# The notes of each size, low to high, by variant. Only D, A and G, which sit on any chord of the music.
+CRIT_NOTES = (
+    ((13,), (15,), (12,), (13,)),
+    ((10, 13), (8, 12), (10, 15)),
+    ((5, 8, 10, 15), (5, 8, 13, 15)),
+)
+
+
+def crit(rng, size, variant):
+    """A critical hit: a crack with weight behind it, then glass that rings. Longer, lower and richer by size."""
+    seconds = (0.42, 0.62, 1.25)[size]
+    t = clock(seconds)
+    out = silence(seconds)
+    # The crack: a click that is over in a few milliseconds, and a second one behind it from the middle size on.
+    for i in range(size + 1):
+        crack = noise(rng, 0.09, 1500 - 350 * size, 7500) * np.exp(-clock(0.09) / (0.005 + 0.003 * size))[:, None]
+        add(out, crack, i * 0.017, (1.25, 0.85, 0.7)[i])
+    # Its weight: a short knock that speaks on small speakers too, and for the great one a drop underneath.
+    add(out, struck(rng, 0.2, note((3, 1, 0)[size]), ((1, 1, 0.022 + 0.012 * size), (2.1, 0.5, 0.014), (3.3, 0.25, 0.008)), 0.0006), 0, (0.5, 0.95, 1.3)[size])
+    add(out, thump(min(seconds, 0.5), 260 - 40 * size, 95 - 22 * size, 0.018 + 0.006 * size, 0.04 + 0.035 * size), 0, (0.7, 1.2, 1.9)[size])
+    # The ring, a little after the crack so that the two don't mask each other.
+    for i, step in enumerate(CRIT_NOTES[size][variant]):
+        long = (0.085, 0.13, 0.26)[size]
+        ring = struck(rng, seconds - 0.012, note(step), tuple((ratio, level, decay * long) for ratio, level, decay in GLASS), 0.0015)
+        add(out, ring, 0.006 + i * 0.006, (0.75, 0.45, 0.36)[size] * 0.92 ** i)
+    if size > 0:
+        out += glitter(rng, seconds, 5 + 9 * size, 13, 21, 0.07 + 0.12 * size, 0.05) * (0.1 + 0.05 * size)
+    return warm(out * rise(seconds - t, seconds * 0.3)[:, None], 1.5)
+
+
+def crit_kill(rng):
+    """Under a critical hit that kills: a low D that drops away."""
+    out = both(thump(0.7, 150, 73.4, 0.03, 0.16))
+    out += struck(rng, 0.7, note(0), ((1, 0.7, 0.16), (2, 0.3, 0.1), (3, 0.12, 0.06)), 0.004) * 0.7
+    return warm(out, 1.8)
 
 
 def stun(rng):
@@ -522,7 +554,9 @@ BATTLE = {
     **{f"fire-{gem}-{v}": (fire, gem, v) for gem in GEMS for v in range(3)},
     **{f"cast-{special}-{v}": (cast, special, v) for special in range(13) for v in range(2)},
     **{f"hit-{gem}-{v}": (hit, gem, v) for gem in GEMS for v in range(2)},
-    **{f"{make.__name__}-{v}": (make,) for make in (crit, stun, storm, burn) for v in range(2)},
+    **{f"{make.__name__}-{v}": (make,) for make in (stun, storm, burn) for v in range(2)},
+    **{f"crit-{size}-{v}": (crit, size, v) for size in range(3) for v in range(len(CRIT_NOTES[size]))},
+    "crit-kill": (crit_kill,),
     **{f"shatter-{v}": (shatter,) for v in range(3)},
     # Three octaves; the game shifts these to the notes between.
     **{f"streak-{step}": (streak, step) for step in (7, 12, 17)},

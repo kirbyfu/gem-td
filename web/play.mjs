@@ -7,6 +7,7 @@ import { FIRST_SLATE, NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { choosing } from './play-choosing.mjs'
 import { slating } from './play-slates.mjs'
+import { crits } from './play-crits.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -51,6 +52,7 @@ async function keep(game, anchor) {
 const scenarios = {
   ...choosing({ cellOf, placeHand, SMALL }),
   ...slating({ cellOf, placeHand, SMALL }),
+  ...crits(OUT),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })

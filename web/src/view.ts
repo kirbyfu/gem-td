@@ -10,6 +10,7 @@ import { paintIcons } from './icons'
 import { Marks, Sign, STILL } from './marks'
 import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
+import { Numbers } from './numbers'
 import { Plates } from './plates'
 import { Post } from './post'
 import { Ribbon } from './ribbon'
@@ -99,6 +100,7 @@ export class View {
   readonly slates: Slates
   readonly creatures: Creatures
   readonly board: Board
+  readonly numbers = new Numbers(TILT)
   readonly post: Post
 
   private readonly scene = new THREE.Scene()
@@ -164,7 +166,7 @@ export class View {
     for (const mesh of this.slates.meshes) mesh.renderOrder = -1
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
-      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh,
+      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh, this.numbers.mesh,
       this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
@@ -173,7 +175,7 @@ export class View {
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
     const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
-    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
+    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.numbers.mesh, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -199,6 +201,7 @@ export class View {
     this.slates.reset()
     this.creatures.reset()
     this.effects.clear()
+    this.numbers.clear()
     this.held = this.shake = 0
     this.home()
   }
@@ -409,6 +412,9 @@ export class View {
     this.links.draw(this.marks)
     this.drawAir(step)
     this.marks.end()
+    // Close by they needn't grow as much as the board.
+    this.numbers.scale = Math.sqrt(this.distance / this.fitted)
+    this.numbers.draw()
     this.board.draw(this.camera, step)
     this.effects.flush()
 

@@ -4,6 +4,7 @@ import { hearFrom, pan } from './audio-mood'
 import { fireVoice, KIND_LOOKS } from './content'
 import { named } from './icons'
 import { $, make, retrigger, toast } from './dom'
+import * as crits from './crits'
 import * as feel from './feel'
 import { game, on, sim, view } from './game'
 import * as report from './report'
@@ -27,6 +28,8 @@ function handleEvents(): void {
   let rocks = 0
   /** Seconds until they fall: a combine first draws its gems together. */
   let settle = 0
+  /** The biggest critical hit of these, which is the one to be heard. */
+  let [worst, worstAt, fatal] = [-1, 0, false]
   if (count > 0) hearFrom()
   for (let i = 0; i < count; i++) {
     const at = i * EVENT
@@ -134,21 +137,25 @@ function handleEvents(): void {
       case Event.Fired: {
         play.fire(fireVoice(a), KIND_LOOKS[a]!.step, pan(x))
         feel.fired(a, x, y, b)
+        crits.fired(b)
         break
       }
       case Event.Hit: {
         const splash = sim.kinds[a]!.splash
         play.hit(splash > 0 ? BURST : KIND_LOOKS[a]!.voice, pan(x))
         feel.hit(a, x, y, splash, b)
+        if (e[at + EVENT] !== Event.Crit) crits.hit(value)
         break
       }
       case Event.Beam:
         feel.beam(a, x, y, e[at + 4]!, e[at + 5]!)
         break
-      case Event.Crit:
-        play.crit(pan(x))
-        feel.crit(x, y)
+      case Event.Crit: {
+        const kill = crits.kills(e, count, i)
+        const size = crits.crit(a, x, y, value, b, kill)
+        if (size > worst || (size === worst && kill)) [worst, worstAt, fatal] = [size, x, kill]
         break
+      }
       case Event.Stunned:
         play.stun(pan(x))
         feel.stunned(x, y)
@@ -201,6 +208,7 @@ function handleEvents(): void {
     }
   }
   if (rocks > 0) play.rocks(rocks, settle)
+  if (worst >= 0) play.crit(worst, fatal, pan(worstAt))
 }
 
 /** A few words that rise from the board. */

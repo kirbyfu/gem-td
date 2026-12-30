@@ -5,6 +5,7 @@ import { worldX, worldZ } from './board'
 import { KIND_LOOKS } from './content'
 import type { Effects } from './effects'
 import type { Spill } from './light'
+import { STILL } from './marks'
 import { clock } from './materials'
 import { KIND_MODELS, type Models } from './models'
 import { anchorOf, CELLS, COLUMNS, isReady, kindOf, middle, ROWS, TOWER, What, whatOf, type Sim } from './sim'
@@ -40,6 +41,8 @@ export class Towers {
   private cells: Uint32Array = new Uint32Array(CELLS)
   private readonly bornAt = new Float32Array(CELLS).fill(-10)
   private readonly firedAt = new Float32Array(CELLS).fill(-10)
+  private readonly surgedAt = new Float32Array(CELLS).fill(-10)
+  private readonly surging = new Float32Array(CELLS)
   /** Where the tower at an anchor aims, as a way on the board, and how far it is from its next attack. */
   private readonly aimX = new Float32Array(CELLS)
   private readonly aimZ = new Float32Array(CELLS)
@@ -69,6 +72,7 @@ export class Towers {
   reset(): void {
     this.bornAt.fill(-10)
     this.firedAt.fill(-10)
+    this.surgedAt.fill(-10)
     this.fusions = []
     this.lingering = []
     this.stale = true
@@ -97,6 +101,12 @@ export class Towers {
     this.lingering.push({ x: worldX(x), z: worldZ(y), kind: this.kindAt(anchor), until: clock.value + seconds })
   }
   recoil(anchor: number): void { this.firedAt[anchor] = clock.value }
+  /** The gem flares up, for a critical hit of its own. */
+  surge(anchor: number, force: number): void {
+    if (clock.value - this.surgedAt[anchor]! < 0.12 && force <= this.surging[anchor]!) return
+    this.surgedAt[anchor] = clock.value
+    this.surging[anchor] = force
+  }
 
   /** Draws gems into the one at `anchor`, which only shows after `seconds`. Call before the board changes. */
   fuse(anchor: number, from: number[], seconds: number): void {
@@ -159,22 +169,25 @@ export class Towers {
       const wobble = age > 0.12 && age < 0.62 ? Math.sin((age - 0.12) * 25) * Math.exp(-(age - 0.12) * 8) : 0
       const since = now - this.firedAt[anchor]!
       const kick = since < 0.3 ? Math.exp(-since * 14) : 0
+      const surged = now - this.surgedAt[anchor]!
+      const surge = surged < 0.5 ? Math.exp(-surged * 8) * this.surging[anchor]! : 0
       const charge = this.charge[anchor]! ** 3
       const [ax, az] = [this.aimX[anchor]!, this.aimZ[anchor]!]
       const phase = anchor * 1.7
       const lift = (drafted ? 0.48 + Math.sin(now * 2.6 + phase) * 0.07 : 0.38 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.1 : 0)
-      const wide = 1 + wobble * 0.3 + kick * 0.1
-      const tall = 1 - wobble * 0.3 + kick * 0.06
-      const lean = 0.16 * charge - 0.3 * kick
-      const back = kick * -0.13
+      const swell = STILL ? 0 : surge * 0.26
+      const wide = 1 + wobble * 0.3 + kick * 0.1 + swell
+      const tall = 1 - wobble * 0.3 + kick * 0.06 + swell
+      const lean = 0.16 * charge - 0.3 * kick - swell
+      const back = kick * -0.13 - swell * 0.6
       // Swaying shows the facets off, but only a little: the outline tells the tier, and has to stay upright.
       const yaw = drafted ? Math.sin(now * 1.3 + phase) * 0.22 : Math.sin(now * 0.55 + phase) * (look.special ? 0.32 : 0.14)
       const own = kindColors[kind]!
       const step = look.special ? 3 + look.step : look.step
       const born = Math.exp(-Math.max(0, age) * 5)
       const glow = GLOW[step]! + (drafted ? 0.15 : 0) + Math.sin(now * 2.1 + phase) * 0.05
-      this.gems[kind]!.put(x + ax * back, lift, z + az * back, yaw, wide, tall, ax * lean, az * lean, own.r, own.g, own.b, glow, kick * 0.35 + (age < 3 ? born * 1.3 : 0), charge * 0.3 * (1 + step * 0.2), 0, phase)
-      const shine = SPILL[step]! * (look.special ? 0.6 : 1) * (1 + charge * 0.25 + kick * 0.9 + (age < 3 ? born * 3 : 0))
+      this.gems[kind]!.put(x + ax * back, lift, z + az * back, yaw, wide, tall, ax * lean, az * lean, own.r, own.g, own.b, glow, kick * 0.35 + surge * 0.8 + (age < 3 ? born * 1.3 : 0), charge * 0.3 * (1 + step * 0.2), 0, phase)
+      const shine = SPILL[step]! * (look.special ? 0.6 : 1) * (1 + charge * 0.25 + kick * 0.9 + surge * 2 + (age < 3 ? born * 3 : 0))
       this.spill.add(x, z, REACH[step]! * (1 + (age < 3 ? born * 0.8 : 0)), own.r * shine, own.g * shine, own.b * shine)
       if (drafted) this.spill.shade(x, z, 0.5, 0.35)
     }

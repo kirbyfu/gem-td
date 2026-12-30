@@ -97,7 +97,7 @@ function ringMaterial(): THREE.Material {
   return material
 }
 
-/** Copy: from, birth; to, life; colour, width; jag, unused, unused, seed. */
+/** Copy: from, birth; to, life; colour, width; jag, 1 for a slash, unused, seed. */
 function arcMaterial(): THREE.Material {
   const material = layered(THREE.DoubleSide)
   const age = clock.sub(a.w).div(b.w)
@@ -112,8 +112,11 @@ function arcMaterial(): THREE.Material {
   const noise = (n: number): THREE.Node<'float'> => fract(sin(floor(share.mul(12).add(0.5)).mul(n).add(d.w.mul(7.7)).add(step.mul(3.3))).mul(43758.5)).sub(0.5)
   const ends = share.mul(share.oneMinus()).mul(4).min(1)
   const jag = d.x.mul(ends).mul(noise(12.99).add(noise(78.2).mul(0.5)))
-  const width = c.w.mul(float(1).sub(age.mul(0.75)))
-  const at = mix(from, to, share)
+  // A slash is pointed at both ends, shoots along its way and is then drawn after itself.
+  const cut = d.y.greaterThan(0.5)
+  const lens = share.mul(share.oneMinus()).mul(4).max(0).sqrt()
+  const width = c.w.mul(float(1).sub(age.mul(0.75))).mul(select(cut, lens, 1))
+  const at = mix(from, to, select(cut, mix(age.mul(1.5).sub(0.5).clamp(0, 1), age.mul(4).add(0.35).min(1), share), share))
   material.vertexNode = select(age.greaterThanEqual(0).and(age.lessThan(1)),
     cameraProjectionMatrix.mul(vec4(at.xy.add(side.mul(positionGeometry.y.mul(width).add(jag))), at.z.add(0.2), 1)), NOWHERE)
   const across = varying(positionGeometry.y)
@@ -260,14 +263,22 @@ export class Effects {
     v[at + 8] = color.r * power; v[at + 9] = color.g * power; v[at + 10] = color.b * power; v[at + 11] = look
   }
 
-  /** A ray from one place to another, jagged like lightning if `jag` is above 0. Places are in the world. */
-  arc(x: number, y: number, z: number, x2: number, y2: number, z2: number, color: THREE.Color, width: number, jag: number, life: number): void {
+  /** A ray from one place to another, jagged like lightning if `jag` is above 0. Places are in the world. Answers where it is in `values`. */
+  arc(x: number, y: number, z: number, x2: number, y2: number, z2: number, color: THREE.Color, width: number, jag: number, life: number): number {
     const at = this.arcs.add()
     const v = this.arcs.values
     v[at] = x; v[at + 1] = y; v[at + 2] = z; v[at + 3] = clock.value
     v[at + 4] = x2; v[at + 5] = y2; v[at + 6] = z2; v[at + 7] = life
     v[at + 8] = color.r; v[at + 9] = color.g; v[at + 10] = color.b; v[at + 11] = width
-    v[at + 12] = jag; v[at + 15] = Math.random() * 100
+    v[at + 12] = jag; v[at + 13] = 0; v[at + 15] = Math.random() * 100
+    return at
+  }
+
+  /** A cut from one place to another. */
+  slash(x: number, y: number, z: number, x2: number, y2: number, z2: number, color: THREE.Color, width: number, life: number, wait = 0): void {
+    const at = this.arc(x, y, z, x2, y2, z2, color, width, 0, life)
+    this.arcs.values[at + 3]! += wait
+    this.arcs.values[at + 13] = 1
   }
 
   /** Pieces that fly, land and stay a moment. */
