@@ -34,14 +34,21 @@ In `web/src/`:
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
 | `events.ts`, `report.ts`, `coverage.ts` | sound and motion for events; leaks and best gems; the tinted route |
-| `view.ts`, `board.ts`, `shapes.ts`, `effects.ts`, `ribbon.ts`, `batch.ts` | drawing, all instanced |
+| `view.ts`, `towers.ts`, `creatures.ts`, `shots.ts`, `marks.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
+| `models.ts`, `materials.ts`, `light.ts`, `post.ts` | the Blender models, gem shading, light on the board, bloom and grading |
+| `feel.ts`, `settings.ts` | how each event looks; shake and quality |
+| `audio*.ts` | effects, the live score, the mix and the volumes |
 
 - `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in about 10 s.
-- `mise run web:frames`: at the stress load in 2560x1440 script and GPU together take 10 ms (p99 12 ms), so it holds
-  60 frames a second on the laptop.
-- Shapes and sounds are placeholders until milestone 3.
+- `mise run web:frames`: at the stress load in 2560x1440, sound on, script and GPU together take 13 ms (p99 15.6 ms) at
+  the default quality, which draws at most 2304x1296 pixels. It holds 60 frames a second on the laptop.
 
-**Later:** milestone 3 (models, sound design), Swarm and Time modes, slates, replays from seed and commands, SC2's real
-numbers.
+**Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
 
-**Open:** `gem.glb` has not been loaded in three.js. The coverage view only knows ground creatures.
+**Next, milestone 4:** Swarm and Time modes.
+
+**Later:** slates, replays from seed and commands, SC2's real numbers.
+
+**Open:** the coverage view only knows ground creatures. Shots carry no origin, so the page guesses it and lobbed shots
+fly flat at 8x. The recipe book and the panel for several gems cover the board's right edge. Nobody but the user can
+judge the music by ear.

@@ -1,5 +1,6 @@
 // How events look: what flies, flashes and shakes for each. Sound is next to the calls, in events.ts.
 import * as THREE from 'three/webgpu'
+import { COMBINE_FLASH, SPECIAL_FLASH } from './audio'
 import { worldX, worldZ } from './board'
 import { ATTACKS, CREATURES, KIND_LOOKS } from './content'
 import { armourColors } from './creatures'
@@ -9,10 +10,6 @@ import { sim, view } from './game'
 import { clock } from './materials'
 import { CELLS, Event, EVENT, middle } from './sim'
 import { kindColors } from './towers'
-
-/** Seconds from the event to the flash, as the sound has it. */
-const COMBINE_FLASH = 0.24
-const SPECIAL_FLASH = 0.4
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 const DUST = color('#6d7488')

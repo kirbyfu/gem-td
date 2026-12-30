@@ -1,14 +1,14 @@
 // What the simulation says has happened, as sound and motion.
-import { play } from './audio'
+import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
+import { hearFrom, pan } from './audio-mood'
 import { KIND_LOOKS, kindName } from './content'
 import { $, make, retrigger, toast } from './dom'
 import * as feel from './feel'
 import { game, on, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
-import { COLUMNS, Event, EVENT } from './sim'
+import { Event, EVENT } from './sim'
 
-const pan = (column: number): number => ((column / COLUMNS) * 2 - 1) * 0.6
 
 /** More events than this at once, as at high speed, get fewer sparks. */
 const CROWD = 250
@@ -22,6 +22,9 @@ function handleEvents(): void {
   const e = sim.events
   feel.begin(e, count, count > CROWD ? 0.4 : 1)
   let rocks = 0
+  /** Seconds until they fall: a combine first draws its gems together. */
+  let settle = 0
+  if (count > 0) hearFrom()
   for (let i = 0; i < count; i++) {
     const at = i * EVENT
     const event = e[at]!
@@ -41,7 +44,10 @@ function handleEvents(): void {
       case Event.Downgraded: {
         const combined = event === Event.Combined
         const { step } = KIND_LOOKS[a]!
-        if (combined) play.combine(step)
+        if (combined) {
+          play.combine(step)
+          settle = COMBINE_FLASH
+        }
         else if (event === Event.Kept) play.keep(step)
         else play.downgrade()
         if (combined) toast(`Combined into ${kindName(a)}`)
@@ -50,12 +56,13 @@ function handleEvents(): void {
         break
       }
       case Event.Rocked:
-        play.rock(rocks++)
+        rocks++
         report.usedUp(b)
         feel.rocked(x, y, b)
         break
       case Event.SpecialMade:
         play.special()
+        settle = SPECIAL_FLASH
         report.specialMade(b)
         feel.specialMade(a, x, y, b)
         toast(`${kindName(a)} is made`)
@@ -77,7 +84,8 @@ function handleEvents(): void {
         game.drafted = []
         report.waveStarted()
         feel.waveStarted(a)
-        play.wave()
+        // The finale has a sound of its own.
+        if (a <= game.state.waves) play[sim.wave(a).boss ? 'boss' : 'wave']()
         break
       case Event.FinaleStarted:
         play.finale()
@@ -87,8 +95,8 @@ function handleEvents(): void {
         feel.spawned(a)
         break
       case Event.Fired: {
-        const { voice, step } = KIND_LOOKS[a]!
-        play.fire(voice, step, pan(x))
+        const { shape, step } = KIND_LOOKS[a]!
+        play.fire(shape, step, pan(x))
         feel.fired(a, x, y, b)
         break
       }
@@ -110,7 +118,7 @@ function handleEvents(): void {
         feel.stunned(x, y)
         break
       case Event.Storm:
-        play.storm(pan(x))
+        play.storm(KIND_LOOKS[a]!.shape, pan(x))
         feel.storm(a, x, y)
         break
       case Event.GoldFound:
@@ -156,6 +164,7 @@ function handleEvents(): void {
         break
     }
   }
+  if (rocks > 0) play.rocks(rocks, settle)
 }
 
 /** A few words that rise from the board. */

@@ -9,16 +9,20 @@ Tools and tasks are in `.config/mise/conf.d/assets.toml`.
 mise trust && mise install          # once: Blender 5.3.1 (1.3 GB), gltfpack, uv
 mise run art:build                  # every model: build/art/{gems,specials,creatures,props}.glb (3 s)
 mise run art:sheet build/art/gems.glb   # a PNG with all its models beside the GLB; without a name for all four
-mise run audio:build                # build/audio/*.ogg, fails on clipping or wrong length
+mise run audio:build                # build/audio, only when tools/audio changed; fails on clipping or silence
+mise run audio:look combine-chord   # spectrogram and WAV of a sound, in build/audio/look
+mise run web:sound                  # measures the game's sound in a browser
 ```
 
-`dev`, `web:build` and `web:check` run `art:build` themselves; it is skipped while `tools/art` is unchanged.
+`dev`, `web:build` and `web:check` run `art:build` and `audio:build` themselves; both are skipped while their scripts
+are unchanged.
 
 - `tools/art/kit.py`: hulls, lathes, hoops, limbs, and `Model`, which paints and bakes shade (AO) into vertices.
 - `tools/art/gems.py`, `specials.py`, `creatures.py`, `props.py`: the models, one function or table row for each.
 - `tools/art/build.py`: builds all of them in one Blender run and enforces the triangle budgets.
 - `tools/art/sheet.py`: the contact sheet. `common.py`: scene reset and GLB export.
-- `tools/audio/synth.py`: one function per sound, listed in `SOUNDS`.
+- `tools/audio/effects.py` and `instruments.py`: one function per sound, listed at the end of each. `dsp.py` has the
+  building blocks, `synth.py` masters, packs and checks.
 
 ## Model conventions
 
@@ -54,9 +58,28 @@ mise run audio:build                # build/audio/*.ogg, fails on clipping or wr
 
 ## Sound conventions
 
-48 kHz stereo Ogg Vorbis, peak at -3 dBFS before encoding, checked at -1 dBFS after decoding. Seeded
-noise only. Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing
-them run `mise exec -- uv lock --script tools/audio/synth.py`. ffmpeg comes from the system.
+- **Files:** 48 kHz Ogg Vorbis, one file per group: `battle` (one channel, placed left or right by the game),
+  `moments` and `music` (stereo, with their room). `clips.json` says where each sound is; the web host types clip
+  names from it. All of it is 1.8 MB; the budget is 5 MB.
+- **Key:** D minor. Effects stay on D F G A C, which fits every chord of the music, and the music leaves out E. Only
+  `leak` and the few-lives strings clash, with A against B flat. Leave out the fifth harmonic of held sounds: it is a
+  major third.
+- **Level:** every sound is mastered to the same loudness (-20 dB, loudest 100 ms above 200 Hz), so gains in
+  `web/src/audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are
+  checked at -1 dB after decoding.
+- **Loops** use only frequencies that fit 4 s a whole number of times, so they have no seam.
+- **Seeds:** a sound's seed is its name. Adding one leaves the others as they are.
+- Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing them run
+  `mise exec -- uv lock --script tools/audio/synth.py`. ffmpeg comes from the system.
+
+In the game (`web/src/audio*.ts`): `audio-bank` loads the files, `audio-mix` is the desk (buses, ducking, limiter),
+`audio-effects` says what each event sounds like, `audio-composer` writes the music from the run's seed,
+`audio-music` plays it and fades its layers, `audio-mood` tells it what the game is like, `audio-settings` is the
+volume box. `COMBINE_FLASH` (0.24 s) and `SPECIAL_FLASH` (0.4 s) in `audio.ts` are when the chord comes after the
+event; motion should land on them.
+
+To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of every music mood and of battles in
+`build/audio/look`. Name parts (`first round settings effects music`) to run only those.
 
 ## Gotchas
 

@@ -25,6 +25,14 @@ usage = 'arg "[glb]" var=#true help="GLB files, default all of build/art"'
 run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/sheet.py -- ${usage_glb:-build/art/*.glb}"
 
 [tasks."audio:build"]
-description = "Synthesise build/audio/*.ogg and check length, peak and clipping"
+description = "Synthesise build/audio, the game's effects and instruments, and check it; does nothing while tools/audio is unchanged"
 dir = "{{config_root}}"
 run = "uv run --locked --script tools/audio/synth.py"
+sources = ["tools/audio/*.py", "tools/audio/*.lock"]
+outputs = ["build/audio/clips.json"]
+
+[tasks."audio:look"]
+description = "Spectrograms and WAVs of the named sounds, in build/audio/look"
+dir = "{{config_root}}"
+usage = 'arg "<sound>" var=#true help="Names as in build/audio/clips.json"'
+run = "uv run --locked --script tools/audio/synth.py look ${usage_sound}"

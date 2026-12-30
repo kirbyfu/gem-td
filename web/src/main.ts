@@ -1,5 +1,6 @@
 import './style.css'
 import { listen, setMuted, soundState } from './audio'
+import './audio-settings'
 import { $ } from './dom'
 import { advance, command, game, refresh, sim, view } from './game'
 import './events'
