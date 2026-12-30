@@ -172,7 +172,7 @@ export const COLOURS = [
   { name: 'pink', color: '#ff52c5' },
   { name: 'no colour', color: '#d9c7a4' },
   { name: 'no colour', color: '#d9c7a4' },
-  { name: 'none, the same to all', color: '#ffe9b0' },
+  { name: 'the same to all', color: '#ffe9b0' },
 ] as const
 
 /** By damage type the colour that it does less to. */

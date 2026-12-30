@@ -10,6 +10,7 @@ import { choosing } from './play-choosing.mjs'
 import { planning } from './play-rocks.mjs'
 import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
+import { stone } from './play-stone.mjs'
 import { COMMAND, Dev, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 
@@ -57,6 +58,7 @@ const scenarios = {
   ...planning({ cellOf, SMALL }),
   ...slating({ cellOf, placeHand, SMALL }),
   ...crits(OUT),
+  ...stone({ placeHand, SMALL }),
   ...results({ SMALL }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
@@ -767,7 +769,7 @@ const scenarios = {
     }
     // A row for each type of gem, its qualities from left to right.
     await show('gallery-gems', 0, 48, 6, 26)
-    await show('gallery-specials', 48, 79, 8, 18)
+    await show('gallery-specials', 48, 80, 8, 18)
 
     await game.ask(() => {
       const { sim, view } = window.gemtd
