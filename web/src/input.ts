@@ -1,0 +1,269 @@
+// Mouse, fingers and keys. What each does depends on the phase and on whether rocks are being removed.
+import { play } from './audio'
+import { runKey } from './actions'
+import { $, toast } from './dom'
+import { at, building, command, game, isRock, isTower, on, refresh, removeRock, setRemoving, sim, view } from './game'
+import { hoverChanged, pointAt, pointAway } from './hover'
+import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
+import { clearFocus, focusOn, upgradeSelected } from './panel'
+import { closeBook, toggleBook } from './recipes'
+import { dismiss } from './report'
+import { cancel, waiting } from './screens'
+import { only, recallGroup, sameKindOnScreen, select, selectedTowers, setGroup, toggle, towersIn } from './selection'
+import { Command, Phase, What, whatOf } from './sim'
+
+const canvas = $<HTMLCanvasElement>('view')
+/** Pixels a press may move and still be a click. */
+const STEADY = 8
+/** Pixels from a creature that still count as on it. */
+const REACH = 30
+
+/** What a pressed pointer is doing. */
+interface Press { id: number; doing: 'click' | 'box' | 'remove' | 'pan'; x: number; y: number; lastX: number; lastY: number; target: number; touch: boolean; phase: number }
+let press: Press | undefined
+const fingers = new Map<number, { x: number; y: number }>()
+
+function drop(): void {
+  press = undefined
+  $('box').hidden = true
+}
+
+function drawBox(x: number, y: number): void {
+  const box = $('box')
+  box.hidden = false
+  box.style.transform = `translate(${Math.min(x, press!.x)}px, ${Math.min(y, press!.y)}px)`
+  box.style.width = `${Math.abs(x - press!.x)}px`
+  box.style.height = `${Math.abs(y - press!.y)}px`
+}
+
+/** Removes every rock between the last place of the pointer and this one. */
+function sweep(x: number, y: number): void {
+  const { lastX, lastY } = press!
+  const steps = Math.max(1, Math.ceil(Math.hypot(x - lastX, y - lastY) / 6))
+  for (let i = 1; i <= steps; i++) {
+    pointAt(lastX + ((x - lastX) * i) / steps, lastY + ((y - lastY) * i) / steps)
+    if (view.hover >= 0 && isRock(view.target)) removeRock(view.target)
+  }
+}
+
+function click(event: PointerEvent): void {
+  const touch = press!.touch
+  // A finger aims until it lets go; a mouse that slipped still means where it was pressed.
+  if (touch) pointAt(event.clientX, event.clientY)
+  else pointAt(press!.x, press!.y)
+  const cell = view.target
+  if (cell < 0) return select([])
+  const what = whatOf(at(view.hover))
+  if (touch && game.state.phase === Phase.Wave && what !== What.Tower && selectedTowers().length > 0) {
+    const id = view.creatureAt(sim, event.clientX, event.clientY, REACH)
+    if (id > 0) return void focus(id)
+  }
+  if (game.state.phase === Phase.Draft && what !== What.Tower && what !== What.Drafted) {
+    // A press from before the wave ended wasn't meant to place a gem.
+    if (press!.phase === Phase.Draft) command(Command.Place, cell)
+  }
+  else if (what === What.Tower && event.shiftKey) toggle(cell)
+  else if (!event.shiftKey) select(what === What.Empty ? [] : [cell])
+}
+
+function focus(id: number): void {
+  if (focusOn(id)) play.click()
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  const { clientX: x, clientY: y, pointerId: id, button } = event
+  const touch = event.pointerType === 'touch'
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  if (touch) {
+    fingers.set(id, { x, y })
+    // A second finger means moving the view, not what the first had begun.
+    if (fingers.size > 1) return drop()
+  }
+  if (press) return
+  canvas.setPointerCapture(id)
+  pointAt(x, y)
+  const start = { id, x, y, lastX: x, lastY: y, target: view.target, touch, phase: game.state.phase }
+  if (button === 1) {
+    event.preventDefault()
+    press = { ...start, doing: 'pan' }
+  } else if (button === 2 && !building()) {
+    const creature = view.creatureAt(sim, x, y, REACH)
+    if (creature > 0 && selectedTowers().length === 0) toast('Select the gems that should attack it first')
+    else if (creature > 0) focus(creature)
+  } else if (button === 2 || (button === 0 && game.removing)) {
+    press = { ...start, doing: 'remove' }
+    sweep(x, y)
+  } else if (button === 0) press = { ...start, doing: 'click' }
+})
+
+canvas.addEventListener('pointermove', (event) => {
+  const { clientX: x, clientY: y, pointerId: id } = event
+  if (fingers.has(id)) {
+    if (fingers.size > 1) return pinch(id, x, y)
+    fingers.set(id, { x, y })
+  }
+  if (!press) {
+    if (event.pointerType !== 'touch') pointAt(x, y)
+    return
+  }
+  if (press.id !== id) return
+  if (press.doing === 'pan') view.pan(-event.movementX * 0.045, -event.movementY * 0.05)
+  else if (press.doing === 'remove') sweep(x, y)
+  else {
+    pointAt(x, y)
+    // In the draft a finger moves the gem about before letting go, and a mouse that slips within a tile still clicks.
+    const drafting = game.state.phase === Phase.Draft
+    const still = drafting && (press.touch || view.target === press.target)
+    if (press.doing === 'click' && !still && Math.hypot(x - press.x, y - press.y) > STEADY) press.doing = 'box'
+    if (press.doing === 'box') drawBox(x, y)
+  }
+  if (press) [press.lastX, press.lastY] = [x, y]
+})
+
+canvas.addEventListener('pointerup', (event) => {
+  const pinched = fingers.size > 1
+  fingers.delete(event.pointerId)
+  if (press?.id === event.pointerId && !pinched) {
+    const { doing, x, y } = press
+    // Browsers keep back the first few pixels of a finger's way, so the end of it can come as a surprise.
+    if (doing === 'remove') sweep(event.clientX, event.clientY)
+    else if (doing === 'click') click(event)
+    else if (doing === 'box') {
+      const { clientX, clientY } = event
+      const found = towersIn(Math.min(x, clientX), Math.min(y, clientY), Math.max(x, clientX), Math.max(y, clientY))
+      select(event.shiftKey ? [...new Set([...selectedTowers(), ...found])] : found)
+    }
+    drop()
+  }
+  if (event.pointerType === 'touch') pointAway()
+})
+canvas.addEventListener('pointercancel', (event) => {
+  fingers.delete(event.pointerId)
+  drop()
+})
+canvas.addEventListener('pointerleave', () => { if (!press) pointAway() })
+canvas.addEventListener('dblclick', (event) => {
+  if (game.removing) return
+  // After a tap nothing is pointed at any more, but the gem is selected.
+  const cell = view.hover >= 0 ? view.target : only()
+  if (isTower(cell)) select(event.shiftKey ? [...new Set([...selectedTowers(), ...sameKindOnScreen(cell)])] : sameKindOnScreen(cell))
+})
+canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+canvas.addEventListener('wheel', (event) => {
+  event.preventDefault()
+  view.zoom(Math.exp(event.deltaY * 0.0012))
+}, { passive: false })
+
+/** Two fingers move the view and zoom. */
+function pinch(id: number, x: number, y: number): void {
+  const [a, b] = [...fingers.values()] as [{ x: number; y: number }, { x: number; y: number }]
+  const [size, midX, midY] = [Math.hypot(a.x - b.x, a.y - b.y), (a.x + b.x) / 2, (a.y + b.y) / 2]
+  fingers.set(id, { x, y })
+  const [c, d] = [...fingers.values()] as [{ x: number; y: number }, { x: number; y: number }]
+  view.zoom(size / Math.max(1, Math.hypot(c.x - d.x, c.y - d.y)))
+  view.pan((midX - (c.x + d.x) / 2) * 0.045, (midY - (c.y + d.y) / 2) * 0.05)
+}
+
+// ---------- Keys ----------
+
+const held = new Set<string>()
+
+/** Shows the damage the route gets instead of its legs, while Alt is down or the button is on. */
+let pinned = false
+let altDown = false
+function showCoverage(): void {
+  const value = pinned || altDown
+  if (game.coverage === value) return
+  game.coverage = value
+  $('cover').classList.toggle('on', value)
+  refresh()
+}
+$('cover').onclick = () => {
+  pinned = !pinned
+  play.click()
+  showCoverage()
+}
+
+const KEYS: Record<string, () => void> = {
+  ' ': runMain,
+  p: togglePause,
+  u: raiseChances,
+  r: () => toggleBook(),
+  x: () => setRemoving(!game.removing),
+  delete: () => { if (isRock(only())) removeRock(only()) },
+  e: upgradeSelected,
+  s: clearFocus,
+  a: () => setAuto(!game.auto),
+  k: () => void runKey('K'),
+  c: () => void runKey('C'),
+  d: () => void runKey('D'),
+  f: () => void runKey('F'),
+  ',': () => changeSpeed(-1),
+  '.': () => changeSpeed(1),
+  home: () => view.home(),
+  // One step back at a time.
+  escape: () => void (closeBook() || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || dismiss()),
+}
+
+addEventListener('keydown', (event) => {
+  if (waiting()) {
+    if (event.key === 'Escape') cancel()
+    return
+  }
+  const digit = /^Digit([1-9])$/.exec(event.code)?.[1]
+  if (event.key === 'Alt') {
+    // Otherwise some browsers open their menu.
+    event.preventDefault()
+    altDown = true
+    showCoverage()
+    return
+  }
+  if (digit && !event.altKey && !event.metaKey) {
+    event.preventDefault()
+    if (event.repeat) return
+    if (event.ctrlKey) setGroup(Number(digit), false)
+    else if (event.shiftKey) setGroup(Number(digit), true)
+    else recallGroup(Number(digit))
+    return
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const key = event.key.toLowerCase()
+  held.add(key)
+  const act = KEYS[key]
+  if (!act) return
+  event.preventDefault()
+  if (event.repeat) return
+  // The page's buttons also react to Space; let only one of them act.
+  if (key === ' ') (document.activeElement as HTMLElement | null)?.blur()
+  act()
+})
+addEventListener('keyup', (event) => {
+  held.delete(event.key.toLowerCase())
+  if (event.key === ' ' && !waiting()) event.preventDefault()
+  if (event.key === 'Alt') {
+    altDown = false
+    showCoverage()
+  }
+})
+addEventListener('blur', () => {
+  held.clear()
+  altDown = false
+  showCoverage()
+})
+
+export function panFromKeys(dt: number): void {
+  const down = (key: string): number => Number(held.has(key))
+  const dx = down('arrowright') - down('arrowleft')
+  const dz = down('arrowdown') - down('arrowup')
+  if (dx !== 0 || dz !== 0) view.pan(dx * 24 * dt, dz * 24 * dt)
+}
+
+on('refresh', () => {
+  // A box is only over when the button comes up, but removing ends with the building.
+  if (press?.doing === 'remove' && !building()) drop()
+  hoverChanged()
+})
+on('start', () => {
+  drop()
+  fingers.clear()
+})

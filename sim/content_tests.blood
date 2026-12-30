@@ -9,6 +9,14 @@ test "chances add up to a hundred and only the last level has no price" {
     }
 }
 
+test "the host can read the chances and the price of any level" {
+    let out: [u32; 6] = [9; 6]
+    assert sim.read_chances(1, mut out) == 9
+    assert out[0] == 70 && out[1] == 30 && out[4] == 0 && out[5] == 50
+    let _ = sim.read_chances(8, mut out)
+    assert out[0] == 0 && out[4] == 10 && out[5] == 0
+}
+
 test "there are 8 types of 6 qualities, then the specials" {
     assert KINDS.len() == KIND_COUNT && TYPES * QUALITIES == BASIC_KINDS
     // Violet, water, white, green, water, red, blue, yellow.

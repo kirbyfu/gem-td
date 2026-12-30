@@ -26,17 +26,23 @@ dir = "{{config_root}}/web"
 run = "pnpm exec vite build"
 
 [tasks."web:play"]
-description = "Play the page served by `mise run dev` in a headless browser; screenshots go to build/shots"
+description = "Play the page served by `mise run dev` with real input in a headless browser; screenshots go to build/shots"
 depends = ["web:install"]
 dir = "{{config_root}}/web"
-usage = 'arg "[waves]" help="How many waves to play" default="3"'
-run = "node play.mjs ${usage_waves}"
+usage = 'arg "[scenario]" var=#true help="Names of scenarios in web/play.mjs, default all"'
+run = "node play.mjs ${usage_scenario:-}"
 
 [tasks."web:sound"]
 description = "Check that the game can be heard: real input in a headless browser, measured output levels"
 depends = ["sim:build", "web:install"]
 dir = "{{config_root}}/web"
 run = "node sound.mjs"
+
+[tasks."web:frames"]
+description = "Time the frames of the page served by `mise run dev` at the design's limits and 1440p; run nothing else beside it"
+depends = ["web:install"]
+dir = "{{config_root}}/web"
+run = "node frames.mjs"
 
 [tasks.serve]
 description = "Build the game and serve it on http://127.0.0.1:4320, for Tailscale; web:build refreshes it"

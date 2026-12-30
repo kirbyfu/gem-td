@@ -1,0 +1,87 @@
+// What the scripts that play the page share: the browser, a page in a given run, and runs played ahead in Node.
+import { chromium } from 'playwright-core'
+import { load, COMMAND, PHASE } from '../scripts/sim.mjs'
+
+export const URL = process.env.PAGE ?? 'http://localhost:5173/'
+
+export const launch = (...args) => chromium.launch({
+  executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
+  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--mute-audio', ...args],
+})
+
+/** The simulation in Node, for finding seeds and playing ahead. */
+export const sim = await load()
+
+/** A run in Node that writes down everything done to it, as [command, cell, arg] or [0, ticks]. */
+export function recorded(seed, difficulty) {
+  const run = sim.start(seed, { difficulty })
+  const log = []
+  return {
+    ...run, log, seed, difficulty,
+    command: (kind, cell = 0, arg = 0) => {
+      const code = run.command(kind, cell, arg)
+      if (code === 0) log.push([kind, cell, arg])
+      return code
+    },
+    tick: (count = 1) => {
+      run.tick(count)
+      log.push([0, count])
+    },
+  }
+}
+
+export async function openPage(browser, { size = [1600, 900], touch = false, query = '' } = {}) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
+  const page = await context.newPage()
+  const problems = []
+  page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(message.text()))
+  page.on('pageerror', (error) => problems.push(String(error.stack ?? error)))
+  await page.goto(URL + query)
+  await page.waitForFunction(() => window.gemtd, null, { timeout: 30000 })
+  const ask = (fn, arg) => page.evaluate(fn, arg)
+  const game = {
+    page, ask, problems,
+    state: () => ask(() => window.gemtd.state()),
+    /** Does what a recorded run did, up to entry `until`. */
+    replay: ({ seed, difficulty, log }, until = log.length) => ask(({ seed, difficulty, log }) => {
+      const { sim, game, begin, refresh } = window.gemtd
+      begin(seed, difficulty)
+      for (const [command, cell, arg] of log) {
+        if (command === 0) sim.tick(cell)
+        else if (sim.command(command, cell, arg) !== 0) throw new Error(`the replay was refused: ${command} at ${cell}`)
+        sim.takeEvents()
+      }
+      game.drafted = []
+      refresh()
+    }, { seed, difficulty, log: log.slice(0, until) }),
+    /** Where the gem or rock anchored at a cell is on the screen. */
+    at: (anchor) => ask((anchor) => window.gemtd.view.project(anchor), anchor),
+    async click(anchor, options) {
+      const { x, y } = await game.at(anchor)
+      await page.mouse.move(x, y)
+      await page.mouse.click(x, y, options)
+    },
+    /** Presses at the first anchor and lets go at the last. */
+    async drag(anchors, options) {
+      const [first, ...rest] = await Promise.all(anchors.map(game.at))
+      await page.mouse.move(first.x, first.y)
+      await page.mouse.down(options)
+      for (const { x, y } of rest) await page.mouse.move(x, y, { steps: 4 })
+      await page.mouse.up(options)
+    },
+    /** Anchors of everything of one sort: 1 rocks, 2 drafted, 3 towers. */
+    anchors: (what) => ask((what) => [...window.gemtd.game.cells].flatMap((cell, i) => ((cell & 63) === what ? [i] : [])), what),
+    kind: (anchor) => ask((anchor) => window.gemtd.game.cells[anchor] >> 8 & 255, anchor),
+    advance: (ticks) => ask((ticks) => window.gemtd.advance(ticks), ticks),
+    /** Runs the wave to its end. */
+    finishWave: () => ask(() => {
+      const { advance, game } = window.gemtd
+      while (game.state.phase === 3) advance(30)
+      return game.state
+    }),
+    text: (selector) => page.locator(selector).innerText(),
+    close: () => context.close(),
+  }
+  return game
+}
+export { COMMAND, PHASE }

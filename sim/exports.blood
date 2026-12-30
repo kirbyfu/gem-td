@@ -343,6 +343,16 @@ pub fn read_coverage(handle: u64, mut out: [f32]) -> u32 {
     }
 }
 
+/// The chances in a hundred at a level, Chipped to Perfect, then the price of the next level (0 at the top).
+/// Answers the number of levels. Traps on a level there isn't.
+@export("sim_chances")
+pub fn read_chances(level: u32, mut out: [u32]) -> u32 {
+    let row = content.CHANCES[level.to_u64()]
+    for i in 0..row.quality.len() { out[i] = row.quality[i] }
+    out[row.quality.len()] = row.price
+    content.CHANCES.len().to_u32()
+}
+
 /// The columns of a kind, in this order. Times are in seconds, distances in tiles, chances and shares from 0 to 1.
 ///
 /// 0 least damage, 1 most damage, 2 time between attacks (0 never attacks), 3 range, 4 hits (1 ground, 2 air, 3 both),

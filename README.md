@@ -6,7 +6,7 @@ combine gems into special towers. The code, art and sound are ours or CC0. Simul
 
 ```sh
 mise trust && mise install   # once
-mise run dev                 # play on http://localhost:5173 (add ?seed=7 for a fixed run)
+mise run dev                 # play on http://localhost:5173 (add ?seed=7&difficulty=1 to skip the start screen)
 ```
 
 | Task | What it does |
@@ -15,8 +15,26 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7 for a 
 | `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs |
 | `mise run balance` | plays a simple bot over many seeds |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
-| `mise run web:play 10` | with `dev` running: plays the page in headless Chromium, screenshots in `build/shots` |
+| `mise run web:play` | with `dev` running: plays every feature with real input in headless Chromium, screenshots in `build/shots`; takes names of scenarios |
+| `mise run web:frames` | with `dev` running and nothing else: frame times at the design's limits |
 | `mise run web:sound` | checks that sound comes out: real input in headless Chromium, measured levels |
+
+## Controls
+
+| Input | Does |
+|---|---|
+| click | places a gem in the draft, otherwise selects |
+| Space | what the big button says: combine, keep, start the wave |
+| K, C, D, F, E | keep, combine, downgrade, make the special, upgrade |
+| X, or right-click and right-drag | remove rocks, before a wave |
+| drag, Shift, double-click | select a box, add, all of that kind |
+| Ctrl+1..9, Shift+1..9, 1..9 | set a group, add to it, select it (twice: go there) |
+| right-click a creature, S | selected gems focus on it, forget it |
+| hold Alt, R, U, A | coverage, recipes, better chances, auto-start |
+| P, comma and full stop | pause, slower and faster |
+| arrows or middle drag, wheel, Home | move, zoom, whole board |
+
+On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems.
 
 Design in [docs/DESIGN.md](docs/DESIGN.md), gems, recipes and waves in [docs/CONTENT.md](docs/CONTENT.md), state of
 the work in [docs/PROGRESS.md](docs/PROGRESS.md).

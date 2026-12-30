@@ -54,8 +54,8 @@ async function open(touch) {
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
     return result.value
   }
-  await page.goto(`${url}?seed=7`)
-  for (let i = 0; !(await ask('!!window.facetfall')); i++) {
+  await page.goto(`${url}?seed=7&difficulty=1`)
+  for (let i = 0; !(await ask('!!window.gemtd')); i++) {
     if (i > 200) throw new Error("the page didn't start")
     await sleep(100)
   }
@@ -75,7 +75,7 @@ async function open(touch) {
     button: async (selector) => press(await middle(selector)),
     /** A buildable cell on the route that no part of the HUD covers. */
     place: async () => press(await ask(`(() => {
-      const { sim, view, Command } = window.facetfall
+      const { sim, view, Command } = window.gemtd
       for (const cell of new Set(sim.route().points)) {
         const at = view.project(cell)
         if (document.elementFromPoint(at.x, at.y)?.id === 'view' && sim.route(Command.Place, cell).code === 0) return at
@@ -140,10 +140,14 @@ await game.button('#mute')
 check((await game.label()) === 'Sound on', `unmuted, the button says "${await game.label()}"`)
 
 await game.press(await game.ask(`(() => {
-  const { sim, view } = window.facetfall
-  return view.project(sim.cells().findIndex((cell) => cell.what === 2))
+  const { sim, view } = window.gemtd
+  return view.project(sim.cells().findIndex((cell) => (cell & 63) === 2))
 })()`))
-await heard('keeping a gem', () => game.page.keyboard.press(' '))
+await heard('keeping a gem', () => game.page.keyboard.press('k'))
+await heard('removing a rock', () => game.page.keyboard.press('x').then(async () => game.press(await game.ask(`(() => {
+  const { sim, view } = window.gemtd
+  return view.project(sim.cells().findIndex((cell) => (cell & 63) === 1))
+})()`))))
 await heard('starting a wave', () => game.button('#main'))
 await heard('a refused command', () => game.page.keyboard.press('k').then(() => game.page.keyboard.press('u')).then(() => game.page.keyboard.press('u')))
 await game.close()
@@ -186,23 +190,28 @@ const levels = await page.evaluate(async () => {
     }
     return Math.sqrt(best)
   }
-  const families = [0, 1, 2, 3, 4, 5]
+  const types = [0, 1, 2, 3, 4, 5, 6, 7]
+  /** Sounds of moments that matter; those of every shot, which have to stay well below them; and the rest. */
   const important = {
-    place: [0, 0, 0], keep: [0], merge: [1], refuse: [], wave: [], leak: [], won: [], lost: [],
+    place: [0, 0, 0], keep: [0], combine: [1], downgrade: [], special: [], upgrade: [], chances: [],
+    refuse: [], wave: [], finale: [], leak: [], scored: [], lost: [],
   }
-  const frequent = [...families.map((f) => ['fire', f, 0, 0]), ...[0, 1, 4].map((f) => ['hit', f, 0])]
+  const frequent = [...types.map((type) => ['fire', type, 0, 0]), ...[0, 5].map((type) => ['hit', type, 0])]
+  const occasional = [['rock', 0], ['clear'], ['crit', 0], ['stun', 0], ['storm', 0], ['gold'], ['level'], ['death', 0, 0, 0]]
   const rows = []
   const measure = async (group, name, args) => {
     const buffer = await render((play, at) => at(0.3, () => play[name](...args)))
-    rows.push({ group, name: [name, ...(group === 'frequent' ? [args[0]] : [])].join(' '), peak: peak(buffer), loudness: await loudness(buffer) })
+    rows.push({ group, name: [name, ...(['fire', 'hit'].includes(name) ? [args[0]] : [])].join(' '), peak: peak(buffer), loudness: await loudness(buffer) })
   }
   for (const [name, args] of Object.entries(important)) await measure('important', name, args)
   for (const [name, ...args] of frequent) await measure('frequent', name, args)
+  for (const [name, ...args] of occasional) await measure('occasional', name, args)
   const crowd = await render((play, at) => {
     for (let i = 3; i < 80; i++) at(i / 30, () => {
-      for (const f of families) { play.fire(f, 4, 0); play.hit(f, 0) }
+      for (const type of types) { play.fire(type, 5, 0); play.hit(type, 0) }
+      play.crit(0); play.stun(0); play.storm(0); play.gold(); play.level()
       play.death(0, i % 14, 0)
-      if (i % 30 === 0) { play.leak(); play.death(5, 0, 0); play.wave(); play.merge(4); play.place(4, 0, 0) }
+      if (i % 30 === 0) { play.leak(); play.death(1, 0, 0); play.wave(); play.finale(); play.special(); play.upgrade(); play.combine(4); play.place(4, 0, 0) }
     })
   })
   return { rows, crowd: peak(crowd) }
@@ -210,7 +219,7 @@ const levels = await page.evaluate(async () => {
 const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudness)))
 for (const { group, name, peak, loudness } of levels.rows) {
   const level = db(loudness)
-  const ok = group === 'important' ? level > -24 && level > loudest + 6 : level > -42
+  const ok = group === 'important' ? level > -24 && level > loudest + 6 : group === 'frequent' ? level > -42 : level > -36 && level < -20
   check(ok && peak < 1, `${name}: loudness ${level.toFixed(1)} dB, peak ${db(peak).toFixed(1)} dB`)
 }
 check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)

@@ -4,7 +4,6 @@ import { LEGS } from './content'
 import { CELLS, COLUMNS, ROWS, type Route } from './sim'
 
 const MAX_POINTS = (CELLS + 2) * LEGS.length
-const HALF_WIDTH = 0.17
 const colors = LEGS.map((hex) => new THREE.Color(hex))
 
 /** The route drawn on the ground, with arrows running along it, coloured by leg. */
@@ -20,7 +19,10 @@ export class Ribbon {
   private readonly place = new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 6), 3)
   private readonly index = new THREE.BufferAttribute(new Uint32Array(MAX_POINTS * 6), 1)
 
-  constructor(height: number) {
+  private readonly halfWidth: number
+
+  constructor(height: number, halfWidth = 0.17) {
+    this.halfWidth = halfWidth
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', this.position)
     geometry.setAttribute('color', this.color)
@@ -39,8 +41,8 @@ export class Ribbon {
     this.mesh.frustumCulled = false
   }
 
-  /** `where` answers where a point of the route is, in tiles. */
-  set(route: Route, where: (point: number) => [number, number]): void {
+  /** `where` answers where a point of the route is, in tiles; `tint` its colour, if not that of its leg. */
+  set(route: Route, where: (point: number) => [number, number], tint?: (index: number) => THREE.Color): void {
     let start = 0
     let vertex = 0
     let index = 0
@@ -51,7 +53,7 @@ export class Ribbon {
         return [x - (COLUMNS - 1) / 2, y - (ROWS - 1) / 2]
       }
       // Legs that share points sit side by side.
-      const shift = (leg - (LEGS.length - 1) / 2) * 0.055
+      const shift = tint ? 0 : (leg - (LEGS.length - 1) / 2) * 0.055
       for (let i = 0; i < count; i++) {
         const [x, z] = at(i)
         const [ax, az] = at(i - 1)
@@ -59,10 +61,11 @@ export class Ribbon {
         const length = Math.hypot(bx - ax, bz - az) || 1
         const nx = -(bz - az) / length
         const nz = (bx - ax) / length
+        const color = tint ? tint(start + i) : colors[leg]!
         for (const side of [-1, 1]) {
-          const out = side * HALF_WIDTH + shift
+          const out = side * this.halfWidth + shift
           this.position.setXYZ(vertex, x + nx * out, leg * 0.002, z + nz * out)
-          colors[leg]!.toArray(this.color.array, vertex * 3)
+          color.toArray(this.color.array, vertex * 3)
           this.place.setXYZ(vertex, walked, side, leg)
           vertex++
         }

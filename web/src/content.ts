@@ -1,30 +1,164 @@
 // Names, colours and words for what the simulation knows by number. No rules here.
+import { BASIC, QUALITIES } from './sim'
 
-export const FAMILIES = [
-  { name: 'Garnet', color: '#ff4d3d', about: 'Bursts on impact and hurts everything close by.' },
-  { name: 'Moonstone', color: '#9fd4ff', about: 'Chills what it hits. Looks for creatures not yet slowed.' },
-  { name: 'Malachite', color: '#35d97c', about: 'Venom that stacks and ignores armour.' },
-  { name: 'Citrine', color: '#ffc933', about: 'Strikes at once and jumps to creatures nearby.' },
-  { name: 'Obsidian', color: '#a06bff', about: 'Slow and heavy. Goes straight through armour.' },
-  { name: 'Fluorite', color: '#ff7ad9', about: 'Very long range. Aims at fliers first and hits them harder.' },
+/** The eight gems, in the order of their kinds. */
+export const TYPES = [
+  { name: 'Amethyst', color: '#a45cff', about: 'Long range and hard hits, but only against fliers.' },
+  { name: 'Aquamarine', color: '#35ddd2', about: 'Attacks very fast. Has to stand close to the route.' },
+  { name: 'Diamond', color: '#e8f3ff', about: 'Often hits for double damage. Ground creatures only.' },
+  { name: 'Emerald', color: '#2fd56c', about: 'Poisons and slows what it hits.' },
+  { name: 'Opal', color: '#ff9fd8', about: 'Makes the gems around it attack faster.' },
+  { name: 'Ruby', color: '#ff3a48', about: 'Bursts on impact and hurts everything close by.' },
+  { name: 'Sapphire', color: '#4f84ff', about: 'Slows what it hits.' },
+  { name: 'Topaz', color: '#ffb81f', about: 'Strikes several creatures at once.' },
 ] as const
 
-export const CUTS = ['Rough', 'Cut', 'Polished', 'Brilliant', 'Radiant'] as const
+export const QUALITY_NAMES = ['Chipped', 'Flawed', 'Normal', 'Flawless', 'Perfect', 'Great'] as const
 
+/** Where a Great gem does something its lower qualities don't. */
+const GREAT: Record<number, string> = {
+  2: 'Its lucky hits do many times the damage. Ground creatures only.',
+  5: 'No burst any more: throws fast shots at three creatures.',
+}
+
+/** The thirteen specials in the order of their kinds, each with its upgrades. `voice` is the gem it sounds like. */
+export const SPECIALS = [
+  { color: '#1fbf7f', voice: 3, forms: [
+    ['Malachite', 'Shoots at three creatures at once.'],
+    ['Vivid Malachite', 'Shoots at four creatures at once.'],
+    ['Mighty Malachite', 'Hits everything in range at once.'],
+  ] },
+  { color: '#c3d2e6', voice: 6, forms: [
+    ['Silver', 'Its hits burst and slow a whole group.'],
+    ['Sterling Silver', 'Hits harder and slows the group more.'],
+    ['Silver Knight', 'Heavy bursts that slow the whole group.'],
+  ] },
+  { color: '#ff5b36', voice: 5, forms: [
+    ['Star Ruby', 'Burns everything near it, all the time.'],
+    ['Blood Star', 'Burns hotter and a little further.'],
+    ['Fire Star', 'A fierce fire around it that ignores armour.'],
+  ] },
+  { color: '#6fe08f', voice: 1, forms: [
+    ['Jade', 'Fast hits that poison and slow a lot.'],
+    ['Asian Jade', 'Stronger poison on top of a heavy slow.'],
+    ['Lucky Asian Jade', 'Adds small chances to stun, hit very hard or find gold.'],
+  ] },
+  { color: '#ff4f86', voice: 0, forms: [
+    ['Red Crystal', 'Fliers only. Strips armour from every flier in range.'],
+    ['Red Crystal Facet', 'Reaches further and strips more armour from fliers.'],
+    ['Rose Quartz Crystal', 'The strongest guard against fliers.'],
+  ] },
+  { color: '#c3122f', voice: 5, forms: [
+    ['Blood Stone', 'Quick, very wide bursts.'],
+    ['Ancient Blood Stone', 'Huge bursts that can set a creature on fire.'],
+  ] },
+  { color: '#6a55c8', voice: 4, forms: [
+    ['Black Opal', 'Makes the gems around it hit harder.'],
+    ['Mystic Black Opal', 'A wide circle in which gems hit much harder.'],
+  ] },
+  { color: '#0f9a55', voice: 3, forms: [
+    ['Dark Emerald', 'Heavy hits that sometimes stun.'],
+    ['Enchanted Emerald', 'Stuns more often and can hit very hard.'],
+  ] },
+  { color: '#ffcf3f', voice: 0, forms: [
+    ['Gold', 'Hits break armour for a while and are often doubled.'],
+    ['Egyptian Gold', 'Faster, and breaks even more armour.'],
+  ] },
+  { color: '#ff86c4', voice: 2, forms: [
+    ['Pink Diamond', 'Ground only. A lucky hit does five times the damage.'],
+    ['Great Pink Diamond', 'Ground only. Lucky hits are enormous.'],
+  ] },
+  { color: '#b7f03a', voice: 7, forms: [
+    ['Uranium 238', 'Hurts and slows everything close to it without pause.'],
+    ['Uranium 235', 'Reaches further, but only slows what is close.'],
+  ] },
+  { color: '#ffe36b', voice: 6, forms: [
+    ['Yellow Sapphire', 'Wide bursts that slow the whole group.'],
+    ['Star Yellow Sapphire', 'Bigger bursts, and helps the gems around it hit harder.'],
+  ] },
+  { color: '#2ee6ff', voice: 1, forms: [
+    ['Tourmaline', 'Can start a storm on a creature. Strips armour around it.'],
+    ['Paraiba Tourmaline', 'Stronger storms, and strips more armour around it.'],
+  ] },
+] as const
+
+export interface KindLook {
+  name: string
+  about: string
+  color: string
+  /** Gem type 0 to 7, or 8 and up for specials: what it is shaped like. */
+  shape: number
+  /** Quality of a basic gem, upgrades of a special. */
+  step: number
+  special: boolean
+  /** The gem type it sounds like. */
+  voice: number
+}
+
+/** How each kind looks and what it is called, by its number. */
+export const KIND_LOOKS: readonly KindLook[] = [
+  ...Array.from({ length: BASIC }, (_, kind) => {
+    const shape = Math.floor(kind / QUALITIES)
+    const step = kind % QUALITIES
+    const { name, color, about } = TYPES[shape]!
+    return { name: `${QUALITY_NAMES[step]} ${name}`, about: (step === 5 && GREAT[shape]) || about, color, shape, step, special: false, voice: shape }
+  }),
+  ...SPECIALS.flatMap(({ color, voice, forms }, i) => forms.map(([name, about], step) => ({ name, about, color, shape: TYPES.length + i, step, special: true, voice }))),
+]
+export const kindName = (kind: number): string => KIND_LOOKS[kind]!.name
+
+/** Damage types and armour colours share these. The last is armour of no colour. */
+export const COLOURS = [
+  { name: 'violet', color: '#b06cff' },
+  { name: 'water', color: '#3fe0dc' },
+  { name: 'white', color: '#f4f7ff' },
+  { name: 'green', color: '#43dc74' },
+  { name: 'red', color: '#ff5348' },
+  { name: 'blue', color: '#4b86ff' },
+  { name: 'yellow', color: '#ffcf3a' },
+  { name: 'no colour', color: '#d9c7a4' },
+] as const
+
+/** Creatures, by their look. */
 export const CREATURES = [
-  { name: 'Wisp', plural: 'Wisps', trait: '', color: '#b9c4ee' },
-  { name: 'Dart', plural: 'Darts', trait: 'fast', color: '#ffb48a' },
-  { name: 'Husk', plural: 'Husks', trait: 'armoured', color: '#a8adb8' },
-  { name: 'Mote', plural: 'Motes', trait: 'swarm', color: '#d9a7ff' },
-  { name: 'Drifter', plural: 'Drifters', trait: 'flies over the maze', color: '#8fefff' },
-  { name: 'Warden', plural: 'Wardens', trait: 'boss', color: '#ff8f9c' },
+  { name: 'Walker', plural: 'Walkers', trait: '' },
+  { name: 'Runner', plural: 'Runners', trait: 'fast' },
+  { name: 'Heavy', plural: 'Heavies', trait: 'slow and tough' },
+  { name: 'Mite', plural: 'Mites', trait: 'close together' },
+  { name: 'Glider', plural: 'Gliders', trait: '' },
+  { name: 'Great glider', plural: 'Great gliders', trait: '' },
+  { name: 'Colossus', plural: 'Colossi', trait: '' },
+  { name: 'The Endless One', plural: 'The Endless One', trait: "can't die" },
+] as const
+
+export const PRIORITIES = [
+  ['First', 'The one with the least way left'],
+  ['Strongest', 'The one with the most health'],
+  ['Weakest', 'The one with the least health'],
+  ['Nearest', 'The one closest to the gem'],
+  ['Spread', 'The one that the fewest gems attack'],
+] as const
+
+export const MODES = [
+  { name: 'Damage', about: 'Fifty waves, then one creature that never dies. The damage you do to it is your score.', ready: true },
+  { name: 'Swarm', about: 'Many more creatures. Coming later.', ready: false },
+  { name: 'Time', about: 'Beat the clock. Coming later.', ready: false },
+] as const
+
+export const DIFFICULTIES = [
+  { name: 'Easy', about: 'Creatures with soft armour. Good for learning the recipes.' },
+  { name: 'Normal', about: 'The standard game.' },
+  { name: 'Hard', about: 'Thick armour. Slow, poison and specials matter.' },
+  { name: 'Extreme', about: 'For players who know every recipe.' },
+  { name: 'Insane', about: 'Very thick armour from the first wave.' },
+  { name: 'Absurd', about: 'Nobody expects you to finish this.' },
 ] as const
 
 /** One colour per leg of the route. */
 export const LEGS = ['#4f9dff', '#35dccb', '#8fe04a', '#ffe14d', '#ff9a3d', '#ff6470', '#ff86dc', '#b18cff'] as const
 
 export const STOP_NAMES = [
-  'the breach', 'waystone 1', 'waystone 2', 'waystone 3', 'waystone 4', 'waystone 5', 'waystone 6', 'waystone 7', 'the lantern',
+  'the start', 'waystone 1', 'waystone 2', 'waystone 3', 'waystone 4', 'waystone 5', 'waystone 6', 'waystone 7', 'the end',
 ] as const
 
 /** Why the simulation refused, by answer code. */
@@ -32,17 +166,22 @@ export function refusal(code: number): string {
   switch (code & 255) {
     case 1: return "You can't do that right now"
     case 2: return "That's off the board"
-    case 3: return "Nothing can be built there"
-    case 4: return "There's already a gem there"
+    case 3: return 'Nothing can be built there'
+    case 4: return "There's no room for a gem there"
     case 5: {
       const leg = code >> 8
       return `That would cut off ${STOP_NAMES[leg]} from ${STOP_NAMES[leg + 1]}`
     }
     case 6: return 'Pick one of the gems you just placed'
-    case 7: return 'No matching gem to merge'
-    case 8: return "There's no slag there"
+    case 7: return 'No other gem like it to combine with'
+    case 8: return "There's no rock there"
     case 9: return 'Not enough gold'
-    case 10: return 'The draft is already at its best'
+    case 10: return 'The chances are already at their best'
+    case 11: return "There's no gem there"
+    case 12: return 'Some of its gems are missing'
+    case 13: return "It can't be upgraded further"
+    case 14: return 'It is already the lowest quality'
+    case 15: return "The selected gems can't hit that"
     default: return "That didn't work"
   }
 }

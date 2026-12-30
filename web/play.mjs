@@ -1,137 +1,540 @@
-// Plays the real page in a headless browser with mouse and keyboard, and takes screenshots.
-// Needs `mise run dev` running. Usage: node play.mjs [waves] [output folder]
-import { chromium } from 'playwright-core'
+// Plays the real page in a headless browser with mouse, keyboard and fingers, checks what came of it in the
+// simulation, and takes screenshots. Needs `mise run dev` running.
+// Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
+import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
-import { candidates, reach } from '../scripts/bot.mjs'
+import { NONE } from '../scripts/sim.mjs'
+import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
+import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
-const waves = Number(process.argv[2] ?? 3)
-const out = process.argv[3] ?? '../build/shots'
-mkdirSync(out, { recursive: true })
+const OUT = new URL('../build/shots/', import.meta.url).pathname
+const PAGES = 3
+const SMALL = [1280, 720]
+const EASY = 0
+mkdirSync(OUT, { recursive: true })
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--mute-audio'],
-})
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
-const problems = []
-page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(message.text()))
-page.on('pageerror', (error) => problems.push(String(error.stack ?? error)))
-await page.goto('http://localhost:5173/?seed=7')
-await page.waitForFunction(() => window.facetfall, null, { timeout: 30000 })
-const ask = (fn, arg) => page.evaluate(fn, arg)
-console.log('backend:', await ask(() => {
-  const { renderer } = window.facetfall.view
-  return renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
-}))
-await page.waitForTimeout(600)
-await page.screenshot({ path: `${out}/start.png` })
-
-/** The place near the crossing that lengthens the route most, chosen like the bot in scripts/bot.mjs does. */
-async function bestCell() {
-  const route = await ask(() => [...window.facetfall.sim.route().points])
-  const places = candidates(route).map((cell) => ({ cell, off: reach(cell) }))
-  return ask((places) => {
-    const { sim, view } = window.facetfall
-    let best = -1
-    let bestScore = -Infinity
-    for (const { cell, off } of places) {
-      const trial = sim.route(1, cell)
-      if (trial.code === 0 && trial.length - 3 * off > bestScore) [best, bestScore] = [cell, trial.length - 3 * off]
-    }
-    return { cell: best, ...view.project(best) }
-  }, places)
+const cellOf = (x, y) => y * 2 * 80 + x * 2
+/** The first seed from 1 for which `test` answers something. */
+function search(test, most = 3000) {
+  for (let seed = 1; seed <= most; seed++) {
+    const found = test(seed)
+    if (found) return found
+  }
+  throw new Error('no seed will do')
+}
+/** Plays the bot up to and with wave `last`. */
+function bot(seed, last, difficulty = EASY) {
+  const run = recorded(seed, difficulty)
+  playGame(run, sim, () => {}, last)
+  return run
+}
+/** Places the rest of the hand with the mouse along the bot's plan. Answers the anchors. */
+async function placeHand(game) {
+  const placed = []
+  while ((await game.state()).phase === PHASE.DRAFT) {
+    const cell = await game.ask((plan) => plan.find((cell) => window.gemtd.game.cells[cell] === 0 && window.gemtd.sim.route(1, cell).code === 0), PLAN)
+    await game.click(cell)
+    placed.push(cell)
+    assert.ok(placed.length <= 5, 'clicks on the board place no gems')
+  }
+  return placed
+}
+/** Keeps the gem at an anchor as it is, whatever else it could be. */
+async function keep(game, anchor) {
+  await game.click(anchor)
+  await game.page.keyboard.press('k')
+  assert.equal((await game.state()).phase, PHASE.READY)
 }
 
-for (let wave = 1; wave <= waves; wave++) {
-  let at
-  let level = await ask(() => window.facetfall.state())
-  while (level.levelCost > 0 && level.gold >= level.levelCost) {
-    await page.keyboard.press('u')
-    level = await ask(() => window.facetfall.state())
-  }
-  for (let i = 0; i < 5; i++) {
-    at = await bestCell()
-    await page.mouse.move(at.x, at.y, { steps: 3 })
-    if (i === 4 && wave <= 2) {
-      await page.waitForTimeout(150)
-      await page.screenshot({ path: `${out}/wave${wave}-draft.png` })
-    }
-    await page.mouse.click(at.x, at.y)
-    await page.waitForTimeout(40)
-  }
-  let state = await ask(() => window.facetfall.state())
-  if (state.phase !== 1) throw new Error(`expected to choose a gem, phase is ${state.phase}`)
-  // Keep the gem that ends up with the highest cut.
-  at = await ask(() => {
-    const { sim, view } = window.facetfall
-    const cells = sim.cells().map((c, cell) => ({ ...c, cell })).filter((c) => c.what === 2)
-    cells.sort((a, b) => b.cut + b.gain - a.cut - a.gain)
-    return view.project(cells[0].cell)
-  })
-  await page.mouse.click(at.x, at.y)
-  await page.waitForTimeout(100)
-  if (wave === 1) await page.screenshot({ path: `${out}/choose.png` })
-  await page.keyboard.press(' ')
-  await page.waitForTimeout(100)
-  await page.keyboard.press(' ')
-  state = await ask(() => window.facetfall.state())
-  if (state.phase !== 3) throw new Error(`the wave didn't start, phase is ${state.phase}`)
-  // Look at the first and the last wave only; the others are played out at once.
-  let frame = ''
-  if (wave === 1 || wave === waves) {
-    // Jump ahead so that the screenshot has something in it.
-    await ask(() => {
-      const { advance, sim, state } = window.facetfall
-      for (let i = 0; i < 400 && sim.shotCount < 3 && state().phase === 3; i++) advance(10)
+const scenarios = {
+  /** The start screen, a chosen difficulty and seed, and starting over. */
+  async start(open) {
+    const small = await open({ size: SMALL })
+    await small.shot('start-720')
+    const game = await open()
+    const { page } = game
+    await game.shot('start')
+    assert.ok(await page.locator('#modes button', { hasText: 'Swarm' }).isDisabled())
+    await page.click('#difficulties button:has-text("Hard")')
+    await page.fill('#seed', '42')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await game.ask(() => [window.gemtd.game.seed, window.gemtd.state().difficulty]), [42, 2])
+    await game.click(cellOf(20, 10))
+    assert.equal((await game.state()).placed, 1)
+    await page.click('#restart')
+    await game.shot('restart')
+    await page.keyboard.press('Escape')
+    assert.equal((await game.state()).placed, 1, 'Esc keeps the run')
+    await page.click('#restart')
+    await page.click('#ask button:has-text("New run")')
+    assert.equal((await game.state()).placed, 0)
+    assert.notEqual(await game.ask(() => window.gemtd.game.seed), 42)
+  },
+
+  /** Combining, downgrading, a special from the board and its upgrade. */
+  async craft(open) {
+    // A first hand with exactly one pair.
+    const pair = search((seed) => {
+      const run = sim.start(seed, { difficulty: EASY })
+      const { hand } = run.state()
+      run.free()
+      return new Set(hand).size === 4 && { seed, kind: hand.find((kind, i) => hand.indexOf(kind) !== i), hand }
     })
-    await page.waitForTimeout(300)
-    await page.screenshot({ path: `${out}/wave${wave}.png` })
-    const ms = await ask(() => new Promise((done) => {
-      let frames = 0
-      const start = performance.now()
-      const count = () => (++frames === 60 ? done((performance.now() - start) / 60) : requestAnimationFrame(count))
-      requestAnimationFrame(count)
-    }))
-    frame = `, ${ms.toFixed(1)} ms per frame`
-  }
-  state = await ask(() => {
-    const { advance, state } = window.facetfall
-    while (state().phase === 3) advance(30)
-    return state()
-  })
-  console.log(`wave ${wave}: lives ${state.lives}, gold ${state.gold}, route ${state.length / 10}${frame}`)
-  if (state.phase >= 4) break
-}
-await page.waitForTimeout(500)
-await page.screenshot({ path: `${out}/end.png` })
+    const game = await open({ query: `?seed=${pair.seed}&difficulty=0` })
+    const { page } = game
+    const { x, y } = await game.at(PLAN[2])
+    await page.mouse.move(x, y, { steps: 3 })
+    await page.waitForTimeout(200)
+    await game.shot('draft')
+    let placed = await placeHand(game)
+    // First a gem without a partner: Space must not throw the pair away at once.
+    const lone = placed[pair.hand.findIndex((kind) => kind !== pair.kind)]
+    await game.click(lone)
+    await page.keyboard.press(' ')
+    assert.equal((await game.state()).phase, PHASE.CHOOSE, 'Space gave up a pair without asking')
+    assert.match(await game.text('#toast'), /Gives up Flawed/)
+    const one = placed[pair.hand.indexOf(pair.kind)]
+    await game.click(one)
+    assert.match(await game.text('#main'), /^Combine into Flawed/)
+    await page.waitForTimeout(150)
+    await game.shot('choose-combine')
+    await page.keyboard.press(' ')
+    assert.equal(await game.kind(one), pair.kind + 1)
+    assert.equal((await game.anchors(1)).length, 4)
 
-// Wall in waystone 2 with the mouse, then hover over and click the last gap.
-await page.goto('http://localhost:5173/?seed=7')
-await page.waitForFunction(() => window.facetfall)
-await page.waitForTimeout(300)
-const walls = [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]]
-/** In tiles. */
-const click = async (x, y) => {
-  const at = await ask((cell) => window.facetfall.view.project(cell), y * 2 * 80 + x * 2)
-  await page.mouse.move(at.x, at.y)
-  await page.mouse.click(at.x, at.y)
+    // A hand with a gem that is better than Chipped, which needs better chances first.
+    const flawed = search((seed) => {
+      const run = bot(seed, 4)
+      const { hand, phase, placed } = run.state()
+      return phase === PHASE.DRAFT && placed === 0 && hand.some((kind) => kind % 6 > 0) && run
+    })
+    await game.replay(flawed)
+    placed = await placeHand(game)
+    const { hand } = flawed.state()
+    const at = hand.findIndex((kind) => kind % 6 > 0)
+    await game.click(placed[at])
+    await page.click('#panel button:has-text("Downgrade to")')
+    assert.equal(await game.kind(placed[at]), hand[at] - 1)
+    assert.equal((await game.state()).phase, PHASE.READY)
+
+    // Three gems kept in different rounds that make a special, and the gold to upgrade it.
+    const { run, number } = search(collect)
+    await game.replay(run)
+    await page.keyboard.press('r')
+    await page.hover(`[data-recipe="${number}"]`)
+    await page.waitForTimeout(200)
+    await game.shot('recipes')
+    await page.keyboard.press('r')
+    await placeHand(game)
+    const { result, from } = sim.recipes()[number]
+    const tower = run.towers().find((tower) => from.includes(tower.kind)).cell
+    await page.click('#ready button')
+    assert.equal(await page.locator('#panel').isVisible(), true, 'the notice shows a gem that can become the special')
+    await game.click(tower)
+    assert.match(await game.text('#panel'), /Make /)
+    await page.waitForTimeout(150)
+    await game.shot('special-ready')
+    const rocks = (await game.anchors(1)).length
+    await page.click('#panel button:has-text("Make ")')
+    assert.equal(await game.kind(tower), result)
+    assert.equal((await game.anchors(1)).length, rocks + 2, 'the other two gems became rocks')
+    assert.equal((await game.state()).phase, PHASE.CHOOSE, 'a special from the board leaves the draft open')
+    const { gold } = await game.state()
+    await page.waitForTimeout(150)
+    await game.shot('upgrade')
+    await page.click('#upgrade')
+    assert.equal(await game.kind(tower), sim.kind(result)[30])
+    assert.equal((await game.state()).gold, gold - sim.kind(result)[31])
+  },
+
+  /** Rocks: the tool with a click and by dragging, and the right button, in every phase before the wave. */
+  async rocks(open) {
+    const game = await open()
+    const { page } = game
+    await game.replay(search((seed) => {
+      const run = bot(seed, 9)
+      return run.state().phase === PHASE.DRAFT && run.state().placed === 0 && run
+    }))
+    const count = async () => (await game.anchors(1)).length
+    /** Rocks that can be reached with the mouse, and a pair of neighbours among them. */
+    const pick = async () => {
+      const rocks = await game.ask(() => {
+        const { game, view } = window.gemtd
+        return [...game.cells].flatMap((cell, i) => {
+          const { x, y } = view.project(i)
+          return (cell & 63) === 1 && document.elementFromPoint(x, y)?.id === 'view' ? [i] : []
+        })
+      })
+      const first = rocks.find((rock) => rocks.includes(rock + 2) || rocks.includes(rock + 160))
+      return { rock: rocks[0], two: [first, rocks.includes(first + 2) ? first + 2 : first + 160] }
+    }
+    const each = async (phase, name) => {
+      const check = async (less, act) => {
+        const before = await count()
+        await act()
+        assert.equal(await count(), before - less, `${name}: rocks after ${act}`)
+        assert.equal((await game.state()).phase, phase)
+      }
+      if (name === 'draft') await page.click('#rocks')
+      else await page.keyboard.press('x')
+      assert.equal(await game.ask(() => window.gemtd.game.removing), true)
+      await game.click(cellOf(3, 29))
+      const { x, y } = await game.at((await pick()).rock)
+      await page.mouse.move(x, y)
+      await page.waitForTimeout(150)
+      if (name === 'draft') await game.shot('rocks-tool')
+      assert.match(await game.text('#tag'), /^Remove the rock: /)
+      await check(1, async () => game.click((await pick()).rock))
+      await check(2, async () => game.drag((await pick()).two))
+      await page.keyboard.press('Escape')
+      assert.equal(await game.ask(() => window.gemtd.game.removing), false)
+      await check(1, async () => game.click((await pick()).rock, { button: 'right' }))
+      await check(2, async () => game.drag((await pick()).two, { button: 'right' }))
+    }
+    await each(PHASE.DRAFT, 'draft')
+    // Without the tool a click puts the gem in the rock's place.
+    const { rock } = await pick()
+    const before = await count()
+    await game.click(rock)
+    assert.equal(await count(), before - 1)
+    assert.equal((await game.state()).placed, 1)
+    const placed = await placeHand(game)
+    await each(PHASE.CHOOSE, 'choose')
+    await keep(game, placed[0])
+    await each(PHASE.READY, 'ready')
+    await game.click((await pick()).rock)
+    const left = await count()
+    await page.click('#panel button:has-text("Remove this rock")')
+    assert.equal(await count(), left - 1)
+    await page.keyboard.press(' ')
+    assert.equal((await game.state()).phase, PHASE.WAVE)
+    assert.equal(await page.locator('#rocks').isVisible(), false)
+  },
+
+  /** Boxes, groups, priorities and focus while a wave is on; coverage; waves that start by themselves. */
+  async control(open) {
+    const game = await open()
+    const { page } = game
+    const selected = () => game.ask(() => [...window.gemtd.selection()])
+    // A late enough wave on foot.
+    const run = bot(1, 16)
+    await game.replay(run)
+    const placed = await placeHand(game)
+    await page.click('#auto')
+    await keep(game, placed[0])
+    await page.waitForFunction(() => window.gemtd.state().phase === 3, null, { timeout: 4000 })
+    await page.click('#auto')
+    await game.ask(() => {
+      const { advance, sim } = window.gemtd
+      for (let i = 0; i < 300 && sim.shotCount < 2; i++) advance(10)
+    })
+    await page.keyboard.press('p')
+
+    const towers = await game.anchors(3)
+    const corners = await game.ask((towers) => {
+      const all = towers.map((tower) => window.gemtd.view.project(tower))
+      return [Math.min(...all.map((p) => p.x)), Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.x)), Math.max(...all.map((p) => p.y))]
+    }, towers)
+    await page.mouse.move(corners[0] - 14, corners[1] - 24)
+    await page.mouse.down()
+    await page.mouse.move((corners[0] + corners[2]) / 2, (corners[1] + corners[3]) / 2, { steps: 5 })
+    await page.mouse.move(corners[2] + 14, corners[3] + 14, { steps: 5 })
+    await game.shot('box')
+    await page.mouse.up()
+    assert.deepEqual((await selected()).sort(), towers.toSorted())
+    await page.waitForTimeout(150)
+    await game.shot('multi-select')
+
+    await page.keyboard.press('Control+1')
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await selected(), [])
+    await game.click(towers[0])
+    await page.keyboard.press('Control+2')
+    await page.keyboard.down('Shift')
+    await game.click(towers[1])
+    await page.keyboard.up('Shift')
+    assert.equal((await selected()).length, 2, 'Shift adds')
+    await page.keyboard.press('Shift+2')
+    await page.keyboard.press('1')
+    assert.equal((await selected()).length, towers.length)
+    await page.keyboard.press('2')
+    assert.deepEqual((await selected()).sort(), [towers[0], towers[1]].sort())
+    await page.keyboard.press('2')
+    await page.waitForTimeout(100)
+    assert.ok(await game.ask(() => window.gemtd.view.distance < 40), 'the second press moves the view there')
+    await page.keyboard.press('Home')
+    await page.waitForTimeout(100)
+
+    // The kind there is most of.
+    const kinds = await Promise.all(towers.map(game.kind))
+    const common = kinds.toSorted((a, b) => kinds.filter((k) => k === b).length - kinds.filter((k) => k === a).length)[0]
+    const { x, y } = await game.at(towers[kinds.indexOf(common)])
+    await page.mouse.dblclick(x, y)
+    assert.equal((await selected()).length, kinds.filter((kind) => kind === common).length)
+
+    await page.keyboard.press('1')
+    const records = () => game.ask(() => {
+      const { sim } = window.gemtd
+      return Array.from({ length: sim.towerCount }, (_, i) => ({ priority: sim.towers[i * 10 + 8], focus: sim.towers[i * 10 + 9] }))
+    })
+    await page.click('#panel button:has-text("Strongest")')
+    assert.ok((await records()).some(({ priority }) => priority === 1))
+    const prey = await game.ask(() => {
+      const { sim, view } = window.gemtd
+      const i = Math.floor(sim.creatureCount / 2)
+      return { id: sim.creatures[i * 10], ...view.projectCreature(sim, i) }
+    })
+    await page.mouse.click(prey.x, prey.y, { button: 'right' })
+    const focus = (await records()).filter((record) => record.focus > 0)
+    assert.ok(focus.length > 0 && new Set(focus.map((record) => record.focus)).size === 1, 'the selected gems focus one creature')
+    await page.waitForTimeout(150)
+    await game.shot('focus')
+    await page.keyboard.press('s')
+    assert.ok((await records()).every((record) => record.focus === 0), 'S forgets the focus')
+
+    await page.keyboard.press('Escape')
+    await page.keyboard.down('Alt')
+    assert.equal(await game.ask(() => window.gemtd.game.coverage), true)
+    await page.waitForTimeout(150)
+    await game.shot('coverage')
+    await page.keyboard.up('Alt')
+    assert.equal(await game.ask(() => window.gemtd.game.coverage), false)
+    await page.click('#cover')
+    assert.equal(await page.locator('#legend').isVisible(), true)
+    await page.click('#cover')
+  },
+
+  /** A wave that leaks, its report, then losing and playing the same gems again. */
+  async leaks(open) {
+    const game = await open()
+    const { page } = game
+    // The bot's first run that loses some lives to creatures on foot, but not all.
+    const { run, until } = search((seed) => {
+      const run = recorded(seed, 1)
+      let lives = 10
+      for (let round = 1; round < 30; round++) {
+        const until = run.log.length
+        playRound(run, sim)
+        while (run.state().phase === PHASE.WAVE) run.tick(30)
+        const state = run.state()
+        if (state.lives < lives) return state.phase === PHASE.DRAFT && lives - state.lives > 1 && { run, until }
+        lives = state.lives
+      }
+    })
+    await game.replay(run, until)
+    const start = run.log.findIndex(([command], i) => i > until && command === COMMAND.START)
+    await game.ask((commands) => { for (const [kind, cell, arg] of commands) window.gemtd.command(kind, cell, arg) }, run.log.slice(until, start))
+    const { lives } = await game.state()
+    await page.click('#main')
+    const after = await game.finishWave()
+    assert.ok(after.lives < lives)
+    assert.match(await game.text('#report'), new RegExp(`got through, −${lives - after.lives} `))
+    assert.ok(await page.locator('.leak').count() > 0)
+    await page.waitForTimeout(700)
+    await game.shot('leak-report')
+    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    await page.waitForTimeout(200)
+    await game.shot('leak-report-720')
+    await page.click('#report .close')
+    assert.equal(await page.locator('.leak').count(), 0)
+
+    const seed = await game.ask(() => {
+      const { command, game, advance } = window.gemtd
+      while (game.state.phase < 4) {
+        for (let cell = 5100; game.state.phase === 0; cell--) if (game.cells[cell] === 0 && window.gemtd.sim.route(1, cell).code === 0) command(1, cell)
+        command(2, game.drafted[0])
+        command(5)
+        while (game.state.phase === 3) advance(30)
+      }
+      return game.seed
+    })
+    assert.equal((await game.state()).phase, PHASE.LOST)
+    await page.waitForTimeout(800)
+    await game.shot('lost')
+    await page.click('#end button:has-text("Same gems again")')
+    assert.deepEqual(await game.ask(() => [window.gemtd.game.seed, window.gemtd.state().wave, window.gemtd.state().phase]), [seed, 0, PHASE.DRAFT])
+  },
+
+  /** Walls in waystone 2 and tries the last gap. */
+  async blocked(open) {
+    const game = await open({ query: '?seed=7&difficulty=0' })
+    const walls = [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]].map(([x, y]) => cellOf(x, y))
+    for (const [i, wall] of walls.entries()) {
+      await game.click(wall)
+      if (i % 5 !== 4) continue
+      await keep(game, wall)
+      await game.page.keyboard.press(' ')
+      await game.finishWave()
+    }
+    assert.equal((await game.state()).placed, 2)
+    await game.click(cellOf(15, 18))
+    assert.equal((await game.state()).placed, 2, 'the last gap was filled')
+    assert.match(await game.text('#toast'), /^That would cut off waystone/)
+    await game.page.waitForTimeout(150)
+    await game.shot('blocked')
+  },
+
+  /** A busy late wave, the finale and its score, which the start screen then remembers. */
+  async finale(open) {
+    const run = search((seed) => {
+      const run = bot(seed, 51)
+      return run.state().phase === PHASE.OVER && run
+    })
+    const starts = run.log.flatMap(([command], i) => (command === COMMAND.START ? [i] : []))
+    const game = await open()
+    const { page } = game
+    await game.replay(run, starts[45])
+    await page.keyboard.press(' ')
+    await game.ask(() => {
+      const { advance, sim } = window.gemtd
+      for (let i = 0; i < 200 && (sim.shotCount < 6 || sim.creatureCount < 8); i++) advance(3)
+    })
+    await page.waitForTimeout(500)
+    await game.shot('late-wave')
+    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    await page.waitForTimeout(300)
+    await game.shot('late-wave-720')
+    await page.setViewportSize({ width: 1600, height: 900 })
+
+    await game.replay(run, starts[50])
+    assert.match(await game.text('#main'), /^Start the finale/)
+    await page.keyboard.press(' ')
+    await page.click('[data-speed="8"]')
+    await game.advance(600)
+    await page.waitForTimeout(400)
+    assert.match(await game.text('#score'), /^Score [\d,]+$/)
+    await game.shot('finale')
+    const { phase, score } = await game.finishWave()
+    assert.equal(phase, PHASE.OVER)
+    assert.equal(score, run.state().score, 'the page and Node got different scores')
+    await page.waitForTimeout(700)
+    await game.shot('scored')
+    assert.match(await game.text('#end'), /first score on Easy/)
+    await page.click('#end button:has-text("Start screen")')
+    assert.match(await game.text('#difficulties button:first-child'), new RegExp(`best ${score.toLocaleString('en')}`))
+  },
+
+  /** Fingers: placing, the tool for rocks, focus, and two fingers for the view. */
+  async touch(open) {
+    const game = await open({ size: SMALL, touch: true })
+    const { page } = game
+    await game.replay(bot(2, 5))
+    const cdp = await page.context().newCDPSession(page)
+    const finger = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: touchPoints.map(({ x, y }, id) => ({ x, y, id })) })
+    /** A finger that takes its time: the browser joins moves that come faster than its frames. */
+    const swipe = async (from, to) => {
+      await finger('touchStart', from)
+      for (const share of [0.3, 0.6, 1, 1]) {
+        await finger('touchMove', { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share })
+        await page.waitForTimeout(30)
+      }
+      await finger('touchEnd')
+    }
+    const before = (await game.state()).placed
+    await swipe(await game.at(cellOf(24, 26)), await game.at(cellOf(26, 26)))
+    assert.equal((await game.state()).placed, before + 1)
+    assert.ok((await game.anchors(2)).includes(cellOf(26, 26)), 'the gem goes where the finger lets go')
+
+    const rocks = await game.anchors(1)
+    const first = rocks.find((rock) => rocks.includes(rock + 2))
+    await page.tap('#rocks')
+    await swipe(await game.at(first), await game.at(first + 2))
+    assert.equal((await game.anchors(1)).length, rocks.length - 2)
+    await page.waitForTimeout(150)
+    await game.shot('touch-720')
+    await page.tap('#rocks')
+
+    const distance = () => game.ask(() => window.gemtd.view.distance)
+    const far = await distance()
+    await finger('touchStart', { x: 600, y: 400 }, { x: 700, y: 400 })
+    await finger('touchMove', { x: 500, y: 400 }, { x: 800, y: 400 })
+    await finger('touchEnd')
+    assert.ok((await distance()) < far, 'spreading two fingers zooms in')
+    assert.equal((await game.state()).placed, before + 1, 'two fingers place nothing')
+  },
+
+  /** How the left column and the panel fit a small window. */
+  async small(open) {
+    const game = await open({ size: SMALL })
+    const { run } = search(collect)
+    await game.replay(run)
+    const placed = await placeHand(game)
+    const overflow = () => game.ask(() => {
+      const box = document.getElementById('round').lastElementChild.parentElement.getBoundingClientRect()
+      return box.bottom - innerHeight
+    })
+    await game.click(placed[0])
+    await game.page.waitForTimeout(150)
+    await game.shot('choose-720')
+    assert.ok(await overflow() <= 0, `the left column is ${await overflow()} px too long`)
+    await game.click(run.towers()[0].cell)
+    await game.page.waitForTimeout(150)
+    await game.shot('tower-720')
+    await game.page.keyboard.press('r')
+    await game.page.waitForTimeout(150)
+    await game.shot('recipes-720')
+  },
 }
-for (let i = 0; i < walls.length; i++) {
-  await click(...walls[i])
-  if (i % 5 === 4) {
-    await click(...walls[i])
-    await page.keyboard.press(' ')
-    await page.keyboard.press(' ')
-    await ask(() => { while (window.facetfall.state().phase === 3) window.facetfall.advance(30) })
+
+/** Keeps gems of one recipe of chipped gems until the board has all three and 25 gold for the upgrade. */
+function collect(seed) {
+  const run = recorded(seed, EASY)
+  const number = 1
+  const { from } = sim.recipes()[number]
+  for (let round = 0; round < 12; round++) {
+    const { phase, gold, lives } = run.state()
+    if (phase !== PHASE.DRAFT || lives < 3) return undefined
+    if (run.recipeState()[number] & 128) return gold >= 25 && { run, number }
+    const plan = PLAN.filter((cell) => run.cells()[cell] === 0)
+    for (let i = 0; run.state().phase === PHASE.DRAFT; i++) run.command(COMMAND.PLACE, plan[i])
+    const have = run.towers().map((tower) => tower.kind)
+    const cells = run.cells().slice()
+    const drafted = [...cells].flatMap((cell, i) => ((cell & 63) === 2 ? [{ cell: i, kind: cell >> 8 & 255 }] : []))
+    const pick = drafted.find(({ kind }) => from.includes(kind) && !have.includes(kind))
+      ?? drafted.find(({ cell }) => run.options(cell).combine !== NONE) ?? drafted.find(({ kind }) => kind >= 6)
+    if (run.options(pick.cell).combine === NONE || from.includes(pick.kind)) run.command(COMMAND.KEEP, pick.cell)
+    else run.command(COMMAND.COMBINE, pick.cell)
+    run.command(COMMAND.START)
+    while (run.state().phase === PHASE.WAVE) run.tick(30)
   }
 }
-const placed = await ask(() => window.facetfall.state().placed)
-await click(15, 18)
-await page.waitForTimeout(150)
-await page.screenshot({ path: `${out}/blocked.png` })
-const after = await ask(() => window.facetfall.state().placed)
-const reason = await page.locator('#toast').textContent()
-if (placed !== 2 || after !== 2 || !reason.startsWith('That would cut off')) throw new Error(`the last gap: ${placed} placed, then ${after}: ${reason}`)
-console.log(`blocked placement refused: "${reason}"`)
+
+const names = process.argv.slice(2)
+for (const name of names) if (!scenarios[name]) throw new Error(`no scenario ${name}; there are ${Object.keys(scenarios).join(', ')}`)
+const queue = names.length ? names : Object.keys(scenarios)
+const browser = await launch()
+const failures = []
+const began = performance.now()
+await Promise.all(Array.from({ length: Math.min(PAGES, queue.length) }, async () => {
+  for (let name = queue.shift(); name; name = queue.shift()) {
+    const pages = []
+    const started = performance.now()
+    let failure
+    try {
+      await scenarios[name](async (options) => {
+        // One page at a time for each scenario.
+        await pages.at(-1)?.close()
+        const game = await openPage(browser, options)
+        game.shot = (shot) => game.page.screenshot({ path: `${OUT}${shot}.png` })
+        pages.push(game)
+        return game
+      })
+      const problems = pages.flatMap((page) => page.problems)
+      if (problems.length) failure = `console:\n${[...new Set(problems)].join('\n')}`
+    } catch (error) {
+      failure = error.stack
+      await pages.at(-1)?.page.screenshot({ path: `${OUT}failed-${name}.png` }).catch(() => {})
+      const problems = pages.flatMap((page) => page.problems)
+      if (problems.length) failure += `\nconsole:\n${[...new Set(problems)].join('\n')}`
+    }
+    await pages.at(-1)?.close()
+    console.log(`${failure ? 'FAIL' : 'ok  '} ${name} (${((performance.now() - started) / 1000).toFixed(1)} s)`)
+    if (failure) failures.push(`${name}: ${failure}`)
+  }
+}))
 await browser.close()
-console.log(problems.length ? `console:\n${[...new Set(problems)].join('\n')}` : 'console clean')
+console.log(`${((performance.now() - began) / 1000).toFixed(1)} s, screenshots in ${OUT}`)
+if (failures.length) {
+  console.error(failures.join('\n\n'))
+  process.exit(1)
+}

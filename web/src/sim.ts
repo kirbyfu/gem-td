@@ -11,25 +11,62 @@ export const CELLS = WIDTH * HEIGHT
 export const LEGS = 8
 export const TICK = 1 / 30
 
-export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Won: 4, Lost: 5 } as const
-export const Command = { Now: 0, Place: 1, Keep: 2, Merge: 3, Clear: 4, Start: 5, LevelUp: 6 } as const
-export const What = { Empty: 0, Slag: 1, Drafted: 2, Tower: 3 } as const
-export const Event = {
-  Placed: 1, Kept: 2, Slagged: 3, Merged: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9,
-  Died: 10, Leaked: 11, WaveEnded: 12, Won: 13, Lost: 14, Levelled: 15, Arc: 16,
-} as const
+export const NONE = 0xffffffff
+/** Of the basic kinds, which come first: `type * QUALITIES + quality`. */
+export const QUALITIES = 6
+export const BASIC = 48
+export const KINDS = 79
+export const HAND = 5
 
-export interface Gem { family: number; cut: number }
-/** `anchor` is the top left cell of the gem or slag here, which names it in commands. */
-export interface Cell extends Gem { what: number; anchor: number; gain: number }
+export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 } as const
+export const Command = {
+  Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11,
+} as const
+export const What = { Empty: 0, Rock: 1, Drafted: 2, Tower: 3 } as const
+export const Event = {
+  Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
+  WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
+  Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Storm: 25,
+} as const
+/** Bits of a creature's effects. */
+export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, ArmourDown: 16 } as const
+/** Numbers per record in the buffers. */
+export const TOWER = 10
+export const CREATURE = 10
+export const SHOT = 5
+export const EVENT = 8
+
 export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
-  level: number; levelCost: number; kills: number; alive: number; length: number; placed: number; hand: Gem[]
+  level: number; levelPrice: number; kills: number; alive: number; length: number; placed: number; hand: number[]
+  mode: number; difficulty: number; score: number
 }
 export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
-export interface GemStats {
-  damage: number; range: number; rate: number; splash: number; chill: number; venom: number; arcs: number; flierDamage: number
+/** What can be done with a gem now. Kinds are `NONE` when it can't. */
+export interface Options { keep: boolean; combine: number; downgrade: number; upgrade: number; price: number; recipes: number[] }
+export interface Recipe { result: number; from: number[] }
+export interface Wave { look: number; count: number; health: number; speed: number; armour: number; colour: number; flies: boolean; boss: boolean }
+export interface Chances { levels: number; quality: number[]; price: number }
+/** The columns of a kind, as listed at `sim_kind` in sim/exports.blood. */
+export interface Kind {
+  low: number; high: number; cooldown: number; range: number; hits: number; damageType: number; shotSpeed: number; targets: number
+  splash: number; slow: number; slowTime: number; slowRadius: number; poison: number; poisonTime: number; burn: number
+  critChance: number; crit: number; stunChance: number; stunTime: number; stormChance: number; storm: number; stormTime: number
+  armourHit: number; armourAura: number; armourRadius: number; haste: number; hasteRadius: number; might: number; mightRadius: number
+  goldChance: number; next: number; price: number
 }
+const COLUMN_NAMES = [
+  'low', 'high', 'cooldown', 'range', 'hits', 'damageType', 'shotSpeed', 'targets', 'splash', 'slow', 'slowTime', 'slowRadius', 'poison',
+  'poisonTime', 'burn', 'critChance', 'crit', 'stunChance', 'stunTime', 'stormChance', 'storm', 'stormTime', 'armourHit', 'armourAura',
+  'armourRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price',
+] as const
+
+/** Parts of a number from `Sim.cells`. */
+export const whatOf = (cell: number): number => cell & 15
+export const kindOf = (cell: number): number => (cell >> 8) & 255
+export const isReady = (cell: number): boolean => (cell >> 16 & 1) === 1
+/** The top left cell of the gem or rock on a cell, which names it in commands. */
+export const anchorOf = (cells: Uint32Array, cell: number): number => cell - (cells[cell]! >> 4 & 1) - (cells[cell]! >> 5 & 1) * WIDTH
 
 /** The middle of the tile anchored at a cell, in tiles. */
 export const middle = (anchor: number): [x: number, y: number] => [(anchor % WIDTH) / 2, Math.floor(anchor / WIDTH) / 2]
@@ -38,9 +75,9 @@ interface Exports {
   memory: WebAssembly.Memory
   __wasm_call_ctors(): void
   blood_alloc(bytes: number, align: number): number
-  sim_new(seed: number): bigint
+  sim_new(seed: number, mode: number, difficulty: number): bigint
   sim_free(run: bigint): void
-  sim_command(run: bigint, command: number, cell: number): number
+  sim_command(run: bigint, command: number, cell: number, arg: number): number
   sim_tick(run: bigint, count: number): void
   sim_state(run: bigint, out: number, length: number): void
   sim_terrain(run: bigint, out: number, length: number): void
@@ -51,21 +88,27 @@ interface Exports {
   sim_shots(run: bigint, out: number, length: number): number
   sim_events(run: bigint, out: number, length: number): number
   sim_route(run: bigint, command: number, cell: number, out: number, length: number): number
-  sim_gem_stats(family: number, cut: number, out: number, length: number): void
-  sim_wave(wave: number, out: number, length: number): number
+  sim_options(run: bigint, cell: number, out: number, length: number): void
+  sim_recipes(out: number, length: number): number
+  sim_recipe_state(run: bigint, out: number, length: number): number
+  sim_coverage(run: bigint, out: number, length: number): number
+  sim_kind(kind: number, out: number, length: number): void
+  sim_chances(level: number, out: number, length: number): number
+  sim_wave(run: bigint, wave: number, out: number, length: number): void
+  sim_stress(run: bigint, towers: number, creatures: number, shots: number): void
 }
 
-type Kind = Float32ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor
+type Numbers = Float32ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor
 
 /** A buffer the host owns inside wasm memory. */
 class Shared<T extends Float32Array | Uint32Array | Uint8Array> {
   readonly at: number
   readonly length: number
   private readonly wasm: Exports
-  private readonly kind: Kind
+  private readonly kind: Numbers
   private cached: T
 
-  constructor(wasm: Exports, kind: Kind, length: number) {
+  constructor(wasm: Exports, kind: Numbers, length: number) {
     this.wasm = wasm
     this.kind = kind
     this.length = length
@@ -83,8 +126,11 @@ class Shared<T extends Float32Array | Uint32Array | Uint8Array> {
   private make(): T { return new this.kind(this.wasm.memory.buffer, this.at, this.length) as T }
 }
 
+/** Points in the longest route there could be. */
+const MAX_POINTS = (CELLS + 2) * LEGS
+
 export class Sim {
-  /** Filled by `readTowers`, `readCreatures`, `readShots` and `takeEvents`. */
+  /** Filled by `readTowers`, `readMoving` and `takeEvents`. */
   towers!: Float32Array
   creatures!: Float32Array
   shots!: Float32Array
@@ -92,55 +138,67 @@ export class Sim {
   towerCount = 0
   creatureCount = 0
   shotCount = 0
+  /** Tables that never change. */
+  readonly kinds: Kind[]
+  readonly recipes: Recipe[]
+  readonly stops: number[]
 
   private readonly wasm: Exports
   private run: bigint
-  private readonly stopCells: number[]
   private readonly u32: Shared<Uint32Array>
   private readonly u8: Shared<Uint8Array>
   private readonly f32: Shared<Float32Array>
   private readonly routeBuffer: Shared<Uint32Array>
+  private readonly coverageBuffer: Shared<Float32Array>
   private readonly towerBuffer: Shared<Float32Array>
   private readonly creatureBuffer: Shared<Float32Array>
   private readonly shotBuffer: Shared<Float32Array>
   private readonly eventBuffer: Shared<Float32Array>
 
-  static async load(seed: number): Promise<Sim> {
+  static async load(): Promise<Sim> {
     const { instance } = await WebAssembly.instantiateStreaming(fetch(wasmUrl), {})
     const wasm = instance.exports as unknown as Exports
     wasm.__wasm_call_ctors()
-    return new Sim(wasm, seed)
+    return new Sim(wasm)
   }
 
-  private constructor(wasm: Exports, seed: number) {
+  private constructor(wasm: Exports) {
     this.wasm = wasm
-    this.run = wasm.sim_new(seed)
+    this.run = wasm.sim_new(1, 0, 0)
     this.u32 = new Shared(wasm, Uint32Array, CELLS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 64)
-    this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
-    this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * 8)
-    this.creatureBuffer = new Shared(wasm, Float32Array, 1024 * 10)
-    this.shotBuffer = new Shared(wasm, Float32Array, 2048 * 6)
-    this.eventBuffer = new Shared(wasm, Float32Array, 4096 * 8)
-    this.stopCells = this.stops()
+    this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
+    this.coverageBuffer = new Shared(wasm, Float32Array, MAX_POINTS)
+    this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * TOWER)
+    this.creatureBuffer = new Shared(wasm, Float32Array, 1024 * CREATURE)
+    this.shotBuffer = new Shared(wasm, Float32Array, 2048 * SHOT)
+    this.eventBuffer = new Shared(wasm, Float32Array, 4096 * EVENT)
+    this.stops = Array.from(this.u32.view.subarray(0, wasm.sim_stops(this.u32.at, this.u32.length)))
+    this.kinds = Array.from({ length: KINDS }, (_, kind) => this.readKind(kind))
+    this.recipes = this.readRecipes()
   }
 
-  restart(seed: number): void {
+  /** Begins another run. */
+  start(seed: number, mode: number, difficulty: number): void {
     this.wasm.sim_free(this.run)
-    this.run = this.wasm.sim_new(seed)
+    this.run = this.wasm.sim_new(seed, mode, difficulty)
+    this.takeEvents()
+    this.readTowers()
+    this.readMoving()
   }
 
-  command(command: number, cell = 0): number { return this.wasm.sim_command(this.run, command, cell) >>> 0 }
+  /** Answers 0, or why it was refused. */
+  command(command: number, cell = 0, arg = 0): number { return this.wasm.sim_command(this.run, command, cell, arg) >>> 0 }
   tick(count: number): void { this.wasm.sim_tick(this.run, count) }
 
   state(): State {
     this.wasm.sim_state(this.run, this.u32.at, this.u32.length)
     const s = this.u32.view
-    const hand = Array.from(s.subarray(13, 18), (gem) => ({ family: gem & 255, cut: gem >> 8 }))
     return {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
-      levelCost: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, placed: s[12]!, hand,
+      levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
+      mode: s[18]!, difficulty: s[19]!, score: s[20]!,
     }
   }
 
@@ -149,19 +207,15 @@ export class Sim {
     return this.u8.view.slice()
   }
 
-  stops(): number[] {
-    const count = this.wasm.sim_stops(this.u32.at, this.u32.length)
-    return Array.from(this.u32.view.subarray(0, count))
-  }
-
-  cells(): Cell[] {
+  /** Take these apart with `whatOf`, `kindOf`, `isReady` and `anchorOf`. */
+  cells(): Uint32Array {
     this.wasm.sim_cells(this.run, this.u32.at, this.u32.length)
-    return Array.from(this.u32.view, (c, cell) => ({ what: c & 15, anchor: cell - ((c >> 4) & 1) - ((c >> 5) & 1) * WIDTH, family: (c >> 8) & 255, cut: (c >> 16) & 255, gain: c >>> 24 }))
+    return this.u32.view.slice()
   }
 
   /** Where a point of the route is, in tiles: the middle of a cell, or past those the middle of a stop. */
   point(point: number): [x: number, y: number] {
-    if (point >= CELLS) return middle(this.stopCells[point - CELLS]!)
+    if (point >= CELLS) return middle(this.stops[point - CELLS]!)
     const [x, y] = middle(point)
     return [x - 0.25, y - 0.25]
   }
@@ -176,16 +230,34 @@ export class Sim {
     return { code, length: out[0]!, legs, points: out.slice(1 + LEGS, 1 + LEGS + count) }
   }
 
-  gemStats(gem: Gem): GemStats {
-    this.wasm.sim_gem_stats(gem.family, gem.cut, this.f32.at, this.f32.length)
-    const [damage, range, rate, splash, chill, venom, arcs, flierDamage] = this.f32.view as unknown as number[]
-    return { damage: damage!, range: range!, rate: rate!, splash: splash!, chill: chill!, venom: venom!, arcs: arcs!, flierDamage: flierDamage! }
+  /** Expected damage per second at each point of the route now. */
+  coverage(): Float32Array {
+    const count = this.wasm.sim_coverage(this.run, this.coverageBuffer.at, this.coverageBuffer.length)
+    return this.coverageBuffer.view.slice(0, count)
   }
 
-  wave(wave: number): { kind: number; count: number; flies: boolean }[] {
-    const count = this.wasm.sim_wave(wave, this.f32.at, this.f32.length)
-    const out = this.f32.view
-    return Array.from({ length: count }, (_, i) => ({ kind: out[i * 4]!, count: out[i * 4 + 1]!, flies: out[i * 4 + 3] === 1 }))
+  options(cell: number): Options {
+    this.wasm.sim_options(this.run, cell, this.u32.at, this.u32.length)
+    const o = this.u32.view
+    return { keep: o[0] === 1, combine: o[1]!, downgrade: o[2]!, upgrade: o[3]!, price: o[4]!, recipes: Array.from(o.subarray(6, 6 + o[5]!)) }
+  }
+
+  /** Per recipe, a bit for each ingredient there is and bit 7 when all are. */
+  recipeState(): number[] {
+    const count = this.wasm.sim_recipe_state(this.run, this.u32.at, this.u32.length)
+    return Array.from(this.u32.view.subarray(0, count))
+  }
+
+  chances(level: number): Chances {
+    const levels = this.wasm.sim_chances(level, this.u32.at, this.u32.length)
+    const out = this.u32.view
+    return { levels, quality: Array.from(out.subarray(0, 5)), price: out[5]! }
+  }
+
+  wave(wave: number): Wave {
+    this.wasm.sim_wave(this.run, wave, this.f32.at, this.f32.length)
+    const [look, count, health, speed, armour, colour, flies, boss] = this.f32.view as unknown as [number, number, number, number, number, number, number, number]
+    return { look, count, health, speed, armour, colour, flies: flies === 1, boss: boss === 1 }
   }
 
   readTowers(): void {
@@ -204,5 +276,21 @@ export class Sim {
     const count = this.wasm.sim_events(this.run, this.eventBuffer.at, this.eventBuffer.length)
     this.events = this.eventBuffer.view
     return count
+  }
+
+  /** Only for measuring: fills the board up to a load that no real game reaches. */
+  stress(towers: number, creatures: number, shots: number): void { this.wasm.sim_stress(this.run, towers, creatures, shots) }
+
+  private readKind(kind: number): Kind {
+    this.wasm.sim_kind(kind, this.f32.at, this.f32.length)
+    return Object.fromEntries(COLUMN_NAMES.map((name, i) => [name, this.f32.view[i]!])) as unknown as Kind
+  }
+
+  private readRecipes(): Recipe[] {
+    const count = this.wasm.sim_recipes(this.u32.at, this.u32.length)
+    const out = this.u32.view
+    return Array.from({ length: count }, (_, i) => ({
+      result: out[i * 5]!, from: Array.from(out.subarray(i * 5 + 1, i * 5 + 5)).filter((kind) => kind !== NONE),
+    }))
   }
 }

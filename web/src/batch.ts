@@ -6,6 +6,7 @@ export class Batch {
   private n = 0
   private readonly matrices: Float32Array
   private readonly colors: Float32Array
+  private readonly buffers: readonly (readonly [THREE.InstancedBufferAttribute, number])[]
 
   constructor(geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number, shadows = false) {
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity)
@@ -17,6 +18,7 @@ export class Batch {
     this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
     this.matrices = this.mesh.instanceMatrix.array as Float32Array
     this.colors = this.mesh.instanceColor.array as Float32Array
+    this.buffers = [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor, 3]]
     this.end()
   }
 
@@ -37,8 +39,13 @@ export class Batch {
   end(): void {
     this.mesh.count = this.n
     this.mesh.visible = this.n > 0
-    this.mesh.instanceMatrix.needsUpdate = true
-    this.mesh.instanceColor!.needsUpdate = true
+    if (this.n === 0) return
+    // Upload only the copies that are drawn.
+    for (const [attribute, size] of this.buffers) {
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, this.n * size)
+      attribute.needsUpdate = true
+    }
   }
 
   private write(
@@ -52,7 +59,7 @@ export class Batch {
     m[at + 4] = d; m[at + 5] = e; m[at + 6] = f; m[at + 7] = 0
     m[at + 8] = g; m[at + 9] = h; m[at + 10] = i; m[at + 11] = 0
     m[at + 12] = x; m[at + 13] = y; m[at + 14] = z; m[at + 15] = 1
-    color.toArray(this.colors, this.n * 3)
+    this.colors[this.n * 3] = color.r; this.colors[this.n * 3 + 1] = color.g; this.colors[this.n * 3 + 2] = color.b
     this.n++
   }
 }

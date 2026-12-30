@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
     <title>Gem TD</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
@@ -11,33 +11,73 @@
     <canvas id="view"></canvas>
     <div id="hurt"></div>
     <div id="hud">
+      <div id="leaks"></div>
+      <div id="box" hidden></div>
       <header>
         <h1>Gem TD</h1>
         <dl id="stats">
           <div><dt>Wave</dt><dd id="wave"></dd></div>
-          <div><dt>Lantern</dt><dd id="lives"></dd></div>
+          <div><dt>Lives</dt><dd id="lives"></dd></div>
           <div><dt>Gold</dt><dd id="gold"></dd></div>
           <div><dt>Route</dt><dd id="route"></dd></div>
         </dl>
         <div id="controls">
-          <button data-speed="0" title="Pause (P)">❚❚</button>
-          <button data-speed="1" title="Normal speed">1×</button>
-          <button data-speed="2" title="Double speed">2×</button>
-          <button data-speed="4" title="Four times the speed">4×</button>
+          <div class="joined">
+            <button data-speed="0" title="Pause (P)">❚❚</button>
+            <button data-speed="1" class="on" title="Normal speed (, and . change it)">1×</button>
+            <button data-speed="2" title="Double speed">2×</button>
+            <button data-speed="4" title="Four times the speed">4×</button>
+            <button data-speed="8" title="Eight times the speed">8×</button>
+          </div>
+          <button id="auto" title="Start each wave by itself once a gem is kept (A)">Auto-start</button>
+          <button id="cover" title="Show how much damage each part of the route gets (hold Alt)">Coverage</button>
+          <button id="book-toggle" title="What the special gems are made of (R)">Recipes</button>
+          <button id="restart" title="Start over or change the difficulty">Restart</button>
           <button id="mute"></button>
         </div>
       </header>
-      <aside id="panel" hidden></aside>
-      <div id="tag" hidden></div>
-      <div id="toast" role="status"></div>
       <section id="round">
-        <p id="next"></p>
+        <div id="next"></div>
         <div id="hand"></div>
+        <div id="ready"></div>
         <button id="main"></button>
+        <p id="note" hidden></p>
+        <button id="rocks"></button>
         <button id="level"></button>
+        <div id="odds"></div>
         <p id="hint"></p>
+        <div id="groups"></div>
       </section>
-      <section id="end" hidden></section>
+      <div id="report" hidden></div>
+      <aside id="panel" hidden></aside>
+      <aside id="book" hidden>
+        <h2>Recipes</h2>
+        <button id="book-close" class="close" title="Close (R)">×</button>
+        <p>Point at one to see its gems on the board. Gems from any round count.</p>
+        <div id="book-list"></div>
+      </aside>
+      <div id="tag" hidden></div>
+      <div id="top">
+        <div id="score" hidden></div>
+        <div id="banner" hidden>Removing rocks: click or drag over them</div>
+        <div id="legend" hidden></div>
+        <div id="toast" role="status"></div>
+      </div>
+      <div id="shade" hidden></div>
+      <form id="start" class="dialog" hidden>
+        <h2>Gem TD</h2>
+        <p>Place five gems, keep one, and the rest become the rocks of your maze. The right gems together make special ones.</p>
+        <h3>Mode</h3>
+        <div id="modes" class="cards"></div>
+        <h3>Difficulty</h3>
+        <div id="difficulties" class="cards"></div>
+        <div class="choices">
+          <label>Seed <input id="seed" placeholder="random" autocomplete="off" spellcheck="false" maxlength="24" /></label>
+          <button class="go" type="submit">Play</button>
+        </div>
+      </form>
+      <section id="ask" class="dialog" hidden></section>
+      <section id="end" class="dialog" hidden></section>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
