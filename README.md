@@ -40,7 +40,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | right-click a creature, S | selected gems focus on it, forget it |
 | point at a stop, click it | shows the leg that leaves it and its length, pins it; again, Esc or empty ground lets go |
 | T | shows or hides the route |
-| hold Alt, R, U, A | coverage, recipes, better chances, auto-start |
+| hold Alt, R, U, A | coverage, recipes, better chances and then better luck, auto-start |
 | P, comma and full stop | pause, slower and faster |
 | arrows or middle drag, wheel, Home | move, zoom, whole board |
 | backtick | dev mode |
@@ -51,6 +51,12 @@ the panel then has the button that puts the next gem on them.
 
 To plan ahead, select the rocks where gems should go at any time, also during a wave, and press Shift+4. In the draft,
 4 G G G G G puts the five gems there, in the order the rocks were selected. A rock that became a gem leaves its group.
+
+## Lucky Chance
+
+The best chances bring it, and U then buys better luck. In each draft, before the first gem is placed, you can pay to pick one of
+the eight types in the left column. Every gem you place then has a small chance to turn into a Perfect of that type, once a round. What
+isn't used by the end of the draft is lost.
 
 ## Slates
 
@@ -66,7 +72,7 @@ with `?dev` in the address (`?dev=spiral` opens that scenario too). It stays ope
 
 - **Scenes:** ready-made situations; your own saves, kept in this browser; the state as text, to paste into a report or open again.
   During a wave these take the state from before it.
-- **Run:** any wave, gold, lives, chance level, endless lives.
+- **Run:** any wave, gold, lives, chance level, luck level, endless lives.
 - **Gems:** pick a gem, a rock or the eraser and click the board. A click on a gem replaces it, a right-click erases, and a click
   on a gem of the hand swaps it. Esc puts the tool down.
 - Always there: skip the draft or win the wave, and start the round again from its draft.

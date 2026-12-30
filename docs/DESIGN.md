@@ -36,6 +36,7 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 | Blocking | A placement that fully closes a leg is refused | ours |
 
 Gold buys better **chances** (8 levels) and **upgrades** of special gems. Upgraded chances reach 10% Perfect.
+The best chances bring **Lucky Chance** (3 levels): before a draft, pay to pick a type, and one of its gems may turn into a Perfect of it.
 Towers also gain levels from kills. A special starts with the kills of all its ingredients.
 
 Ours on top: the blocked leg flashes, a new gem can replace a rock directly, and the player starts the wave or
@@ -221,7 +222,7 @@ The user decided the first three and accepted the rest on 2026-12-30.
 | Creature abilities from the Dota 2 version | No. Colours and fliers are the SC2 system |
 | MVP awards (Dota 2 only) | No bonus damage. Show the best tower per wave and per run as statistics |
 | Kills level towers; SC2 players say weak towers steal them | Give each tower credit for its share of the damage |
-| "Lucky Chance" | Not in the first version. Its rules are in CONTENT.md |
+| "Lucky Chance" | In, as in SC2: it comes with the best chances. The roll is made when a gem is placed, as a surprise. Its rules are in CONTENT.md |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
 | Removing rocks during a wave | No |
 

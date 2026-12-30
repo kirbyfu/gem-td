@@ -48,7 +48,7 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
 | `sim_dev(handle, command, cell, arg)` | answer code; the dev mode's commands, below |
-| `sim_state(handle, u32[31])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options, the number of the wave, the highest number |
+| `sim_state(handle, u32[36])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options, the number of the wave, the highest number, luck level (0 without Lucky Chance), next level's price (0 at the top), the type wished for in this draft or `NONE`, 1 when a gem has become it, the answer code to a wish now |
 | `sim_stats(handle, u32[177])` | what was counted in the run, for its end. Below |
 | `sim_score(handle, f64[2])` | the damage to creatures that can't die, and the score, which `sim_state` cuts to a whole number |
 | `sim_dealt(handle, f64[n * 5])` | count; for each tower in the order of `sim_towers`: anchor, kind, level, damage in the whole run, damage to creatures that can't die. Those of the last sort add up to that of `sim_score`. Damage by poison, burns, storms, spells and explosions is with the tower that caused it, and that of gems used up with what they became |
@@ -74,6 +74,7 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before colours, difficulty and splash; answers the number of points |
 | `sim_kind(kind, f32[75])` | the row of a kind; the columns are listed in `sim/exports.blood` |
 | `sim_chances(level, u32[6])` | the number of chance levels; writes the chances in a hundred, Chipped to Perfect, and the price of the next level |
+| `sim_luck(level, u32[5])` | the number of luck levels, with 0 for not having it; writes how many rolls of how many succeed, the price of the next level, the price of a wish and the quality it brings |
 | `sim_wave(handle, round, f32[11])` | look, count, health, speed in tiles/s, number, colour, flies, 1 for the boss and the finale, seconds between two, lives taken at each waystone, what the difficulty multiplies damage to it by. Rounds 1 to 52; health 0 means it can't die |
 | `sim_stress(handle, towers, creatures, shots)` | only for `mise run bench`: fills the board up to these numbers |
 
@@ -99,9 +100,16 @@ Interpolate between the last and current position with the time since the tick.
 | 11 focus | wave | the tower attacks creature id `arg` whenever it can; 0 forgets. Forgotten when the creature is gone |
 | 12 slate | choose for gems, not over for slates | only through `sim_make`: slate `arg` (a row of `sim_slates`) out of its two or four drafted gems, which is the keep, or its two slates |
 | 13 move | not over | lays the slate at `cell` at the anchor `arg` |
+| 14 raise luck | not over, with the best chances | pays for the next level of Lucky Chance |
+| 15 wish | draft, before its first gem is placed | pays for a chance that a gem of this draft becomes a Perfect of type `arg` (0 to 7), once a round |
+
+**Lucky Chance.** The first level comes with the last level of the chances (events 15, then 33). A wish is rolled for as each gem is
+placed: `hand` shows what was dealt until then, and nothing tells beforehand. A gem that comes true changes in `hand` too, and event 35
+follows its Placed. Each place of each hand has one roll, worked out from the seed, the round and the place, so a refused
+command uses none up, and hands and fights are the same with a wish or without. The wish ends with the draft.
 
 **Statistics** (`sim/stats.blood`) are only written by the rules, never read. Places of `sim_stats`: 0 the wave that counting began
-with, 1 the gold then; gold earned by 2 kills, 3 ends of waves (always 0), 4 gems that find it; gold spent on 5 chances, 6 upgrades; 7 gems
+with, 1 the gold then; gold earned by 2 kills, 3 ends of waves (always 0), 4 gems that find it; gold spent on 5 chances, luck and wishes, 6 upgrades; 7 gems
 placed, 8 combines, 9 specials made, 10 slates made, 11 upgrades; 12 ticks of waves; 13 the longest route that a wave began with, in
 tenths, 14 its wave; 15 the biggest hit that wasn't critical, 16 its kind, 17 its wave; 18 to 20 the same of critical hits. From 21 on
 three for each wave from the first: gold earned, lives lost, creatures that got through. Unless the dev mode changed the gold,
@@ -119,7 +127,7 @@ command in `run_make`.
 a leg (the leg is in the next byte), 6 no drafted gem there, 7 nothing to combine, 8 no rock there, 9 too poor,
 10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature or
 none this tower can hit, 16 no hand holds that kind,
-17 those gems don't make that together or one is named twice, 18 too near a slate of its family, 19 no moves left, 255 unknown command, recipe, priority, kind or number.
+17 those gems don't make that together or one is named twice, 18 too near a slate of its family, 19 no moves left, 20 no luck before the best chances, 21 already wished in this draft, 22 a gem of the hand is placed already, 255 unknown command, recipe, priority, kind or number.
 
 **Dev commands** (`sim/dev.blood`, `Dev` in `web/src/save.ts`) change a run directly. Any of them, even a refused one,
 marks the run as a dev run for good; the page then keeps no best score. The board's rules hold, and a run that never uses
@@ -128,7 +136,7 @@ them is not affected. "Before a wave" is draft, choose or ready.
 | Command | When | Does |
 |---|---|---|
 | 101 draft | any time | goes to the draft before round `arg`, 1 to 52, with the hand that this seed deals there. The board stays; gems of an unfinished draft go, and so does a wave that is on, unpaid. Without lives there are 15 again |
-| 102 gold, 103 lives, 104 chance level | not over | sets it to `arg`. Gold and lives stop at a million, and there is at least one life |
+| 102 gold, 103 lives, 104 chance level | not over | sets it to `arg`. The last chance level brings luck level 1, a lower one takes luck away. Gold and lives stop at a million, and there is at least one life |
 | 105 put | before a wave | puts kind `arg`, or with `NONE` a rock, on the anchor `cell`: where a gem could be placed, or in place of what is anchored there. A drafted gem changes like 107. A slate, in runs with them, goes where `sim_lay` allows |
 | 106 erase | before a wave | removes the gem, rock or slate. A drafted one goes back to the hand as the next to place |
 | 107 hand | draft, choose | makes gem `cell` of the hand, 0 to 4, kind `arg`, Chipped to Perfect |
@@ -139,12 +147,15 @@ them is not affected. "Before a wave" is draft, choose or ready.
 | 112 tower kills, 113 tower damage | not over; any time | gives the tower credit for `arg` kills and the level that goes with it; sets the damage it has dealt |
 | 114 moves | not over | gives the slate `arg` moves |
 | 115 statistic | any time | sets place `cell` of `sim_stats` to `arg`, at most a billion |
+| 116 luck level | not over, with the best chances | sets it to `arg`, 1 to 3 |
+| 117 wish | draft, choose, with luck | wishes for type `arg` for nothing, at any time in the draft; `cell` 1 when a gem has become it already. `NONE` takes the wish back |
 
 **Saved states** (`web/src/save.ts`) are JSON: `v` (the format's version), `seed`, `mode`, `difficulty`, `options`, `wave` (the one this
 is the draft of), `gold`, `lives`, `chances`, `kills`, `hand` (kinds), `placed` (anchors of its gems on the board), `ready`
 (the draft is over), `rocks` (anchors) and `towers`, each `[anchor, kind, kills, damage, priority, moves]` without the zeros at the
 end; `moves` is for slates. `stats` are the numbers of `sim_stats` without the zeros at the end;
-when they are missing, counting begins with that round and its gold. Version 4 had no Stone of God, so the kinds of its slates
+when they are missing, counting begins with that round and its gold. `luck` is the luck level and `wish` the type wished for and 1 if it came true;
+without them, as in older saves, luck is what the chances bring and there is no wish. Version 4 had no Stone of God, so the kinds of its slates
 are one lower, and are raised when it is opened. Saves from before version 4 had other gems, waves and prices, and
 are refused with a message. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
 cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next

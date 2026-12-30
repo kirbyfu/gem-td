@@ -56,6 +56,9 @@ and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `act
 **The Stone of God is done:** five Perfects of five types (the user's recipe) or the original's four alike in one draw. The
 dev scenario "Stone of God" is one gem away from it. Emerald, Sapphire and Gold pass their attacks on as in the original.
 
+**Lucky Chance is done:** three levels after the best chances, and a type picked before a draft (`sim/luck_tests.blood`, `luck.ts`).
+Not in the bot, so its effect on balance is unmeasured.
+
 **Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
 `web/src/slates.ts`). Balance not measured since the original's numbers came in.
 
