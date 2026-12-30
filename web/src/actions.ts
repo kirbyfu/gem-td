@@ -1,12 +1,13 @@
 // What can be done with a gem now, in words, and what Space does. The simulation says what is possible.
 import { play } from './audio'
-import { kindName } from './content'
 import { button, toast } from './dom'
 import { command, game, isDrafted, isTower, sim } from './game'
+import { named } from './icons'
 import { only, select } from './selection'
 import { Command, kindOf, NONE, Phase, HAND, TOWER } from './sim'
 
 export interface Action {
+  /** Markup, as in `Main`. */
   text: string
   key: string
   /** The kind it makes. */
@@ -23,17 +24,17 @@ export function actionsFor(anchor: number): Action[] {
   const actions: Action[] = options.recipes.map((number, i) => {
     const { result } = sim.recipes[number]!
     return {
-      text: `Make ${kindName(result)}`, key: i === 0 ? 'F' : '', result, better: true,
+      text: `Make ${named(result)}`, key: i === 0 ? 'F' : '', result, better: true,
       run: () => { if (command(Command.Special, anchor, number)) select([anchor]) },
     }
   })
   const settle = (code: number) => (): void => { if (command(code, anchor)) select([]) }
   if (options.combine !== NONE) {
-    actions.push({ text: `Combine into ${kindName(options.combine)}`, key: 'C', result: options.combine, better: true, run: settle(Command.Combine) })
+    actions.push({ text: `Combine into ${named(options.combine)}`, key: 'C', result: options.combine, better: true, run: settle(Command.Combine) })
   }
-  if (options.keep) actions.push({ text: `Keep ${kindName(kind)}`, key: 'K', result: kind, better: false, run: settle(Command.Keep) })
+  if (options.keep) actions.push({ text: `Keep ${named(kind)}`, key: 'K', result: kind, better: false, run: settle(Command.Keep) })
   if (options.downgrade !== NONE) {
-    actions.push({ text: `Downgrade to ${kindName(options.downgrade)}`, key: 'D', result: options.downgrade, better: false, run: settle(Command.Downgrade) })
+    actions.push({ text: `Downgrade to ${named(options.downgrade)}`, key: 'D', result: options.downgrade, better: false, run: settle(Command.Downgrade) })
   }
   return actions
 }
@@ -70,7 +71,7 @@ function givenUp(anchor: number, action: Action): string[] {
     }
   }
   lost.delete(action.result)
-  return [...lost].map(kindName)
+  return [...lost].map(named)
 }
 
 /** What the big button and Space do now. Without `run` there is nothing to do yet. */
@@ -87,7 +88,7 @@ export function mainAction(): Main {
   if (!isDrafted(anchor)) return { text: 'Choose a gem to keep', note: '' }
   const actions = actionsFor(anchor)
   const better = actions.filter((action) => action.better)
-  if (better.length > 1) return { text: `Pick one of ${better.length} on the right`, note: `This gem can become ${better.map((action) => kindName(action.result)).join(' or ')}.` }
+  if (better.length > 1) return { text: `Pick one of ${better.length} on the right`, note: `This gem can become ${better.map((action) => named(action.result)).join(' or ')}.` }
   const action = better[0] ?? actions.find((one) => one.key === 'K')!
   const lost = givenUp(anchor, action)
   if (lost.length === 0) return { text: action.text, note: '', run: action.run }

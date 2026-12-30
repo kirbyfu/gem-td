@@ -1,8 +1,9 @@
 // The start screen, the question before a restart, and the end of a run.
 import { play } from './audio'
-import { DIFFICULTIES, KIND_LOOKS, kindName, MODES } from './content'
-import { $, button, dot, make, number, recall, remember } from './dom'
+import { DIFFICULTIES, MODES } from './content'
+import { $, button, make, number, recall, remember } from './dom'
 import { game, newSeed, on, startRun } from './game'
+import { named } from './icons'
 import { best } from './report'
 
 const DIALOGS = ['start', 'ask', 'end']
@@ -119,7 +120,7 @@ export function showEnd(scored: boolean): void {
   } else {
     parts.push(make('h2', '', 'They got through'), make('p', '', `Your last life went in wave ${state.wave} of ${state.waves}, after ${number(state.kills)} creatures stopped.`))
   }
-  if (top) parts.push(make('p', '', `Best gem: ${dot(KIND_LOOKS[top.kind]!.color)}${kindName(top.kind)}, ${number(top.damage)} damage.`))
+  if (top) parts.push(make('p', '', `Best gem: ${named(top.kind)}, ${number(top.damage)} damage.`))
   parts.push(choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board', close)))
   end.replaceChildren(...parts)
   open('end')

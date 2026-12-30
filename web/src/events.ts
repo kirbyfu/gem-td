@@ -1,7 +1,8 @@
 // What the simulation says has happened, as sound and motion.
 import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
 import { hearFrom, pan } from './audio-mood'
-import { KIND_LOOKS, kindName } from './content'
+import { KIND_LOOKS } from './content'
+import { named } from './icons'
 import { $, make, retrigger, toast } from './dom'
 import * as feel from './feel'
 import { game, on, sim, view } from './game'
@@ -50,7 +51,7 @@ function handleEvents(): void {
         }
         else if (event === Event.Kept) play.keep(step)
         else play.downgrade()
-        if (combined) toast(`Combined into ${kindName(a)}`)
+        if (combined) toast(`Combined into ${named(a)}`)
         if (combined) feel.combined(a, x, y, b)
         else feel.kept(a, x, y, b)
         break
@@ -65,12 +66,12 @@ function handleEvents(): void {
         settle = SPECIAL_FLASH
         report.specialMade(b)
         feel.specialMade(a, x, y, b)
-        toast(`${kindName(a)} is made`)
+        toast(`${named(a)} is made`)
         break
       case Event.Upgraded:
         play.upgrade()
         feel.upgraded(a, x, y, b)
-        toast(`Upgraded to ${kindName(a)}`)
+        toast(`Upgraded to ${named(a)}`)
         break
       case Event.Cleared:
         play.clear()

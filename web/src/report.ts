@@ -1,7 +1,7 @@
 // After each wave: where creatures got through, and which gem did the most.
-import { kindName, KIND_LOOKS } from './content'
-import { $, button, dot, make, number } from './dom'
+import { $, button, make, number } from './dom'
 import { isTower, on, sim, view } from './game'
+import { named } from './icons'
 import { select } from './selection'
 import { TOWER } from './sim'
 
@@ -64,7 +64,7 @@ export function show(wave: number): void {
   report.replaceChildren(make('p', count ? 'bad' : 'good', line + (missed ? ` (${missed} never hit)` : '')))
   report.append(...([['Best this wave', best(true)], ['Best this run', best(false)]] as const).flatMap(([title, one]) => {
     if (!one) return []
-    const row = button(`<span>${title}</span>${dot(KIND_LOOKS[one.kind]!.color)}${kindName(one.kind)}<b>${number(one.damage)}</b>`, () => { if (isTower(one.anchor)) select([one.anchor]) })
+    const row = button(`<span>${title}</span>${named(one.kind)}<b>${number(one.damage)}</b>`, () => { if (isTower(one.anchor)) select([one.anchor]) })
     row.title = 'Show this gem'
     return [row]
   }))

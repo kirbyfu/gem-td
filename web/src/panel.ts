@@ -1,8 +1,9 @@
 // The panel on the right: the selected gem, rock or group.
 import { actionButton, actionsFor } from './actions'
-import { COLOURS, KIND_LOOKS, kindName, PRIORITIES } from './content'
+import { COLOURS, KIND_LOOKS, PRIORITIES } from './content'
 import { $, button, dot, make, number } from './dom'
 import { building, command, commandAll, ended, game, isDrafted, isRock, isTower, on, removeRock, sim } from './game'
+import { iconOf, named } from './icons'
 import { freeGroup, only, onSelect, select, selectedTowers, setGroup } from './selection'
 import { Command, kindOf, NONE, Phase, TOWER, type Kind } from './sim'
 
@@ -90,20 +91,20 @@ function upgradePart(anchor: number): HTMLElement[] {
   const buy = button(`Upgrade · ${price} gold <kbd>E</kbd>`, upgradeSelected, 'go')
   buy.id = 'upgrade'
   buy.dataset.price = String(price)
-  return [make('h3', '', `Next: ${kindName(upgrade)}`), compared, buy]
+  return [make('h3', '', `Next: ${named(upgrade)}`), compared, buy]
 }
 
 /** The specials that a kind is part of, and which of the other gems are there. */
 function becomes(kind: number): HTMLElement[] {
   const bits = sim.recipeState()
   const rows = sim.recipes.flatMap(({ result, from }, number) => (from.includes(kind)
-    ? [`<li>${dot(KIND_LOOKS[result]!.color)}<b>${kindName(result)}</b> ${ingredients(from, bits[number]!)}</li>`] : []))
+    ? [`<li>${iconOf(result)}<b>${KIND_LOOKS[result]!.name}</b> ${ingredients(from, bits[number]!)}</li>`] : []))
   return rows.length === 0 ? [] : [make('h3', '', 'Part of'), make('ul', 'becomes', rows.join(''))]
 }
 
 /** The gems of a recipe, with those that are missing dimmed. */
 export const ingredients = (from: number[], bits: number): string =>
-  `<small>${from.map((kind, i) => (bits & (1 << i) ? `<span class="have">✓ ${kindName(kind)}</span>` : `<span>${kindName(kind)}</span>`)).join(', ')}</small>`
+  `<small>${from.map((kind, i) => `<span class="${bits & (1 << i) ? 'have' : ''}">${named(kind)}</span>`).join(' ')}</small>`
 
 export function drawPanel(): void {
   const panel = $('panel')
@@ -127,7 +128,7 @@ function drawOne(panel: HTMLElement, anchor: number): void {
   const kind = kindOf(game.cells[anchor]!)
   const { color, name, about } = KIND_LOOKS[kind]!
   panel.style.setProperty('--tint', color)
-  const parts: HTMLElement[] = [make('h2', '', name), make('p', '', about)]
+  const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${name}</span>`), make('p', '', about)]
   const actions = actionsFor(anchor).map(actionButton)
   const live = isTower(anchor) ? '<tr><td>Damage dealt</td><td data-live="damage"></td></tr><tr><td>Level, kills</td><td data-live="level"></td></tr>' : ''
   const stats = make('div', '', table(statsOf(sim.kinds[kind]!)).replace('</table>', `${live}</table>`))
@@ -145,7 +146,7 @@ function drawMany(panel: HTMLElement, towers: number[]): void {
   }
   const list = make('div', 'kinds')
   for (const [kind, anchors] of [...kinds].sort(([a], [b]) => b - a)) {
-    const row = button(`${dot(KIND_LOOKS[kind]!.color)}${kindName(kind)}<b>${anchors.length}</b>`, () => select(anchors))
+    const row = button(`${named(kind)}<b>${anchors.length}</b>`, () => select(anchors))
     row.title = 'Select only these'
     list.append(row)
   }

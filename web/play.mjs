@@ -2,7 +2,7 @@
 // simulation, and takes screenshots. Needs `mise run dev` running.
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { SPIRAL } from '../scripts/spiral.mjs'
@@ -655,6 +655,71 @@ const scenarios = {
     })
     await game.page.waitForTimeout(700)
     await game.shot('gallery-creatures')
+  },
+
+  /**
+   * All 48 basic gems from the usual distance: in their colours, then as bare silhouettes, in order and shuffled.
+   * The tier has to be plain from the silhouette alone. The order of the shuffled ones goes to tiers.txt.
+   */
+  async tiers(open) {
+    const game = await open({ query: '?seed=1&difficulty=0' })
+    const { page } = game
+    let s = 90210
+    const mixed = Array.from({ length: 48 }, (_, kind) => kind).map((kind) => [(s = (s * 48271) % 2147483647), kind]).sort((a, b) => a[0] - b[0]).map(([, kind]) => kind)
+    writeFileSync(`${OUT}tiers.txt`, Array.from({ length: 6 }, (_, row) => mixed.slice(row * 8, row * 8 + 8).map((kind) => (kind % 6) + 1).join(' ')).join('\n'))
+    const lay = (kinds, wide) => game.ask(([kinds, wide]) => {
+      const cells = new Uint32Array(5120)
+      kinds.forEach((kind, i) => {
+        const [x, y] = [40 + (i % wide - wide / 2) * 4, 32 + (Math.floor(i / wide) - kinds.length / wide / 2) * 4]
+        for (let part = 0; part < 4; part++) cells[(y + (part >> 1)) * 80 + x + (part & 1)] = 3 | part << 4 | kind << 8
+      })
+      window.gemtd.view.setCells(cells)
+    }, [kinds, wide])
+    const both = async (name) => {
+      for (const [size, end] of [[SMALL, '-720'], [[1600, 900], '']]) {
+        await page.setViewportSize({ width: size[0], height: size[1] })
+        await page.waitForTimeout(350)
+        await game.shot(`tiers-${name}${end}`)
+      }
+    }
+    // A hand of every tier, with the longest names. Each fits on its line.
+    await game.ask(() => {
+      const { sim, refresh } = window.gemtd
+      const state = sim.state.bind(sim)
+      sim.state = () => ({ ...state(), hand: [6, 7, 44, 9, 10] })
+      refresh()
+    })
+    await both('hand')
+    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    const over = await game.ask(() => [...document.querySelectorAll('#hand b')].filter((name) => name.getBoundingClientRect().right > name.parentElement.getBoundingClientRect().right - 3 || name.scrollWidth > name.clientWidth).map((name) => name.textContent))
+    assert.deepEqual(over, [], 'names that do not fit on their card')
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await game.ask(() => {
+      document.getElementById('hud').style.opacity = 0
+      window.gemtd.view.route.strength.value = 0
+    })
+    const all = Array.from({ length: 48 }, (_, kind) => kind)
+    await lay(all, 6)
+    await both('colour')
+    // Black gems on a plain ground, by a flash below nothing.
+    await game.ask(() => {
+      const { view } = window.gemtd
+      const { towers, scene } = view
+      for (const { mesh, put } of towers.gems) {
+        const batch = towers.gems.find((one) => one.mesh === mesh)
+        batch.put = (...copy) => put.apply(batch, copy.with(12, -8))
+      }
+      for (const socket of towers.sockets) socket.put = () => {}
+      const gems = new Set(towers.gems.map(({ mesh }) => mesh))
+      for (const one of scene.children) if (!gems.has(one)) one.layers.set(9), one.traverse((part) => part.layers.set(9))
+      scene.background.setRGB(0.6, 0.6, 0.6)
+    })
+    await both('silhouettes')
+    await lay(mixed, 8)
+    await both('shuffled')
+    // The two tiers that are most like specials, first, then all specials.
+    await lay([4, 5].flatMap((tier) => all.filter((kind) => kind % 6 === tier)).concat(Array.from({ length: 31 }, (_, i) => 48 + i)), 8)
+    await both('specials')
   },
 
   /** The big moments, frame by frame: a gem placed, a combination, a special and its upgrade, the boss and the finale. */

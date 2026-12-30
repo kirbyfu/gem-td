@@ -2,9 +2,10 @@
 import { play } from './audio'
 import { canRaise, mainAction } from './actions'
 import { EFFECT_MARKS } from './creatures'
-import { COLOURS, CREATURES, kindName, KIND_LOOKS, QUALITY_NAMES, TYPES } from './content'
+import { COLOURS, CREATURES, KIND_LOOKS, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
 import { building, command, ended, game, isDrafted, on, setRemoving, sim, view } from './game'
+import { iconOf, named } from './icons'
 import { groupList, only, onSelect, recallGroup, select, selection } from './selection'
 import { Command, NONE, Phase, QUALITIES, TOWER } from './sim'
 
@@ -59,8 +60,8 @@ function drawHand(): void {
   hand.hidden = state.phase !== Phase.Draft && state.phase !== Phase.Choose
   if (hand.hidden) return
   hand.replaceChildren(...state.hand.map((kind, i) => {
-    const { color, about, shape } = KIND_LOOKS[kind]!
-    const card = make('button', 'gem', `<i></i><b>${TYPES[shape]!.name}</b><span>${QUALITY_NAMES[kind % QUALITIES]}</span>`)
+    const { color, about, name } = KIND_LOOKS[kind]!
+    const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
     card.style.setProperty('--tint', color)
     card.title = about
     if (state.phase === Phase.Draft) {
@@ -73,7 +74,7 @@ function drawHand(): void {
     const best = recipes.length > 0 ? sim.recipes[recipes[0]!]!.result : combine
     if (best !== NONE) {
       card.classList.add('better')
-      card.append(make('em', '', `→ ${kindName(best)}`))
+      card.append(make('em', '', `→ ${named(best)}`))
     }
     card.classList.add('pick')
     card.classList.toggle('chosen', cell === only())
@@ -96,7 +97,7 @@ export function drawMain(): void {
   main.innerHTML = run ? `${text} <kbd>Space</kbd>` : text
   main.disabled = !run
   main.classList.toggle('go', run !== undefined)
-  $('note').textContent = note
+  $('note').innerHTML = note
   $('note').hidden = note === ''
 }
 
@@ -114,8 +115,10 @@ function drawTools(): void {
   const level = $('level')
   level.innerHTML = price === 0 ? 'Best chances' : `Better chances · ${price} gold <kbd>U</kbd>`
   level.title = price === 0 ? '' : `Then ${odds(sim.chances(state.level + 1).quality)}`
-  $('odds').innerHTML = `<div>${quality.map((share, i) => `<i style="flex:${share};opacity:${0.25 + i * 0.18}"></i>`).join('')}</div>Chances ${state.level} of ${levels - 1}: ${odds(quality)}`
+  $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>`
 }
+/** Shows the shapes of the tiers: the diamond, which has the least colour. */
+const CLEAR = 2 * QUALITIES
 const odds = (quality: number[]): string => quality.map((share, i) => (share ? `${QUALITY_NAMES[i]} ${share}%` : '')).filter(Boolean).join(', ')
 
 /** Specials that can be made now, as buttons that go to a gem that can become one. */
@@ -127,7 +130,7 @@ function drawReady(): void {
   ready.replaceChildren(...numbers.map((number) => {
     const { result } = sim.recipes[number]!
     const maker = makerOf(number)
-    const chip = button(`${dot(KIND_LOOKS[result]!.color)}${kindName(result)} ${maker < 0 ? 'after placing' : 'is ready'}`, () => select([maker]), 'chip')
+    const chip = button(`${named(result)} ${maker < 0 ? 'after placing' : 'is ready'}`, () => select([maker]), 'chip')
     chip.disabled = maker < 0
     return chip
   }))

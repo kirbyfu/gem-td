@@ -7,12 +7,21 @@ import math
 
 from mathutils import Vector
 
-from gems import cut, round_
 from kit import GOLD, SILVER, TAU, Model, ball, box, hoop, hull, lathe, limb, move, ring, scale, spire, turn
 
 MAX_TRIANGLES = 1500
 CLEAR = dict(tint=1.0, uv=(0.95, 0.0), vary=0.3)
 BRIGHT = dict(tint=1.0, uv=(1.0, 0.0), glow=0.45, vary=0.25)
+
+
+def cut(sides, crown, table, star, belly, depth):
+    """Points of a round cut stone: a flat table, a ring of star facets, the girdle, the belly and the point below."""
+    points = [*ring(sides, table, crown), *ring(sides, 1.0, 0.05), *ring(sides, 1.0, -0.03), Vector((0, 0, -depth))]
+    if star:
+        points += ring(sides, (table + 1) / 2 + 0.06, crown * 0.62, 0.5)
+    if belly:
+        points += ring(sides, 0.62, -depth * 0.5, 0.5)
+    return points
 
 
 def gemlet(sides=6, up=1.0, down=1.0):
@@ -39,7 +48,7 @@ def silver(m, step):
     """A star of blades round a pale stone: four, then eight, then upright swords."""
     blade = hull([Vector((0.1, 0.1, 0)), Vector((0.1, -0.1, 0)), Vector((0.62, 0, 0)), Vector((0.16, 0, 0.09)), Vector((0.16, 0, -0.09))])
     m.around(4, blade, metal=SILVER, shade=1.0)
-    m.add(hull(cut(round_, 8, 0.4, 0.5, True, False, 0.6)), move(0, 0, 0.06), scale(0.23), **BRIGHT)
+    m.add(hull(cut(8, 0.4, 0.5, True, False, 0.6)), move(0, 0, 0.06), scale(0.23), **BRIGHT)
     if step > 0:
         m.around(4, blade, scale(0.78), move(0, 0, 0.01), phase=0.5, metal=SILVER, shade=0.75)
         m.add(hoop(0.3, 0.05, 0.07, 24), metal=SILVER)
@@ -183,7 +192,7 @@ def uranium(m, step):
 
 def yellow_sapphire(m, step):
     """A sun."""
-    m.add(hull(cut(round_, 12, 0.34, 0.5, True, False, 0.5)), turn(14, "X"), scale(0.33), **BRIGHT)
+    m.add(hull(cut(12, 0.34, 0.5, True, False, 0.5)), turn(14, "X"), scale(0.33), **BRIGHT)
     rays = 8 if step == 0 else 12
     ray = hull([Vector((0.3, 0.07, 0)), Vector((0.3, -0.07, 0)), Vector((0.3, 0, 0.06)), Vector((0.3, 0, -0.06)), Vector((0.58, 0, 0))])
     m.around(rays, ray, turn(0), metal=GOLD)

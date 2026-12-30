@@ -16,7 +16,7 @@ const DOOMED = color('#ff6a3a')
 const SOCKET = color('#4b566f')
 const SPECIAL_SOCKET = color('#39405a')
 
-/** Light from within, by quality. The stones themselves differ too: tools/art/gems.py. */
+/** Light from within, by quality. Its shape comes from tools/art/gems.py. */
 const GLOW = [0.0, 0.05, 0.12, 0.22, 0.36, 0.5]
 /** How far the light of a gem reaches over the ground, in tiles, and how strong it is. */
 const REACH = [0.95, 1.2, 1.5, 1.8, 2.3, 2.9]
@@ -55,10 +55,11 @@ export class Towers {
   private stale = true
   private settling = 0
 
-  constructor(models: Models, gem: THREE.Material, stone: THREE.Material, spill: Spill) {
+  constructor(models: Models, gem: THREE.Material, special: THREE.Material, stone: THREE.Material, spill: Spill) {
     this.spill = spill
     const all = COLUMNS * ROWS
-    this.gems = KIND_MODELS.map((name) => new Batch(models(name), gem, 400, true))
+    // The shadows of basic gems would fall on their own plates, which show none. The shade under them is enough.
+    this.gems = KIND_MODELS.map((name, kind) => (KIND_LOOKS[kind]!.special ? new Batch(models(name), special, 400, true) : new Batch(models(name), gem, 400)))
     this.sockets = ['socket', 'socket_special_0', 'socket_special_1', 'socket_special_2'].map((name) => new Batch(models(name), stone, all, true))
     this.rocks = ROCK.map((_, i) => new Batch(models(`rock_${i}`), stone, all, true))
     this.meshes = [...this.gems, ...this.sockets, ...this.rocks].map(({ mesh }) => mesh)
@@ -159,13 +160,13 @@ export class Towers {
       const charge = this.charge[anchor]! ** 3
       const [ax, az] = [this.aimX[anchor]!, this.aimZ[anchor]!]
       const phase = anchor * 1.7
-      const lift = (drafted ? 0.52 + Math.sin(now * 2.6 + phase) * 0.07 : 0.44 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.04 : 0)
+      const lift = (drafted ? 0.48 + Math.sin(now * 2.6 + phase) * 0.07 : 0.38 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.1 : 0)
       const wide = 1 + wobble * 0.3 + kick * 0.1
       const tall = 1 - wobble * 0.3 + kick * 0.06
       const lean = 0.16 * charge - 0.3 * kick
       const back = kick * -0.13
-      // Swaying shows the facets off without losing the outline that tells its type.
-      const yaw = drafted ? Math.sin(now * 1.3 + phase) * 0.6 : Math.sin(now * 0.55 + phase) * 0.32
+      // Swaying shows the facets off, but only a little: the outline tells the tier, and has to stay upright.
+      const yaw = drafted ? Math.sin(now * 1.3 + phase) * 0.22 : Math.sin(now * 0.55 + phase) * (look.special ? 0.32 : 0.14)
       const own = kindColors[kind]!
       const step = look.special ? 3 + look.step : look.step
       const born = Math.exp(-Math.max(0, age) * 5)

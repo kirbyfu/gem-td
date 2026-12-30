@@ -28,14 +28,21 @@ are unchanged.
 
 - **One mesh for each model**, so that the game draws all copies with one call. The game finds a model by its node
   name (`web/src/models.ts`), so renaming breaks it.
-- **Units:** 1 unit is one tile (two by two cells). A gem with its socket stays within 0.9 units across.
+- **Units:** 1 unit is one tile (two by two cells). A Chipped gem is about 0.45 units across, a Perfect one 0.95.
+  The body of a Great one fills its tile, and only its loose shards reach a little over the edge.
   Sockets are square, like the cells they block.
 - **Axes:** build Z up in Blender. The exporter converts to Y up. Creatures face -y in Blender, which is +z in the game.
 - **Origin:** the centre of the base on the ground. Gems and specials are different: the middle of the stone, since
   they float, turn and lean round it.
+- **Tiers:** the six outlines are in `TIERS` in `gems.py`, one function each, for all types. An outline lies in the plane
+  that faces the camera (`FACING`). What a type may have of its own is in `FACETS`, inside the outline. Keep metal,
+  hoops, stars and rings for specials.
 - **Triangles:** gem 600, special 1500, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
 - **Shading:** flat facets, no textures. Colours come from the game, so one model serves every armour colour.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
+
+Icons for the page are not files: `web/src/icons.ts` draws all 79 kinds into one image at the start, from these models
+with the game's own material and angle.
 
 ### What the vertices carry
 
@@ -45,7 +52,7 @@ are unchanged.
 | `COLOR_0.g` | metal: 0 none, 0.5 silver, 1 gold |
 | `COLOR_0.b` | glow |
 | `COLOR_0.a` | shade: baked AO times a brightness for each facet |
-| `TEXCOORD_0`, gems | clarity (0 milky, 1 clear), iridescence |
+| `TEXCOORD_0`, gems | clarity (0 milky, 1 clear, 2 a loose shard that bobs), iridescence |
 | `TEXCOORD_0`, creatures | phase of the stride (0 to 1), swing: above 0 a leg, below 0 a wing, 2 a ring that spins |
 
 `web/src/materials.ts` reads them: one material each for gems, stone and creatures.
@@ -55,7 +62,9 @@ are unchanged.
 1. Change the script, run `art:build` and `art:sheet`, and look at the PNG: silhouette, hidden parts, contrast.
 2. With `mise run dev` running: `mise run web:play gallery` shows every gem, special and creature as the game draws
    them, `mise run web:play moments` the big moments frame by frame. Pictures go to `build/shots`.
-3. Judge quality at the default distance (`late-wave.png`), not only close by.
+3. `mise run web:play tiers` puts all 48 gems on the board, in colour (`tiers-colour.png`) and as black silhouettes, in
+   order, shuffled (answers in `tiers.txt`) and beside the specials. The tier has to be plain from the silhouette alone.
+4. Judge quality at the default distance (`late-wave.png`), not only close by.
 
 ## Sound conventions
 

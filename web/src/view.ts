@@ -5,6 +5,7 @@ import { KIND_LOOKS } from './content'
 import { Creatures } from './creatures'
 import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
+import { paintIcons } from './icons'
 import { Marks, Sign } from './marks'
 import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
@@ -102,6 +103,7 @@ export class View {
   private readonly marks = new Marks()
   private readonly shots = new Shots()
   private readonly moon: THREE.DirectionalLight
+  private readonly models: Models
   private readonly focused: number[] = []
   private readonly stops: readonly number[]
   private readonly burns: readonly number[]
@@ -115,6 +117,7 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.scene.background = new THREE.Color('#04060c')
     this.scene.fog = new THREE.Fog('#04060c', 50, 100)
+    this.models = models
     this.stops = sim.stops
     this.terrain = sim.terrain()
     this.burns = sim.kinds.map((kind) => (kind.burn > 0 ? kind.range : 0))
@@ -131,9 +134,12 @@ export class View {
 
     const stone = stoneMaterial(this.spill)
     this.board = new Board(models, stone, this.spill, this.terrain, sim.stops)
-    this.towers = new Towers(models, gemMaterial(this.spill), stone, this.spill)
+    this.towers = new Towers(models, gemMaterial(this.spill, false), gemMaterial(this.spill, true), stone, this.spill)
     this.creatures = new Creatures(models, creatureMaterial(this.spill), this.spill)
     this.effects = new Effects(models('chunk'))
+    // What hides other things comes first, so that nothing is shaded that won't be seen. The board itself is last.
+    for (const mesh of this.towers.meshes) mesh.renderOrder = -3
+    for (const mesh of this.creatures.meshes) mesh.renderOrder ||= -2
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
       this.board.group, ...this.towers.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes,
@@ -155,6 +161,7 @@ export class View {
     await this.renderer.compileAsync(this.scene, this.camera)
     this.spill.begin()
     this.spill.draw(this.renderer)
+    await paintIcons(this.renderer, this.models, this.spill, TILT)
     this.post.render()
     for (const mesh of hidden) if (ribbons.includes(mesh as THREE.Mesh)) mesh.visible = false
     this.marks.begin()

@@ -39,12 +39,16 @@ const metal = (normal: Vec3, view: Vec3, which: Float, shade: Float, light: Vec3
  * a ball, a map says which way the facet there lies, and the ray leaves from it into the sky, for red, green and blue
  * apart. That costs six reads of small textures instead of another pass over the scene.
  *
+ * Only specials have metal parts. Without `metals` it is cheaper, as below.
  * Copy: place and yaw; width, height and lean; colour and light from within; flash, charge, unused, seed.
  */
-export function gemMaterial(spill: Spill): THREE.Material {
+export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
   const material = new THREE.MeshBasicNodeMaterial({ fog: false })
-  const world = varying(placed(positionGeometry as unknown as Vec3))
-  material.positionNode = placed(positionGeometry as unknown as Vec3)
+  // Loose shards bob by themselves. They have a clarity above 1.
+  const bob = select(uv().x.greaterThan(1.5), sin(clock.mul(2.2).add(positionGeometry.x.mul(7)).add(extra.w)).mul(0.045), 0)
+  const at = placed(positionGeometry.add(vec3(0, bob, 0)) as unknown as Vec3)
+  const world = varying(at)
+  material.positionNode = at
   const facing = varying(yawed(normalGeometry as unknown as Vec3, place.w as unknown as Float))
   // From the middle of the stone, in its own size.
   const inside = varying(yawed(positionGeometry as unknown as Vec3, place.w as unknown as Float))
@@ -59,7 +63,7 @@ export function gemMaterial(spill: Spill): THREE.Material {
     const view = normalize(cameraPosition.sub(world)).toVar()
     const front = max(dot(normal, view), 0.03).toVar()
     const color = own.rgb
-    const clear = stone.x
+    const clear = stone.x.min(1)
     const light = spill.at(world as unknown as Vec3).rgb
 
     const into = refract(view.negate(), normal, float(0.62)).toVar()
@@ -90,8 +94,7 @@ export function gemMaterial(spill: Spill): THREE.Material {
     const mirror = skyAt(reflect(view.negate(), normal) as unknown as Vec3)
     const fresnel = float(1).sub(front).pow(5).mul(0.9).add(0.07)
     const crystal = mixed.add(mirror.mul(fresnel).mul(clear.mul(0.7).add(0.45))).add(color.mul(about.b).mul(own.a.mul(1.6).add(0.55))).add(light.mul(color).mul(0.25))
-    const solid = metal(normal as unknown as Vec3, view as unknown as Vec3, about.g as unknown as Float, about.a as unknown as Float, light as unknown as Vec3)
-    const all = select(about.g.greaterThan(0.25), solid, crystal)
+    const all = metals ? select(about.g.greaterThan(0.25), metal(normal as unknown as Vec3, view as unknown as Vec3, about.g as unknown as Float, about.a as unknown as Float, light as unknown as Vec3), crystal) : crystal
     return vec4(all.add(mix(color, vec3(1), 0.55).mul(more.x)).add(color.mul(more.y).mul(front)), 1)
   })()
   return material

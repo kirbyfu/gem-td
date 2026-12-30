@@ -4,7 +4,7 @@ import math
 
 from mathutils import Vector
 
-from kit import GOLD, SILVER, TAU, Model, ball, box, hoop, hull, lathe, limb, move, ring, scale, spire, turn
+from kit import GOLD, TAU, Model, ball, box, hoop, hull, lathe, limb, move, ring, scale, spire, turn
 
 MAX_TRIANGLES = {"frame": 2500, "lamp": 1200, "portal": 1200, "cliff_0": 700, "cliff_1": 700, "socket_special_1": 1000, "socket_special_2": 1000}
 COLUMNS, ROWS = 40, 32
@@ -43,7 +43,7 @@ def socket():
     # A square foot, as the tile it blocks, a little within its rim.
     m.add(lathe([(0.55, 0), (0.55, 0.05), (0.5, 0.08), (0, 0.08)], 4, 0.5), shade=0.75, vary=0.1)
     m.add(lathe([(0.32, 0.08), (0.27, 0.15), (0.2, 0.16), (0.16, 0.12), (0, 0.12)], 8, 0.5), shade=0.75, vary=0.1)
-    m.around(4, limb([(0.34, 0, 0.06), (0.36, 0, 0.15), (0.27, 0, 0.24)], [0.045, 0.036, 0.018], 4), phase=0.5, metal=SILVER, shade=0.8)
+    # No claws: they stuck out under small stones and blurred the outline that tells the tier.
     # Light from the stone gathers in the cup.
     m.add(lathe([(0.17, 0.13), (0, 0.14)], 8, 0.5), tint=1, glow=0.7)
     return m

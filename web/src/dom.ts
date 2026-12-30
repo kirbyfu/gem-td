@@ -28,10 +28,10 @@ export function retrigger(element: HTMLElement, name: string): void {
 }
 
 let toastTimer = 0
-/** A short message at the top of the board. */
+/** A short message at the top of the board, as markup of our own. */
 export function toast(text: string, bad = false): void {
   const element = $('toast')
-  element.textContent = text
+  element.innerHTML = text
   element.className = bad ? 'show bad' : 'show'
   clearTimeout(toastTimer)
   toastTimer = window.setTimeout(() => (element.className = bad ? 'bad' : ''), 2200)

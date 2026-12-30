@@ -1,9 +1,10 @@
 // The recipe book: every special, what it takes, and what of that is on the board.
 import { play } from './audio'
-import { KIND_LOOKS, kindName } from './content'
-import { $, button, dot, make } from './dom'
+import { KIND_LOOKS } from './content'
+import { $, button, make } from './dom'
 import { on, sim, view } from './game'
 import { makerOf } from './hud'
+import { named } from './icons'
 import { ingredients } from './panel'
 import { onSelect, select } from './selection'
 
@@ -35,8 +36,8 @@ function drawBook(): void {
   const top = list.scrollTop
   list.replaceChildren(...order.map((number) => {
     const { result, from } = sim.recipes[number]!
-    const { color, about } = KIND_LOOKS[result]!
-    const row = make('div', missing(number) === 0 ? 'recipe ready' : 'recipe', `<h3>${dot(color)}${kindName(result)}</h3>${ingredients(from, bits[number]!)}`)
+    const { about } = KIND_LOOKS[result]!
+    const row = make('div', missing(number) === 0 ? 'recipe ready' : 'recipe', `<h3>${named(result)}</h3>${ingredients(from, bits[number]!)}`)
     row.dataset.recipe = String(number)
     row.title = about
     // A touch counts as hovering too.

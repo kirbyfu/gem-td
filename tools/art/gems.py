@@ -1,181 +1,126 @@
-"""The eight gems in their six qualities. The origin is the middle of the stone, since it hovers over its socket.
+"""The eight gems in their six tiers. The origin is the middle of the stone, since it hovers over its socket.
 
-Each type has a cut of its own, meant to be told apart from above by its outline alone. Quality shows in the size, the
-number of facets, chips, and in how clear the stone is.
+Colour tells the type and shape tells the tier: all types share six outlines, one for each tier, that differ in corners,
+proportions and size. The camera looks down steeply, so an outline lies in the plane that faces it. Types differ only
+in their facets, inside the outline. No tier has metal: hoops, stars, suns and rings belong to specials.
 """
 
 import math
 
 from mathutils import Vector
 
-from kit import GOLD, SILVER, TAU, Model, hoop, hull, lathe, limb, move, ring, scale, spire, turn
+from kit import Model, hull, move, ring, scale, turn
 
 NAMES = ("amethyst", "aquamarine", "diamond", "emerald", "opal", "ruby", "sapphire", "topaz")
 QUALITIES = ("chipped", "flawed", "normal", "flawless", "perfect", "great")
-#                 chipped flawed normal flawless perfect great
-RADIUS = (0.31, 0.36, 0.41, 0.455, 0.50, 0.54)
 CLARITY = (0.0, 0.25, 0.5, 0.75, 0.95, 1.0)
+# How much facets differ in brightness. The larger tiers have many, whose glitter would break up the outline.
+VARY = (0.4, 0.35, 0.4, 0.35, 0.2, 0.2)
 MAX_TRIANGLES = 600
+# Turns a stone towards the camera, which looks down at 63 degrees.
+FACING = turn(27, "X")
+# Clarity of what hovers by itself: above 1 the game lets it bob (web/src/materials.ts).
+LOOSE = 2.0
+
+# The facets above the girdle, by type: how wide each ring is of the outline, and how high of the crown.
+FACETS = {
+    "amethyst": ((0.66, 0.6), (0.26, 1.0)),
+    "aquamarine": ((0.5, 1.0),),
+    "diamond": ((0.78, 0.6), (0.46, 1.0)),
+    "emerald": ((0.86, 0.5), (0.7, 0.85), (0.56, 1.0)),
+    "opal": ((0.92, 0.45), (0.74, 0.8), (0.42, 1.0)),
+    "ruby": ((0.42, 1.0),),
+    "sapphire": ((0.34, 1.0),),
+    "topaz": ((0.6, 1.0),),
+}
 
 
-# ---------- Outlines: the distance of the girdle from the middle, by angle ----------
+def stone(type_, outline, crown, depth, chips=(), narrow=False):
+    """A convex outline with this type's facets on it, and a belly under it.
 
-def round_(_):
-    return 1.0
-
-
-def cushion(a):
-    """A square with soft corners and sides."""
-    return (abs(math.cos(a)) ** 5 + abs(math.sin(a)) ** 5) ** (-1 / 5) * 0.84
-
-
-def pear(a):
-    """A drop that points along -y, towards the viewer."""
-    d = abs((a + math.pi / 2 + math.pi) % TAU - math.pi)
-    # Straight sides that touch the round end, meeting in a point.
-    return 0.76 if d > 0.96 else 0.76 / math.cos(0.96 - d)
-
-
-def trillion(a):
-    """A triangle with bowed sides."""
-    a = (a + math.pi / 2) % (TAU / 3) - TAU / 6
-    return 0.66 / (0.85 * math.cos(a) + 0.15)
-
-
-def lozenge(a):
-    """Long and pointed at both ends."""
-    return 1.0 / (abs(math.sin(a)) / 1.28 + abs(math.cos(a)) / 0.74) ** 0.95 * 1.0
-
-
-def cut(outline, sides, crown, table, star, belly, depth, phase=0.0):
-    """Points of a cut stone: a flat table, a ring of star facets, the girdle, the belly and the point below."""
-    def at(turned, size, z):
-        return [Vector((p.x * outline(math.atan2(p.y, p.x)) * size, p.y * outline(math.atan2(p.y, p.x)) * size, z))
-                for p in ring(sides, 1.0, 0, phase + turned)]
-    points = at(0.0, table, crown)
-    if star:
-        points += at(0.5, (table + 1) / 2 + 0.06, crown * 0.62)
-    points += at(0.0, 1.0, 0.05) + at(0.0, 1.0, -0.03)
-    if belly:
-        points += at(0.5, 0.62, -depth * 0.5)
-    return [*points, Vector((0, 0, -depth))]
-
-
-def step_cut(width, length, crown, depth, steps):
-    """An emerald cut: a rectangle without corners, in steps."""
+    A narrow part of a larger stone has fewer: slivers thinner than a pixel cost time and only glitter.
+    """
+    above = ((0.36, crown),) if narrow else ((1.0, 0.02), *((wide, high * crown) for wide, high in FACETS[type_]))
+    middle = sum((Vector((x, y, 0)) for x, y in outline), Vector()) / len(outline)
     points = []
-    for i in range(steps + 1):
-        share = i / steps
-        size, z = 1 - 0.42 * share ** 1.25, 0.05 + (crown - 0.05) * share
-        points += corners(width * size, length * size, z)
-    points += corners(width, length, -0.05)
-    points += corners(width * 0.66, length * 0.7, -depth * 0.55) + corners(width * 0.2, length * 0.4, -depth)
-    return points
+    for wide, z in ((0.5, -depth), (1.0, -0.03), *above):
+        points += [middle.lerp(Vector((x, y, 0)), wide) + Vector((0, 0, z)) for x, y in outline]
+    return hull(points, chips)
 
 
-def corners(x, y, z, off=0.3):
-    c = off * x
-    return [Vector((sx * a, sy * b, z)) for sx in (-1, 1) for sy in (-1, 1) for a, b in ((x - c, y), (x, y - c))]
+def mirrored(outline):
+    return [(-x, y) for x, y in outline]
 
 
-def chips_for(quality, rng, size):
-    """Planes that break pieces off a poor stone."""
-    chips = []
-    for i in range((4, 1, 0, 0, 0, 0)[quality]):
-        angle = TAU * (i + rng.uniform(0.1, 0.6)) / 4
-        normal = Vector((math.cos(angle), math.sin(angle), rng.uniform(0.35, 0.9))).normalized()
-        chips.append((normal * size * rng.uniform(0.62, 0.74), normal))
-    return chips
+# ---------- The tiers. Each answers the shapes it is made of, with their places and how they are painted. ----------
+
+def chipped(type_):
+    """A small broken shard: a lopsided triangle."""
+    chip = Vector((-0.12, 0.05, 0.1)), Vector((-0.6, 0.3, 0.75)).normalized()
+    return [(stone(type_, [(-0.25, -0.13), (0.2, -0.22), (0.13, 0.27)], 0.17, 0.12, [chip]), (), {})]
 
 
-def tilted(*angles):
-    """Stones lean towards the viewer (-y), to show their table."""
-    return [turn(angle, axis) for angle, axis in zip(angles, "XYZ")]
+def flawed(type_):
+    """A chunky brick."""
+    x, y, c = 0.33, 0.21, 0.035
+    outline = [(sx * a, sy * b) for sx in (-1, 1) for sy in (-1, 1) for a, b in ((x - c, y), (x, y - c))]
+    return [(stone(type_, outline, 0.24, 0.18), (), {})]
 
 
-# What each type is made of, by quality. Each answers its shapes with their places.
-
-def amethyst(q, rng):
-    """A cluster of natural points, more of them in a better stone."""
-    count = (2, 3, 4, 5, 6, 7)[q]
-    shapes = [(spire(0.44, 1.75, 6, lean=0.0 if q > 1 else 0.5), [move(0, 0, -0.8)])]
-    for i in range(count):
-        angle = 360 * (i + 0.25 + rng.uniform(-0.12, 0.12)) / count
-        shapes.append((spire(rng.uniform(0.22, 0.31), rng.uniform(0.95, 1.3), 6 if q > 1 else 5), [turn(angle), move(0.3, 0, -0.72), turn(rng.uniform(30, 44), "Y")]))
-    return shapes
+def normal(type_):
+    """The classic round stone."""
+    return [(stone(type_, [(p.x, p.y) for p in ring(12, 0.37, 0, 0.5)], 0.25, 0.28), (), {})]
 
 
-def aquamarine(q, _):
-    return [(cut(pear, (8, 8, 12, 12, 16, 16)[q], 0.42, 0.52, q > 1, q > 2, 0.72), tilted(26))]
+def flawless(type_):
+    """A long crystal with a point at each end."""
+    return [(stone(type_, [(0, 0.56), (0.21, 0.2), (0.21, -0.2), (0, -0.56), (-0.21, -0.2), (-0.21, 0.2)], 0.28, 0.22), (), {})]
 
 
-def diamond(q, _):
-    return [(cut(round_, (6, 8, 8, 8, 10, 12)[q], 0.4, 0.55, q > 0, q > 1, 0.95), tilted(22))]
+def perfect(type_):
+    """Four wings that widen outwards."""
+    wing = stone(type_, [(0.0, 0.07), (0.0, -0.07), (0.45, -0.25), (0.53, 0), (0.45, 0.25)], 0.17, 0.12, narrow=True)
+    heart = stone(type_, [(p.x, p.y) for p in ring(8, 0.17, 0, 0.5)], 0.32, 0.2)
+    return [(heart, (), dict(glow=0.35)), *((wing, (turn(90 * i + 45), turn(-8, "Y")), {}) for i in range(4))]
 
 
-def emerald(q, _):
-    return [(step_cut(0.72, 0.98, 0.42, 0.55, (1, 1, 2, 2, 3, 3)[q]), [turn(24, "X"), turn(90)])]
+def great(type_):
+    """A crown of five points, with loose shards round it."""
+    size = scale(0.88)
+    band = [(-0.42, -0.46), (0.42, -0.46), (0.5, -0.04), (-0.5, -0.04)]
+    middle = [(-0.19, -0.06), (0.19, -0.06), (0.14, 0.16), (0, 0.66), (-0.14, 0.16)]
+    inner = [(0.17, -0.06), (0.42, -0.06), (0.42, 0.12), (0.35, 0.46), (0.2, 0.12)]
+    outer = [(0.4, -0.06), (0.5, -0.08), (0.6, 0.04), (0.67, 0.34), (0.44, 0.04)]
+    # The highest come first: what they hide is then never shaded.
+    parts = [(hull([*ring(8, 0.1), Vector((0, 0, 0.08))]), (size, move(0, -0.26, 0.23)), dict(glow=0.8)),
+             (stone(type_, middle, 0.4, 0.1, narrow=True), (size,), {})]
+    for one, high in ((inner, 0.3), (outer, 0.2)):
+        parts += [(stone(type_, side, high, 0.1, narrow=True), (size,), {}) for side in (one, mirrored(one))]
+    parts.append((stone(type_, band, 0.24, 0.18), (size,), {}))
+    shard = hull([Vector(p) for p in ((0, 0.15, 0), (0, -0.15, 0), (0.08, 0, 0), (-0.08, 0, 0), (0, 0, 0.09), (0, 0, -0.09))])
+    for x, y, angle in ((0.67, -0.2, -30), (-0.67, -0.2, 30), (0.34, -0.66, 25), (-0.34, -0.66, -25), (0, -0.7, 0)):
+        parts.append((shard, (size, move(x, y, 0.06), turn(angle)), dict(glow=0.5, uv=(LOOSE, 0))))
+    return parts
 
 
-def ruby(q, _):
-    return [(cut(cushion, (8, 8, 12, 12, 16, 16)[q], 0.42, 0.56, q > 0, q > 1, 0.75, 0.5 if q < 2 else 0), [turn(24, "X"), turn(45)])]
+TIERS = (chipped, flawed, normal, flawless, perfect, great)
 
 
-def sapphire(q, _):
-    return [(cut(lozenge, (8, 8, 8, 12, 12, 12)[q], 0.48, 0.42, q > 0, q > 1, 0.7), tilted(26))]
+def gem(type_, tier):
+    name = NAMES[type_]
+    model = Model(f"{name}_{QUALITIES[tier]}")
 
-
-def topaz(q, _):
-    return [(cut(trillion, (6, 6, 12, 12, 12, 12)[q], 0.42, 0.5, q > 1, q > 1, 0.7, (0.5, 0.5, 1, 1, 1, 1)[q]), tilted(24))]
-
-
-CUTS = {"amethyst": amethyst, "aquamarine": aquamarine, "diamond": diamond, "emerald": emerald, "ruby": ruby, "sapphire": sapphire, "topaz": topaz}
-
-
-def gem(type_, q):
-    model = Model(f"{NAMES[type_]}_{QUALITIES[q]}")
-    name, size, rng = NAMES[type_], RADIUS[q], model.rng
-    clear = CLARITY[q]
-    look = dict(tint=1.0, vary=0.5 if q < 2 else 0.35)
-    if name == "opal":
-        # The play of colour is the shader's.
-        dome = cabochon((9, 10, 12, 14, 16, 16)[q], 3 if q < 2 else 6)
-        if q < 2:
-            dome = hull(dome[0], [(p, n) for p, n in chips_for(q, rng, 0.92)])
-        model.add(dome, turn(16, "X"), scale(size * 1.02, size * 0.9, size), smooth=q > 1, uv=(clear, 1.0), **{**look, "vary": 0.0 if q > 1 else 0.3})
-    else:
-        for points, places in CUTS[name](q, rng):
-            if isinstance(points, tuple):
-                shape = hull(points[0], chips_for(q, rng, 1.0)) if q < 2 else points
-            else:
-                shape = hull(points, chips_for(q, rng, 1.0))
-            model.add(shape, scale(size), *places, uv=(clear, 0.0), **look)
-    if q == 0:
-        # What has come off it lies about.
-        for i in range(3):
-            angle = rng.uniform(0, 360)
-            model.add(hull([Vector(rng.uniform(-1, 1) for _ in range(3)) for _ in range(6)]), turn(angle), move(0.36, 0, -0.27), scale(0.055), uv=(0, 0), **look)
-    if q == 4:
-        model.around(4, claw(size), phase=0.5, metal=SILVER)
-    if q == 5:
-        # The only quality that can't be drawn wears a gold crown with stones of its own.
-        model.add(hoop(size + 0.075, 0.05, 0.07, 20), move(0, 0, -0.12), metal=GOLD)
-        model.around(4, claw(size + 0.02), phase=0.5, metal=GOLD)
-        for i in range(4):
-            model.add(hull([Vector((0, 0, 1.5)), Vector((0, 0, -1.2)), *ring(4, 0.8)]), turn(90 * i), move(size + 0.09, 0, 0.0), scale(0.085), tint=1.0, glow=0.5, uv=(1, 0))
+    def bands(v):
+        # Amethyst grows in layers.
+        return 0.8 + 0.2 * math.cos(v.z * 40)
+    for shape, places, paint in TIERS[tier](name):
+        # The play of colour of opals is the shader's.
+        look = dict(tint=1.0, vary=0.12 if name == "opal" else VARY[tier], uv=(CLARITY[tier], float(name == "opal")))
+        if name == "amethyst":
+            look["shade"] = bands
+        model.add(shape, FACING, *places, **{**look, **paint})
     return model
 
 
-def claw(size):
-    return limb([(size * 0.45, 0, -0.34), (size * 0.98, 0, -0.14), (size * 1.06, 0, 0.05), (size * 0.9, 0, 0.13)], [0.035, 0.03, 0.026, 0.014], 4)
-
-
-def cabochon(sides, rows):
-    """A dome without facets."""
-    profile = [(0.0, -0.36), (0.72, -0.34), (1.0, -0.12)]
-    profile += [(math.cos(a), 0.78 * math.sin(a)) for a in (math.pi / 2 * i / rows for i in range(rows))] + [(0.0, 0.78)]
-    return lathe(profile, sides)
-
-
 def models():
-    return [gem(type_, quality) for type_ in range(len(NAMES)) for quality in range(len(QUALITIES))]
+    return [gem(type_, tier) for type_ in range(len(NAMES)) for tier in range(len(QUALITIES))]
