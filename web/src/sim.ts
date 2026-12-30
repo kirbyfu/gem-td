@@ -18,8 +18,8 @@ export const NONE = 0xffffffff
 export const QUALITIES = 6
 export const BASIC = 48
 /** Kinds from here on are slates, which lie in the floor. Only runs with that option have them. */
-export const FIRST_SLATE = 79
-export const KINDS = 91
+export const FIRST_SLATE = 80
+export const KINDS = 92
 export const HAND = 5
 
 export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 } as const
@@ -94,10 +94,13 @@ export interface Buffs {
   venom: number
   /** Speed that counts besides `haste`. */
   rush: number; rushFrom: number
+  /** The Stone of God's damage, which counts besides `might`. */
+  blessing: number; blessingFrom: number
 }
 /** A tower that an aura reaches. `covered` when others already give it as much. */
 export interface Reached { anchor: number; covered: boolean }
-export interface Recipe { result: number; from: number[] }
+/** Either the kinds of `from`, or `types` gems of a quality, each of another type. */
+export interface Recipe { result: number; from: number[]; types: number; quality: number }
 /** A slate is made of `gem` and one of `beside` from the same draft, or of the two slates in `parts`. */
 export interface SlateRecipe { result: number; gem: number; beside: number[]; parts: number[] }
 export const Shape = { Around: 0, Line: 1, Cone: 2, One: 3 } as const
@@ -130,6 +133,8 @@ export interface Kind {
   chainChance: number; chainStarts: number; links: number; linkSplash: number
   link1Low: number; link1High: number; link2Low: number; link2High: number; link3Low: number; link3High: number; link4Low: number; link4High: number
   weakenAir: number; lifts: number; liftChance: number; liftRadius: number; liftTime: number
+  /** How far round its target it looks for a creature without its effect; 0 doesn't. */
+  passesOn: number
 }
 const COLUMN_NAMES = [
   'low', 'high', 'cooldown', 'range', 'hits', 'damageType', 'shotSpeed', 'targets', 'splash', 'slow', 'slowTime', 'slowRadius', 'poison',
@@ -138,7 +143,7 @@ const COLUMN_NAMES = [
   'perLevel', 'levels', 'perKill', 'grabs', 'stunMost', 'weakenHitAir', 'perOther', 'perOtherAir', 'taunt', 'drag', 'burnReach', 'mightPerLevel',
   'blast', 'blastRadius', 'blastOuter', 'castChance', 'spell', 'spells', 'splashOuter', 'burns', 'venom', 'venomTime', 'venomMost', 'weakenTime',
   'chainChance', 'chainStarts', 'links', 'linkSplash', 'link1Low', 'link1High', 'link2Low', 'link2High', 'link3Low', 'link3High', 'link4Low', 'link4High',
-  'weakenAir', 'lifts', 'liftChance', 'liftRadius', 'liftTime',
+  'weakenAir', 'lifts', 'liftChance', 'liftRadius', 'liftTime', 'passesOn',
 ] as const
 
 /** Parts of a number from `Sim.cells`. */
@@ -396,9 +401,9 @@ export class Sim {
     this.chosen.view.set(cells)
     const count = this.wasm.sim_offers(this.run, this.chosen.at, cells.length, this.u32.at, this.u32.length)
     return Array.from({ length: count }, (_, i) => {
-      const o = this.u32.view.subarray(i * 13, i * 13 + 13)
+      const o = this.u32.view.subarray(i * 14, i * 14 + 14)
       const real = (from: number, to: number): number[] => Array.from(o.subarray(from, to)).filter((cell) => cell !== NONE)
-      return { command: o[0]!, arg: o[1]!, result: o[2]!, used: real(3, 7), rest: real(7, 12), place: o[12]! }
+      return { command: o[0]!, arg: o[1]!, result: o[2]!, used: real(3, 8), rest: real(8, 13), place: o[13]! }
     })
   }
 
@@ -408,17 +413,18 @@ export class Sim {
     const count = this.wasm.sim_fits(this.run, this.chosen.at, cells.length, this.u32.at, this.u32.length)
     const out = this.u32.view
     return Array.from({ length: count }, (_, i) => {
-      const number = out[i * 6]!
-      return { number, chosen: out[i * 6 + 1]!, gems: Array.from(out.subarray(i * 6 + 2, i * 6 + 2 + (this.recipes[number]?.from.length ?? 2))) }
+      const number = out[i * 7]!
+      const special = this.recipes[number]
+      return { number, chosen: out[i * 7 + 1]!, gems: Array.from(out.subarray(i * 7 + 2, i * 7 + 2 + (special ? special.from.length + special.types : 2))) }
     })
   }
 
   /** What the gem at an anchor does with its buffs, for a drafted one if it were kept. */
   buffs(cell: number): Buffs {
     this.wasm.sim_buffs(this.run, cell, this.f32.at, this.f32.length)
-    const [attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom] = Array.from(this.f32.view) as [
-      number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-    return { attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom }
+    const [attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom, blessing, blessingFrom] = Array.from(this.f32.view) as [
+      number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+    return { attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom, blessing, blessingFrom }
   }
 
   /** The other towers that the auras of a kind reach from an anchor, whether it stands there or not. */
@@ -431,7 +437,7 @@ export class Sim {
   /** Whether a slate of a kind may lie on a place, one that is there now left out: 0, or why not. */
   lay(kind: number, cell: number, without = NONE): number { return this.wasm.sim_lay(this.run, kind, cell, without) >>> 0 }
 
-  /** Per recipe, a bit for each ingredient there is and bit 7 when all are. */
+  /** Per recipe, a bit for each ingredient there is and bit 7 when all are. For one that takes any types, from bit 8 on one for each type there is. */
   recipeState(): number[] {
     const count = this.wasm.sim_recipe_state(this.run, this.u32.at, this.u32.length)
     return Array.from(this.u32.view.subarray(0, count))
@@ -493,7 +499,7 @@ export class Sim {
     const count = this.wasm.sim_recipes(this.u32.at, this.u32.length)
     const out = this.u32.view
     return Array.from({ length: count }, (_, i) => ({
-      result: out[i * 5]!, from: Array.from(out.subarray(i * 5 + 1, i * 5 + 5)).filter((kind) => kind !== NONE),
+      result: out[i * 8]!, from: Array.from(out.subarray(i * 8 + 1, i * 8 + 6)).filter((kind) => kind !== NONE), types: out[i * 8 + 6]!, quality: out[i * 8 + 7]!,
     }))
   }
 }

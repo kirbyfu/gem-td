@@ -66,3 +66,9 @@
 .or { font-style: normal; opacity: 0.7; }
 #move { width: 100%; padding: 6px 8px; }
 #panel .goes + div { margin-top: 6px; }
+
+/* A recipe that takes any types: all of them, with those that are there lit. */
+.among .types { display: inline-flex; gap: 1px; vertical-align: middle; }
+.among .types > span:not(.have) { opacity: 0.32; filter: grayscale(0.7); }
+.among .types > .have::after { content: none; }
+.among b { color: var(--ink); }

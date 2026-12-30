@@ -18,10 +18,10 @@ function draw(): void {
   const anchor = only()
   if (aimed) view.links.aura = { ...aimed, sources: [], reached: reachOf(aimed.anchor, aimed.kind), color: colorOf(aimed.kind) }
   else if (isGem(anchor)) {
-    const { hasteFrom, rushFrom, mightFrom, slateHasteFrom, slateMightFrom } = sim.buffs(anchor)
+    const { hasteFrom, rushFrom, mightFrom, slateHasteFrom, slateMightFrom, blessingFrom } = sim.buffs(anchor)
     const kind = kindAt(anchor)
     const sources = [
-      { anchor: hasteFrom, color: SPEED }, { anchor: rushFrom, color: SPEED }, { anchor: slateHasteFrom, color: SPEED }, { anchor: mightFrom, color: DAMAGE }, { anchor: slateMightFrom, color: DAMAGE },
+      { anchor: hasteFrom, color: SPEED }, { anchor: rushFrom, color: SPEED }, { anchor: slateHasteFrom, color: SPEED }, { anchor: mightFrom, color: DAMAGE }, { anchor: slateMightFrom, color: DAMAGE }, { anchor: blessingFrom, color: DAMAGE },
     ].filter((source) => source.anchor >= 0)
     view.links.aura = { anchor, sources, reached: reachOf(anchor, kind), color: colorOf(kind) }
   } else view.links.aura = undefined

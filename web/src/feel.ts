@@ -8,7 +8,7 @@ import { $, retrigger } from './dom'
 import { Band, Look } from './effects'
 import { sim, view } from './game'
 import { clock } from './materials'
-import { CELLS, Event, EVENT, FIRST_SLATE, middle, Shape } from './sim'
+import { CELLS, Event, EVENT, FIRST_SLATE, middle, QUALITIES, Shape } from './sim'
 import { kindColors } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
@@ -45,8 +45,14 @@ export function begin(all: Float32Array, count: number, share: number): void {
     if (made === Event.SlateMade) beginSlate(all, count, all[at + 1]!, all[at + 6]!)
     if (made !== Event.Combined && made !== Event.SpecialMade) continue
     const special = made === Event.SpecialMade
-    wait = special ? SPECIAL_FLASH : COMBINE_FLASH
+    wait = special || KIND_LOOKS[all[at + 1]!]!.grand ? SPECIAL_FLASH : COMBINE_FLASH
     const own = view.towers.kindAt(all[at + 7]!)
+    const recipe = special ? sim.recipes[all[at + 6]!]! : undefined
+    if (recipe?.types) {
+      // Any gems of a quality. Those it takes turn to rock before the rest of the draft.
+      for (let j = 0; j < count && parts.length < recipe.types - 1; j++) if (all[j * EVENT] === Event.Rocked && all[j * EVENT + 1]! % QUALITIES === recipe.quality) parts.push(all[j * EVENT + 7]!)
+      continue
+    }
     const kinds = special ? [...sim.recipes[all[at + 6]!]!.from] : Array<number>(all[at + 1]! - own > 1 ? 4 : 2).fill(own)
     // The gem that becomes the new one stays where it is.
     kinds.splice(Math.max(0, kinds.indexOf(own)), 1)
@@ -155,6 +161,28 @@ export function specialMade(kind: number, x: number, y: number, anchor: number):
   for (let i = 0; i < 26; i++) view.effects.particle(worldX(x) + (Math.random() - 0.5) * 0.7, 0.3, worldZ(y) + (Math.random() - 0.5) * 0.7, 0, 2.5 + Math.random() * 5, 0, GOLD, 1.6, 0.1, 0.9, Look.Streak, 0, 1, 0.6, SPECIAL_FLASH + Math.random() * 0.35)
 }
 
+/** The Stone of God: a special's fusion a step larger, then rays in the colours of its gems and a wave across the board. */
+export function stoneMade(kind: number, x: number, y: number, anchor: number): void {
+  const { effects } = view
+  const [wx, wz] = [worldX(x), worldZ(y)]
+  const colors = parts.map((cell) => kindColors[view.towers.kindAt(cell)]!)
+  specialMade(kind, x, y, anchor)
+  const own = kindColors[kind]!
+  effects.particle(wx, 1, wz, 0, 0, 0, own, 2.6, 6, 0.8, Look.Glow, 0, 0, 1, SPECIAL_FLASH)
+  effects.ring(x, y, 0.5, 14, 1.8, own, Band.Shock, 1.2, 0.7, SPECIAL_FLASH + 0.1)
+  effects.ring(x, y, 0.4, 7.5, 1.6, GOLD, Band.Rune, 0.9, 1, SPECIAL_FLASH + 0.2)
+  colors.forEach((color, i) => {
+    effects.ring(x, y, 0.3, 3 + i * 1.1, 0.9, color, Band.Soft, 0.6, 1, SPECIAL_FLASH + 0.12 + i * 0.12)
+    effects.burst(x, y, 1, color, 26, 7, 0.13, Look.Star, 2, SPECIAL_FLASH + i * 0.12)
+  })
+  // A column of light that stands a while.
+  for (let i = 0; i < 60; i++) effects.particle(wx + (Math.random() - 0.5) * 0.9, 0.3, wz + (Math.random() - 0.5) * 0.9, 0, 4 + Math.random() * 7, 0, own, 1.8, 0.13, 1.2, Look.Streak, 0, 1, 0.6, SPECIAL_FLASH + Math.random() * 1.1)
+  setTimeout(() => {
+    view.jolt(0.35)
+    view.post.flash.value = 0.32
+  }, SPECIAL_FLASH * 1000)
+}
+
 export function upgraded(kind: number, x: number, y: number, anchor: number): void {
   const own = kindColors[kind]!
   const { step } = KIND_LOOKS[kind]!
@@ -261,7 +289,7 @@ export function hit(kind: number, x: number, y: number, splash: number, id: numb
   const own = kindColors[kind]!
   const { effects } = view
   const look = KIND_LOOKS[kind]!
-  const power = 1 + (look.special ? 3 + look.step : look.step) * 0.1
+  const power = 1 + look.rank * 0.1
   view.creatures.flinch(id)
   const at = view.creatures.where(id)
   const [wx, wz] = at ? [at.x, at.z] : [worldX(x), worldZ(y)]

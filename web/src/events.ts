@@ -49,7 +49,12 @@ function handleEvents(): void {
       case Event.Combined:
       case Event.Downgraded: {
         const combined = event === Event.Combined
-        const { step } = KIND_LOOKS[a]!
+        const { step, grand } = KIND_LOOKS[a]!
+        if (grand && combined) {
+          stoneMade(a, x, y, b)
+          settle = SPECIAL_FLASH
+          break
+        }
         if (combined) {
           play.combine(step)
           settle = COMBINE_FLASH
@@ -67,8 +72,13 @@ function handleEvents(): void {
         feel.rocked(x, y, b)
         break
       case Event.SpecialMade:
-        play.special()
         settle = SPECIAL_FLASH
+        if (KIND_LOOKS[a]!.grand) {
+          report.specialMade(b)
+          stoneMade(a, x, y, b)
+          break
+        }
+        play.special()
         report.specialMade(b)
         feel.specialMade(a, x, y, b)
         toast(`${named(a)} is made`)
@@ -222,6 +232,13 @@ function handleEvents(): void {
   }
   if (rocks > 0) play.rocks(rocks, settle)
   if (worst >= 0) play.crit(worst, fatal, pan(worstAt))
+}
+
+/** The greatest thing there is to make, by either of its ways. */
+function stoneMade(kind: number, x: number, y: number, anchor: number): void {
+  play.divine()
+  feel.stoneMade(kind, x, y, anchor)
+  setTimeout(() => toast(`The ${named(kind)} is made`), SPECIAL_FLASH * 1000)
 }
 
 /** A few words that rise from the board. */

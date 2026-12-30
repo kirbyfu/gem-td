@@ -1,11 +1,12 @@
 // What can be made of the selected gems, in words, and what Space does. The simulation says what is possible and which
 // gems go for it; an action then uses exactly those.
+import { TYPES } from './content'
 import { button } from './dom'
 import { command, game, isDrafted, kindAt, makeFrom, on, roundName, sim, view } from './game'
 import { named } from './icons'
 import { onSelect, select, selectedGems, setAdding } from './selection'
 import { showResults } from './screens'
-import { Command, HAND, Phase, TOWER, type Offer } from './sim'
+import { Command, HAND, Phase, QUALITIES, TOWER, type Offer } from './sim'
 
 export interface Action {
   offer: Offer
@@ -75,6 +76,8 @@ export interface Recipe {
   slots: number[][]
   /** Which of them are there. The gems of a slate have to be in this draft. */
   have: boolean[]
+  /** For one that takes any kinds of `slots[0]` as long as all differ: which of those are there. */
+  among?: boolean[]
   /** What it would take, if it can be made now. */
   offer: Offer | undefined
 }
@@ -82,6 +85,7 @@ export interface Recipe {
 /** For each ingredient of recipe `number` the kinds that will do. */
 export function slotsOf(number: number): number[][] {
   const special = sim.recipes[number]
+  if (special?.types) return Array.from({ length: special.types }, () => TYPES.map((_, type) => type * QUALITIES + special.quality))
   if (special) return special.from.map((kind) => [kind])
   const { gem, beside, parts } = sim.slates[number - sim.recipes.length]!
   return parts.length > 0 ? parts.map((kind) => [kind]) : [[gem], beside]
@@ -90,9 +94,13 @@ export const resultOf = (number: number): number => (sim.recipes[number] ?? sim.
 
 export function specials(): Recipe[] {
   const bits = sim.recipeState()
-  return sim.recipes.map(({ result, from }, number) => ({
-    number, result, slots: slotsOf(number), have: from.map((_, i) => (bits[number]! & (1 << i)) !== 0), offer: bits[number]! & 128 ? offerOf(number) : undefined,
-  }))
+  return sim.recipes.map(({ result, types }, number) => {
+    const slots = slotsOf(number)
+    return {
+      number, result, slots, have: slots.map((_, i) => (bits[number]! & (1 << i)) !== 0), offer: bits[number]! & 128 ? offerOf(number) : undefined,
+      ...(types > 0 && { among: TYPES.map((_, type) => (bits[number]! & (256 << type)) !== 0) }),
+    }
+  })
 }
 
 export function slates(): Recipe[] {
@@ -108,12 +116,12 @@ export function slates(): Recipe[] {
 
 /** A gem on the board that can become recipe `number` now, drafted ones first, or -1. */
 function makerOf(number: number): number {
-  const { from } = sim.recipes[number]!
+  const kinds = new Set(slotsOf(number).flat())
   const able = (anchor: number): boolean => sim.options(anchor).recipes.includes(number)
   const drafted = game.drafted.find((anchor) => isDrafted(anchor) && able(anchor))
   if (drafted !== undefined) return drafted
   for (let i = 0; i < sim.towerCount; i++) {
-    if (from.includes(sim.towers[i * TOWER + 1]!) && able(sim.towers[i * TOWER]!)) return sim.towers[i * TOWER]!
+    if (kinds.has(sim.towers[i * TOWER + 1]!) && able(sim.towers[i * TOWER]!)) return sim.towers[i * TOWER]!
   }
   return -1
 }

@@ -26,7 +26,7 @@ const GREAT: Record<number, string> = {
   7: 'Strikes everything around it, and from each its lightning leaps on to two more.',
 }
 
-/** The thirteen specials in the order of their kinds, each with its upgrades. `voice` is the gem it sounds like. */
+/** The specials in the order of their kinds, each with its upgrades. `voice` is the gem it sounds like. The last is the greatest thing there is to make. */
 export const SPECIALS = [
   { color: '#1fbf7f', voice: 3, forms: [
     ['Malachite', 'Shoots at everything around it at once.'],
@@ -85,6 +85,9 @@ export const SPECIALS = [
     ['Tourmaline', 'Strikes a second creature with each hit, sometimes with a burst. Ground creatures near it take more damage.'],
     ['Paraiba Tourmaline', 'Stronger bursts, and ground creatures near it take even more damage.'],
   ] },
+  { color: '#ffe9b0', voice: 2, forms: [
+    ['Stone of God', 'Nothing hits harder, whatever the colour, and it strikes far across the board. The gems around it hit half as hard again.'],
+  ] },
 ] as const
 
 /** The twelve slates in the order of their kinds: three by three two made of gems, and the one combined from them. */
@@ -107,12 +110,16 @@ export interface KindLook {
   name: string
   about: string
   color: string
-  /** Gem type 0 to 7, 8 to 20 for specials, 21 and up for slates: what it is shaped like. */
+  /** Gem type 0 to 7, 8 to 21 for specials, 22 and up for slates: what it is shaped like. */
   shape: number
   /** Quality of a basic gem, upgrades of a special, 1 for a combined slate. */
   step: number
   special: boolean
   slate: boolean
+  /** From 0 to 5: how brightly it shines and how heavily it hits. */
+  rank: number
+  /** The Stone of God: making it is the moment of a run. */
+  grand: boolean
   /** The gem type it sounds like. */
   voice: number
 }
@@ -123,10 +130,10 @@ export const KIND_LOOKS: readonly KindLook[] = [
     const shape = Math.floor(kind / QUALITIES)
     const step = kind % QUALITIES
     const { name, color, about } = TYPES[shape]!
-    return { name: `${QUALITY_NAMES[step]} ${name}`, about: (step === 5 && GREAT[shape]) || about, color, shape, step, special: false, slate: false, voice: shape }
+    return { name: `${QUALITY_NAMES[step]} ${name}`, about: (step === 5 && GREAT[shape]) || about, color, shape, step, special: false, slate: false, rank: step, grand: false, voice: shape }
   }),
-  ...SPECIALS.flatMap(({ color, voice, forms }, i) => forms.map(([name, about], step) => ({ name, about, color, shape: TYPES.length + i, step, special: true, slate: false, voice }))),
-  ...SLATES.map(({ name, color, about, voice }, i) => ({ name: `${name} Slate`, about, color, shape: TYPES.length + SPECIALS.length + i, step: Number(i % 3 === 2), special: false, slate: true, voice })),
+  ...SPECIALS.flatMap(({ color, voice, forms }, i) => forms.map(([name, about], step) => ({ name, about, color, shape: TYPES.length + i, step, special: true, slate: false, rank: forms.length > 1 ? 3 + step : 5, grand: forms.length === 1, voice }))),
+  ...SLATES.map(({ name, color, about, voice }, i) => ({ name: `${name} Slate`, about, color, shape: TYPES.length + SPECIALS.length + i, step: Number(i % 3 === 2), special: false, slate: true, rank: Number(i % 3 === 2), grand: false, voice })),
 ]
 /** What it sounds like when it attacks: its shape, or for slates that of a gem. */
 export const fireVoice = (kind: number): number => (KIND_LOOKS[kind]!.slate ? KIND_LOOKS[kind]!.voice : KIND_LOOKS[kind]!.shape)
@@ -145,14 +152,15 @@ const FROST: Attack = { shot: 6, hit: 'frost', size: 0.32, trail: 0.95, lob: 0 }
 const SHOCK: Attack = { shot: 0, hit: 'shock', size: 0.3, trail: 1, lob: 0 }
 export const ATTACKS: readonly Attack[] = [
   NEEDLE, DROP, GLINT, VENOM, ORB, FIRE, FROST, SHOCK,
-  // Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone, Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Tourmaline
+  // Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone, Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Tourmaline, Stone of God
   VENOM, { ...FROST, lob: 0.5 }, FIRE, { ...DROP, hit: 'venom', size: 0.24 }, NEEDLE, FIRE, { ...ORB, size: 0.42 }, { ...VENOM, size: 0.36 },
   { ...NEEDLE, size: 0.42 }, { ...GLINT, size: 0.46 }, SHOCK, { ...ORB, hit: 'frost', size: 0.42, lob: 0.6 }, { ...NEEDLE, hit: 'splash', size: 0.36, trail: 1.2 },
+  { ...GLINT, size: 0.5, trail: 2.2 },
   // Hold, Air, Ancient, Opal Vein, Slow, Wraith, Spell, Poison, Elder, Damage, Range, Viper
   GLINT, NEEDLE, GLINT, ORB, FROST, { ...NEEDLE, hit: 'splash' }, DROP, VENOM, ORB, GLINT, { ...NEEDLE, hit: 'splash' }, VENOM,
 ]
 
-/** Damage types and the colours of creatures share these. The last two are for the boss and the finale, which nothing is strong against. */
+/** Damage types and the colours of creatures share these. The boss and the finale have no colour, which nothing is strong against, and the Stone of God no type. */
 export const COLOURS = [
   { name: 'violet', color: '#b06cff' },
   { name: 'water', color: '#3fe0dc' },
@@ -164,6 +172,7 @@ export const COLOURS = [
   { name: 'pink', color: '#ff52c5' },
   { name: 'no colour', color: '#d9c7a4' },
   { name: 'no colour', color: '#d9c7a4' },
+  { name: 'none, the same to all', color: '#ffe9b0' },
 ] as const
 
 /** By damage type the colour that it does less to. */

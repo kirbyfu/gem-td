@@ -179,7 +179,7 @@ export class Towers {
       const drafted = what === What.Drafted
       const behind = drafted || told(anchor, kind) ? 0 : 1
       const age = now - this.bornAt[anchor]!
-      if (!drafted) this.socket(x, z, look.special ? 1 + look.step : 0, kind, look.special ? SPECIAL_SOCKET : SOCKET, age < 0 ? 0.2 : 1, behind)
+      if (!drafted) this.socket(x, z, look.grand ? 3 : look.special ? 1 + look.step : 0, kind, look.special ? SPECIAL_SOCKET : SOCKET, age < 0 ? 0.2 : 1, behind)
       // Not born yet: its fusion shows what goes into it.
       if (age < 0) continue
       // It falls, squashes, and swings back.
@@ -201,7 +201,7 @@ export class Towers {
       // Swaying shows the facets off, but only a little: the outline tells the tier, and has to stay upright.
       const yaw = drafted ? (STILL ? 0 : Math.sin(now * 0.7 + phase) * 0.16) : Math.sin(now * 0.55 + phase) * (look.special ? 0.32 : 0.14)
       const own = kindColors[kind]!
-      const step = look.special ? 3 + look.step : look.step
+      const step = look.rank
       const born = Math.exp(-Math.max(0, age) * 5)
       const glow = GLOW[step]! + Math.sin(now * 2.1 + phase) * 0.05
       this.gems[kind]!.put(x + ax * back, lift, z + az * back, yaw, wide, tall, ax * lean, az * lean, own.r, own.g, own.b, glow, kick * 0.35 + surge * 0.8 + (age < 3 ? born * 1.3 : 0), charge * 0.3 * (1 + step * 0.2), behind, phase)

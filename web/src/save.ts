@@ -11,7 +11,7 @@ export const Dev = {
 export const ROCK = 0xffffffff
 
 /** Raise it when the numbers of kinds, cells or priorities change their meaning, and turn older saves into the new ones in `check`, or refuse them. */
-export const VERSION = 4
+export const VERSION = 5
 /** The first with the rules of now. States from before would be other games. */
 const OLDEST = 4
 
@@ -45,9 +45,13 @@ export interface Save {
 
 const READY = 2
 const TOWER = 12
-const FIRST_SLATE = 79
+const FIRST_SLATE = 80
 const PLACE = 1
 const PRIORITY = 10
+/** What the kinds of slates were counted from up to version 4, before the Stone of God came in front of them. */
+const SLATES_BEFORE = 79
+/** The places of kinds in `sim_stats`. */
+const STATS_KINDS = [16, 19]
 /** How many numbers `sim_stats` has. */
 const STATS = 177
 
@@ -128,10 +132,12 @@ export function check(raw: unknown): Save | string {
   const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2) && (stats === undefined || list(stats))
   // The simulation has no answer for these two, it stops.
   if (!fine || (save.mode as number) > 0 || (save.difficulty as number) > 5 || (save.options as number) > 1) return 'That saved state is damaged'
+  // One kind more before the slates.
+  const now = (kind: number): number => (save.v as number) < 5 && kind >= SLATES_BEFORE ? kind + 1 : kind
   return {
     v: VERSION, seed: save.seed as number, mode: save.mode as number, difficulty: save.difficulty as number, options: save.options as number, wave: save.wave as number, gold: save.gold as number,
     lives: save.lives as number, chances: save.chances as number, kills: save.kills as number, hand: save.hand as number[], placed: save.placed as number[],
-    ready: save.ready === true, rocks: save.rocks as number[], towers: towers as SavedTower[],
-    ...(stats !== undefined && { stats: stats as number[] }),
+    ready: save.ready === true, rocks: save.rocks as number[], towers: (towers as SavedTower[]).map(([cell, kind, ...rest]) => [cell!, now(kind!), ...rest]),
+    ...(stats !== undefined && { stats: (stats as number[]).map((value, at) => (STATS_KINDS.includes(at) ? now(value) : value)) }),
   }
 }

@@ -1,7 +1,7 @@
 // The panel on the right: the selected gem, rock or group.
 import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
 import { DAMAGE, reachWords, SPEED } from './auras'
-import { KIND_LOOKS, PRIORITIES } from './content'
+import { KIND_LOOKS, PRIORITIES, TYPES } from './content'
 import { $, button, make, number } from './dom'
 import { fillings, fillNext } from './fill'
 import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, on, removeRocks, setMoving, sim, view, withSlates } from './game'
@@ -77,8 +77,9 @@ function becomes(kind: number): HTMLElement[] {
 }
 
 /** The gems of a recipe, with those that are missing dimmed. */
-export const ingredients = ({ slots, have }: Recipe): string =>
-  `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : ''}">${eitherOf(able)}</span>`).join(' ')}</small>`
+export const ingredients = ({ slots, have, among }: Recipe): string => among
+  ? `<small class="among"><span class="types">${among.map((there, i) => `<span class="${there ? 'have' : ''}" title="${KIND_LOOKS[slots[0]![i]!]!.name}">${iconOf(slots[0]![i]!)}</span>`).join('')}</span> <b>${have.filter(Boolean).length} of ${slots.length} types</b> <span>of Perfect gems, any</span></small>`
+  : `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : ''}">${eitherOf(able)}</span>`).join(' ')}</small>`
 /** Kinds of which one will do. */
 const eitherOf = (kinds: readonly number[]): string => kinds.map(named).join(' <i class="or">or</i> ')
 
@@ -213,12 +214,12 @@ function partRows(gems: readonly number[]): HTMLElement[] {
   return sim.fits(gems).flatMap(({ number, chosen, gems: found }) => {
     const result = resultOf(number)
     const slots = slotsOf(number)
-    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, name: anchor === NONE ? eitherOf(slots[i]!) : named(kindAt(anchor)) }]))
+    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, name: anchor === NONE ? (slots[i]!.length === TYPES.length ? 'a Perfect gem of another type' : eitherOf(slots[i]!)) : named(kindAt(anchor)) }]))
     // With all chosen it is one of the actions, or will be.
     if (others.length === 0) return game.state.phase === Phase.Draft ? [make('div', 'part', `These make ${named(result)} once all five gems are placed.`)] : []
     const there = others.filter(({ anchor }) => anchor !== NONE)
     const absent = others.filter(({ anchor }) => anchor === NONE)
-    const row = make('div', 'part', `Part of ${named(result)}.${absent.length > 0 ? ` You don't have ${absent.map(({ name }) => name).join(' ')} yet.` : ''}`)
+    const row = make('div', 'part', `Part of ${named(result)}.${absent.length > 0 ? ` You don't have ${absent[0]!.name}${absent.length > 1 && absent.every(({ name }) => name === absent[0]!.name) ? `, ${absent.length} times` : absent.slice(1).map(({ name }) => ` ${name}`).join('')} yet.` : ''}`)
     if (there.length > 0) row.append(button(`Add ${there.map(({ name }) => name).join(' ')}`, () => add(there.map(({ anchor }) => anchor))))
     return [row]
   })

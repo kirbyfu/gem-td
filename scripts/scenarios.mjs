@@ -111,7 +111,7 @@ const craft = made({
 
 // Types from left to right and tiers downwards; above them the specials, each over its upgrades.
 let next = 48
-const FORMS = [3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]
+const FORMS = [3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 1]
 const showroom = made({
   wave: 25, gold: 3000, chances: 8,
   towers: [
@@ -119,6 +119,18 @@ const showroom = made({
     ...Array.from({ length: 48 }, (_, kind) => [tile(1 + Math.floor(kind / 6) * 2, 20 + (kind % 6) * 2), kind]),
   ],
 })
+
+// The late board with Perfects of four types among its gems, one of them twice, and one of a fifth in the hand.
+const PERFECTS = [10, 34, 16, 28, 34]
+const stone = (() => {
+  const { rocks, towers, stats, ...rest } = spiral
+  const [x, y] = [46, 28]
+  const near = [...rocks].sort((a, b) => Math.hypot(a % 80 - x, Math.floor(a / 80) - y) - Math.hypot(b % 80 - x, Math.floor(b / 80) - y)).slice(0, PERFECTS.length)
+  return {
+    ...rest, hand: [18, 22, 7, 24, 0], rocks: rocks.filter((cell) => !near.includes(cell)), stats,
+    towers: [...towers.filter(([, kind]) => kind >= 48 || kind % 6 !== 4), ...near.map((cell, i) => [cell, PERFECTS[i], 4 + i * 3])],
+  }
+})()
 
 // One of every slate in the corridors of a spiral that is wide enough for them, and tough walkers ready to start. Those
 // that hit all in range come last, or nothing would get past them to the others.
@@ -161,6 +173,7 @@ const scenarios = [
   ['early', 'Early maze', 'A few gems and the middle of a spiral', early],
   ['mid', 'Mid game', 'Half a spiral and the first specials', middle],
   ['craft', 'Crafting', 'Combine, downgrade, special and upgrade', craft],
+  ['stone', 'Stone of God', 'Perfect gems of four types, and a fifth in the hand', stone],
   ['lives', 'Few lives', 'One life to lose, and a choice that saves it', lost],
   ['boss', 'The boss', 'A Colossus that costs a life at every waystone', boss],
   ['spiral', 'Late game', 'The whole spiral, which most legs go through', spiral],

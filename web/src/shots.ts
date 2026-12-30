@@ -79,7 +79,7 @@ export class Shots {
         climb = (4 * top * (1 - 2 * share)) / whole
       }
       const speed = Math.hypot(dx, dy) || 1
-      const size = attack.size * (0.85 + (look.special ? 3 + look.step : look.step) * 0.09)
+      const size = attack.size * (0.85 + look.rank * 0.09)
       const trail = Math.min(attack.trail, gone + 0.05)
       const color: THREE.Color = kindColors[kind]!
       const [wx, wz] = [worldX(x), worldZ(y)]
