@@ -37,6 +37,8 @@ pub fn draft(mut g: sim.game.Game, wave: u32) -> sim.game.Answer {
     for i in 0..g.towers.len() {
         g.towers[i].cooldown = 0.0
         g.towers[i].paid_wave = 0
+        // The score begins again too.
+        g.towers[i].finale = 0.0
     }
     for cell in g.drafted {
         if slot_of(g, cell) == NONE { continue }
@@ -194,7 +196,9 @@ pub fn win(mut g: sim.game.Game) -> sim.game.Answer {
         let spawner = g.spawners[i]
         let left = sim.content.WAVES[spawner.row].count - spawner.sent
         if sim.content.WAVES[spawner.row].immortal { continue }
-        g.gold += left * sim.combat.bounty(g, spawner.row)
+        let gold = left * sim.combat.bounty(g, spawner.row)
+        g.gold += gold
+        sim.stats.earned(mut g, sim.stats.KILL_GOLD, gold)
         g.kills += left
     }
     g.spawners.clear()
@@ -221,7 +225,7 @@ pub fn set_tower_kills(mut g: sim.game.Game, cell: u64, kills: u32) -> sim.game.
 pub fn set_tower_damage(mut g: sim.game.Game, cell: u64, damage: u32) -> sim.game.Answer {
     let index = sim.game.tower_at(g, cell)
     if index == NONE { return .NoTower }
-    g.towers[index].damage = damage.to_f32()
+    g.towers[index].damage = damage.to_f64()
     .Ok
 }
 

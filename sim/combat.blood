@@ -136,11 +136,12 @@ pub fn remove(mut g: sim.game.Game, slot: u64) {
 pub fn wound(mut g: sim.game.Game, slot: u64, damage: f32, tower: u64) {
     let row = g.creatures.row[slot]
     let dealt = std.f32.min(damage, g.creatures.health[slot])
-    g.towers[tower].damage += dealt
+    g.towers[tower].damage += dealt.to_f64()
     g.creatures.hurt_x[slot] = g.creatures.x[slot]
     g.creatures.hurt_y[slot] = g.creatures.y[slot]
     if sim.content.WAVES[row].immortal {
         g.counted += dealt.to_f64()
+        g.towers[tower].finale += dealt.to_f64()
         return
     }
     g.creatures.health[slot] -= dealt
@@ -161,6 +162,7 @@ pub fn die(mut g: sim.game.Game, slot: u64) {
     let row = g.creatures.row[slot]
     let gold = bounty(g, row)
     g.gold += gold
+    sim.stats.earned(mut g, sim.stats.KILL_GOLD, gold)
     g.kills += 1
     let serial = g.creatures.serial[slot].to_u64()
     if g.creatures.blast_ticks[slot] > 0 {
@@ -195,6 +197,7 @@ priv fn strike(mut g: sim.game.Game, slot: u64, kind: u64, damage: f32, crit: bo
     let dealt = landed(g, kind, slot, damage)
     sim.game.emit(mut g, sim.game.HIT, kind, x, y, dealt, serial)
     if crit { sim.game.emit(mut g, sim.game.CRIT, kind, x, y, dealt, serial) }
+    sim.stats.hit(mut g, kind, dealt, crit)
     find_gold(mut g, kind, tower)
     // First, so that a creature this kills explodes too.
     mark(mut g, slot, kind, tower)
@@ -292,7 +295,9 @@ pub fn explode(mut g: sim.game.Game) {
             if g.creatures.serial[slot] == 0 || g.creatures.flies[slot] { continue }
             let far = distance_squared(g, slot, blast.x, blast.y)
             if far > outer * outer { continue }
-            wound(mut g, slot, if far <= inner * inner { blast.damage } else { blast.damage / 2.0 }, blast.tower.to_u64())
+            let damage = if far <= inner * inner { blast.damage } else { blast.damage / 2.0 }
+            sim.stats.hit(mut g, kind, damage, false)
+            wound(mut g, slot, damage, blast.tower.to_u64())
         }
     }
     g.blasts.clear()
@@ -342,7 +347,10 @@ pub fn bewitch(mut g: sim.game.Game, slot: u64, number: u64, tower: u64) {
     hinder(mut g, slot, sim.content.SPELLS[number].slow, sim.content.SPELLS[number].slow_seconds)
     strip(mut g, slot, sim.content.SPELLS[number].armour, sim.content.SPELLS[number].armour_seconds)
     let damage = sim.content.SPELLS[number].damage * g.towers[tower].power
-    if damage > 0.0 { wound(mut g, slot, damage, tower) }
+    if damage == 0.0 { return }
+    let kind = g.towers[tower].kind
+    sim.stats.hit(mut g, kind, damage, false)
+    wound(mut g, slot, damage, tower)
 }
 
 priv fn slows_here(g: sim.game.Game, slot: u64, kind: u64, tower: u64) -> bool {
@@ -356,6 +364,7 @@ priv fn find_gold(mut g: sim.game.Game, kind: u64, tower: u64) {
     g.towers[tower].paid_wave = g.wave
     let gold = sim.content.GOLD_FOUND + g.wave / 2
     g.gold += gold
+    sim.stats.earned(mut g, sim.stats.FOUND_GOLD, gold)
     sim.game.emit_tile(mut g, sim.game.GOLD_FOUND, g.towers[tower].cell, gold.to_f32())
 }
 

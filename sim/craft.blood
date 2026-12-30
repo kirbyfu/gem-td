@@ -104,6 +104,7 @@ pub fn combine(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
     if answer != .Ok { return answer }
     let kind = combined(g, cell)
     if kind == NONE { return .NoMatch }
+    sim.stats.add(mut g, sim.stats.COMBINED, 1)
     settle(mut g, cell, kind, sim.game.COMBINED)
 }
 
@@ -122,6 +123,7 @@ pub fn combine_from(mut g: sim.game.Game, cells: [u32]) -> sim.game.Answer {
     let cell = cells[0].to_u64()
     let kind = grown(g.kinds[cell], cells.len())
     if kind == NONE { return .WrongGems }
+    sim.stats.add(mut g, sim.stats.COMBINED, 1)
     // Before the rest of the draft, so that their events tell which gems went into it.
     for i in 1..cells.len() { petrify(mut g, cells[i].to_u64()) }
     settle(mut g, cell, kind, sim.game.COMBINED)
@@ -249,6 +251,7 @@ priv fn make(mut g: sim.game.Game, cell: u64, number: u64, used: [u64; 4]) -> si
     }
     turn_into(mut g, index, recipe.result)
     if keeps { close_draft(mut g) }
+    sim.stats.add(mut g, sim.stats.SPECIALS, 1)
     sim.game.emit_tile(mut g, sim.game.SPECIAL_MADE, cell, number.to_f32())
     sim.combat.refresh(mut g)
     .Ok
@@ -287,6 +290,7 @@ pub fn absorb(mut g: sim.game.Game, heir: u64, old: u64) -> u64 {
     sim.targeting.aim(mut g, old, NONE)
     g.towers[heir].credit += g.towers[old].credit
     g.towers[heir].damage += g.towers[old].damage
+    g.towers[heir].finale += g.towers[old].finale
     let last = g.towers.len() - 1
     // The last tower moves to the free place.
     let _ = (try g.towers.swap_remove(old)).ok()
@@ -328,6 +332,8 @@ pub fn upgrade(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
     if next == NONE { return .NoUpgrade }
     if g.gold < price { return .TooPoor }
     g.gold -= price
+    sim.stats.add(mut g, sim.stats.ON_UPGRADES, price)
+    sim.stats.add(mut g, sim.stats.UPGRADED, 1)
     turn_into(mut g, index, next)
     sim.game.emit_tile(mut g, sim.game.UPGRADED, cell, price.to_f32())
     sim.combat.refresh(mut g)

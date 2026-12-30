@@ -205,6 +205,7 @@ pub fn make_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game.An
     let to = place_of(g, number, used)
     if to == NONE { return .TooNear }
     if sim.craft.is_gem(g, used[0]) { from_gems(mut g, used, number, to) } else { join(mut g, used, number, to) }
+    sim.stats.add(mut g, sim.stats.SLATES, 1)
     sim.combat.refresh(mut g)
     .Ok
 }

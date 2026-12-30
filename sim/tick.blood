@@ -4,6 +4,7 @@ namespace sim.tick
 pub fn tick(mut g: sim.game.Game) {
     g.tick += 1
     if g.phase != .Wave { return }
+    sim.stats.add(mut g, sim.stats.TICKS, 1)
     spawn(mut g)
     walk(mut g)
     if g.phase != .Wave { return }
@@ -37,6 +38,7 @@ pub fn end_wave(mut g: sim.game.Game) {
     }
     let gold = sim.content.WAVE_GOLD + sim.content.WAVE_GOLD_STEP * (g.wave + 1)
     g.gold += gold
+    sim.stats.earned(mut g, sim.stats.WAVE_GOLD, gold)
     sim.game.emit(mut g, sim.game.WAVE_ENDED, g.wave.to_u64(), 0.0, 0.0, gold.to_f32(), 0)
     sim.game.deal(mut g)
 }
@@ -189,6 +191,8 @@ priv fn leak(mut g: sim.game.Game, slot: u64) {
     let health = g.creatures.health[slot] / g.creatures.full_health[slot]
     sim.combat.remove(mut g, slot)
     g.lives -= lost
+    sim.stats.add_wave(mut g, sim.stats.LIVES, lost)
+    sim.stats.add_wave(mut g, sim.stats.THROUGH, 1)
     sim.game.emit_line(mut g, sim.game.LEAKED, wave.look.to_u64(), sim.game.point_x(end), sim.game.point_y(end), g.creatures.hurt_x[slot], g.creatures.hurt_y[slot], health, lost.to_u64())
     if g.lives == 0 {
         g.phase = .Lost

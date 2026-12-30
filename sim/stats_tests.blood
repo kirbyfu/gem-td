@@ -1,0 +1,175 @@
+namespace sim.stats
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+
+/// Puts a tower on the board without its walls, so that the route stays as it is.
+priv fn stand(mut g: sim.game.Game, cell: u64, kind: u64) {
+    if sim.slates.is_slate(kind) {
+        let _ = sim.slates.add(mut g, cell, kind)
+        return
+    }
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
+    let _ = sim.craft.add_tower(mut g, cell, kind)
+}
+
+priv fn play_wave(mut g: sim.game.Game) {
+    for _ in 0..30_000 {
+        if g.phase != .Wave { return }
+        sim.tick.tick(mut g)
+    }
+    assert false
+}
+
+/// What is true of the statistics of any run that no dev command has touched.
+priv fn check(g: sim.game.Game) {
+    let s = g.stats.of
+    let earned = s[KILL_GOLD] + s[WAVE_GOLD] + s[FOUND_GOLD]
+    assert s[START_GOLD] + earned == s[ON_CHANCES] + s[ON_UPGRADES] + g.gold
+    let gold: u32 = 0
+    let lives: u32 = 0
+    for wave in 0..sim.game.last_wave(g).to_u64() {
+        gold += s[WAVES + wave * PER_WAVE + GOLD]
+        lives += s[WAVES + wave * PER_WAVE + LIVES]
+        assert s[WAVES + wave * PER_WAVE + LIVES] <= s[WAVES + wave * PER_WAVE + THROUGH] * 5
+    }
+    assert gold == earned
+    assert g.lives + lives == sim.content.START_LIVES
+    let finale: f64 = 0.0
+    for tower in g.towers {
+        finale += tower.finale
+        assert tower.finale <= tower.damage * 1.000_000_001
+    }
+    assert (finale - g.counted).abs() <= g.counted * 0.000_000_001
+}
+
+test "there is a place for every wave" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    assert COUNT == WAVES + PER_WAVE * sim.game.last_wave(g).to_u64()
+    assert g.stats.of.len() == COUNT
+    check(g)
+}
+
+test "what the towers did to the finale adds up to the damage behind the score, also when some are used up on the way" {
+    let g = sim.game.Game.new(5, 0, 1, sim.game.WITH_SLATES)
+    g.phase = .Ready
+    g.wave = 50
+    // Along the first leg: bursts, poison, a burn, storms, all in range, and the gems of a Silver to be made on the way.
+    let kinds: [u64; 12] = [35, 22, 71, 75, 50, 41, 65, 67, 73, 12, 36, 42]
+    for i in 0..12 { stand(mut g, tile(3 + i, 2), kinds[i]) }
+    // Slates on the route itself: one of damage and one of range, which make a Viper, one that casts and one that blows up.
+    stand(mut g, tile(5, 4), 88)
+    stand(mut g, tile(8, 4), 89)
+    stand(mut g, tile(11, 4), 85)
+    stand(mut g, tile(13, 4), 84)
+    stand(mut g, tile(15, 4), 86)
+    sim.combat.refresh(mut g)
+    assert sim.game.start_wave(mut g) == .Ok
+    for _ in 0..200 { sim.tick.tick(mut g) }
+    check(g)
+    let before = g.counted
+    let count = g.towers.len()
+    let viper: [u32; 2] = [tile(5, 4).to_u32(), tile(8, 4).to_u32()]
+    assert before > 0.0 && sim.slates.make_from(mut g, viper, 11) == .Ok
+    let made: u32 = 1
+    for number in 0..sim.content.RECIPES.len() {
+        for i in 0..12 {
+            if made == 1 && sim.craft.special(mut g, tile(3 + i, 2), number) == .Ok { made += 1 }
+        }
+    }
+    assert made == 2 && g.towers.len() < count
+    check(g)
+    let at = tile(11, 4)
+    assert sim.slates.move_to(mut g, at, tile(17, 4)) == .Ok
+    play_wave(mut g)
+    assert g.phase == .Over && g.counted > before
+    check(g)
+    let working: u64 = 0
+    for tower in g.towers {
+        if tower.finale > 0.0 { working += 1 }
+    }
+    assert working >= 8
+    assert g.stats.of[SPECIALS] == 1 && g.stats.of[SLATES] == 1 && g.stats.of[HIT] > 0 && g.stats.of[HIT_WAVE] == 51
+}
+
+test "a whole run that is lost: gold, lives, gems and waves add up" {
+    let g = sim.game.Game.new(9, 0, 1, 0)
+    let gems: u32 = 0
+    let raised: u32 = 0
+    let at: u64 = 0
+    let ticks: u64 = 0
+    while g.phase == .Draft {
+        while g.phase == .Draft {
+            assert at < sim.content.CELLS
+            if sim.game.place(mut g, at) == .Ok { gems += 1 }
+            at += 1
+        }
+        if sim.game.raise_chances(mut g) == .Ok { raised += 1 }
+        let first = g.drafted[0]
+        if sim.craft.combine(mut g, first) != .Ok { assert sim.craft.keep(mut g, first) == .Ok }
+        assert sim.game.start_wave(mut g) == .Ok
+        let before = g.tick
+        play_wave(mut g)
+        ticks += g.tick - before
+        check(g)
+    }
+    assert g.phase == .Lost && g.lives == 0 && g.counted == 0.0
+    let s = g.stats.of
+    assert raised > 0 && s[PLACED] == gems && s[TICKS].to_u64() == ticks && s[COMBINED] > 0
+    let last = WAVES + (g.wave.to_u64() - 1) * PER_WAVE
+    assert s[last + LIVES] > 0 && s[last + THROUGH] > 0
+    assert s[ROUTE] >= g.paths.length.to_u32() && s[ROUTE_WAVE] > 0 && s[ROUTE_WAVE] <= g.wave
+    assert s[SINCE] == 1
+}
+
+test "a tower that is used up leaves what it dealt to its heir" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    for i in 0..3 {
+        stand(mut g, tile(3 + i, 20), i)
+        g.towers[i].damage = 1000.5 + i.to_f64()
+        g.towers[i].finale = 100.25
+    }
+    // The heir is the last one, which moves to the free place.
+    let heir = sim.craft.absorb(mut g, 2, 0)
+    assert g.towers.len() == 2 && g.towers[heir].kind == 2
+    assert g.towers[heir].damage == 2003.0 && g.towers[heir].finale == 200.5
+    assert g.towers[1].damage == 1001.5
+}
+
+test "the biggest hits are kept with their kind and wave, critical ones apart" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.wave = 4
+    hit(mut g, 3, 100.4, false)
+    hit(mut g, 5, 80.0, false)
+    g.wave = 6
+    hit(mut g, 14, 90.0, true)
+    hit(mut g, 7, 100.4, false)
+    assert g.stats.of[HIT] == 100 && g.stats.of[HIT_KIND] == 3 && g.stats.of[HIT_WAVE] == 4
+    assert g.stats.of[CRIT] == 90 && g.stats.of[CRIT_KIND] == 14 && g.stats.of[CRIT_WAVE] == 6
+}
+
+test "upgrades and saved numbers" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    stand(mut g, tile(3, 20), 48)
+    g.gold = 500
+    g.stats.of[START_GOLD] = 500
+    assert sim.craft.upgrade(mut g, tile(3, 20)) == .Ok
+    assert g.stats.of[UPGRADED] == 1 && g.stats.of[ON_UPGRADES] == sim.content.KINDS[48].price
+    check(g)
+    assert set(mut g, SINCE, 26) == .Ok && g.stats.of[SINCE] == 26
+    assert set(mut g, COUNT, 1) == .Unknown && set(mut g, CRIT_KIND, 91) == .Unknown
+    assert set(mut g, TICKS, 4_000_000_000) == .Ok && g.stats.of[TICKS] == MOST
+}
+
+test "going back to the finale's draft begins the ranking again with the score" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    stand(mut g, tile(6, 2), 11)
+    sim.combat.refresh(mut g)
+    g.phase = .Ready
+    g.wave = 50
+    let _ = sim.game.start_wave(mut g)
+    play_wave(mut g)
+    let whole = g.towers[0].damage
+    assert g.towers[0].finale > 0.0
+    assert sim.dev.draft(mut g, 51) == .Ok
+    assert g.towers[0].finale == 0.0 && g.counted == 0.0 && g.towers[0].damage == whole
+}

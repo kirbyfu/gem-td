@@ -33,6 +33,7 @@ pub const DEV_KILLS: u32 = 111
 pub const DEV_TOWER_KILLS: u32 = 112
 pub const DEV_TOWER_DAMAGE: u32 = 113
 pub const DEV_MOVES: u32 = 114
+pub const DEV_STAT: u32 = 115
 
 /// Traps if there is no such mode, difficulty or option.
 @export("sim_new")
@@ -131,6 +132,7 @@ pub fn run_dev_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> g
         DEV_TOWER_KILLS => dev.set_tower_kills(mut g, cell, arg)
         DEV_TOWER_DAMAGE => dev.set_tower_damage(mut g, cell, arg)
         DEV_MOVES => dev.set_moves(mut g, cell, arg)
+        DEV_STAT => stats.set(mut g, cell, arg)
         _ => .Unknown
     }
 }
@@ -187,6 +189,41 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         out[22] = if g.endless { 1 } else { 0 }
         for i in 0..content.HAND { out[23 + i] = g.drafted[i].to_u32() }
         out[28] = g.options
+    }
+}
+
+/// What has been counted in this run, for its end. The places are listed in `sim/stats.blood`.
+@export("sim_stats")
+pub fn read_stats(handle: u64, mut out: [u32]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        for i in 0..stats.COUNT { out[i] = g.stats.of[i] }
+    }
+}
+
+/// How the score comes about: the damage to creatures that can't die, what this difficulty multiplies it by, and the score.
+@export("sim_score")
+pub fn read_score(handle: u64, mut out: [f64]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        out[0] = g.counted
+        out[1] = content.DIFFICULTIES[g.difficulty].score.to_f64()
+        out[2] = game.score(g)
+    }
+}
+
+/// What each tower has dealt, with the ones it used up. Records of 5: anchor, kind, level, damage in the whole run, damage to
+/// creatures that can't die, which adds up to that of `sim_score`. Answers how many.
+@export("sim_dealt")
+pub fn read_dealt(handle: u64, mut out: [f64]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        for i in 0..g.towers.len() {
+            let at = i * 5
+            out[at] = g.towers[i].cell.to_f64()
+            out[at + 1] = g.towers[i].kind.to_f64()
+            out[at + 2] = g.towers[i].level.to_f64()
+            out[at + 3] = g.towers[i].damage
+            out[at + 4] = g.towers[i].finale
+        }
+        g.towers.len().to_u32()
     }
 }
 
@@ -427,7 +464,7 @@ pub fn read_towers(handle: u64, mut out: [f32]) -> u32 {
             out[at + 2] = if g.towers[i].wait > 0.0 { std.f32.min(g.towers[i].cooldown / g.towers[i].wait, 1.0) } else { 0.0 }
             out[at + 3] = if target != content.NONE { g.creatures.x[target] } else { -1.0 }
             out[at + 4] = if target != content.NONE { g.creatures.y[target] } else { -1.0 }
-            out[at + 5] = g.towers[i].damage
+            out[at + 5] = g.towers[i].damage.to_f32()
             // Whole kills, for the credit it has.
             out[at + 6] = combat.kills_of(g, i)
             out[at + 7] = g.towers[i].level.to_f32()

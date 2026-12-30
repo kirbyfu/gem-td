@@ -15,6 +15,8 @@ export const WIDTH = 80
 export const CELLS = 5120
 export const LEGS = 8
 export const NONE = 0xffffffff
+/** Numbers of `sim_stats`; those of the waves begin at 21, three for each. */
+export const STATS = 174
 
 export async function load() {
   const wasm = await readFile(new URL('../build/sim.wasm', import.meta.url))
@@ -43,6 +45,9 @@ export async function load() {
   const shots = buffer(Float32Array, 2048 * 5)
   const row = buffer(Float32Array, 64)
   const chosen = buffer(Uint32Array, 1280)
+  const stats = buffer(Uint32Array, STATS)
+  const score = buffer(Float64Array, 3)
+  const dealt = buffer(Float64Array, 2560 * 5)
   const offers = buffer(Uint32Array, 64 * 13)
 
   /** Splits the first `count` records of a buffer into objects with these names. */
@@ -85,6 +90,22 @@ export async function load() {
             kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
             mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)], extras: s[28],
           }
+        },
+        /** What was counted in this run, in the places that sim/stats.blood lists. */
+        stats() {
+          sim.sim_stats(handle, ...stats.args)
+          return [...stats.read()]
+        },
+        /** The damage behind the score, what it is multiplied by, and the score. */
+        scored() {
+          sim.sim_score(handle, ...score.args)
+          const [damage, times, points] = score.read()
+          return { damage, times, points }
+        },
+        /** What each tower dealt in the run and to the finale. */
+        dealt() {
+          const count = sim.sim_dealt(handle, ...dealt.args) >>> 0
+          return records(dealt.read(), count, ['cell', 'kind', 'level', 'damage', 'finale'])
         },
         /** 0 where anything can be built. */
         terrain() {

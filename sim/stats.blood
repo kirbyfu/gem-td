@@ -1,0 +1,97 @@
+/// What a run is told by when it is over: gold, gems made, records. The simulation only writes these; no rule reads them.
+/// What each tower has dealt is in `Tower`, where it stays with it.
+///
+/// One list of whole numbers, so that reading, saving and opening them again needs no code for each. docs/INTERFACE.md
+/// lists the places for the host.
+namespace sim.stats
+
+/// The wave that counting began with: 1, or a later one for a run that was opened without its history.
+pub const SINCE: u64 = 0
+/// The gold there was then.
+pub const START_GOLD: u64 = 1
+/// Gold by where it came from and what it went for.
+pub const KILL_GOLD: u64 = 2
+pub const WAVE_GOLD: u64 = 3
+pub const FOUND_GOLD: u64 = 4
+pub const ON_CHANCES: u64 = 5
+pub const ON_UPGRADES: u64 = 6
+pub const PLACED: u64 = 7
+pub const COMBINED: u64 = 8
+pub const SPECIALS: u64 = 9
+pub const SLATES: u64 = 10
+pub const UPGRADED: u64 = 11
+/// Ticks of waves.
+pub const TICKS: u64 = 12
+/// The longest route that a wave began with, in tenths, and that wave.
+pub const ROUTE: u64 = 13
+pub const ROUTE_WAVE: u64 = 14
+/// The biggest hit that wasn't critical, the kind that dealt it and the wave.
+pub const HIT: u64 = 15
+pub const HIT_KIND: u64 = 16
+pub const HIT_WAVE: u64 = 17
+/// The same of critical hits.
+pub const CRIT: u64 = 18
+pub const CRIT_KIND: u64 = 19
+pub const CRIT_WAVE: u64 = 20
+/// Then so many for each wave from the first.
+pub const WAVES: u64 = 21
+pub const PER_WAVE: u64 = 3
+/// Gold earned in it, lives lost and creatures that got through.
+pub const GOLD: u64 = 0
+pub const LIVES: u64 = 1
+pub const THROUGH: u64 = 2
+
+/// `WAVES` and `PER_WAVE` for each of the 51 waves.
+pub const COUNT: u64 = 174
+/// The most that one can be set to, far from where counting on would overflow.
+pub const MOST: u32 = 1_000_000_000
+
+pub struct Stats {
+    pub of: [u32; 174]
+}
+
+pub fn Stats.new() -> Stats {
+    let s = Stats { of: [0; 174] }
+    s.of[SINCE] = 1
+    s.of[START_GOLD] = sim.content.START_GOLD
+    s
+}
+
+pub fn add(mut g: sim.game.Game, what: u64, amount: u32) { g.stats.of[what] += amount }
+
+/// Adds to one of the numbers of the wave that is on.
+pub fn add_wave(mut g: sim.game.Game, what: u64, amount: u32) {
+    let at = WAVES + (g.wave.to_u64() - 1) * PER_WAVE + what
+    g.stats.of[at] += amount
+}
+
+/// Gold that came from `source` in this wave.
+pub fn earned(mut g: sim.game.Game, source: u64, gold: u32) {
+    add(mut g, source, gold)
+    add_wave(mut g, GOLD, gold)
+}
+
+/// A hit, spell or explosion. What a creature had left doesn't matter, as in the numbers over the board.
+pub fn hit(mut g: sim.game.Game, kind: u64, damage: f32, crit: bool) {
+    let at = if crit { CRIT } else { HIT }
+    // Hits that aren't bigger are nearly all of them.
+    if damage < g.stats.of[at].to_f32() + 0.5 { return }
+    g.stats.of[at] = std.f32.min(damage, MOST.to_f32()).round().to_u32()
+    g.stats.of[at + 1] = kind.to_u32()
+    g.stats.of[at + 2] = g.wave
+}
+
+pub fn wave_started(mut g: sim.game.Game) {
+    let length = g.paths.length.to_u32()
+    if length <= g.stats.of[ROUTE] { return }
+    g.stats.of[ROUTE] = length
+    g.stats.of[ROUTE_WAVE] = g.wave
+}
+
+/// Puts back a number that was saved.
+pub fn set(mut g: sim.game.Game, what: u64, value: u32) -> sim.game.Answer {
+    if what >= COUNT { return .Unknown }
+    if (what == HIT_KIND || what == CRIT_KIND) && value.to_u64() >= sim.content.KIND_COUNT { return .Unknown }
+    g.stats.of[what] = std.num.min(value, MOST)
+    .Ok
+}

@@ -159,7 +159,7 @@ test "kills are credited by share of the damage" {
     wound(mut g, slot, 500.0, 1)
     assert g.creatures.serial[slot] == 0 && g.kills == 1
     assert close(g.towers[0].credit, 0.7) && close(g.towers[1].credit, 0.3)
-    assert close(g.towers[1].damage, 30.0)
+    assert close(g.towers[1].damage.to_f32(), 30.0)
 }
 
 test "ten kills make a level, at most twelve" {

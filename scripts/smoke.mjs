@@ -33,6 +33,24 @@ function check(run) {
   if (state.phase === PHASE.DRAFT) assert.equal(state.wave + 1 > state.waves, run.wave(state.wave + 1).health === 0)
 }
 
+/** The figures for the end of a run, against the rest of its state. */
+function checkEnd(run) {
+  const state = run.state()
+  const s = run.stats()
+  const earned = s[2] + s[3] + s[4]
+  assert.equal(s[1] + earned - s[5] - s[6], state.gold)
+  const ofWaves = (what) => Array.from({ length: 51 }, (_, i) => s[21 + i * 3 + what]).reduce((a, b) => a + b, 0)
+  assert.equal(ofWaves(0), earned)
+  assert.equal(10 - ofWaves(1), state.lives)
+  const { damage, times, points } = run.scored()
+  const dealt = run.dealt()
+  assert.ok(Math.abs(dealt.reduce((sum, one) => sum + one.finale, 0) - damage) < 0.001)
+  assert.equal(Math.floor(points), state.score)
+  assert.ok(Math.abs(damage * times - points) < 0.001)
+  assert.deepEqual(dealt.map(({ cell, kind, level }) => [cell, kind, level]), run.towers().map(({ cell, kind, level }) => [cell, kind, level]))
+  return s
+}
+
 const runs = [1, 2].map(() => {
   const run = sim.start(seed, { difficulty: 0 })
   const log = []
@@ -41,8 +59,9 @@ const runs = [1, 2].map(() => {
     if (state.wave % 5 === 0) check(run)
   })
   const events = run.events()
+  const stats = checkEnd(run)
   run.free()
-  return { end, log, events }
+  return { end, log, events, stats }
 })
 assert.deepEqual(runs[0], runs[1], 'the same seed and commands gave two different runs')
 for (const s of runs[0].log.filter(({ wave }) => wave % 5 === 0 || wave === 51)) {

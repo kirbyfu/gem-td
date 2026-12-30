@@ -188,7 +188,9 @@ pub struct Tower {
     /// Slot and serial of the creature it was told to attack; serial 0 when there is none.
     pub focus: u64 = NONE
     pub focus_serial: u32 = 0
-    pub damage: f32 = 0.0
+    /// What it has dealt in the run, and of that to creatures that can't die. With those it used up. No rule reads them.
+    pub damage: f64 = 0.0
+    pub finale: f64 = 0.0
     /// Its share of the damage to each creature, added up.
     pub credit: f32 = 0.0
     pub level: u32 = 0
@@ -368,6 +370,7 @@ pub struct Game {
     /// Straight-line distance from each stop to the end, for fliers.
     pub flight_after: [f32; 9]
     pub events: Vec<f32>
+    pub stats: sim.stats.Stats
 }
 
 /// Where a point is, in tiles. (0, 0) is the middle of the top left tile.
@@ -503,6 +506,7 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         scratch: sim.flow.Scratch.new(sim.content.CELLS)
         flight_after: [0.0; 9]
         events: Vec.with_capacity(MAX_EVENTS * EVENT_SIZE)
+        stats: sim.stats.Stats.new()
     }
     for cell in 0..sim.content.CELLS {
         for stop in [STOP, STOP + sim.content.LEGS] {
@@ -734,6 +738,7 @@ pub fn place(mut g: Game, cell: u64) -> Answer {
     set_tile(mut g, cell, DRAFTED, g.hand[g.placed])
     g.drafted[g.placed] = cell
     g.placed += 1
+    sim.stats.add(mut g, sim.stats.PLACED, 1)
     emit_tile(mut g, PLACED, cell, 0.0)
     if g.placed == sim.content.HAND { g.phase = .Choose }
     .Ok
@@ -754,6 +759,7 @@ pub fn start_wave(mut g: Game) -> Answer {
     g.phase = .Wave
     let row = wave_row(g, g.wave)
     g.spawners.push(Spawner { row })
+    sim.stats.wave_started(mut g)
     emit(mut g, WAVE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
     if g.wave > sim.content.MODES[g.mode].waves { emit(mut g, FINALE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0) }
     .Ok
@@ -765,6 +771,7 @@ pub fn raise_chances(mut g: Game) -> Answer {
     let price = sim.content.CHANCES[g.level].price
     if g.gold < price { return .TooPoor }
     g.gold -= price
+    sim.stats.add(mut g, sim.stats.ON_CHANCES, price)
     g.level += 1
     emit(mut g, CHANCES_RAISED, g.level, 0.0, 0.0, 0.0, 0)
     .Ok
