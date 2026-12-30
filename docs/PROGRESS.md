@@ -9,7 +9,7 @@ In `sim/`:
 | File | Holds |
 |---|---|
 | `content.blood` | board, chances, economy, armour table, difficulties, modes, 51 waves |
-| `kinds.blood` | all 91 towers and slates as rows of columns, and their recipes |
+| `kinds.blood` | all 92 towers and slates as rows of columns, and their recipes |
 | `game.blood` | state, events, placing, rocks, starting waves |
 | `craft.blood` | keep, combine, downgrade, specials, upgrades |
 | `targeting.blood` | priorities, holding a target, focus |
@@ -40,7 +40,7 @@ In `web/src/`:
 | `audio*.ts` | effects, the live score, the mix and the volumes |
 
 - `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in about 10 s.
-- `mise run web:frames`: at the stress load in 2560x1440, sound on, script and GPU together take 13 ms (p99 15.6 ms) at
+- `mise run web:frames`: at the stress load in 2560x1440, sound on, script and GPU together take 13 ms (p99 about 17 ms, over the aim of 16) at
   the default quality, which draws at most 2304x1296 pixels. It holds 60 frames a second on the laptop.
 
 **Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
@@ -52,6 +52,9 @@ it for bug reports.
 **Choosing gems is done:** Shift-choosing what is combined, marks for what an action uses, control groups with Shift+number,
 and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `actions.ts`, `preview.ts`, `links.ts`, `auras.ts`,
 `groups.ts`).
+
+**The Stone of God is done:** five Perfects of five types (the user's recipe) or the original's four alike in one draw. The
+dev scenario "Stone of God" is one gem away from it. Emerald, Sapphire and Gold pass their attacks on as in the original.
 
 **Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
 `web/src/slates.ts`). Balance not measured since the original's numbers came in.
