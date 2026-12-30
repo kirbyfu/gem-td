@@ -1,12 +1,15 @@
 // Checks that the page can be heard: measures what reaches the speakers after real mouse, touch and keyboard
-// input, then the level of every sound on its own. Serves the page itself. Usage: node sound.mjs
+// input, the level of every sound on its own, and the music. Serves the page itself. Usage: node sound.mjs [--save] [part...]
+// With --save the rendered music and some effects are left as WAVs in build/audio/look, to listen to.
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const HEARD = -20 // dB, peak
 const SILENT = -70
 
-const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+// A cache of its own: a dev server that runs beside it would lose its files while this one fills it.
+const server = await createServer({ cacheDir: 'node_modules/.vite-sound', server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const url = server.resolvedUrls.local[0]
 // Playwright mutes the browser's output, which is after the point measured here. No autoplay flags: the
@@ -54,11 +57,14 @@ async function open(touch) {
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
     return result.value
   }
-  await page.goto(`${url}?seed=7&difficulty=1`)
-  for (let i = 0; !(await ask('!!window.gemtd')); i++) {
-    if (i > 200) throw new Error("the page didn't start")
-    await sleep(100)
+  const visit = async () => {
+    await page.goto(`${url}?seed=7&difficulty=1`)
+    for (let i = 0; !(await ask('!!window.gemtd')); i++) {
+      if (i > 200) throw new Error("the page didn't start")
+      await sleep(100)
+    }
   }
+  await visit()
   const finger = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   const press = async ({ x, y }) => {
     if (!touch) return page.mouse.click(x, y)
@@ -71,7 +77,7 @@ async function open(touch) {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   })()`)
   return {
-    page, ask, press,
+    page, ask, press, visit,
     button: async (selector) => press(await middle(selector)),
     /** A buildable cell on the route that no part of the HUD covers. */
     place: async () => press(await ask(`(() => {
@@ -98,131 +104,401 @@ async function open(touch) {
 
 // ---------- The very first input, of every kind ----------
 
-const firsts = [
-  ['mouse on the board', false, (game) => game.place()],
-  ['finger on the board', true, (game) => game.place()],
-  ['mouse on a speed button', false, (game) => game.button('[data-speed="2"]')],
-  ['finger on a speed button', true, (game) => game.button('[data-speed="2"]')],
-  ['mouse on Enable sound, then a gem', false, async (game) => { await game.button('#mute'); await game.place() }],
-  ['finger on Enable sound, then a gem', true, async (game) => { await game.button('#mute'); await game.place() }],
-  ['keyboard', false, (game) => game.page.keyboard.press('u')],
-]
-for (const [name, touch, act] of firsts) {
-  const game = await open(touch)
-  const label = await game.label()
-  check(label === 'Enable sound', `before any input the button says "${label}"`)
-  const peak = await game.peak(() => act(game))
-  const [state, after] = [await game.state(), await game.label()]
-  check(state === 'running' && after === 'Sound on' && peak > HEARD, `first input, ${name}: ${state}, "${after}", ${peak.toFixed(1)} dB`)
-  await game.close()
+async function first() {
+  const firsts = [
+    ['mouse on the board', false, (game) => game.place()],
+    ['finger on the board', true, (game) => game.place()],
+    ['mouse on a speed button', false, (game) => game.button('[data-speed="2"]')],
+    ['finger on a speed button', true, (game) => game.button('[data-speed="2"]')],
+    ['mouse on Enable sound, then a gem', false, async (game) => { await game.button('#mute'); await game.place() }],
+    ['finger on Enable sound, then a gem', true, async (game) => { await game.button('#mute'); await game.place() }],
+    ['keyboard', false, (game) => game.page.keyboard.press('u')],
+  ]
+  for (const [name, touch, act] of firsts) {
+    const game = await open(touch)
+    const label = await game.label()
+    check(label === 'Enable sound', `before any input the button says "${label}"`)
+    const peak = await game.peak(() => act(game))
+    const [state, after] = [await game.state(), await game.label()]
+    check(state === 'running' && after === 'Sound on' && peak > HEARD, `first input, ${name}: ${state}, "${after}", ${peak.toFixed(1)} dB`)
+    await game.close()
+  }
 }
 
 // ---------- A round, with the sound interrupted and muted on the way ----------
 
-const game = await open(false)
-const heard = async (name, act, after) => {
-  const peak = await game.peak(act, after)
-  check(peak > HEARD, `${name}: ${peak.toFixed(1)} dB`)
+async function round() {
+  const game = await open(false)
+  const heard = async (name, act, after) => {
+    const peak = await game.peak(act, after)
+    check(peak > HEARD, `${name}: ${peak.toFixed(1)} dB`)
+  }
+  for (let i = 1; i <= 3; i++) await heard(`gem ${i}`, game.place)
+
+  await game.ask('void window.heard.context.suspend()')
+  await sleep(200)
+  check((await game.label()) === 'Enable sound', `when the browser stops the sound the button says "${await game.label()}"`)
+  await heard('gem 4, after the browser stopped the sound', game.place)
+  check((await game.label()) === 'Sound on', `then the button says "${await game.label()}"`)
+
+  await game.button('#mute')
+  check((await game.label()) === 'Sound off', `muted, the button says "${await game.label()}"`)
+  const muted = await game.peak(game.place, 500, 500)
+  check(muted < SILENT, `gem 5, muted: ${muted.toFixed(1)} dB`)
+  await game.button('#mute')
+  check((await game.label()) === 'Sound on', `unmuted, the button says "${await game.label()}"`)
+
+  await game.press(await game.ask(`(() => {
+    const { sim, view } = window.gemtd
+    return view.project(sim.cells().findIndex((cell) => (cell & 63) === 2))
+  })()`))
+  await heard('keeping a gem', () => game.page.keyboard.press('k'))
+  await heard('removing a rock', () => game.page.keyboard.press('x').then(async () => game.press(await game.ask(`(() => {
+    const { sim, view } = window.gemtd
+    return view.project(sim.cells().findIndex((cell) => (cell & 63) === 1))
+  })()`))))
+  await game.page.evaluate(async () => { window.mood = (await import('/src/audio-mood.ts')).mood })
+  const before = await game.ask('mood().theme')
+  await heard('starting a wave', () => game.button('#main'))
+  const during = await game.ask('mood().theme')
+  check(before === 'calm' && during === 'wave', `the music is told of ${before}, then ${during}`)
+  const told = await game.ask(`(() => {
+    const { game } = window.gemtd
+    const real = game.state
+    const at = (change) => { game.state = { ...real, ...change }; return mood() }
+    const all = [at({ wave: 30 }), at({ wave: 51 }), at({ phase: 4 }), at({ phase: 5 }), at({ lives: 2 })]
+    game.state = real
+    return all.slice(0, 4).map(({ theme }) => theme).join() + (all[4].danger > 0 && mood().danger === 0)
+  })()`)
+  check(told === 'boss,finale,won,losttrue', `and later of ${told.replace('true', '')} and few lives`)
+  await heard('a refused command', () => game.page.keyboard.press('k').then(() => game.page.keyboard.press('u')).then(() => game.page.keyboard.press('u')))
+  await game.close()
 }
-for (let i = 1; i <= 3; i++) await heard(`gem ${i}`, game.place)
 
-await game.ask('void window.heard.context.suspend()')
-await sleep(200)
-check((await game.label()) === 'Enable sound', `when the browser stops the sound the button says "${await game.label()}"`)
-await heard('gem 4, after the browser stopped the sound', game.place)
-check((await game.label()) === 'Sound on', `then the button says "${await game.label()}"`)
+// ---------- Volume, and what the page remembers ----------
 
-await game.button('#mute')
-check((await game.label()) === 'Sound off', `muted, the button says "${await game.label()}"`)
-const muted = await game.peak(game.place, 500, 500)
-check(muted < SILENT, `gem 5, muted: ${muted.toFixed(1)} dB`)
-await game.button('#mute')
-check((await game.label()) === 'Sound on', `unmuted, the button says "${await game.label()}"`)
+async function settings() {
+  const set = await open(false)
+  const slide = (which, value) => set.ask(`(() => {
+    const slider = document.getElementById('${which}-volume')
+    slider.value = ${value}
+    slider.dispatchEvent(new Event('input'))
+  })()`)
+  await set.button('#sound-more')
+  check((await set.label()) === 'Sound on' && await set.ask(`!document.getElementById('sound-settings').hidden`), 'the arrow opens the volumes, and its press alone enables the sound')
+  await set.page.screenshot({ path: new URL('../build/sound-settings.png', import.meta.url).pathname })
+  await sleep(4000)
+  const quiet = await set.peak(() => {}, 3000)
+  check(quiet > -45 && quiet < -12, `music alone: ${quiet.toFixed(1)} dB`)
+  await slide('music', 0)
+  const none = await set.peak(() => {}, 800, 2500)
+  check(none < SILENT, `music at 0: ${none.toFixed(1)} dB`)
+  await slide('effects', 0)
+  const still = await set.peak(set.place, 500, 300)
+  check(still < SILENT, `effects at 0 as well, a gem: ${still.toFixed(1)} dB`)
+  await slide('effects', 0.8)
+  const back = await set.peak(set.place, 500, 300)
+  check(back > HEARD, `effects back, a gem: ${back.toFixed(1)} dB`)
+  await set.button('#mute')
+  await set.visit()
+  const kept = await set.ask(`[document.getElementById('mute').textContent, document.getElementById('music-volume').value, document.getElementById('effects-volume').value].join()`)
+  check(kept === 'Sound off,0,0.8', `after a reload: ${kept}`)
+  await set.button('#mute')
+  check((await set.label()) === 'Sound on', `one press turns it on again: "${await set.label()}"`)
+  await set.close()
 
-await game.press(await game.ask(`(() => {
-  const { sim, view } = window.gemtd
-  return view.project(sim.cells().findIndex((cell) => (cell & 63) === 2))
-})()`))
-await heard('keeping a gem', () => game.page.keyboard.press('k'))
-await heard('removing a rock', () => game.page.keyboard.press('x').then(async () => game.press(await game.ask(`(() => {
-  const { sim, view } = window.gemtd
-  return view.project(sim.cells().findIndex((cell) => (cell & 63) === 1))
-})()`))))
-await heard('starting a wave', () => game.button('#main'))
-await heard('a refused command', () => game.page.keyboard.press('k').then(() => game.page.keyboard.press('u')).then(() => game.page.keyboard.press('u')))
-await game.close()
+  // ---------- A crowd asked for while the browser forbids sound ----------
+
+  const blocked = await open(false)
+  const cost = await blocked.page.evaluate(async () => {
+    const { play } = await import('/src/audio.ts')
+    const began = performance.now()
+    for (let i = 0; i < 20000; i++) play.fire(i % 21, 3, 0)
+    return performance.now() - began
+  })
+  check(cost < 100, `20000 sounds while blocked take ${cost.toFixed(1)} ms`)
+  await blocked.close()
+}
+
+// ---------- Rendering without a page to play, faster than real time ----------
+
+async function studio() {
+  const page = await browser.newPage()
+  page.on('pageerror', (error) => check(false, `page error: ${error}`))
+  await page.goto(`${url}src/style.css`)
+  await page.evaluate(() => {
+    const RATE = 48000
+    let copies = 0
+    // The music's own timer would run beside the rendering, which is far faster than real time.
+    window.setInterval = () => 0
+    /** Renders what `schedule` plays through a fresh copy of audio.ts. */
+    async function render(schedule, seconds = 3) {
+      const context = new OfflineAudioContext(2, RATE * seconds, RATE)
+      const resume = () => OfflineAudioContext.prototype.resume.call(context)
+      Object.defineProperty(context, 'state', { value: 'running' })
+      context.resume = async () => {}
+      window.AudioContext = function () { return context }
+      // Volumes are remembered, but not from one rendering to the next.
+      localStorage.clear()
+      const audio = await import(`/src/audio.ts?copy=${copies++}`)
+      await audio.loaded
+      audio.unlock()
+      await new Promise((done) => setTimeout(done))
+      schedule(audio.play, (at, act) => void context.suspend(at).then(() => { act(); void resume() }), audio)
+      return context.startRendering()
+    }
+    /** The same with music in a mood that `moodAt` gives for each second. */
+    const withMusic = (moodAt, seconds, more = () => {}) => render((play, at, audio) => {
+      let now = 0
+      audio.conduct(() => ({ intensity: 0, danger: 0, paused: false, seed: 7, ...moodAt(now) }))
+      for (let time = 0.05; time < seconds; time += 0.2) at(time, () => { now = time; audio.pump() })
+      more(play, (time, act) => at(Math.round(time / 0.2) * 0.2 + 0.1, act), audio)
+    }, seconds)
+
+    const peak = (buffer) => Math.max(...[0, 1].map((c) => buffer.getChannelData(c).reduce((max, v) => Math.max(max, Math.abs(v)), 0)))
+    /** The buffer without the lows that small speakers can't reproduce. */
+    async function audible(buffer) {
+      const context = new OfflineAudioContext(2, buffer.length, RATE)
+      const source = new AudioBufferSourceNode(context, { buffer })
+      const filter = () => new BiquadFilterNode(context, { type: 'highpass', frequency: 300 })
+      source.connect(filter()).connect(filter()).connect(context.destination)
+      source.start()
+      return context.startRendering()
+    }
+    /** Mean power of a stretch in seconds. */
+    function power(buffer, from, to) {
+      const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)]
+      const [first, end] = [Math.round(from * RATE), Math.min(left.length, Math.round(to * RATE))]
+      let sum = 0
+      for (let i = first; i < end; i++) sum += (left[i] ** 2 + right[i] ** 2) / 2
+      return sum / (end - first)
+    }
+    /** The loudest 100 ms (RMS) of what small speakers can reproduce. */
+    async function loudness(buffer) {
+      const out = await audible(buffer)
+      let best = 0
+      for (let from = 0; from + 0.1 <= buffer.duration; from += 0.025) best = Math.max(best, power(out, from, from + 0.1))
+      return Math.sqrt(best)
+    }
+    /** The share of the energy between 200 and 2000 Hz that lies on notes foreign to D minor. */
+    function foreign(buffer) {
+      const SIZE = 16384
+      const data = buffer.getChannelData(0)
+      const [re, im] = [new Float64Array(SIZE), new Float64Array(SIZE)]
+      let inside = 0
+      let outside = 0
+      for (let start = 0; start + SIZE <= data.length; start += SIZE) {
+        for (let i = 0; i < SIZE; i++) {
+          const j = parseInt(i.toString(2).padStart(14, '0').split('').reverse().join(''), 2)
+          re[j] = data[start + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE))
+          im[j] = 0
+        }
+        for (let half = 1; half < SIZE; half *= 2) {
+          for (let k = 0; k < half; k++) {
+            const [c, d] = [Math.cos((Math.PI * k) / half), -Math.sin((Math.PI * k) / half)]
+            for (let i = k; i < SIZE; i += half * 2) {
+              const [x, y] = [re[i + half] * c - im[i + half] * d, re[i + half] * d + im[i + half] * c]
+              re[i + half] = re[i] - x
+              im[i + half] = im[i] - y
+              re[i] += x
+              im[i] += y
+            }
+          }
+        }
+        for (let i = Math.ceil((200 * SIZE) / RATE); i < (2000 * SIZE) / RATE; i++) {
+          const note = Math.round(69 + 12 * Math.log2((i * RATE) / SIZE / 440)) % 12
+          if ([1, 3, 6, 8, 11].includes(note)) outside += re[i] ** 2 + im[i] ** 2
+          else inside += re[i] ** 2 + im[i] ** 2
+        }
+      }
+      return outside / (inside + outside)
+    }
+    /** 16-bit samples as base64, to get them out of the page. */
+    function packed(buffer) {
+      const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)]
+      const bytes = new Uint8Array(Int16Array.from({ length: left.length * 2 }, (_, i) => (i % 2 ? right : left)[i >> 1] * 32767).buffer)
+      let text = ''
+      for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768))
+      return btoa(text)
+    }
+    Object.assign(window, { render, withMusic, peak, power, loudness, audible, foreign, packed })
+  })
+  return page
+}
+
+const save = process.argv.includes('--save')
+const LOOK = new URL('../build/audio/look/', import.meta.url)
+mkdirSync(LOOK, { recursive: true })
+function keepWav(name, base64) {
+  if (!base64) return
+  const data = Buffer.from(base64, 'base64')
+  const head = Buffer.alloc(44)
+  head.write('RIFF')
+  head.writeUInt32LE(36 + data.length, 4)
+  head.write('WAVEfmt ', 8)
+  for (const [at, value, size] of [[16, 16, 4], [20, 1, 2], [22, 2, 2], [24, 48000, 4], [28, 192000, 4], [32, 4, 2], [34, 16, 2]]) head.writeUIntLE(value, at, size)
+  head.write('data', 36)
+  head.writeUInt32LE(data.length, 40)
+  writeFileSync(new URL(`${name}.wav`, LOOK), Buffer.concat([head, data]))
+}
 
 // ---------- Every sound alone, and a crowd of them ----------
 
-const page = await browser.newPage()
-await page.goto(`${url}src/style.css`)
-const levels = await page.evaluate(async () => {
-  const RATE = 48000
-  let copies = 0
-  /** Renders what `schedule` plays through a fresh copy of audio.ts. */
-  async function render(schedule) {
-    const context = new OfflineAudioContext(2, RATE * 3, RATE)
-    const resume = () => OfflineAudioContext.prototype.resume.call(context)
-    Object.defineProperty(context, 'state', { value: 'running' })
-    context.resume = async () => {}
-    window.AudioContext = function () { return context }
-    const audio = await import(`/src/audio.ts?copy=${copies++}`)
-    audio.unlock()
-    await new Promise((done) => setTimeout(done))
-    schedule(audio.play, (at, act) => void context.suspend(at).then(() => { act(); void resume() }))
-    return context.startRendering()
-  }
-  const peak = (buffer) => Math.max(...[0, 1].map((c) => buffer.getChannelData(c).reduce((max, v) => Math.max(max, Math.abs(v)), 0)))
-  /** The loudest 100 ms (RMS) of what small speakers can reproduce. */
-  async function loudness(buffer) {
-    const context = new OfflineAudioContext(2, buffer.length, RATE)
-    const source = new AudioBufferSourceNode(context, { buffer })
-    const filter = () => new BiquadFilterNode(context, { type: 'highpass', frequency: 300 })
-    source.connect(filter()).connect(filter()).connect(context.destination)
-    source.start()
-    const out = await context.startRendering()
-    const [left, right] = [out.getChannelData(0), out.getChannelData(1)]
-    let best = 0
-    for (let from = 0; from + RATE / 10 <= left.length; from += RATE / 40) {
-      let sum = 0
-      for (let i = from; i < from + RATE / 10; i++) sum += (left[i] ** 2 + right[i] ** 2) / 2
-      best = Math.max(best, sum / (RATE / 10))
+async function effects() {
+  const page = await studio()
+  const levels = await page.evaluate(async (save) => {
+    const types = [0, 1, 2, 3, 4, 5, 6, 7]
+    const specials = Array.from({ length: 13 }, (_, i) => 8 + i)
+    /** Sounds of moments that matter; those of every shot, which have to stay well below them; and the rest. */
+    const important = [
+      ...types.map((type) => ['place', type % 6, type, 0]), ['keep', 0], ['combine', 1], ['combine', 5], ['downgrade'], ['special'], ['upgrade'], ['chances'],
+      ['refuse'], ['wave'], ['boss'], ['finale'], ['leak'], ['scored'], ['lost'], ['death', 1, 0, 0],
+    ]
+    const frequent = [...types.map((type) => ['fire', type, 0, 0]), ...specials.map((shape) => ['fire', shape, 0, 0]), ...types.map((type) => ['hit', type, 0])]
+    const occasional = [
+      ['waveEnd'], ['rocks', 1], ['rocks', 4], ['clear'], ['crit', 0], ['stun', 0], ['storm', 20, 0], ['storm', 13, 0], ['gold'], ['level'],
+      ['death', 0, 0, 0], ['death', 0, 8, 0], ['death', 0, 30, 0], ['click'],
+    ]
+    const faint = [['hover']]
+    /** Sounds with notes, which have to be the key's. */
+    const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'upgrade', 'chances', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level']
+    const rows = []
+    for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {
+      for (const [name, ...args] of sounds) {
+        const buffer = await render((play, at) => at(0.3, () => play[name](...args)))
+        rows.push({ group, name: [name, ...args].join(' '), peak: peak(buffer), loudness: await loudness(buffer), foreign: tonal.includes(name) ? foreign(buffer) : 0 })
+      }
     }
-    return Math.sqrt(best)
+    const battle = (play, at) => {
+      for (let i = 3; i < 170; i++) at(i / 30, () => {
+        for (const shape of [...types, ...specials]) play.fire(shape, 5, 0)
+        for (const type of types) play.hit(type, 0)
+        play.crit(0); play.stun(0); play.storm(20, 0); play.storm(13, 0); play.gold(); play.level()
+        play.death(0, i % 14, 0)
+        if (i % 30 === 0 && i > 90) { play.leak(); play.death(1, 0, 0); play.boss(); play.finale(); play.special(); play.upgrade(); play.combine(4); play.place(4, 0, 0) }
+      })
+    }
+    const crowd = await render(battle, 6)
+    /** Attacks, each with its hit and a kill for every tenth, at so many a second: how loud it gets. */
+    const rates = []
+    for (const rate of [5, 20, 100, 500, 2000]) {
+      const buffer = await render((play, at) => {
+        let owed = 0
+        let n = 0
+        for (let i = 3; i < 110; i++) at(i / 30, () => {
+          for (owed += rate / 30; owed >= 1; owed--, n++) {
+            const shape = (n * 5) % 21
+            play.fire(shape, 3, 0)
+            play.hit(shape % 8, 0)
+            if (n % 10 === 0) play.death(0, n % 14, 0)
+          }
+        })
+      }, 4)
+      rates.push([rate, Math.sqrt(power(await audible(buffer), 1.5, 3.5)), save && packed(buffer)])
+    }
+    return { rows, crowd: peak(crowd), rates, wav: save && packed(crowd) }
+  }, save)
+  keepWav('crowd', levels.wav)
+  const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudness)))
+  const FITS = {
+    important: (level) => level > -24 && level > loudest + 6,
+    frequent: (level) => level > -42,
+    occasional: (level) => level > -36 && level < -17,
+    faint: (level) => level > -48 && level < -30,
   }
-  const types = [0, 1, 2, 3, 4, 5, 6, 7]
-  /** Sounds of moments that matter; those of every shot, which have to stay well below them; and the rest. */
-  const important = {
-    place: [0, 0, 0], keep: [0], combine: [1], downgrade: [], special: [], upgrade: [], chances: [],
-    refuse: [], wave: [], finale: [], leak: [], scored: [], lost: [],
+  for (const { group, name, peak, loudness, foreign } of levels.rows) {
+    const level = db(loudness)
+    const key = foreign > 0 ? `, ${(foreign * 100).toFixed(1)}% off the key` : ''
+    check(FITS[group](level) && peak < 1 && foreign < 0.12, `${name}: loudness ${level.toFixed(1)} dB, peak ${db(peak).toFixed(1)} dB${key}`)
   }
-  const frequent = [...types.map((type) => ['fire', type, 0, 0]), ...[0, 5].map((type) => ['hit', type, 0])]
-  const occasional = [['rock', 0], ['clear'], ['crit', 0], ['stun', 0], ['storm', 0], ['gold'], ['level'], ['death', 0, 0, 0]]
-  const rows = []
-  const measure = async (group, name, args) => {
-    const buffer = await render((play, at) => at(0.3, () => play[name](...args)))
-    rows.push({ group, name: [name, ...(['fire', 'hit'].includes(name) ? [args[0]] : [])].join(' '), peak: peak(buffer), loudness: await loudness(buffer) })
-  }
-  for (const [name, args] of Object.entries(important)) await measure('important', name, args)
-  for (const [name, ...args] of frequent) await measure('frequent', name, args)
-  for (const [name, ...args] of occasional) await measure('occasional', name, args)
-  const crowd = await render((play, at) => {
-    for (let i = 3; i < 80; i++) at(i / 30, () => {
-      for (const type of types) { play.fire(type, 5, 0); play.hit(type, 0) }
-      play.crit(0); play.stun(0); play.storm(0); play.gold(); play.level()
-      play.death(0, i % 14, 0)
-      if (i % 30 === 0) { play.leak(); play.death(1, 0, 0); play.wave(); play.finale(); play.special(); play.upgrade(); play.combine(4); play.place(4, 0, 0) }
-    })
-  })
-  return { rows, crowd: peak(crowd) }
-})
-const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudness)))
-for (const { group, name, peak, loudness } of levels.rows) {
-  const level = db(loudness)
-  const ok = group === 'important' ? level > -24 && level > loudest + 6 : group === 'frequent' ? level > -42 : level > -36 && level < -20
-  check(ok && peak < 1, `${name}: loudness ${level.toFixed(1)} dB, peak ${db(peak).toFixed(1)} dB`)
+  check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)
+  const volumes = levels.rates.map(([, volume]) => db(volume))
+  for (const [rate, , wav] of levels.rates) keepWav(`battle-${rate}-a-second`, wav)
+  check(volumes.at(-1) < -21 && volumes.at(-1) - volumes[2] < 4 && volumes.every((v, i) => i === 0 || v > volumes[i - 1] - 1),
+    `attacks at ${levels.rates.map(([rate]) => rate).join(', ')} a second are ${volumes.map((v) => v.toFixed(1)).join(', ')} dB loud`)
 }
-check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)
+
+// ---------- Music ----------
+
+async function music() {
+  const page = await studio()
+  const THEMES = {
+    calm: { theme: 'calm' }, 'early wave': { theme: 'wave', intensity: 0.2 }, 'middle wave': { theme: 'wave', intensity: 0.55 },
+    'late wave': { theme: 'wave', intensity: 0.95 }, 'late wave, few lives': { theme: 'wave', intensity: 0.95, danger: 0.8 },
+    boss: { theme: 'boss' }, finale: { theme: 'finale' }, won: { theme: 'won' }, lost: { theme: 'lost' }, paused: { theme: 'wave', intensity: 0.55, paused: true },
+  }
+  const SECONDS = save ? 52 : 14
+  const loud = {}
+  for (const [name, mood] of Object.entries(THEMES)) {
+    const { wav, ...row } = await page.evaluate(async ({ mood, seconds, save }) => {
+      const buffer = await withMusic(() => mood, seconds)
+      return { loud: Math.sqrt(power(await audible(buffer), 5, seconds)), full: Math.sqrt(power(buffer, 5, seconds)), peak: peak(buffer), foreign: foreign(buffer), wav: save && packed(buffer) }
+    }, { mood, seconds: SECONDS, save })
+    keepWav(`music-${name.replace(/\W+/g, '-')}`, wav)
+    loud[name] = db(row.loud)
+    check(row.loud > 10 ** (-52 / 20) && db(row.loud) < -22 && row.peak < 0.9 && row.foreign < 0.12,
+      `music, ${name}: ${db(row.full).toFixed(1)} dB, ${db(row.loud).toFixed(1)} dB on small speakers, peak ${db(row.peak).toFixed(1)} dB, ${(row.foreign * 100).toFixed(1)}% off the key`)
+  }
+  check(loud.calm < loud['middle wave'] && loud['early wave'] < loud['middle wave'] && loud['middle wave'] < loud['late wave'] && loud['late wave'] < loud.finale, 'the music grows from calm to the finale')
+  check(loud.paused < loud['middle wave'] - 5, 'a pause muffles it')
+
+  const changes = await page.evaluate(async () => {
+    // Effects off, so that what is left is the music under them.
+    const run = (effect) => withMusic(() => ({ theme: 'wave', intensity: 0.95 }), 14, (play, at, audio) => {
+      audio.setVolume('effects', 0)
+      if (effect) at(6, () => play[effect](1, 0, 0))
+    })
+    const plain = await run()
+    const ratio = (one, from, to) => 10 * Math.log10(power(one, from, to) / power(plain, from, to))
+    const ducks = {}
+    for (const effect of ['combine', 'special', 'boss', 'leak']) {
+      const one = await run(effect)
+      ducks[effect] = { before: ratio(one, 4, 6), during: ratio(one, 6.2, 6.5), after: ratio(one, 11.5, 13.5) }
+    }
+    // The gems are drawn together, then a hush, then the chord.
+    const moments = {}
+    for (const [name, flash] of [['combine', 0.24], ['special', 0.4]]) {
+      const one = await render((play, at) => at(0.3, () => play[name](1)))
+      const began = Math.ceil((0.3 * 48000) / 128) * 128 / 48000
+      moments[name] = { gather: power(one, began, began + flash - 0.03), hush: power(one, began + flash - 0.004, began + flash + 0.004), chord: power(one, began + flash + 0.015, began + flash + 0.2) }
+    }
+    // From calm to a wave to a boss: when does the new music come in?
+    const turn = await withMusic((now) => ({ theme: now < 5 ? 'calm' : now < 11 ? 'wave' : 'boss', intensity: 0.95 }), 18)
+    const heard = await audible(turn)
+    const each = Array.from({ length: 17 }, (_, i) => Math.round(10 * Math.log10(power(heard, i + 0.5, i + 1.5) + 1e-9)))
+
+    // 40 minutes of notes, without playing them.
+    const { compose } = await import('/src/audio-composer.ts')
+    const sections = (theme) => Array.from({ length: 95 }, (_, section) => JSON.stringify(Array.from({ length: 8 }, (_, bar) => compose(7, section, bar, theme).map(({ at, layer, midi }) => [at, layer, midi]))))
+    const [calm, wave] = [sections('calm'), sections('wave')]
+    const notes = ['calm', 'wave', 'boss', 'finale', 'won', 'lost'].flatMap((theme) => Array.from({ length: 760 }, (_, i) => compose(7, i >> 3, i & 7, theme)).flat())
+    return {
+      ducks, moments, each,
+      distinct: [new Set(calm).size, new Set(wave).size],
+      same: JSON.stringify(compose(3, 5, 2, 'wave')) === JSON.stringify(compose(3, 5, 2, 'wave')) && JSON.stringify(compose(3, 5, 2, 'wave')) !== JSON.stringify(compose(4, 5, 2, 'wave')),
+      foreign: notes.filter(({ midi }) => midi > 0 && [1, 3, 6, 8, 11].includes(midi % 12)).length,
+    }
+  })
+  for (const [name, { before, during, after }] of Object.entries(changes.ducks)) {
+    check(Math.abs(before) < 3 && during < -6 && after > -3, `${name} ducks the music: ${before.toFixed(1)} dB before, ${during.toFixed(1)} during, ${after.toFixed(1)} after`)
+  }
+  for (const [name, { gather, hush, chord }] of Object.entries(changes.moments)) {
+    const [a, b, c] = [gather, hush, chord].map((power) => db(Math.sqrt(power)))
+    check(b < a - 8 && b < c - 12, `${name}: drawn together ${a.toFixed(1)} dB, hush ${b.toFixed(1)}, chord ${c.toFixed(1)}`)
+  }
+  console.log(`     calm, a wave from 5 s, a boss from 11 s, in dB each second: ${changes.each.join(' ')}`)
+  check(changes.distinct.every((n) => n > 90), `of 95 sections, 40 minutes, ${changes.distinct.join(' and ')} are different`)
+  check(changes.same, 'a seed always gives the same notes, another seed others')
+  check(changes.foreign === 0, `${changes.foreign} notes foreign to the key`)
+}
+
+// ---------- All of it ----------
+
+// In parallel: each part has pages of its own.
+const parts = { first, round, settings, effects, music }
+const chosen = process.argv.slice(2).filter((name) => name !== '--save')
+for (const name of chosen) if (!parts[name]) throw new Error(`no part ${name}; there are ${Object.keys(parts).join(', ')}`)
+await Promise.all(Object.entries(parts).filter(([name]) => !chosen.length || chosen.includes(name)).map(([, part]) => part()))
 
 await browser.close()
 await server.close()
