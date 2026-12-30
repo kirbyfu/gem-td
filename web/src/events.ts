@@ -1,20 +1,20 @@
 // What the simulation says has happened, as sound and motion.
 import * as THREE from 'three/webgpu'
-import { play } from './audio'
+import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
+import { hearFrom, pan } from './audio-mood'
 import { armourColors, faintColors, kindColors } from './view'
 import { KIND_LOOKS, kindName } from './content'
 import { $, make, retrigger, toast } from './dom'
 import { game, on, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
-import { COLUMNS, Event, EVENT } from './sim'
+import { Event, EVENT } from './sim'
 
 const DUST = new THREE.Color('#8b93a5')
 const HURT = new THREE.Color('#ff4a40')
 const GOLD = new THREE.Color('#ffd45e')
 const STUN = new THREE.Color('#ffe14d')
 const CRIT = new THREE.Color('#fff6d8')
-const pan = (column: number): number => ((column / COLUMNS) * 2 - 1) * 0.6
 
 /** More events than this at once, as at high speed, get fewer sparks. */
 const CROWD = 250
@@ -30,6 +30,9 @@ function handleEvents(): void {
   const e = sim.events
   const thin = count > CROWD ? 0.4 : 1
   let rocks = 0
+  /** Seconds until they fall: a combine first draws its gems together. */
+  let settle = 0
+  if (count > 0) hearFrom()
   for (let i = 0; i < count; i++) {
     const at = i * EVENT
     const event = e[at]!
@@ -51,7 +54,10 @@ function handleEvents(): void {
       case Event.Downgraded: {
         const combined = event === Event.Combined
         const { step } = KIND_LOOKS[a]!
-        if (combined) play.combine(step)
+        if (combined) {
+          play.combine(step)
+          settle = COMBINE_FLASH
+        }
         else if (event === Event.Kept) play.keep(step)
         else play.downgrade()
         view.drop(b)
@@ -64,13 +70,14 @@ function handleEvents(): void {
         break
       }
       case Event.Rocked:
-        play.rock(rocks++)
+        rocks++
         report.usedUp(b)
         view.drop(b)
         view.effects.burst(x, y, 0.3, DUST, 8, 1.6)
         break
       case Event.SpecialMade:
         play.special()
+        settle = SPECIAL_FLASH
         report.specialMade(b)
         view.drop(b)
         view.jolt(0.2)
@@ -99,7 +106,8 @@ function handleEvents(): void {
         game.drafted = []
         report.waveStarted()
         armour = armourColors[sim.wave(a).colour]!
-        play.wave()
+        // The finale has a sound of its own.
+        if (a <= game.state.waves) play[sim.wave(a).boss ? 'boss' : 'wave']()
         view.jolt(0.12)
         break
       case Event.FinaleStarted:
@@ -108,8 +116,8 @@ function handleEvents(): void {
         toast('The finale: hurt it as much as you can before it gets to the end')
         break
       case Event.Fired: {
-        const { voice, step } = KIND_LOOKS[a]!
-        play.fire(voice, step, pan(x))
+        const { shape, step } = KIND_LOOKS[a]!
+        play.fire(shape, step, pan(x))
         view.recoil(b)
         // Towers that hit all in range send no beams.
         const kind = sim.kinds[a]!
@@ -136,7 +144,7 @@ function handleEvents(): void {
         view.effects.ring(x, y, 0.8, 0.3, 0.3, STUN)
         break
       case Event.Storm:
-        play.storm(pan(x))
+        play.storm(KIND_LOOKS[a]!.shape, pan(x))
         view.effects.burst(x, y, 1, kindColors[a]!, Math.ceil(14 * thin), 3, 0.1)
         view.effects.ring(x, y, 1.2, 0.2, 0.4, kindColors[a]!)
         break
@@ -189,6 +197,7 @@ function handleEvents(): void {
         break
     }
   }
+  if (rocks > 0) play.rocks(rocks, settle)
 }
 
 /** A few words that rise from the board. */

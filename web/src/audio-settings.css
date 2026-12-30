@@ -1,0 +1,7 @@
+#controls #sound-more { padding-inline: 8px; }
+#sound-settings {
+  position: absolute; right: 14px; top: 58px; z-index: 3; display: grid; gap: 10px; padding: 12px 14px; pointer-events: auto;
+  background: var(--glass); border: 1px solid var(--edge); border-radius: 10px; backdrop-filter: blur(10px);
+}
+#sound-settings label { display: grid; grid-template-columns: 58px 140px; align-items: center; gap: 10px; font-size: 14px; }
+#sound-settings input { width: 100%; margin: 0; accent-color: var(--lamp); cursor: pointer; }
