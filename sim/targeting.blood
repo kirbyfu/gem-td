@@ -1,4 +1,5 @@
-/// Which creature a tower attacks: its focus, then the one it holds, then the best fit for its priority.
+/// Which creature a tower attacks: its focus, then the one it holds, then the best fit for its priority. Some kinds pass
+/// the attack on from there to a creature near it.
 namespace sim.targeting
 
 const NONE: u64 = sim.content.NONE
@@ -76,6 +77,42 @@ priv fn affected(g: sim.game.Game, slot: u64, kind: sim.content.Kind) -> bool {
     (kind.slow == 0.0 || (g.creatures.slow_ticks[slow] > 0 && g.creatures.slow[slow] >= kind.slow))
         && (kind.weaken_hit == 0.0 || g.creatures.weak_ticks[weak] > 0)
         && g.creatures.drag[slot] >= kind.drag
+}
+
+/// Whether a creature carries exactly the effect that hits of this kind leave. A stronger one doesn't count.
+priv fn carries(g: sim.game.Game, slot: u64, kind: u64) -> bool {
+    let slow = slot * sim.content.SLOW_FAMILIES + sim.content.KINDS[kind].slow_family
+    let weak = slot * sim.content.WEAKEN_SORTS + sim.content.KINDS[kind].weaken_sort
+    (sim.content.KINDS[kind].slow == 0.0 || (g.creatures.slow_ticks[slow] > 0 && g.creatures.slow_kind[slow] == kind))
+        && (sim.content.KINDS[kind].weaken_hit == 0.0 || g.creatures.weak_ticks[weak] > 0)
+}
+
+/// Whom an attack of a kind that passes on goes to: of the creatures round the target the nearest without the effect, or the
+/// target if there is none. Doomed ones come last. An order of the player's isn't passed on.
+pub fn pass_on(g: sim.game.Game, index: u64, target: u64) -> u64 {
+    if g.towers[index].focus == target { return target }
+    let kind = g.towers[index].kind
+    let x = g.creatures.x[target]
+    let y = g.creatures.y[target]
+    let radius = sim.content.KINDS[kind].passes_on
+    let best = target
+    let misfit = unfit(g, target, kind)
+    let least: f32 = 0.0
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 || slot == target || !sim.combat.can_hit(g, kind, slot) { continue }
+        let far = sim.combat.distance_squared(g, slot, x, y)
+        if far > radius * radius { continue }
+        let its = unfit(g, slot, kind)
+        if its > misfit || (its == misfit && far >= least) { continue }
+        best = slot
+        misfit = its
+        least = far
+    }
+    best
+}
+
+priv fn unfit(g: sim.game.Game, slot: u64, kind: u64) -> u32 {
+    (if doomed(g, slot) { 2u32 } else { 0u32 }) + (if carries(g, slot, kind) { 1u32 } else { 0u32 })
 }
 
 /// Whether a kind can attack a creature now, wherever it is.

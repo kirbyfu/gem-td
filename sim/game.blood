@@ -287,9 +287,10 @@ pub struct Creatures {
     /// Where it last took damage, or -1.
     pub hurt_x: Vec<f32>
     pub hurt_y: Vec<f32>
-    /// Share of speed taken, and ticks left of it, for each of `SLOW_FAMILIES`.
+    /// Share of speed taken, ticks left of it, and the kind that did it, for each of `SLOW_FAMILIES`.
     pub slow: Vec<f32>
     pub slow_ticks: Vec<u32>
+    pub slow_kind: Vec<u64>
     /// For each of `combat.POISONS`: damage of a dose, doses, ticks left, ticks until it hurts, and the kind and the index of
     /// the tower it counts for.
     pub poison: Vec<f32>
@@ -469,6 +470,7 @@ priv fn new_creatures() -> Creatures {
         hurt_y: Vec.filled(MAX_CREATURES, 0.0)
         slow: Vec.filled(MAX_CREATURES * sim.content.SLOW_FAMILIES, 0.0)
         slow_ticks: Vec.filled(MAX_CREATURES * sim.content.SLOW_FAMILIES, 0)
+        slow_kind: Vec.filled(MAX_CREATURES * sim.content.SLOW_FAMILIES, NONE)
         poison: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0.0)
         poison_doses: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
         poison_ticks: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)

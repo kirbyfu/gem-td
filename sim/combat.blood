@@ -333,18 +333,19 @@ priv fn afflict(mut g: sim.game.Game, slot: u64, kind: u64, tower: u64) {
     let slow = sim.content.KINDS[kind].slow
     if slow == 0.0 { return }
     let family = sim.content.KINDS[kind].slow_family
-    if !hinder(mut g, slot, family, slow, sim.content.KINDS[kind].slow_seconds) { return }
+    if !hinder(mut g, slot, family, slow, sim.content.KINDS[kind].slow_seconds, kind) { return }
     let harm = sim.content.KINDS[kind].poison
     if harm == 0.0 { return }
     poison(mut g, slot, if family == sim.content.SLATE { SLATE_POISON } else { 0 }, kind, harm, sim.content.KINDS[kind].poison_seconds, tower, 1)
 }
 
 /// Slows a creature for a while, unless a stronger slow of that family is on it. Answers whether it did.
-priv fn hinder(mut g: sim.game.Game, slot: u64, family: u64, slow: f32, seconds: f32) -> bool {
+priv fn hinder(mut g: sim.game.Game, slot: u64, family: u64, slow: f32, seconds: f32, kind: u64) -> bool {
     let at = slot * sim.content.SLOW_FAMILIES + family
     if slow == 0.0 || (g.creatures.slow_ticks[at] > 0 && slow < g.creatures.slow[at]) { return false }
     g.creatures.slow[at] = slow
     g.creatures.slow_ticks[at] = ticks(seconds)
+    g.creatures.slow_kind[at] = kind
     true
 }
 
@@ -474,7 +475,7 @@ pub fn covers(number: u64, along: f32, beside: f32) -> bool {
 
 /// What a spell does to a creature it reaches.
 pub fn bewitch(mut g: sim.game.Game, slot: u64, number: u64, tower: u64) {
-    let _ = hinder(mut g, slot, sim.content.SLATE, sim.content.SPELLS[number].slow, sim.content.SPELLS[number].slow_seconds)
+    let _ = hinder(mut g, slot, sim.content.SLATE, sim.content.SPELLS[number].slow, sim.content.SPELLS[number].slow_seconds, g.towers[tower].kind)
     weaken(mut g, slot, SLATE_SORT, sim.content.SPELLS[number].weaken, sim.content.SPELLS[number].weaken_seconds)
     let damage = sim.content.SPELLS[number].damage * g.towers[tower].power * taken(g, slot)
     if damage == 0.0 { return }
@@ -603,6 +604,7 @@ pub fn fire(mut g: sim.game.Game) {
         sim.targeting.aim(mut g, i, if count > 0 { picks[0] } else { NONE })
         if count == 0 { continue }
         reload(mut g, i)
+        if sim.content.KINDS[kind].passes_on > 0.0 { picks[0] = sim.targeting.pass_on(g, i, picks[0]) }
         // Where the first one is, because it may die of this.
         let first = picks[0]
         let serial = g.creatures.serial[first]

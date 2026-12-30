@@ -1,7 +1,12 @@
 namespace sim.targeting
 
 const RUBY: u64 = 30
+const EMERALD: u64 = 18
 const SAPPHIRE: u64 = 36
+const NORMAL_SAPPHIRE: u64 = 38
+const SILVER: u64 = 51
+const GOLD: u64 = 69
+const POISON_SLATE: u64 = 86
 const GREAT_RUBY: u64 = 35
 const AMETHYST: u64 = 0
 const DIAMOND: u64 = 12
@@ -30,8 +35,6 @@ priv fn stand(mut g: sim.game.Game, row: u64, x: f32, left: f32, health: f32) ->
     g.creatures.health[slot] = health
     slot
 }
-
-priv fn cold(slot: u64) -> u64 { slot * sim.content.SLOW_FAMILIES + sim.content.COLD }
 
 /// The main target of a tower, or `NONE`.
 priv fn choose(mut g: sim.game.Game, index: u64) -> u64 {
@@ -70,22 +73,104 @@ test "a doomed creature is still shot when nothing else is in range" {
     assert choose(mut g, 0) == only
 }
 
-test "slows go to creatures without one first" {
-    let g = with([SAPPHIRE])
+test "slates with a lasting effect go to creatures without it first" {
+    let g = with([POISON_SLATE])
     let front = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
-    let back = stand(mut g, WALKERS, 12.0, 50.0, 100.0)
+    let back = stand(mut g, WALKERS, 9.0, 50.0, 100.0)
+    let slow = front * sim.content.SLOW_FAMILIES + sim.content.SLATE
     assert choose(mut g, 0) == front
     aim(mut g, 0, front)
-    g.creatures.slow[cold(front)] = 0.2
-    g.creatures.slow_ticks[cold(front)] = 30
+    g.creatures.slow[slow] = 0.25
+    g.creatures.slow_ticks[slow] = 30
     assert choose(mut g, 0) == back
     // A weaker slow leaves something to add.
-    g.creatures.slow[cold(front)] = 0.1
+    g.creatures.slow[slow] = 0.1
     assert choose(mut g, 0) == front
-    g.creatures.slow[cold(front)] = 0.5
-    g.creatures.slow[cold(back)] = 0.5
-    g.creatures.slow_ticks[cold(back)] = 30
-    assert choose(mut g, 0) == front
+}
+
+/// Leaves a kind's slow on a creature.
+priv fn chill(mut g: sim.game.Game, slot: u64, kind: u64) {
+    let at = slot * sim.content.SLOW_FAMILIES + sim.content.KINDS[kind].slow_family
+    g.creatures.slow[at] = sim.content.KINDS[kind].slow
+    g.creatures.slow_kind[at] = kind
+    g.creatures.slow_ticks[at] = 30
+}
+
+test "an attack that passes on goes to the target, else to the nearest to it without the effect, out of range too" {
+    let g = with([SAPPHIRE])
+    let target = stand(mut g, WALKERS, 15.0, 20.0, 100.0)
+    let far = stand(mut g, WALKERS, 20.4, 10.0, 100.0)
+    let near = stand(mut g, FLIERS, 13.0, 50.0, 100.0)
+    let _ = stand(mut g, WALKERS, 20.6, 10.0, 100.0)
+    assert choose(mut g, 0) == target && pass_on(g, 0, target) == target
+    chill(mut g, target, SAPPHIRE)
+    assert pass_on(g, 0, target) == near
+    chill(mut g, near, SAPPHIRE)
+    // The tower itself reaches 6 tiles.
+    assert pass_on(g, 0, target) == far
+    // The fourth is more than 5.5 tiles from the target, so all have it.
+    chill(mut g, far, SAPPHIRE)
+    assert pass_on(g, 0, target) == target
+}
+
+test "the target stays the same while its attacks are passed on, whatever effect it has" {
+    let g = with([SAPPHIRE])
+    let target = stand(mut g, WALKERS, 11.0, 50.0, 100.0)
+    let other = stand(mut g, WALKERS, 12.0, 20.0, 100.0)
+    aim(mut g, 0, target)
+    chill(mut g, target, SAPPHIRE)
+    assert choose(mut g, 0) == target && pass_on(g, 0, target) == other
+}
+
+test "only a kind's own effect counts, not a stronger one or an equal one of another kind" {
+    let g = with([NORMAL_SAPPHIRE, EMERALD, GOLD])
+    let target = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
+    let other = stand(mut g, WALKERS, 12.0, 20.0, 100.0)
+    for kind in [NORMAL_SAPPHIRE + 2, SILVER] {
+        chill(mut g, target, kind)
+        assert pass_on(g, 0, target) == target
+    }
+    chill(mut g, target, NORMAL_SAPPHIRE)
+    assert pass_on(g, 0, target) == other && pass_on(g, 1, target) == target
+    chill(mut g, target, EMERALD)
+    assert pass_on(g, 1, target) == other && pass_on(g, 2, target) == target
+    // Egyptian Gold's is another than Gold's.
+    g.creatures.weak_ticks[target * sim.content.WEAKEN_SORTS + 1] = 30
+    assert pass_on(g, 2, target) == target
+    g.creatures.weak_ticks[target * sim.content.WEAKEN_SORTS] = 30
+    assert pass_on(g, 2, target) == other
+}
+
+test "an order to attack isn't passed on, and doomed creatures come last" {
+    let g = with([SAPPHIRE])
+    let target = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
+    let other = stand(mut g, WALKERS, 12.0, 20.0, 100.0)
+    chill(mut g, target, SAPPHIRE)
+    g.creatures.pending[other] = 100.0
+    assert pass_on(g, 0, target) == target
+    g.creatures.pending[other] = 0.0
+    assert pass_on(g, 0, target) == other
+    g.towers[0].focus = target
+    g.towers[0].focus_serial = g.creatures.serial[target]
+    assert pass_on(g, 0, target) == target
+}
+
+test "only emeralds, sapphires and gold pass on, as far as they reach without their edge" {
+    for kind in 0..sim.content.KINDS.len() {
+        let its = kind / 6 == 3 || kind / 6 == 6 || kind == GOLD || kind == GOLD + 1
+        let wanted = if its { sim.content.KINDS[kind].range - sim.content.EDGE } else { 0.0 }
+        assert sim.content.KINDS[kind].passes_on == wanted
+        assert !sim.content.KINDS[kind].spreads || kind >= sim.content.FIRST_SLATE
+    }
+}
+
+test "the shot flies to the creature it was passed on to" {
+    let g = with([SAPPHIRE])
+    let target = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
+    let other = stand(mut g, WALKERS, 16.4, 20.0, 100.0)
+    chill(mut g, target, SAPPHIRE)
+    sim.combat.fire(mut g)
+    assert g.shots_used == 1 && g.shots[0].target == other.to_u32() && held(g, 0) == target
 }
 
 test "each priority takes its own" {

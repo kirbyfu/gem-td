@@ -53,8 +53,11 @@ pub struct Kind {
     pub splash_outer: f32 = 0.0
     /// Its attacks are a glow that sends no events of its own.
     pub burns: bool = false
-    /// Goes for creatures that don't carry its effect yet.
+    /// Goes for creatures that don't carry its effect yet. Only slates do that.
     pub spreads: bool = false
+    /// Each attack looks this far around its target for the nearest creature without this kind's own effect, the target
+    /// itself first, and goes there instead, out of range too.
+    pub passes_on: f32 = 0.0
     /// Share of speed a hit takes away, and for how long.
     pub slow: f32 = 0.0
     pub slow_seconds: f32 = 0.0
@@ -166,12 +169,12 @@ pub const KINDS: [Kind; 91] = [
     Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 2.0 },
     Kind { low: 300.0, high: 350.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 5.0, weaken_aura: 0.15, weaken_radius: 5.0, aura_family: 1 },
     // Emerald, 18
-    Kind { low: 3.0, high: 7.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 1.0, slow: 0.1, slow_seconds: 3.0, poison: 2.0, poison_seconds: 3.0, spreads: true },
-    Kind { low: 9.0, high: 13.0, cooldown: 1.0, range: 4.75 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 0.75, slow: 0.15, slow_seconds: 4.0, poison: 3.0, poison_seconds: 4.0, spreads: true },
-    Kind { low: 15.0, high: 25.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.2, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0, spreads: true },
-    Kind { low: 29.0, high: 37.0, cooldown: 1.0, range: 5.25 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.25, slow_seconds: 6.0, poison: 8.0, poison_seconds: 6.0, spreads: true },
-    Kind { low: 80.0, high: 95.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.3, slow_seconds: 8.0, poison: 50.0, poison_seconds: 8.0, spreads: true },
-    Kind { low: 275.0, high: 275.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.4, slow_seconds: 60.0, poison: 50.0, poison_seconds: 60.0, spreads: true, splash: 2.0 },
+    Kind { low: 3.0, high: 7.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 1.0, slow: 0.1, slow_seconds: 3.0, poison: 2.0, poison_seconds: 3.0, passes_on: 4.5 },
+    Kind { low: 9.0, high: 13.0, cooldown: 1.0, range: 4.75 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 0.75, slow: 0.15, slow_seconds: 4.0, poison: 3.0, poison_seconds: 4.0, passes_on: 4.75 },
+    Kind { low: 15.0, high: 25.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.2, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0, passes_on: 5.0 },
+    Kind { low: 29.0, high: 37.0, cooldown: 1.0, range: 5.25 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.25, slow_seconds: 6.0, poison: 8.0, poison_seconds: 6.0, passes_on: 5.25 },
+    Kind { low: 80.0, high: 95.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.3, slow_seconds: 8.0, poison: 50.0, poison_seconds: 8.0, passes_on: 5.5 },
+    Kind { low: 275.0, high: 275.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.4, slow_seconds: 60.0, poison: 50.0, poison_seconds: 60.0, passes_on: 6.0, splash: 2.0 },
     // Opal, 24
     Kind { low: 7.0, high: 7.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: OPAL, shot_speed: 12.0, weak: 1.0, haste: 0.1, haste_radius: 4.5 },
     Kind { low: 10.0, high: 10.0, cooldown: 1.0, range: 4.75 + EDGE, damage_type: OPAL, shot_speed: 12.0, weak: 0.75, haste: 0.15, haste_radius: 4.75 },
@@ -187,12 +190,12 @@ pub const KINDS: [Kind; 91] = [
     Kind { low: 80.0, high: 100.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, splash: 0.75, splash_outer: 1.25 },
     Kind { low: 175.0, high: 200.0, cooldown: 0.5, range: 5.0, damage_type: RED, shot_speed: 14.0, splash: 0.75, splash_outer: 1.25, targets: 3 },
     // Sapphire, 36
-    Kind { low: 4.0, high: 8.0, cooldown: 0.8, range: 5.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 1.0, slow: 0.2, slow_seconds: 4.0, slow_family: COLD, spreads: true },
-    Kind { low: 9.0, high: 14.0, cooldown: 1.0, range: 5.75 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 0.75, slow: 0.25, slow_seconds: 4.0, slow_family: COLD, spreads: true },
-    Kind { low: 15.0, high: 22.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, spreads: true },
-    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 6.25 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.35, slow_seconds: 4.0, slow_family: COLD, spreads: true },
-    Kind { low: 60.0, high: 80.0, cooldown: 1.0, range: 6.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.4, slow_seconds: 4.0, slow_family: COLD, spreads: true },
-    Kind { low: 275.0, high: 325.0, cooldown: 1.0, range: 8.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.5, slow_seconds: 60.0, slow_family: COLD, spreads: true, splash: 2.0 },
+    Kind { low: 4.0, high: 8.0, cooldown: 0.8, range: 5.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 1.0, slow: 0.2, slow_seconds: 4.0, slow_family: COLD, passes_on: 5.5 },
+    Kind { low: 9.0, high: 14.0, cooldown: 1.0, range: 5.75 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 0.75, slow: 0.25, slow_seconds: 4.0, slow_family: COLD, passes_on: 5.75 },
+    Kind { low: 15.0, high: 22.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, passes_on: 6.0 },
+    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 6.25 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.35, slow_seconds: 4.0, slow_family: COLD, passes_on: 6.25 },
+    Kind { low: 60.0, high: 80.0, cooldown: 1.0, range: 6.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.4, slow_seconds: 4.0, slow_family: COLD, passes_on: 6.5 },
+    Kind { low: 275.0, high: 325.0, cooldown: 1.0, range: 8.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.5, slow_seconds: 60.0, slow_family: COLD, passes_on: 8.5, splash: 2.0 },
     // Topaz, 42
     Kind { low: 5.0, high: 5.0, cooldown: 0.8, range: 3.5, damage_type: YELLOW, weak: 1.0, targets: ALL },
     Kind { low: 8.0, high: 8.0, cooldown: 1.0, range: 3.5, damage_type: YELLOW, weak: 0.75, targets: ALL },
@@ -230,8 +233,8 @@ pub const KINDS: [Kind; 91] = [
     Kind { low: 90.0, high: 150.0, cooldown: 0.8, range: 3.5 + EDGE, damage_type: GREEN, shot_speed: 14.0, stun_chance: 625, stun_seconds: 1.5, next: 68, price: 225 },
     Kind { low: 150.0, high: 300.0, cooldown: 0.7, range: 4.5 + EDGE, damage_type: GREEN, shot_speed: 14.0, crit_chance: 2000, crit: 4.0, stun_chance: 1250, stun_seconds: 1.5 },
     // Gold, Egyptian Gold, 69
-    Kind { low: 160.0, high: 190.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 2500, crit: 2.0, weaken_hit: 0.25, weaken_sort: 0, spreads: true, next: 70, price: 205 },
-    Kind { low: 200.0, high: 300.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 3333, crit: 4.0, weaken_hit: 0.4, weaken_sort: 1, spreads: true },
+    Kind { low: 160.0, high: 190.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 2500, crit: 2.0, weaken_hit: 0.25, weaken_sort: 0, passes_on: 4.5, next: 70, price: 205 },
+    Kind { low: 200.0, high: 300.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 3333, crit: 4.0, weaken_hit: 0.4, weaken_sort: 1, passes_on: 4.5 },
     // Pink Diamond, Great Pink Diamond, 71
     Kind { low: 200.0, high: 225.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 5.0, next: 72, price: 175 },
     Kind { low: 275.0, high: 325.0, cooldown: 0.65, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 8.0 },
