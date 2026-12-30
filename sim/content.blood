@@ -1,10 +1,13 @@
-/// Content tables: the board, gems, creatures and waves. Tuning happens here and nowhere else.
+/// Content tables: the board, chances, economy, waves, modes and difficulties. `kinds.blood` has the towers.
+/// Tuning happens in these two files and nowhere else. docs/CONTENT.md has the source of each number; `// ?`
+/// marks a value of our own. Times are in seconds and distances in tiles unless a name says otherwise.
 namespace sim.content
 
 pub const TICKS_PER_SECOND: u64 = 30
+/// "No such row" in tables that refer to each other.
+pub const NONE: u64 = 0xffff_ffff
 
-/// The board in cells. A cell is half a tile wide and a gem is a tile: two cells by two. Distances, ranges,
-/// speeds and positions are in tiles everywhere.
+/// The board in cells. A cell is half a tile wide and a gem is a tile: two cells by two.
 pub const WIDTH: u64 = 80
 pub const HEIGHT: u64 = 64
 pub const CELLS: u64 = 5120
@@ -12,7 +15,7 @@ pub const CELLS: u64 = 5120
 /// The array sizes in `game.Paths` and `Game.flight_after` have to be written out, so change them with this.
 pub const LEGS: u64 = 8
 
-/// The route's fixed points in visiting order: the breach, seven waystones, the lantern. Each is a tile, given
+/// The route's fixed points in visiting order: the start, seven waystones, the end. Each is a tile, given
 /// by its top left cell.
 /// Neighbours share a row or a column, which is what gives a waystone its heading.
 pub const STOPS: [u64; 9] = [
@@ -28,134 +31,202 @@ pub const STOPS: [u64; 9] = [
 ]
 
 pub const HAND: u64 = 5
-pub const START_LIVES: u32 = 20
-pub const START_GOLD: u32 = 0
+pub const START_LIVES: u32 = 10
+pub const START_GOLD: u32 = 10
 
-/// One gem family at the lowest cut. Times are ticks, distances are tiles.
+/// Clearing a wave pays `WAVE_GOLD` + `WAVE_GOLD_STEP` x the next wave's number.
+pub const WAVE_GOLD: u32 = 5
+pub const WAVE_GOLD_STEP: u32 = 2
+/// A kill pays 1, and 1 more for every so many waves.
+pub const WAVES_PER_KILL_GOLD: u32 = 4
+/// Gold a tower finds: `GOLD_FOUND` + half the wave's number.
+pub const GOLD_FOUND: u32 = 5 // ?
+
+/// Chance in a hundred of each quality that can be drawn, Chipped to Perfect, and the gold to leave this level.
+/// The last level can't be left.
 @derive(Copy)
-pub struct Family {
-    pub damage: f32
-    pub cooldown: u32
-    pub range: f32
-    /// Tiles a shot moves per tick; 0 strikes at once.
-    pub shot_speed: f32
-    pub splash: f32 = 0.0
-    /// Movement multiplier while chilled; 1 means no chill.
-    pub chill: f32 = 1.0
-    pub chill_ticks: u32 = 0
-    /// Damage per second added by each venom stack.
-    pub venom: f32 = 0.0
-    pub venom_ticks: u32 = 0
-    /// Extra creatures an instant strike jumps to.
-    pub arcs: u64 = 0
-    /// Share of armour ignored.
-    pub pierce: f32 = 0.0
-    pub flier_damage: f32 = 1.0
-    pub fliers_first: bool = false
+pub struct Chances {
+    pub quality: [u32; 5]
+    pub price: u32
 }
 
-/// Garnet, Moonstone, Malachite, Citrine, Obsidian, Fluorite.
-pub const FAMILIES: [Family; 6] = [
-    Family { damage: 8.0, cooldown: 32, range: 3.6, shot_speed: 0.36, splash: 1.3 },
-    Family { damage: 5.0, cooldown: 26, range: 3.5, shot_speed: 0.42, chill: 0.62, chill_ticks: 60 },
-    Family { damage: 3.0, cooldown: 28, range: 3.9, shot_speed: 0.4, venom: 4.0, venom_ticks: 120 },
-    Family { damage: 7.0, cooldown: 25, range: 3.3, shot_speed: 0.0, arcs: 3 },
-    Family { damage: 30.0, cooldown: 70, range: 4.2, shot_speed: 0.3, pierce: 1.0 },
-    Family { damage: 9.0, cooldown: 30, range: 6.4, shot_speed: 0.7, flier_damage: 2.2, fliers_first: true },
+pub const CHANCES: [Chances; 9] = [
+    Chances { quality: [100, 0, 0, 0, 0], price: 20 },
+    Chances { quality: [70, 30, 0, 0, 0], price: 50 },
+    Chances { quality: [60, 30, 10, 0, 0], price: 80 },
+    Chances { quality: [50, 30, 20, 0, 0], price: 110 },
+    Chances { quality: [40, 30, 20, 10, 0], price: 140 },
+    Chances { quality: [30, 30, 30, 10, 0], price: 170 },
+    Chances { quality: [20, 30, 30, 20, 0], price: 200 },
+    Chances { quality: [10, 30, 30, 30, 0], price: 230 },
+    Chances { quality: [0, 30, 30, 30, 10], price: 0 },
 ]
 
-/// What a cut multiplies. Damage scales venom too.
+/// Damage types and armour colours share these numbers.
+pub const VIOLET: u64 = 0
+pub const WATER: u64 = 1
+pub const WHITE: u64 = 2
+pub const GREEN: u64 = 3
+pub const RED: u64 = 4
+pub const BLUE: u64 = 5
+pub const YELLOW: u64 = 6
+/// Armour of no colour: every damage type counts in full.
+pub const PLAIN: u64 = 7
+
+/// Percent of damage, by damage type and then armour colour, both in the order above.
+pub const DAMAGE_TABLE: [[u32; 8]; 7] = [
+    [175, 80, 80, 80, 80, 80, 80, 100],
+    [100, 190, 80, 70, 100, 40, 100, 100],
+    [20, 100, 160, 100, 120, 100, 60, 100],
+    [150, 70, 70, 170, 70, 70, 70, 100],
+    [80, 80, 100, 50, 180, 100, 100, 100],
+    [100, 100, 100, 100, 100, 175, 100, 100],
+    [120, 100, 60, 70, 50, 100, 160, 100],
+]
+
+/// Each point of armour adds this share of a hit to what it takes to do the same damage.
+pub const ARMOUR_STEP: f32 = 0.06
+/// Below 0 a hit is multiplied by 2 - this to the power of the points missing. // ?
+pub const ARMOUR_BELOW: f32 = 0.94
+
+/// What creatures around the target of a splash take of its damage.
+pub const SPLASH_SHARE: f32 = 0.6 // ?
+/// How long armour stays off after a hit that removes some.
+pub const ARMOUR_OFF_SECONDS: f32 = 5.0 // ?
+/// After a stun a creature can't be stunned for this long, so that no number of towers holds the finale for ever.
+pub const STUN_REST_SECONDS: f32 = 2.0 // ?
+
+/// Tower levels: kills for each, the share of its power each adds, and the most there are.
+pub const KILLS_PER_LEVEL: f32 = 10.0 // ?
+pub const LEVEL_BONUS: f32 = 0.05 // ?
+pub const MAX_LEVEL: u32 = 12
+
+/// Easy, Normal, Hard, Extreme, Insane, Absurd.
 @derive(Copy)
-pub struct Cut {
-    pub damage: f32
-    pub range: f32
+pub struct Difficulty {
+    /// Added to every creature's armour.
+    pub armour: f32
+    /// Multiplies every creature's health.
+    pub health: f32 = 1.0
+    /// Multiplies the score.
+    pub score: f32
 }
 
-/// Rough, Cut, Polished, Brilliant, Radiant.
-pub const CUTS: [Cut; 5] = [
-    Cut { damage: 1.0, range: 1.0 },
-    Cut { damage: 2.3, range: 1.06 },
-    Cut { damage: 5.2, range: 1.13 },
-    Cut { damage: 12.0, range: 1.21 },
-    Cut { damage: 28.0, range: 1.3 },
+pub const DIFFICULTIES: [Difficulty; 6] = [
+    Difficulty { armour: -5.0, health: 0.9, score: 1.0 }, // ? health
+    Difficulty { armour: 0.0, score: 2.0 },
+    Difficulty { armour: 8.0, score: 4.0 },
+    Difficulty { armour: 12.0, score: 8.0 },
+    Difficulty { armour: 16.0, score: 16.0 }, // ?
+    Difficulty { armour: 20.0, score: 32.0 }, // ?
 ]
 
-pub const VENOM_STACKS: f32 = 5.0
-pub const ARC_REACH: f32 = 2.6
-pub const ARC_FALLOFF: f32 = 0.75
-/// Armour never takes more than this share of a hit.
-pub const ARMOUR_CAP: f32 = 0.8
-
-/// Chance in a hundred of each cut, by draft level.
-pub const ODDS: [[u32; 5]; 6] = [
-    [100, 0, 0, 0, 0],
-    [72, 28, 0, 0, 0],
-    [50, 36, 14, 0, 0],
-    [34, 36, 24, 6, 0],
-    [20, 32, 32, 14, 2],
-    [10, 24, 36, 24, 6],
-]
-/// Gold to leave each draft level; the last level can't be left.
-pub const LEVEL_COST: [u32; 6] = [30, 70, 140, 240, 380, 0]
-
+/// A mode is a stretch of `WAVES` and what counts as score. Every wave of a mode comes from its rows, the finale too.
 @derive(Copy)
-pub struct Creature {
-    /// Tiles per tick.
+pub struct Mode {
+    /// Row in `WAVES` of its first wave.
+    pub first: u64
+    /// Ordinary waves.
+    pub waves: u32
+    /// Waves after those that end the run and are scored.
+    pub finales: u32
+    /// Score for each point of damage to creatures that can't die, and for each kill.
+    pub damage_points: f64
+    pub kill_points: f64
+}
+
+/// Damage.
+pub const MODES: [Mode; 1] = [
+    Mode { first: 0, waves: 50, finales: 1, damage_points: 1.0, kill_points: 0.0 },
+]
+
+/// What the host shows a creature as. No rule reads it.
+pub const WALKER: u32 = 0
+pub const RUNNER: u32 = 1
+pub const HEAVY: u32 = 2
+pub const SMALL: u32 = 3
+pub const FLIER: u32 = 4
+pub const GREAT_FLIER: u32 = 5
+pub const BOSS: u32 = 6
+pub const FINALE: u32 = 7
+
+/// One wave is one type of creature.
+@derive(Copy)
+pub struct Wave {
+    pub look: u32
+    pub count: u32 = 10
+    pub health: f32
+    /// Tiles per second, straight and diagonal.
     pub speed: f32
     pub armour: f32
+    /// Of its armour: the damage type it is weak to.
+    pub colour: u64
     pub flies: bool = false
-    pub gold: u32
-    pub leak: u32 = 1
+    /// Only tells the host.
+    pub boss: bool = false
+    /// Seconds between two of them.
+    pub gap: f32 = 1.0
+    /// The share of its speed that no slow can take.
+    pub floor: f32 = 0.0
+    /// Ordinary creatures it counts as, for gold and for kill credit.
+    pub worth: u32 = 1
+    /// Lives lost when it reaches the end.
+    pub lives: u32 = 1
+    /// Can't die: damage to it is counted instead. Its health is ignored.
+    pub immortal: bool = false
 }
 
-pub const WISP: u64 = 0
-pub const DART: u64 = 1
-pub const HUSK: u64 = 2
-pub const MOTE: u64 = 3
-pub const DRIFTER: u64 = 4
-pub const WARDEN: u64 = 5
-
-/// Indexed by the names above.
-pub const CREATURES: [Creature; 6] = [
-    Creature { speed: 0.075, armour: 0.0, gold: 2 },
-    Creature { speed: 0.13, armour: 0.0, gold: 2 },
-    Creature { speed: 0.055, armour: 5.0, gold: 4 },
-    Creature { speed: 0.085, armour: 0.0, gold: 1 },
-    Creature { speed: 0.07, armour: 0.0, flies: true, gold: 3 },
-    Creature { speed: 0.05, armour: 6.0, gold: 40, leak: 10 },
+/// Waves 1 to 50 and the finale of Damage. Weaknesses and fliers up to 40 are from WEB; the rest is ours.
+pub const WAVES: [Wave; 51] = [
+    Wave { look: WALKER, health: 8.0, speed: 2.20, armour: 0.2, colour: YELLOW }, // 1
+    Wave { look: HEAVY, health: 14.0, speed: 1.89, armour: 0.4, colour: WATER }, // 2
+    Wave { look: RUNNER, health: 11.0, speed: 2.81, armour: 0.6, colour: WHITE }, // 3
+    Wave { look: FLIER, health: 14.0, speed: 2.27, armour: 0.8, colour: VIOLET, flies: true }, // 4
+    Wave { look: SMALL, health: 19.0, speed: 2.40, armour: 1.0, colour: GREEN, gap: 0.6 }, // 5
+    Wave { look: HEAVY, health: 39.0, speed: 1.97, armour: 1.2, colour: GREEN }, // 6
+    Wave { look: RUNNER, health: 31.0, speed: 2.92, armour: 1.4, colour: VIOLET }, // 7
+    Wave { look: GREAT_FLIER, health: 40.0, speed: 2.24, armour: 1.6, colour: VIOLET, flies: true }, // 8
+    Wave { look: WALKER, health: 65.0, speed: 2.38, armour: 1.8, colour: WHITE }, // 9
+    Wave { look: HEAVY, health: 110.0, speed: 2.04, armour: 2.0, colour: BLUE }, // 10
+    Wave { look: RUNNER, health: 88.0, speed: 3.03, armour: 2.2, colour: GREEN }, // 11
+    Wave { look: FLIER, health: 115.0, speed: 2.45, armour: 2.4, colour: VIOLET, flies: true }, // 12
+    Wave { look: SMALL, health: 160.0, speed: 2.59, armour: 2.6, colour: YELLOW, gap: 0.6 }, // 13
+    Wave { look: HEAVY, health: 315.0, speed: 2.12, armour: 2.8, colour: WATER }, // 14
+    Wave { look: RUNNER, health: 250.0, speed: 3.14, armour: 3.0, colour: RED }, // 15
+    Wave { look: GREAT_FLIER, health: 330.0, speed: 2.41, armour: 3.2, colour: VIOLET, flies: true }, // 16
+    Wave { look: WALKER, health: 530.0, speed: 2.56, armour: 3.4, colour: RED, floor: 0.25 }, // 17
+    Wave { look: HEAVY, health: 900.0, speed: 2.19, armour: 3.6, colour: VIOLET, floor: 0.26 }, // 18
+    Wave { look: RUNNER, health: 720.0, speed: 3.26, armour: 3.8, colour: BLUE, floor: 0.28 }, // 19
+    Wave { look: FLIER, health: 935.0, speed: 2.63, armour: 4.0, colour: VIOLET, flies: true, floor: 0.29 }, // 20
+    Wave { look: SMALL, health: 1095.0, speed: 2.78, armour: 4.2, colour: WHITE, gap: 0.6, floor: 0.30 }, // 21
+    Wave { look: HEAVY, health: 1840.0, speed: 2.27, armour: 4.4, colour: GREEN, floor: 0.32 }, // 22
+    Wave { look: RUNNER, health: 1245.0, speed: 3.37, armour: 4.6, colour: RED, floor: 0.33 }, // 23
+    Wave { look: GREAT_FLIER, health: 1370.0, speed: 2.58, armour: 4.8, colour: VIOLET, flies: true, floor: 0.35 }, // 24
+    Wave { look: WALKER, health: 1885.0, speed: 2.74, armour: 5.0, colour: RED, floor: 0.36 }, // 25
+    Wave { look: HEAVY, health: 2695.0, speed: 2.35, armour: 5.2, colour: GREEN, floor: 0.37 }, // 26
+    Wave { look: RUNNER, health: 1825.0, speed: 3.48, armour: 5.4, colour: BLUE, floor: 0.39 }, // 27
+    Wave { look: FLIER, health: 2005.0, speed: 2.81, armour: 5.6, colour: VIOLET, flies: true, floor: 0.40 }, // 28
+    Wave { look: SMALL, health: 2345.0, speed: 2.97, armour: 5.8, colour: WHITE, gap: 0.6, floor: 0.41 }, // 29
+    Wave { look: BOSS, count: 1, health: 30335.0, speed: 2.28, armour: 6.0, colour: GREEN, boss: true, worth: 10, lives: 5, floor: 0.43 }, // 30
+    Wave { look: RUNNER, health: 2670.0, speed: 3.59, armour: 6.2, colour: WATER, floor: 0.44 }, // 31
+    Wave { look: GREAT_FLIER, health: 2935.0, speed: 2.75, armour: 6.4, colour: VIOLET, flies: true, floor: 0.45 }, // 32
+    Wave { look: WALKER, health: 4040.0, speed: 2.92, armour: 6.6, colour: RED, floor: 0.47 }, // 33
+    Wave { look: HEAVY, health: 5775.0, speed: 2.50, armour: 6.8, colour: YELLOW, floor: 0.48 }, // 34
+    Wave { look: RUNNER, health: 3910.0, speed: 3.70, armour: 7.0, colour: BLUE, floor: 0.50 }, // 35
+    Wave { look: FLIER, health: 4300.0, speed: 2.99, armour: 7.2, colour: VIOLET, flies: true, floor: 0.51 }, // 36
+    Wave { look: SMALL, health: 5025.0, speed: 3.16, armour: 7.4, colour: YELLOW, gap: 0.6, floor: 0.52 }, // 37
+    Wave { look: HEAVY, health: 8455.0, speed: 2.58, armour: 7.6, colour: RED, floor: 0.54 }, // 38
+    Wave { look: RUNNER, health: 5720.0, speed: 3.82, armour: 7.8, colour: WHITE, floor: 0.55 }, // 39
+    Wave { look: GREAT_FLIER, health: 6295.0, speed: 2.92, armour: 8.0, colour: VIOLET, flies: true, floor: 0.56 }, // 40
+    Wave { look: WALKER, health: 8655.0, speed: 3.10, armour: 8.2, colour: GREEN, floor: 0.58 }, // 41
+    Wave { look: HEAVY, health: 12375.0, speed: 2.65, armour: 8.4, colour: WHITE, floor: 0.59 }, // 42
+    Wave { look: RUNNER, health: 8380.0, speed: 3.93, armour: 8.6, colour: YELLOW, floor: 0.60 }, // 43
+    Wave { look: FLIER, health: 9215.0, speed: 3.17, armour: 8.8, colour: VIOLET, flies: true, floor: 0.62 }, // 44
+    Wave { look: SMALL, health: 10770.0, speed: 3.35, armour: 9.0, colour: RED, gap: 0.6, floor: 0.63 }, // 45
+    Wave { look: HEAVY, health: 18120.0, speed: 2.73, armour: 9.2, colour: BLUE, floor: 0.65 }, // 46
+    Wave { look: RUNNER, health: 12265.0, speed: 4.04, armour: 9.4, colour: WATER, floor: 0.66 }, // 47
+    Wave { look: GREAT_FLIER, health: 13495.0, speed: 3.09, armour: 9.6, colour: VIOLET, flies: true, floor: 0.67 }, // 48
+    Wave { look: WALKER, health: 18550.0, speed: 3.28, armour: 9.8, colour: WHITE, floor: 0.69 }, // 49
+    Wave { look: BOSS, count: 1, health: 204075.0, speed: 2.64, armour: 10.0, colour: VIOLET, boss: true, worth: 10, lives: 5, floor: 0.70 }, // 50
+    Wave { look: FINALE, count: 1, health: 0.0, speed: 2.2, armour: 10.0, colour: PLAIN, boss: true, lives: 0, floor: 0.7, immortal: true }, // ?
 ]
-
-/// Creatures that enter one after another during a wave.
-@derive(Copy)
-pub struct Group {
-    pub wave: u32
-    pub kind: u64
-    pub count: u64
-    pub health: f32
-    /// Ticks between two of them.
-    pub gap: u64
-    /// Ticks from the start of the wave to the first.
-    pub delay: u64 = 0
-}
-
-pub const WAVES: u32 = 10
-pub const GROUPS: [Group; 15] = [
-    Group { wave: 1, kind: WISP, count: 8, health: 26.0, gap: 30 },
-    Group { wave: 2, kind: WISP, count: 12, health: 36.0, gap: 26 },
-    Group { wave: 3, kind: DART, count: 12, health: 40.0, gap: 22 },
-    Group { wave: 4, kind: HUSK, count: 8, health: 95.0, gap: 40 },
-    Group { wave: 5, kind: DRIFTER, count: 8, health: 100.0, gap: 34 },
-    Group { wave: 6, kind: MOTE, count: 40, health: 40.0, gap: 9 },
-    Group { wave: 7, kind: WISP, count: 12, health: 135.0, gap: 24 },
-    Group { wave: 7, kind: DART, count: 10, health: 100.0, gap: 20, delay: 240 },
-    Group { wave: 8, kind: HUSK, count: 12, health: 260.0, gap: 34 },
-    Group { wave: 8, kind: DRIFTER, count: 6, health: 130.0, gap: 40, delay: 150 },
-    Group { wave: 9, kind: MOTE, count: 50, health: 78.0, gap: 8 },
-    Group { wave: 9, kind: DART, count: 14, health: 150.0, gap: 18, delay: 200 },
-    Group { wave: 10, kind: WISP, count: 16, health: 290.0, gap: 24 },
-    Group { wave: 10, kind: WARDEN, count: 1, health: 4000.0, gap: 1, delay: 200 },
-    Group { wave: 10, kind: HUSK, count: 8, health: 350.0, gap: 36, delay: 320 },
-]
-
-/// Gold for finishing a wave: this, plus one for each wave so far.
-pub const WAVE_GOLD: u32 = 12

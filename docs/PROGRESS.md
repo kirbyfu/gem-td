@@ -1,35 +1,33 @@
 # Progress
 
-**Milestone 1 is done:** a playable grey-box. `mise run dev`, then http://localhost:5173.
+**Milestone 1 is done:** a playable grey-box with invented content. The build in `dist/` still has it.
 
-- Rules: drafting, keep, combining 2 or 4 alike, rocks, 8-way routing over eight legs, refused placements, six gem
-  types, draft levels for gold, 10 waves, win and lose.
-- Map: the StarCraft II waypoint layout, seven T waystones and no obstacles.
-- Targeting: least path left, sticky, overkill avoidance, effect awareness.
-- Host: route ribbon with preview and length change, blocked leg flash, tower panel, speeds, synthesised sounds.
-- Grid: 80x64 cells. A gem covers 2x2 and can sit at half-tile offsets; creatures fit through half-tile gaps.
-- `mise run balance`: the bot wins 22 of 30 seeds. Route recompute takes about 0.6 ms in Node.
+**Milestone 2, the real Gem TD content: the rules are done, the host is not.** `web/` still speaks the old
+interface and won't work with the current `build/sim.wasm` until it follows [INTERFACE.md](INTERFACE.md).
 
-**Next: milestone 2, the real Gem TD content.** It starts by replacing the invented content. What differs:
+In `sim/`:
 
-| | Build now | [CONTENT.md](CONTENT.md) |
-|---|---|---|
-| Gems | Garnet, Moonstone, Malachite, Citrine, Obsidian, Fluorite | the 8 Gem TD gems. Malachite becomes a special |
-| New behaviour | | air only, ground only, crits, speed aura, multi-target; arcs and armour piercing go |
-| Qualities | Rough, Cut, Polished, Brilliant, Radiant, all drawable | Chipped to Perfect drawable, Great by combining only |
-| Stats | one multiplier per quality | a table per gem and quality, damage as a range |
-| Chances | 6 levels, 860 gold in all | 9 levels, 1000 gold in all |
-| Specials | none | 13 recipes with paid upgrades |
-| Creatures | Wisp, Dart, Husk, Mote, Drifter, Warden, mixed groups | one kind per wave, 10 creatures, every 4th wave flies |
-| Armour | subtracts from each hit | percentage formula, plus colour weaknesses |
-| Slow | no floor | minimum speed from wave 17 |
-| Gold | start 0, 12 + wave per wave | start 10, 5 + 2 x next wave, kills pay by wave |
-| Lives | 20, boss leak costs 10 | 10, one per leak (to be decided) |
-| Kills | counted only | level the tower |
-| Names in code and UI | slag, breach, lantern, cut, venom, chill | rock, start, end, quality, poison, slow |
+| File | Holds |
+|---|---|
+| `content.blood` | board, chances, economy, armour table, difficulties, modes, 51 waves |
+| `kinds.blood` | all 79 towers as rows of columns, and the 13 recipes |
+| `game.blood` | state, events, placing, rocks, starting waves |
+| `craft.blood` | keep, combine, downgrade, specials, upgrades |
+| `targeting.blood` | priorities, holding a target, focus |
+| `combat.blood` | attacks, shots, damage, effects, auras, levels |
+| `tick.blood` | spawning, walking, leaks, end of a wave, score |
+| `stress.blood` | a full board, only for `mise run bench` |
 
-Then: downgrade, 50 waves, the final boss and scores, control groups, manual focus, targeting priorities,
-coverage view, leak report.
+- Numbers marked `// ?` in the two tables are our own. [CONTENT.md](CONTENT.md) lists what is simplified.
+- `mise run balance [runs] [difficulty]`, 60 runs: the bot finishes 65% on Easy, 33% on Normal, 7% on Hard and 2% on
+  Extreme. Fliers and the two bosses take most lives. It ends with about 2,000 gold that it can't use.
+- `mise run bench`: with 150 towers, 500 creatures and 1000 shots a tick takes 0.08 ms (p99 0.5 ms); working out
+  the route takes 0.6 ms (p99 0.7 ms).
 
-**Open:** the user's decisions at the end of [DESIGN.md](DESIGN.md). The design's budgets are not measured at the
-stress load yet (milestone 3). `gem.glb` has not been loaded in three.js.
+**Next, in `web/`:** the new interface, names and looks for 79 kinds and 8 creatures, recipe view, specials and
+upgrades, priorities and focus, control groups, coverage view, leak report, difficulty choice, finale and score.
+
+**Later:** Swarm and Time modes, slates, replays from seed and commands, SC2's real numbers.
+
+**Open:** `gem.glb` has not been loaded in three.js. The render budget is not measured at the stress load yet
+(milestone 3).

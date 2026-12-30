@@ -1,0 +1,202 @@
+namespace sim.targeting
+
+const RUBY: u64 = 30
+const SAPPHIRE: u64 = 36
+const TOPAZ: u64 = 42
+const AMETHYST: u64 = 0
+const DIAMOND: u64 = 12
+/// Rows in `WAVES`.
+const WALKERS: u64 = 0
+const FLIERS: u64 = 3
+
+/// A wave with towers of these kinds, all at (10, 10).
+priv fn with(kinds: [u64]) -> sim.game.Game {
+    let g = sim.game.Game.new(3, 0, 1)
+    g.phase = .Wave
+    g.wave = 1
+    for kind in kinds {
+        let _ = sim.craft.add_tower(mut g, 20 * sim.content.WIDTH + 20, kind)
+    }
+    sim.combat.refresh(mut g)
+    g
+}
+
+/// A creature at (x, 10) with `left` tiles to go.
+priv fn stand(mut g: sim.game.Game, row: u64, x: f32, left: f32, health: f32) -> u64 {
+    let slot = sim.tick.add_creature(mut g, row)
+    g.creatures.x[slot] = x
+    g.creatures.y[slot] = 10.0
+    g.creatures.left[slot] = left
+    g.creatures.health[slot] = health
+    slot
+}
+
+/// The main target of a tower, or `NONE`.
+priv fn choose(mut g: sim.game.Game, index: u64) -> u64 {
+    let picks: [u64; 8] = [NONE; 8]
+    if pick(mut g, index, mut picks) == 0 { NONE } else { picks[0] }
+}
+
+test "a tower takes the creature with the least path left, not the nearest" {
+    let g = with([RUBY])
+    let _ = stand(mut g, WALKERS, 10.5, 50.0, 100.0)
+    let first = stand(mut g, WALKERS, 12.5, 20.0, 100.0)
+    let _ = stand(mut g, WALKERS, 20.0, 5.0, 100.0)
+    assert choose(mut g, 0) == first
+}
+
+test "a target is held until it is doomed, gone or out of range" {
+    let g = with([RUBY])
+    let old = stand(mut g, WALKERS, 11.0, 50.0, 100.0)
+    let other = stand(mut g, WALKERS, 12.0, 20.0, 100.0)
+    aim(mut g, 0, old)
+    assert choose(mut g, 0) == old
+    g.creatures.pending[old] = 100.0
+    assert choose(mut g, 0) == other
+    g.creatures.pending[old] = 0.0
+    g.creatures.x[old] = 30.0
+    assert choose(mut g, 0) == other
+    g.creatures.x[old] = 11.0
+    g.creatures.serial[old] = 100
+    assert choose(mut g, 0) == other
+}
+
+test "a doomed creature is still shot when nothing else is in range" {
+    let g = with([RUBY])
+    let only = stand(mut g, WALKERS, 11.0, 50.0, 100.0)
+    g.creatures.pending[only] = 500.0
+    assert choose(mut g, 0) == only
+}
+
+test "slows go to creatures without one first" {
+    let g = with([SAPPHIRE])
+    let front = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
+    let back = stand(mut g, WALKERS, 12.0, 50.0, 100.0)
+    assert choose(mut g, 0) == front
+    aim(mut g, 0, front)
+    g.creatures.slow[front] = 0.2
+    g.creatures.slow_ticks[front] = 30
+    assert choose(mut g, 0) == back
+    // A weaker slow leaves something to add.
+    g.creatures.slow[front] = 0.1
+    assert choose(mut g, 0) == front
+    g.creatures.slow[front] = 0.5
+    g.creatures.slow[back] = 0.5
+    g.creatures.slow_ticks[back] = 30
+    assert choose(mut g, 0) == front
+}
+
+test "each priority takes its own" {
+    let g = with([RUBY, RUBY, RUBY])
+    let first = stand(mut g, WALKERS, 12.0, 10.0, 50.0)
+    let strong = stand(mut g, WALKERS, 13.0, 40.0, 90.0)
+    let weak = stand(mut g, WALKERS, 14.0, 30.0, 10.0)
+    let near = stand(mut g, WALKERS, 10.5, 50.0, 60.0)
+    // Two towers go for the first and one for each of the others but the nearest.
+    aim(mut g, 1, first)
+    let expected: [u64; 4] = [first, strong, weak, near]
+    for i in 0..4 {
+        assert set_priority(mut g, 0, 0) == .NoTower
+        g.towers[0].priority = priority_of(i)
+        assert choose(mut g, 0) == expected[i]
+    }
+    g.towers[0].priority = .Spread
+    // Nobody has the weak one yet, and it has the least path left of those.
+    assert choose(mut g, 0) == weak
+    aim(mut g, 2, weak)
+    assert choose(mut g, 0) == strong
+}
+
+priv fn priority_of(i: u64) -> sim.game.Priority {
+    match i {
+        0 => .First
+        1 => .Strongest
+        2 => .Weakest
+        _ => .Nearest
+    }
+}
+
+test "aiming keeps count of who is aimed at" {
+    let g = with([RUBY, RUBY])
+    let a = stand(mut g, WALKERS, 12.0, 10.0, 50.0)
+    let b = stand(mut g, WALKERS, 12.0, 10.0, 50.0)
+    aim(mut g, 0, a)
+    aim(mut g, 1, a)
+    aim(mut g, 0, a)
+    assert g.creatures.aimed[a] == 2
+    aim(mut g, 0, b)
+    aim(mut g, 1, NONE)
+    assert g.creatures.aimed[a] == 0 && g.creatures.aimed[b] == 1
+}
+
+test "towers only see what they can hit" {
+    let g = with([AMETHYST, DIAMOND, RUBY])
+    let walker = stand(mut g, WALKERS, 11.0, 5.0, 100.0)
+    assert choose(mut g, 0) == NONE
+    let flier = stand(mut g, FLIERS, 12.0, 90.0, 100.0)
+    assert choose(mut g, 0) == flier && choose(mut g, 1) == walker && choose(mut g, 2) == walker
+    sim.combat.remove(mut g, walker)
+    assert choose(mut g, 1) == NONE && choose(mut g, 2) == flier
+}
+
+test "towers with several targets take the best ones, each once" {
+    let g = with([TOPAZ])
+    let far = stand(mut g, WALKERS, 11.0, 50.0, 100.0)
+    let c = stand(mut g, WALKERS, 11.0, 30.0, 100.0)
+    let a = stand(mut g, WALKERS, 11.0, 10.0, 100.0)
+    let b = stand(mut g, WALKERS, 11.0, 20.0, 100.0)
+    let picks: [u64; 8] = [NONE; 8]
+    assert pick(mut g, 0, mut picks) == 3
+    assert picks[0..3] == [a, b, c]
+    aim(mut g, 0, far)
+    assert pick(mut g, 0, mut picks) == 3
+    assert picks[0..3] == [far, a, b]
+    sim.combat.remove(mut g, a)
+    sim.combat.remove(mut g, b)
+    assert pick(mut g, 0, mut picks) == 2
+}
+
+test "focus comes before everything, waits while out of range and ends with the creature" {
+    let g = with([RUBY])
+    let cell = 20 * sim.content.WIDTH + 20
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, RUBY)
+    let first = stand(mut g, WALKERS, 11.0, 10.0, 100.0)
+    let wanted = stand(mut g, WALKERS, 12.0, 50.0, 100.0)
+    let id = g.creatures.serial[wanted]
+    aim(mut g, 0, first)
+    assert set_focus(mut g, cell, id) == .Ok
+    g.creatures.pending[wanted] = 500.0
+    assert choose(mut g, 0) == wanted
+    g.creatures.x[wanted] = 30.0
+    assert choose(mut g, 0) == first && g.towers[0].focus_serial == id
+    g.creatures.x[wanted] = 12.0
+    assert choose(mut g, 0) == wanted
+    // Another creature takes the free slot.
+    sim.combat.remove(mut g, wanted)
+    assert stand(mut g, WALKERS, 12.0, 50.0, 100.0) == wanted
+    assert choose(mut g, 0) == first && g.towers[0].focus_serial == 0
+}
+
+test "focus can be taken back, and needs a living creature that the tower can hit" {
+    let g = with([AMETHYST])
+    let cell = 20 * sim.content.WIDTH + 20
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, AMETHYST)
+    let walker = stand(mut g, WALKERS, 11.0, 10.0, 100.0)
+    let flier = stand(mut g, FLIERS, 11.0, 10.0, 100.0)
+    assert set_focus(mut g, cell, 99) == .NoCreature
+    assert set_focus(mut g, cell, g.creatures.serial[walker]) == .NoCreature
+    assert set_focus(mut g, cell, g.creatures.serial[flier]) == .Ok
+    assert set_focus(mut g, cell, 0) == .Ok && g.towers[0].focus == NONE
+    assert set_focus(mut g, 0, 0) == .NoTower
+    g.phase = .Ready
+    assert set_focus(mut g, cell, 0) == .WrongPhase
+}
+
+test "only the five priorities exist" {
+    let g = with([RUBY])
+    let cell = 20 * sim.content.WIDTH + 20
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, RUBY)
+    for i in 0..5 { assert set_priority(mut g, cell, i.to_u32()) == .Ok }
+    assert g.towers[0].priority == .Spread
+    assert set_priority(mut g, cell, 5) == .Unknown
+}

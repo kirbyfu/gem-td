@@ -5,9 +5,9 @@ The host sends commands and ticks, then reads buffers and events. It never works
 needs an answer (can this go here, how long would the route be), it asks the sim.
 
 **Tiles and cells.** The board is 40 by 32 tiles, and a gem covers one. Each tile is split into 2 by 2 cells, so
-there are 80 by 64: a cell is `y * 80 + x`. A gem or slag covers any 2 by 2 cells and is named by its **anchor**,
+there are 80 by 64: a cell is `y * 80 + x`. A gem or rock covers any 2 by 2 cells and is named by its **anchor**,
 the top left one; `cell` in every command is an anchor. It has to fit on open, free cells, or cover exactly one
-piece of slag.
+rock.
 
 Positions and lengths are in tiles. (0, 0) is the middle of the top left tile, so the middle of the gem at an
 anchor is (x / 2, y / 2) and the middle of a cell a quarter less each way. "Tenths" are tenths of a tile.
@@ -24,11 +24,19 @@ the basic gems as `type * 6 + quality` (types in CONTENT.md's order, Chipped to 
 by its upgrades. Everything a tower does is in its row's columns, so no rule asks which gem it is. Names, colours
 and descriptions belong to the host (`web/src/content.ts`), by the same numbers.
 
+**Colours.** Damage types and armour colours share numbers: 0 violet, 1 water, 2 white, 3 green, 4 red, 5 blue,
+6 yellow. Armour can also be 7, no colour, which every type hurts in full; only the finale has it.
+
+**Looks.** What to show a creature as: 0 walker, 1 runner, 2 heavy, 3 small, 4 flier, 5 great flier, 6 boss,
+7 finale. No rule depends on it.
+
+**Waves.** The finale is wave `waves` + 1 (51). It has a draft before it like any other wave, and phase 4 follows it.
+
 All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 
 | Export | Answers |
 |---|---|
-| `sim_new(seed, mode, difficulty)` / `sim_free(handle)` | a run's handle (`BigInt`). Mode 0 is Damage; difficulty 0 to 5 is Easy to Absurd |
+| `sim_new(seed, mode, difficulty)` / `sim_free(handle)` | a run's handle (`BigInt`). Mode 0 is Damage; difficulty 0 to 5 is Easy to Absurd. Others trap |
 | `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
 | `sim_state(handle, u32[24])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score |
@@ -38,14 +46,15 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_options(handle, cell, u32[32])` | what can be done with the gem at an anchor: can keep, combine result (kind or `NONE`), downgrade result, upgrade result, upgrade price, count n, then n recipe numbers that can be made here now |
 | `sim_recipes(u32[n * 5])` | count; result kind, then 4 ingredient kinds (`NONE` pads) |
 | `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are |
-| `sim_towers(handle, f32[n * 10])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills, level, priority, focused creature's id (0 for none) |
+| `sim_towers(handle, f32[n * 10])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills (its shares of kills added up, rounded down), level, priority, focused creature's id (0 for none) |
 | `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 armour down), armour colour, path left |
 | `sim_shots(handle, f32[n * 5])` | kind, last x, y, x, y |
 | `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
 | `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place or clear previews it |
-| `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there |
+| `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before armour and splash; answers the number of points |
 | `sim_kind(kind, f32[32])` | the row of a kind; the columns are listed in `sim/exports.blood` |
-| `sim_wave(handle, wave, f32[8])` | look, count, health, speed in tiles/s, armour, armour colour, flies, boss, for this run's difficulty |
+| `sim_wave(handle, wave, f32[8])` | look, count, health, speed in tiles/s, armour, armour colour, flies, boss, for this run's difficulty. Waves 1 to 51; health 0 means it can't die |
+| `sim_stress(handle, towers, creatures, shots)` | only for `mise run bench`: fills the board up to these numbers |
 
 Buffers sized for the most the sim holds: 1024 creatures, 2048 shots, 4096 events, 1280 towers.
 Interpolate between the last and current position with the time since the tick.
@@ -66,11 +75,11 @@ Interpolate between the last and current position with the time since the tick.
 | 8 special | any time but draft and over | makes recipe `arg` at `cell`, whose gem must be an ingredient. Other ingredients become rocks. If any ingredient is from this draft, it is the keep |
 | 9 upgrade | not over | pays to upgrade the special |
 | 10 priority | any time | 0 First, 1 Strongest, 2 Weakest, 3 Nearest, 4 Spread |
-| 11 focus | wave | the tower attacks creature id `arg` whenever it can; 0 forgets |
+| 11 focus | wave | the tower attacks creature id `arg` whenever it can; 0 forgets. Forgotten when the creature is gone |
 
 **Answers (low byte):** 0 done, 1 wrong phase, 2 off the board, 3 unbuildable, 4 occupied, even in part, 5 blocks
 a leg (the leg is in the next byte), 6 no drafted gem there, 7 nothing to combine, 8 no rock there, 9 too poor,
-10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature,
-255 unknown.
+10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature or
+none this tower can hit, 255 unknown command, recipe or priority.
 
 **Events:** listed with their fields at the top of `sim/game.blood`.

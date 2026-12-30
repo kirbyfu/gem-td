@@ -1,0 +1,227 @@
+namespace sim.craft
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+
+/// A game in which these five gems have been placed along row 28 from column 20.
+priv fn drafted(hand: [u64; 5]) -> sim.game.Game {
+    let g = sim.game.Game.new(1, 0, 1)
+    g.hand = hand
+    for i in 0..5 { assert sim.game.place(mut g, spot(i)) == .Ok }
+    g
+}
+
+priv fn spot(i: u64) -> u64 { tile(20 + i, 28) }
+
+/// A tower that stood there before this round.
+priv fn build(mut g: sim.game.Game, cell: u64, kind: u64, credit: f32) {
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
+    for part in sim.game.tile_cells(cell) { g.walls[part] = 1 }
+    let index = add_tower(mut g, cell, kind)
+    g.towers[index].credit = credit
+    sim.combat.refresh(mut g)
+}
+
+/// Cells, towers and the route agree with each other.
+priv fn check_board(g: sim.game.Game) {
+    let towers: u64 = 0
+    for cell in 0..sim.content.CELLS {
+        assert (g.walls[cell] == 1) == (g.what[cell] != sim.game.EMPTY)
+        if g.what[cell] == sim.game.TOWER && g.part[cell] == 0 { towers += 1 }
+    }
+    assert towers == g.towers.len()
+    for tower in g.towers { assert g.what[tower.cell] == sim.game.TOWER && g.kinds[tower.cell] == tower.kind }
+    for point in g.paths.route { assert point >= sim.game.STOP || g.walls[point] == 0 }
+}
+
+priv fn tower_kind(g: sim.game.Game, cell: u64) -> u64 { g.towers[sim.game.tower_at(g, cell)].kind }
+
+const OTHER: u64 = 17
+
+test "every recipe can be made from towers at each of its gems, which uses all of them" {
+    for number in 0..sim.content.RECIPES.len() {
+        let recipe = sim.content.RECIPES[number]
+        for at in 0..4 {
+            if recipe.from[at] == NONE { continue }
+            let g = sim.game.Game.new(1, 0, 1)
+            g.phase = .Ready
+            for i in 0..4 {
+                if recipe.from[i] != NONE { build(mut g, spot(i), recipe.from[i], 3.0) }
+            }
+            build(mut g, tile(3, 28), OTHER, 0.0)
+            let count = g.towers.len()
+            assert special(mut g, spot(at), number) == .Ok
+            assert g.towers.len() == 2 && tower_kind(g, spot(at)) == recipe.result
+            assert tower_kind(g, tile(3, 28)) == OTHER
+            assert g.towers[sim.game.tower_at(g, spot(at))].credit == 3.0 * (count - 1).to_f32()
+            for i in 0..4 {
+                if i != at && recipe.from[i] != NONE { assert g.what[spot(i)] == sim.game.ROCK }
+            }
+            assert g.phase == .Ready
+            check_board(g)
+        }
+    }
+}
+
+test "a recipe with a gem missing changes nothing" {
+    let g = drafted([18, 6, 25, 0, 0])
+    assert special(mut g, spot(0), 0) == .MissingGems
+    assert special(mut g, spot(3), 0) == .MissingGems
+    assert special(mut g, spot(0), 13) == .Unknown
+    assert special(mut g, 0, 0) == .NoTower
+    assert g.phase == .Choose && g.towers.len() == 0
+    check_board(g)
+}
+
+test "a special from this draft is the keep" {
+    let g = drafted([18, 6, 24, 0, 42])
+    assert ingredients(stock(g), 0) == 1 | 2 | 4 | 128
+    assert special(mut g, spot(1), 0) == .Ok
+    assert g.phase == .Ready && g.towers.len() == 1 && tower_kind(g, spot(1)) == 48
+    for i in [0u64, 2, 3, 4] { assert g.what[spot(i)] == sim.game.ROCK }
+    check_board(g)
+    assert keep(mut g, spot(3)) == .WrongPhase
+}
+
+test "one drafted ingredient is enough to make the special the keep, and it stands where the chosen gem did" {
+    let g = drafted([18, 0, 0, 0, 0])
+    build(mut g, tile(3, 28), 6, 2.0)
+    build(mut g, tile(5, 28), 24, 1.0)
+    let length = g.paths.length
+    assert special(mut g, tile(3, 28), 0) == .Ok
+    assert g.phase == .Ready && g.towers.len() == 1 && tower_kind(g, tile(3, 28)) == 48
+    for i in 0..5 { assert g.what[spot(i)] == sim.game.ROCK }
+    assert g.what[tile(5, 28)] == sim.game.ROCK && g.paths.length == length
+    check_board(g)
+}
+
+test "a special of towers alone leaves the draft open" {
+    let g = drafted([0, 0, 0, 0, 0])
+    build(mut g, tile(3, 28), 6, 0.0)
+    build(mut g, tile(5, 28), 24, 0.0)
+    build(mut g, tile(7, 28), 18, 0.0)
+    assert special(mut g, tile(7, 28), 0) == .Ok
+    assert g.phase == .Choose
+    assert keep(mut g, spot(2)) == .Ok
+    assert g.towers.len() == 2
+    check_board(g)
+}
+
+test "specials can be made in a wave but not while drafting" {
+    let g = sim.game.Game.new(1, 0, 1)
+    build(mut g, tile(3, 28), 6, 0.0)
+    build(mut g, tile(5, 28), 24, 0.0)
+    build(mut g, tile(7, 28), 18, 0.0)
+    assert special(mut g, tile(7, 28), 0) == .WrongPhase
+    g.phase = .Wave
+    assert special(mut g, tile(7, 28), 0) == .Ok
+}
+
+test "drafted gems are used first, then the tower with the least credit, then the lowest anchor" {
+    let g = drafted([6, 0, 0, 0, 0])
+    build(mut g, tile(3, 28), 6, 0.0)
+    build(mut g, tile(5, 28), 18, 0.0)
+    build(mut g, tile(9, 28), 24, 5.0)
+    build(mut g, tile(13, 28), 24, 1.0)
+    build(mut g, tile(11, 28), 24, 1.0)
+    assert special(mut g, tile(5, 28), 0) == .Ok
+    assert g.what[spot(0)] == sim.game.ROCK && tower_kind(g, tile(3, 28)) == 6
+    assert g.what[tile(11, 28)] == sim.game.ROCK
+    assert tower_kind(g, tile(9, 28)) == 24 && tower_kind(g, tile(13, 28)) == 24
+    check_board(g)
+}
+
+test "the chosen gem is used even if there are weaker ones of its kind" {
+    let g = drafted([6, 6, 24, 0, 0])
+    build(mut g, tile(3, 28), 18, 0.0)
+    build(mut g, tile(5, 28), 18, 9.0)
+    assert special(mut g, tile(5, 28), 0) == .Ok
+    assert tower_kind(g, tile(5, 28)) == 48 && tower_kind(g, tile(3, 28)) == 18
+}
+
+test "no gem counts twice" {
+    // No recipe needs a kind twice yet, so look at how gems are found.
+    let g = drafted([6, 6, 0, 0, 0])
+    build(mut g, tile(3, 28), 6, 0.0)
+    let used: [u64; 4] = [spot(0), NONE, NONE, NONE]
+    used[1] = spare(g, 6, used)
+    used[2] = spare(g, 6, used)
+    used[3] = spare(g, 6, used)
+    assert used == [spot(0), spot(1), tile(3, 28), NONE]
+}
+
+test "shots and poison of a tower that was used up count for the special" {
+    let g = sim.game.Game.new(1, 0, 1)
+    build(mut g, tile(5, 28), 24, 0.0)
+    build(mut g, tile(7, 28), 6, 0.0)
+    build(mut g, tile(9, 28), OTHER, 0.0)
+    build(mut g, tile(11, 28), 18, 0.0)
+    g.phase = .Wave
+    let slot = sim.tick.add_creature(mut g, 20)
+    for i in 0..4 { sim.combat.shoot(mut g, i, slot) }
+    g.creatures.poison_tower[slot] = 1
+    // The heir is the last tower, which moves.
+    assert special(mut g, tile(11, 28), 0) == .Ok
+    let heir = sim.game.tower_at(g, tile(11, 28))
+    let other = sim.game.tower_at(g, tile(9, 28))
+    assert g.creatures.poison_tower[slot] == heir
+    for i in 0..4 { assert g.shots[i].tower == if i == 2 { other } else { heir } }
+}
+
+test "two alike combine one quality higher, four two higher, and never past Great" {
+    for quality in 0..5 {
+        for alike in 1..6 {
+            let hand: [u64; 5] = [0; 5]
+            for i in 0..5 { hand[i] = if i < alike { 12 + quality } else { 24 + i } }
+            let g = drafted(hand)
+            let answer = combine(mut g, spot(0))
+            if alike == 1 {
+                assert answer == .NoMatch && g.phase == .Choose
+                continue
+            }
+            let gain: u64 = if alike >= 4 { 2 } else { 1 }
+            assert answer == .Ok && g.phase == .Ready
+            assert tower_kind(g, spot(0)) == 12 + std.num.min(quality + gain, 5)
+            for i in 1..5 { assert g.what[spot(i)] == sim.game.ROCK }
+            check_board(g)
+        }
+    }
+}
+
+test "alike means type and quality, from this draft" {
+    let g = drafted([12, 13, 18, 24, 30])
+    build(mut g, tile(3, 28), 12, 0.0)
+    assert combine(mut g, spot(0)) == .NoMatch
+}
+
+test "downgrading keeps the gem one quality lower" {
+    let g = drafted([14, 12, 0, 0, 0])
+    assert downgrade(mut g, spot(1)) == .LowestQuality
+    assert g.phase == .Choose
+    assert downgrade(mut g, spot(0)) == .Ok
+    assert g.phase == .Ready && tower_kind(g, spot(0)) == 13
+    assert downgrade(mut g, spot(0)) == .WrongPhase
+}
+
+test "an upgrade costs its price and keeps credit, level, priority and focus" {
+    let g = sim.game.Game.new(1, 0, 1)
+    let cell = tile(5, 28)
+    build(mut g, cell, 48, 23.0)
+    build(mut g, tile(7, 28), 5, 0.0)
+    g.phase = .Wave
+    let creature = sim.tick.add_creature(mut g, 0)
+    let id = g.creatures.serial[creature]
+    assert sim.targeting.set_priority(mut g, cell, 3) == .Ok
+    assert sim.targeting.set_focus(mut g, cell, id) == .Ok
+    g.gold = 24
+    assert upgrade(mut g, cell) == .TooPoor && upgrade(mut g, tile(7, 28)) == .NoUpgrade && upgrade(mut g, 0) == .NoTower
+    g.gold = 306
+    assert upgrade(mut g, cell) == .Ok
+    assert g.gold == 281 && tower_kind(g, cell) == 49
+    assert upgrade(mut g, cell) == .Ok
+    assert g.gold == 1 && tower_kind(g, cell) == 50 && g.kinds[cell + 1] == 50
+    assert g.towers[0].credit == 23.0 && g.towers[0].level == 2
+    assert g.towers[0].priority == .Nearest && g.towers[0].focus_serial == id
+    assert upgrade(mut g, cell) == .NoUpgrade
+    g.phase = .Lost
+    assert upgrade(mut g, cell) == .WrongPhase
+}

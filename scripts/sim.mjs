@@ -1,12 +1,16 @@
 // Loads the built simulation for Node scripts and gives its buffers plain names.
 import { readFile } from 'node:fs/promises'
 
-export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, WON: 4, LOST: 5 }
-export const COMMAND = { PLACE: 1, KEEP: 2, MERGE: 3, CLEAR: 4, START: 5, LEVEL_UP: 6 }
+export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, OVER: 4, LOST: 5 }
+export const COMMAND = {
+  PLACE: 1, KEEP: 2, COMBINE: 3, CLEAR: 4, START: 5, RAISE_CHANCES: 6, DOWNGRADE: 7, SPECIAL: 8, UPGRADE: 9, PRIORITY: 10, FOCUS: 11,
+}
+export const DIFFICULTY = ['Easy', 'Normal', 'Hard', 'Extreme', 'Insane', 'Absurd']
 /** In cells, which are half a tile. */
 export const WIDTH = 80
 export const CELLS = 5120
 export const LEGS = 8
+export const NONE = 0xffffffff
 
 export async function load() {
   const wasm = await readFile(new URL('../build/sim.wasm', import.meta.url))
@@ -22,31 +26,62 @@ export async function load() {
   }
   const state = buffer(Uint32Array, 32)
   const cells = buffer(Uint32Array, CELLS)
+  const options = buffer(Uint32Array, 32)
+  const recipes = buffer(Uint32Array, 32 * 5)
+  const recipeState = buffer(Uint32Array, 32)
   const route = buffer(Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
+  const coverage = buffer(Float32Array, (CELLS + 2) * LEGS)
   const events = buffer(Float32Array, 4096 * 8)
+  const towers = buffer(Float32Array, 1280 * 10)
   const creatures = buffer(Float32Array, 1024 * 10)
+  const shots = buffer(Float32Array, 2048 * 5)
+  const row = buffer(Float32Array, 32)
+
+  /** Splits the first `count` records of a buffer into objects with these names. */
+  const records = (view, count, names) => Array.from({ length: count }, (_, i) =>
+    Object.fromEntries(names.map((name, j) => [name, view[i * names.length + j]])))
 
   return {
     bytes: wasm.length,
     raw: sim,
-    start(seed) {
-      const handle = sim.sim_new(seed)
+    recipes() {
+      const count = sim.sim_recipes(...recipes.args) >>> 0
+      const view = recipes.read()
+      return Array.from({ length: count }, (_, i) => ({ result: view[i * 5], from: [...view.slice(i * 5 + 1, i * 5 + 5)].filter((kind) => kind !== NONE) }))
+    },
+    /** The columns, in the order listed at `sim_kind` in sim/exports.blood. */
+    kind(kind) {
+      sim.sim_kind(kind, ...row.args)
+      return [...row.read()]
+    },
+    start(seed, { mode = 0, difficulty = 1 } = {}) {
+      const handle = sim.sim_new(seed, mode, difficulty)
       return {
-        command: (kind, cell = 0) => sim.sim_command(handle, kind, cell) >>> 0,
+        command: (kind, cell = 0, arg = 0) => sim.sim_command(handle, kind, cell, arg) >>> 0,
         tick: (count = 1) => sim.sim_tick(handle, count),
         free: () => sim.sim_free(handle),
+        stress: (towers, creatures, shots) => sim.sim_stress(handle, towers, creatures, shots),
         state() {
           sim.sim_state(handle, ...state.args)
           const s = state.read()
           return {
-            phase: s[0], wave: s[1], waves: s[2], lives: s[3], gold: s[5], level: s[6], levelCost: s[7],
-            kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12],
-            hand: [...s.slice(13, 18)].map((gem) => ({ family: gem & 255, cut: gem >> 8 })),
+            phase: s[0], wave: s[1], waves: s[2], lives: s[3], gold: s[5], level: s[6], levelPrice: s[7],
+            kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
+            mode: s[18], difficulty: s[19], score: s[20],
           }
         },
         cells() {
           sim.sim_cells(handle, ...cells.args)
           return cells.read()
+        },
+        options(cell) {
+          sim.sim_options(handle, cell, ...options.args)
+          const o = options.read()
+          return { keep: o[0] === 1, combine: o[1], downgrade: o[2], upgrade: o[3], price: o[4], recipes: [...o.slice(6, 6 + o[5])] }
+        },
+        recipeState() {
+          const count = sim.sim_recipe_state(handle, ...recipeState.args) >>> 0
+          return [...recipeState.read().slice(0, count)]
         },
         route(kind = 0, cell = 0) {
           const code = sim.sim_route(handle, kind, cell, ...route.args) >>> 0
@@ -54,10 +89,28 @@ export async function load() {
           const count = out.slice(1, 1 + LEGS).reduce((sum, n) => sum + n, 0)
           return { code, length: out[0], points: code === 0 ? [...out.slice(1 + LEGS, 1 + LEGS + count)] : [] }
         },
+        coverage() {
+          const count = sim.sim_coverage(handle, ...coverage.args) >>> 0
+          return coverage.read().slice(0, count)
+        },
+        wave(wave) {
+          sim.sim_wave(handle, wave, ...row.args)
+          const [look, count, health, speed, armour, colour, flies, boss] = row.read()
+          return { look, count, health, speed, armour, colour, flies: flies === 1, boss: boss === 1 }
+        },
+        towers() {
+          const count = sim.sim_towers(handle, ...towers.args) >>> 0
+          return records(towers.read(), count, ['cell', 'kind', 'cooldown', 'targetX', 'targetY', 'damage', 'kills', 'level', 'priority', 'focus'])
+        },
         creatures() {
           const count = sim.sim_creatures(handle, ...creatures.args) >>> 0
-          return creatures.read().slice(0, count * 10)
+          return records(creatures.read(), count, ['id', 'look', 'lastX', 'lastY', 'x', 'y', 'health', 'effects', 'colour', 'left'])
         },
+        shots() {
+          const count = sim.sim_shots(handle, ...shots.args) >>> 0
+          return records(shots.read(), count, ['kind', 'lastX', 'lastY', 'x', 'y'])
+        },
+        /** Eight numbers per event, listed at the top of sim/game.blood. */
         events() {
           const count = sim.sim_events(handle, ...events.args) >>> 0
           return events.read().slice(0, count * 8)

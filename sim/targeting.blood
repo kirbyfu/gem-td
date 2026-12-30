@@ -1,0 +1,160 @@
+/// Which creature a tower attacks: its focus, then the one it holds, then the best fit for its priority.
+namespace sim.targeting
+
+const NONE: u64 = sim.content.NONE
+/// The most targets a tower can pick, other than all.
+pub const MOST: u64 = 8
+
+/// Makes `slot` the target of a tower, or nothing with `NONE`.
+pub fn aim(mut g: sim.game.Game, index: u64, slot: u64) {
+    let old = held(g, index)
+    if old != NONE { g.creatures.aimed[old] -= 1 }
+    g.towers[index].target = slot
+    if slot == NONE { return }
+    g.towers[index].target_serial = g.creatures.serial[slot]
+    g.creatures.aimed[slot] += 1
+}
+
+/// The living creature a tower has as its target, or `NONE`.
+pub fn held(g: sim.game.Game, index: u64) -> u64 {
+    let slot = g.towers[index].target
+    if slot != NONE && g.creatures.serial[slot] == g.towers[index].target_serial { slot } else { NONE }
+}
+
+pub fn forget(mut g: sim.game.Game, index: u64) {
+    g.towers[index].focus = NONE
+    g.towers[index].focus_serial = 0
+}
+
+pub fn set_priority(mut g: sim.game.Game, cell: u64, number: u32) -> sim.game.Answer {
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE { return .NoTower }
+    let priority: sim.game.Priority = match number {
+        0 => .First
+        1 => .Strongest
+        2 => .Weakest
+        3 => .Nearest
+        4 => .Spread
+        _ => { return .Unknown }
+    }
+    g.towers[index].priority = priority
+    // So that it takes effect with the next attack.
+    aim(mut g, index, NONE)
+    .Ok
+}
+
+/// Orders a tower to attack the creature with this id, or with 0 to choose for itself again.
+pub fn set_focus(mut g: sim.game.Game, cell: u64, serial: u32) -> sim.game.Answer {
+    if g.phase != .Wave { return .WrongPhase }
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE { return .NoTower }
+    if serial == 0 {
+        forget(mut g, index)
+        return .Ok
+    }
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] != serial { continue }
+        if !sim.combat.can_hit(g, g.towers[index].kind, slot) { return .NoCreature }
+        g.towers[index].focus = slot
+        g.towers[index].focus_serial = serial
+        return .Ok
+    }
+    .NoCreature
+}
+
+/// Whether shots already in flight will kill it.
+@inline
+priv fn doomed(g: sim.game.Game, slot: u64) -> bool {
+    g.creatures.pending[slot] >= g.creatures.health[slot]
+}
+
+/// Whether a kind has effects that last, and the creature already carries all of them at least as strongly.
+priv fn affected(g: sim.game.Game, slot: u64, kind: sim.content.Kind) -> bool {
+    if kind.slow == 0.0 && kind.poison == 0.0 && kind.armour_hit == 0.0 { return false }
+    (kind.slow == 0.0 || (g.creatures.slow_ticks[slot] > 0 && g.creatures.slow[slot] >= kind.slow))
+        && (kind.poison == 0.0 || (g.creatures.poison_ticks[slot] > 0 && g.creatures.poison[slot] >= kind.poison))
+        && (kind.armour_hit == 0.0 || (g.creatures.armour_off_ticks[slot] > 0 && g.creatures.armour_off[slot] >= kind.armour_hit))
+}
+
+/// How well a creature suits a tower; less is better, compared from the first field to the last.
+@derive(Copy)
+priv struct Rank {
+    /// Doomed creatures come last, then ones that already carry the effect.
+    misfit: u32
+    /// By priority.
+    key: f32
+    left: f32
+}
+
+priv fn rank(g: sim.game.Game, index: u64, slot: u64) -> Rank {
+    let misfit: u32 = 0
+    if doomed(g, slot) { misfit += 2 }
+    if affected(g, slot, sim.content.KINDS[g.towers[index].kind]) { misfit += 1 }
+    let left = g.creatures.left[slot]
+    let key: f32 = match g.towers[index].priority {
+        .First => left
+        .Strongest => -g.creatures.health[slot]
+        .Weakest => g.creatures.health[slot]
+        .Nearest => sim.combat.distance_squared(g, slot, g.towers[index].x, g.towers[index].y)
+        .Spread => (if held(g, index) == slot { g.creatures.aimed[slot] - 1 } else { g.creatures.aimed[slot] }).to_f32()
+    }
+    Rank { misfit, key, left }
+}
+
+@inline
+priv fn better(a: Rank, b: Rank) -> bool {
+    if a.misfit != b.misfit { return a.misfit < b.misfit }
+    if a.key != b.key { return a.key < b.key }
+    a.left < b.left
+}
+
+/// What a tower attacks whatever else is around: its focus, or the target it holds while nothing about that got worse.
+priv fn settled(mut g: sim.game.Game, index: u64) -> u64 {
+    let kind = g.towers[index].kind
+    let focus = g.towers[index].focus
+    if focus != NONE {
+        if g.creatures.serial[focus] != g.towers[index].focus_serial {
+            forget(mut g, index)
+        } else if sim.combat.in_reach(g, index, focus) {
+            return focus
+        }
+    }
+    let old = held(g, index)
+    if old == NONE || !sim.combat.in_reach(g, index, old) || !sim.combat.can_hit(g, kind, old) { return NONE }
+    if doomed(g, old) || affected(g, old, sim.content.KINDS[kind]) { NONE } else { old }
+}
+
+/// Writes the creatures a tower should attack now, the main one first, and answers how many.
+pub fn pick(mut g: sim.game.Game, index: u64, mut picks: [u64]) -> u64
+requires picks.len() >= MOST
+{
+    let kind = g.towers[index].kind
+    let wanted = std.num.min(sim.content.KINDS[kind].targets, MOST)
+    let count: u64 = 0
+    let first = settled(mut g, index)
+    if first != NONE {
+        picks[0] = first
+        count = 1
+        if wanted == 1 { return 1 }
+    }
+    let fixed = count
+    let ranks: [Rank; 8] = [Rank { misfit: 0, key: 0.0, left: 0.0 }; 8]
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 || slot == first { continue }
+        if !sim.combat.in_reach(g, index, slot) || !sim.combat.can_hit(g, kind, slot) { continue }
+        let its = rank(g, index, slot)
+        let at = count
+        while at > fixed && better(its, ranks[at - 1]) { at -= 1 }
+        if at == wanted { continue }
+        if count < wanted { count += 1 }
+        let move_to = count - 1
+        while move_to > at {
+            picks[move_to] = picks[move_to - 1]
+            ranks[move_to] = ranks[move_to - 1]
+            move_to -= 1
+        }
+        picks[at] = slot
+        ranks[at] = its
+    }
+    count
+}

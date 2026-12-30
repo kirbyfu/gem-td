@@ -2,16 +2,25 @@
 /// and an item count into memory the host got from `blood_alloc`. Buffers that are too small trap.
 namespace sim
 
+const NONE: u32 = 0xffff_ffff
+
 pub const COMMAND_PLACE: u32 = 1
 pub const COMMAND_KEEP: u32 = 2
-pub const COMMAND_MERGE: u32 = 3
+pub const COMMAND_COMBINE: u32 = 3
 pub const COMMAND_CLEAR: u32 = 4
 pub const COMMAND_START: u32 = 5
-pub const COMMAND_LEVEL_UP: u32 = 6
-const UNKNOWN_COMMAND: u32 = 255
+pub const COMMAND_RAISE_CHANCES: u32 = 6
+pub const COMMAND_DOWNGRADE: u32 = 7
+pub const COMMAND_SPECIAL: u32 = 8
+pub const COMMAND_UPGRADE: u32 = 9
+pub const COMMAND_PRIORITY: u32 = 10
+pub const COMMAND_FOCUS: u32 = 11
 
+/// Traps if there is no such mode or difficulty.
 @export("sim_new")
-pub fn new_game(seed: u32) -> u64 { std.hot.box_new(game.Game.new(seed)) }
+pub fn new_game(seed: u32, mode: u32, difficulty: u32) -> u64 {
+    std.hot.box_new(game.Game.new(seed, mode.to_u64(), difficulty.to_u64()))
+}
 
 @export("sim_free")
 pub fn free_game(handle: u64) { std.hot.box_drop<game.Game>(handle) }
@@ -27,25 +36,38 @@ priv fn answer_code(answer: game.Answer) -> u32 {
         .Blocks(leg) => 5 | (leg.to_u32() << 8)
         .NotDrafted => 6
         .NoMatch => 7
-        .NotSlag => 8
+        .NotRock => 8
         .TooPoor => 9
         .TopLevel => 10
+        .NoTower => 11
+        .MissingGems => 12
+        .NoUpgrade => 13
+        .LowestQuality => 14
+        .NoCreature => 15
+        .Unknown => 255
     }
 }
 
 @export("sim_command")
-pub fn command(handle: u64, command: u32, cell: u32) -> u32 {
-    std.hot.with_box_mut<game.Game, u32>(handle) { g => run_command(mut g, command, cell.to_u64()) }
+pub fn command(handle: u64, command: u32, cell: u32, arg: u32) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g => answer_code(run_command(mut g, command, cell.to_u64(), arg)) }
 }
 
-pub fn run_command(mut g: game.Game, command: u32, cell: u64) -> u32 {
-    if command == COMMAND_PLACE { return answer_code(game.place(mut g, cell)) }
-    if command == COMMAND_KEEP { return answer_code(game.keep(mut g, cell, false)) }
-    if command == COMMAND_MERGE { return answer_code(game.keep(mut g, cell, true)) }
-    if command == COMMAND_CLEAR { return answer_code(game.clear_slag(mut g, cell)) }
-    if command == COMMAND_START { return answer_code(game.start_wave(mut g)) }
-    if command == COMMAND_LEVEL_UP { return answer_code(game.level_up(mut g)) }
-    UNKNOWN_COMMAND
+pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.Answer {
+    match command {
+        COMMAND_PLACE => game.place(mut g, cell)
+        COMMAND_KEEP => craft.keep(mut g, cell)
+        COMMAND_COMBINE => craft.combine(mut g, cell)
+        COMMAND_CLEAR => game.clear_rock(mut g, cell)
+        COMMAND_START => game.start_wave(mut g)
+        COMMAND_RAISE_CHANCES => game.raise_chances(mut g)
+        COMMAND_DOWNGRADE => craft.downgrade(mut g, cell)
+        COMMAND_SPECIAL => craft.special(mut g, cell, arg.to_u64())
+        COMMAND_UPGRADE => craft.upgrade(mut g, cell)
+        COMMAND_PRIORITY => targeting.set_priority(mut g, cell, arg)
+        COMMAND_FOCUS => targeting.set_focus(mut g, cell, arg)
+        _ => .Unknown
+    }
 }
 
 @export("sim_tick")
@@ -61,8 +83,18 @@ priv fn phase_code(phase: game.Phase) -> u32 {
         .Choose => 1
         .Ready => 2
         .Wave => 3
-        .Won => 4
+        .Over => 4
         .Lost => 5
+    }
+}
+
+priv fn priority_code(priority: game.Priority) -> f32 {
+    match priority {
+        .First => 0.0
+        .Strongest => 1.0
+        .Weakest => 2.0
+        .Nearest => 3.0
+        .Spread => 4.0
     }
 }
 
@@ -71,20 +103,21 @@ pub fn read_state(handle: u64, mut out: [u32]) {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
         out[0] = phase_code(g.phase)
         out[1] = g.wave
-        out[2] = content.WAVES
+        out[2] = content.MODES[g.mode].waves
         out[3] = g.lives
         out[4] = content.START_LIVES
         out[5] = g.gold
         out[6] = g.level.to_u32()
-        out[7] = content.LEVEL_COST[g.level]
+        out[7] = content.CHANCES[g.level].price
         out[8] = g.kills
         out[9] = g.creatures.alive.to_u32()
         out[10] = g.paths.length.to_u32()
         out[11] = g.tick.to_u32()
         out[12] = g.placed.to_u32()
-        for i in 0..content.HAND {
-            out[13 + i] = (g.hand[i].family | (g.hand[i].cut << 8)).to_u32()
-        }
+        for i in 0..content.HAND { out[13 + i] = g.hand[i].to_u32() }
+        out[18] = g.mode.to_u32()
+        out[19] = g.difficulty.to_u32()
+        out[20] = game.score(g).to_u32()
     }
 }
 
@@ -104,29 +137,100 @@ pub fn read_stops(mut out: [u32]) -> u32 {
 @export("sim_cells")
 pub fn read_cells(handle: u64, mut out: [u32]) {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        let all = craft.stock(g)
         for cell in 0..content.CELLS {
-            let gem = g.gems[cell]
-            let gain: u64 = if g.phase == .Choose && g.what[cell] == game.DRAFTED { game.merge_gain(g, cell) } else { 0 }
-            out[cell] = (g.what[cell].to_u64() | (g.part[cell].to_u64() << 4) | (gem.family << 8) | (gem.cut << 16) | (gain << 24)).to_u32()
+            out[cell] = (g.what[cell].to_u64() | (g.part[cell].to_u64() << 4) | (g.kinds[cell] << 8)).to_u32()
+        }
+        for cell in 0..content.CELLS {
+            if g.part[cell] != 0 || (g.what[cell] != game.DRAFTED && g.what[cell] != game.TOWER) || !ready(g, all, cell) { continue }
+            for part in game.tile_cells(cell) { out[part] |= 1 << 16 }
         }
     }
+}
+
+/// Whether a combine or a special can be made with the gem anchored at `cell` now.
+priv fn ready(g: game.Game, all: craft.Stock, cell: u64) -> bool {
+    if g.phase == .Choose && craft.combined(g, cell) != content.NONE { return true }
+    if !craft.can_craft(g) { return false }
+    for number in 0..content.RECIPES.len() {
+        if craft.makes(all, number, g.kinds[cell]) { return true }
+    }
+    false
+}
+
+@export("sim_options")
+pub fn read_options(handle: u64, cell: u32, mut out: [u32]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        out[0] = 0
+        out[1] = NONE
+        out[2] = NONE
+        out[3] = NONE
+        out[4] = 0
+        out[5] = 0
+        let anchor = cell.to_u64()
+        let tower = game.tower_at(g, anchor)
+        let drafted = anchor < content.CELLS && g.what[anchor] == game.DRAFTED && g.part[anchor] == 0
+        if drafted && g.phase == .Choose {
+            out[0] = 1
+            out[1] = craft.combined(g, anchor).to_u32()
+            out[2] = craft.downgraded(g, anchor).to_u32()
+        }
+        if tower != content.NONE && !game.ended(g) {
+            out[3] = content.KINDS[g.towers[tower].kind].next.to_u32()
+            out[4] = content.KINDS[g.towers[tower].kind].price
+        }
+        if (drafted || tower != content.NONE) && craft.can_craft(g) {
+            let all = craft.stock(g)
+            for number in 0..content.RECIPES.len() {
+                if !craft.makes(all, number, g.kinds[anchor]) { continue }
+                out[6 + out[5].to_u64()] = number.to_u32()
+                out[5] += 1
+            }
+        }
+    }
+}
+
+@export("sim_recipes")
+pub fn read_recipes(mut out: [u32]) -> u32 {
+    for number in 0..content.RECIPES.len() {
+        let recipe = content.RECIPES[number]
+        out[number * 5] = recipe.result.to_u32()
+        for i in 0..4 { out[number * 5 + 1 + i] = recipe.from[i].to_u32() }
+    }
+    content.RECIPES.len().to_u32()
+}
+
+@export("sim_recipe_state")
+pub fn read_recipe_state(handle: u64, mut out: [u32]) -> u32 {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        let all = craft.stock(g)
+        for number in 0..content.RECIPES.len() { out[number] = craft.ingredients(all, number) }
+    }
+    content.RECIPES.len().to_u32()
 }
 
 @export("sim_towers")
 pub fn read_towers(handle: u64, mut out: [f32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
         for i in 0..g.towers.len() {
-            let tower = g.towers[i]
-            let at = i * 8
-            let holds = tower.target != game.NONE && g.creatures.serial[tower.target] == tower.target_serial
-            out[at] = tower.cell.to_f32()
-            out[at + 1] = tower.gem.family.to_f32()
-            out[at + 2] = tower.gem.cut.to_f32()
-            out[at + 3] = tower.cooldown.to_f32() / content.FAMILIES[tower.gem.family].cooldown.to_f32()
-            out[at + 4] = if holds { g.creatures.x[tower.target] } else { -1.0 }
-            out[at + 5] = if holds { g.creatures.y[tower.target] } else { -1.0 }
-            out[at + 6] = tower.damage
-            out[at + 7] = tower.kills.to_f32()
+            let at = i * 10
+            let target = targeting.held(g, i)
+            let focus = g.towers[i].focus
+            out[at] = g.towers[i].cell.to_f32()
+            out[at + 1] = g.towers[i].kind.to_f32()
+            out[at + 2] = if g.towers[i].wait > 0.0 { std.f32.min(g.towers[i].cooldown / g.towers[i].wait, 1.0) } else { 0.0 }
+            out[at + 3] = if target != content.NONE { g.creatures.x[target] } else { -1.0 }
+            out[at + 4] = if target != content.NONE { g.creatures.y[target] } else { -1.0 }
+            out[at + 5] = g.towers[i].damage
+            // Whole kills, for the credit it has.
+            out[at + 6] = std.f32.floor(g.towers[i].credit + 0.001)
+            out[at + 7] = g.towers[i].level.to_f32()
+            out[at + 8] = priority_code(g.towers[i].priority)
+            out[at + 9] = if focus != content.NONE && g.creatures.serial[focus] == g.towers[i].focus_serial {
+                g.towers[i].focus_serial.to_f32()
+            } else {
+                0.0
+            }
         }
         g.towers.len().to_u32()
     }
@@ -140,19 +244,30 @@ pub fn read_creatures(handle: u64, mut out: [f32]) -> u32 {
             if g.creatures.serial[slot] == 0 { continue }
             let at = count * 10
             out[at] = g.creatures.serial[slot].to_f32()
-            out[at + 1] = g.creatures.kind[slot].to_f32()
+            out[at + 1] = content.WAVES[g.creatures.row[slot]].look.to_f32()
             out[at + 2] = g.creatures.px[slot]
             out[at + 3] = g.creatures.py[slot]
             out[at + 4] = g.creatures.x[slot]
             out[at + 5] = g.creatures.y[slot]
             out[at + 6] = g.creatures.health[slot] / g.creatures.full_health[slot]
-            out[at + 7] = if g.creatures.chill_ticks[slot] > 0 { 1.0 } else { 0.0 }
-            out[at + 8] = g.creatures.venom[slot]
+            out[at + 7] = effects(g, slot).to_f32()
+            out[at + 8] = g.creatures.colour[slot].to_f32()
             out[at + 9] = g.creatures.left[slot]
             count += 1
         }
         count.to_u32()
     }
+}
+
+/// Bits: 1 slow, 2 poison, 4 burn or storm, 8 stun, 16 armour down.
+priv fn effects(g: game.Game, slot: u64) -> u32 {
+    let bits: u32 = 0
+    if g.creatures.slow_ticks[slot] > 0 { bits |= 1 }
+    if g.creatures.poison_ticks[slot] > 0 { bits |= 2 }
+    if g.creatures.burning[slot] || g.creatures.storm_ticks[slot] > 0 { bits |= 4 }
+    if g.creatures.stun_ticks[slot] > 0 { bits |= 8 }
+    if g.creatures.armour_off_ticks[slot] > 0 || g.creatures.armour_aura[slot] > 0.0 { bits |= 16 }
+    bits
 }
 
 @export("sim_shots")
@@ -162,13 +277,12 @@ pub fn read_shots(handle: u64, mut out: [f32]) -> u32 {
         for i in 0..g.shots_used {
             let shot = g.shots[i]
             if shot.target_serial == 0 { continue }
-            let at = count * 6
-            out[at] = shot.gem.family.to_f32()
-            out[at + 1] = shot.gem.cut.to_f32()
-            out[at + 2] = shot.px
-            out[at + 3] = shot.py
-            out[at + 4] = shot.x
-            out[at + 5] = shot.y
+            let at = count * 5
+            out[at] = shot.kind.to_f32()
+            out[at + 1] = shot.px
+            out[at + 2] = shot.py
+            out[at + 3] = shot.x
+            out[at + 4] = shot.y
             count += 1
         }
         count.to_u32()
@@ -208,32 +322,91 @@ pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
     }
 }
 
-/// Damage, range, attacks per second, splash, chill, venom per second, arcs, flier damage.
-@export("sim_gem_stats")
-pub fn read_gem_stats(family: u32, cut: u32, mut out: [f32]) {
-    let gem = game.Gem { family: family.to_u64(), cut: cut.to_u64() }
-    let stats = content.FAMILIES[gem.family]
-    out[0] = tick.damage_of(gem)
-    out[1] = tick.reach_of(gem)
-    out[2] = content.TICKS_PER_SECOND.to_f32() / stats.cooldown.to_f32()
-    out[3] = stats.splash
-    out[4] = 1.0 - stats.chill
-    out[5] = stats.venom * content.CUTS[gem.cut].damage
-    out[6] = stats.arcs.to_f32()
-    out[7] = stats.flier_damage
+/// Damage per second that a ground creature can expect at each point of the route now, before armour.
+/// Answers the number of points.
+@export("sim_coverage")
+pub fn read_coverage(handle: u64, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        for at in 0..g.paths.route.len() { out[at] = 0.0 }
+        for i in 0..g.towers.len() {
+            let kind = g.towers[i].kind
+            if !content.KINDS[kind].ground { continue }
+            let range = content.KINDS[kind].range
+            let expected = combat.expected(g, i)
+            for at in 0..g.paths.route.len() {
+                let dx = game.point_x(g.paths.route[at]) - g.towers[i].x
+                let dy = game.point_y(g.paths.route[at]) - g.towers[i].y
+                if dx * dx + dy * dy <= range * range { out[at] += expected }
+            }
+        }
+        g.paths.route.len().to_u32()
+    }
 }
 
-/// Groups of one wave, four numbers each: kind, count, health, and whether they fly.
+/// The columns of a kind, in this order. Times are in seconds, distances in tiles, chances and shares from 0 to 1.
+///
+/// 0 least damage, 1 most damage, 2 time between attacks (0 never attacks), 3 range, 4 hits (1 ground, 2 air, 3 both),
+/// 5 damage type, 6 shot speed (0 is instant), 7 targets (1000 is all in range), 8 splash radius,
+/// 9 slow share, 10 slow time, 11 slow radius (0 is all it hits), 12 poison per second, 13 poison time,
+/// 14 burn per second in range, 15 crit chance, 16 crit multiple, 17 stun chance, 18 stun time,
+/// 19 storm chance, 20 storm per second, 21 storm time, 22 armour a hit removes, 23 armour aura, 24 its radius,
+/// 25 speed aura (share cut from cooldowns), 26 its radius, 27 damage aura (share added), 28 its radius,
+/// 29 chance to find gold, 30 kind it upgrades to (-1 for none), 31 price of that
+@export("sim_kind")
+pub fn read_kind(kind: u32, mut out: [f32]) {
+    let k = kind.to_u64()
+    out[0] = content.KINDS[k].low
+    out[1] = content.KINDS[k].high
+    out[2] = content.KINDS[k].cooldown
+    out[3] = content.KINDS[k].range
+    out[4] = (if content.KINDS[k].ground { 1.0 } else { 0.0 }) + (if content.KINDS[k].air { 2.0 } else { 0.0 })
+    out[5] = content.KINDS[k].damage_type.to_f32()
+    out[6] = content.KINDS[k].shot_speed
+    out[7] = content.KINDS[k].targets.to_f32()
+    out[8] = content.KINDS[k].splash
+    out[9] = content.KINDS[k].slow
+    out[10] = content.KINDS[k].slow_seconds
+    out[11] = content.KINDS[k].slow_radius
+    out[12] = content.KINDS[k].poison
+    out[13] = content.KINDS[k].poison_seconds
+    out[14] = content.KINDS[k].burn
+    out[15] = content.KINDS[k].crit_chance.to_f32() / 1000.0
+    out[16] = content.KINDS[k].crit
+    out[17] = content.KINDS[k].stun_chance.to_f32() / 1000.0
+    out[18] = content.KINDS[k].stun_seconds
+    out[19] = content.KINDS[k].storm_chance.to_f32() / 1000.0
+    out[20] = content.KINDS[k].storm
+    out[21] = content.KINDS[k].storm_seconds
+    out[22] = content.KINDS[k].armour_hit
+    out[23] = content.KINDS[k].armour_aura
+    out[24] = content.KINDS[k].armour_radius
+    out[25] = content.KINDS[k].haste
+    out[26] = content.KINDS[k].haste_radius
+    out[27] = content.KINDS[k].might
+    out[28] = content.KINDS[k].might_radius
+    out[29] = content.KINDS[k].gold_chance.to_f32() / 1000.0
+    out[30] = if content.KINDS[k].next == content.NONE { -1.0 } else { content.KINDS[k].next.to_f32() }
+    out[31] = content.KINDS[k].price.to_f32()
+}
+
+/// Look, count, health (0 can't die), speed, armour, armour colour, flies, boss. Traps on a wave the mode lacks.
 @export("sim_wave")
-pub fn read_wave(wave: u32, mut out: [f32]) -> u32 {
-    let count: u64 = 0
-    for group in content.GROUPS {
-        if group.wave != wave { continue }
-        out[count * 4] = group.kind.to_f32()
-        out[count * 4 + 1] = group.count.to_f32()
-        out[count * 4 + 2] = group.health
-        out[count * 4 + 3] = if content.CREATURES[group.kind].flies { 1.0 } else { 0.0 }
-        count += 1
+pub fn read_wave(handle: u64, wave: u32, mut out: [f32]) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g =>
+        let row = content.WAVES[game.wave_row(g, wave)]
+        out[0] = row.look.to_f32()
+        out[1] = row.count.to_f32()
+        out[2] = if row.immortal { 0.0 } else { row.health * content.DIFFICULTIES[g.difficulty].health }
+        out[3] = row.speed
+        out[4] = row.armour + content.DIFFICULTIES[g.difficulty].armour
+        out[5] = row.colour.to_f32()
+        out[6] = if row.flies { 1.0 } else { 0.0 }
+        out[7] = if row.boss { 1.0 } else { 0.0 }
     }
-    count.to_u32()
+}
+
+/// Only for `mise run bench`: tops the board up to a load that no real game reaches.
+@export("sim_stress")
+pub fn fill_board(handle: u64, towers: u32, creatures: u32, shots: u32) {
+    std.hot.with_box_mut<game.Game, ()>(handle) { g => stress.fill(mut g, towers.to_u64(), creatures.to_u64(), shots.to_u64()) }
 }

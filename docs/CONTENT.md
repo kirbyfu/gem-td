@@ -218,8 +218,10 @@ yellow, (air), red, blue, water, (air), white, violet.
 
 ### Health, speed and armour
 
-? Ours, to be tuned with `mise run balance`: health 30 on wave 1, growing 15% a wave to wave 20 and 10% after;
-fliers 80% of that; armour a fifth of the wave number, at most 10; speed 2.2 tiles a second rising to 3.3.
+? Ours, tuned with `mise run balance`: health 8 on wave 1, growing 30% a wave to wave 20 and 10% after; fliers 80%
+of that; armour a fifth of the wave number, at most 10; speed 2.2 tiles a second rising to 3.3. Runners, heavies and
+small ones trade health against speed. The bosses of waves 30 and 50 come alone with ten times the health, pay ten
+times the gold and cost 5 lives. Easy has 10% less health.
 
 ## Economy and lives
 
@@ -278,3 +280,24 @@ up to three times in WEB. Recipes are from WEB; the slates come from WC3.
 A ninth gem, Morganite; the specials Garnet, Kunzite and White Opal; a second tier of "super" specials made
 during a wave; paid rerolls; 100-wave Survival; co-op; an Impossible difficulty. The map claims 115 gems and
 combinations. No recipes were found in readable form.
+
+## Simplified for now
+
+Where the simulation does less than the tables above, or fills a gap with a guess worth knowing about:
+
+- **Great Ruby, Great Topaz, Great Diamond** only have the effects listed; SC2's own effects for the last two are
+  unknown.
+- **Ancient Blood Stone's fire** is a storm like Tourmaline's: it stays on the creature that was hit and burns only
+  that one, 500 per second for 5 s.
+- **Uranium's slow** comes with its hits, every quarter of a second, rather than from an aura. Uranium 235 only slows
+  within 3.5 tiles.
+- **Burning towers** (Star Ruby and its upgrades) never attack, so priority and focus do nothing for them.
+- **Towers that hit all in range** ignore priority and focus as well.
+- **Splash** does 60% around the target, with the same effects as the hit but no critical damage.
+- **A stun** is followed by 2 s in which the creature can't be stunned again. Otherwise enough Enchanted Emeralds
+  hold the finale for ever.
+- **Emerald's and Jade's slow** lasts as long as their poison.
+- **Armour removed by a hit** (Gold) stays off for 5 s. It adds to an armour aura; of each sort the strongest counts.
+- **Levels and damage auras** also raise poison, burns and storms.
+- **Gold found** is 5 plus half the wave number.
+- **Kill credit** ignores the finale, and a boss counts as ten kills.

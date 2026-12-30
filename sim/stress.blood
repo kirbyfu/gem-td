@@ -1,0 +1,50 @@
+/// A board at the design's limits, for `mise run bench`. The game itself never calls this.
+namespace sim.stress
+
+/// Fills the board up to so many towers, creatures and shots, and keeps the wave going. Call it before each tick.
+pub fn fill(mut g: sim.game.Game, towers: u64, creatures: u64, shots: u64) {
+    let kinds: [u64; 10] = [5, 11, 23, 29, 34, 41, 47, 50, 62, 76]
+    let start = g.towers.len()
+    // Rows of gems with a free row between them, so that most of the route has towers beside it.
+    for i in start..towers {
+        let cell = (4 + 6 * (i / 25)) * sim.content.WIDTH + 14 + 2 * (i % 25)
+        sim.game.set_tile(mut g, cell, sim.game.TOWER, kinds[i % 10])
+        let _ = sim.craft.add_tower(mut g, cell, kinds[i % 10])
+    }
+    if start < towers { sim.combat.refresh(mut g) }
+    g.phase = .Wave
+    g.wave = 1
+    g.lives = 1000
+    let missing = creatures - std.num.min(creatures, g.creatures.alive)
+    for i in 0..missing {
+        // Every fourth flies.
+        let slot = sim.tick.add_creature(mut g, if i % 4 == 0 { 3 } else { 0 })
+        if slot == sim.game.NONE { break }
+        g.creatures.health[slot] = 1_000_000_000.0
+        g.creatures.full_health[slot] = 1_000_000_000.0
+        spread(mut g, slot, i * g.paths.route.len() / missing)
+    }
+    if g.creatures.used == 0 || g.towers.len() == 0 { return }
+    let flying: u64 = 0
+    for i in 0..g.shots_used {
+        if g.shots[i].target_serial != 0 { flying += 1 }
+    }
+    for i in flying..std.num.max(shots, flying) {
+        // Any living creature will do, wherever it is.
+        let target = (g.tick * 31 + i * 7) % g.creatures.used
+        if g.creatures.serial[target] != 0 { sim.combat.shoot(mut g, i % g.towers.len(), target) }
+    }
+}
+
+/// Puts a creature at point `at` of the route, or a flier at the start of that leg.
+priv fn spread(mut g: sim.game.Game, slot: u64, at: u64) {
+    let leg: u64 = 0
+    let before: u64 = 0
+    while at >= before + g.paths.leg_points[leg] {
+        before += g.paths.leg_points[leg]
+        leg += 1
+    }
+    sim.tick.move_to(mut g, slot, leg)
+    let last = before + g.paths.leg_points[leg] - 1
+    if !g.creatures.flies[slot] && at != last { sim.tick.move_on(mut g, slot, g.paths.route[at]) }
+}

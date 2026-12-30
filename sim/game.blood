@@ -1,4 +1,36 @@
-/// The state of a run and the commands that change it. `tick.blood` moves a wave forward.
+/// The state of a run, the board, and the commands that build the maze. `craft.blood` turns gems into towers and
+/// towers into better ones; `tick.blood` moves a wave forward.
+///
+/// EVENTS. An event is `EVENT_SIZE` floats: event, a, x, y, x2, y2, value, b. (x, y) is where it happened and
+/// (x2, y2) the same unless said otherwise. A creature's `id` is the one in `sim_creatures`.
+///
+/// | Event | a | value | b |
+/// |---|---|---|---|
+/// | 1 Placed | kind | | anchor |
+/// | 2 Kept: a drafted gem became a tower as it is | kind | | anchor |
+/// | 3 Rocked: a gem became a rock | kind it was | | anchor |
+/// | 4 Combined: the keep, from 2 or 4 alike | resulting kind | | anchor |
+/// | 5 Cleared: a rock was removed | | | anchor |
+/// | 6 WaveStarted | wave | | |
+/// | 7 Spawned | look | health | id |
+/// | 8 Fired: a tower attacked | kind | | anchor |
+/// | 9 Hit: an attack landed. Not sent for poison, burns and storms | kind | damage | id |
+/// | 10 Died | look | gold | id |
+/// | 11 Leaked: (x2, y2) is where it last took damage, or -1 | look | share of health left | lives lost |
+/// | 12 WaveEnded | wave | gold | |
+/// | 13 Scored: the finale is over and with it the run | wave | score | |
+/// | 14 Lost | wave | | |
+/// | 15 ChancesRaised | level | | |
+/// | 16 Beam: an instant hit from the tower at (x, y) to (x2, y2). Not sent by towers that hit all in range | kind | damage | id |
+/// | 17 SpecialMade: follows a Rocked for each other ingredient | resulting kind | recipe | anchor |
+/// | 18 Upgraded | new kind | gold paid | anchor |
+/// | 19 Downgraded: the keep, one quality lower | new kind | | anchor |
+/// | 20 Crit: comes with the Hit | kind | damage | id |
+/// | 21 Stunned | kind | seconds | id |
+/// | 22 GoldFound: at the tower | kind | gold | anchor |
+/// | 23 LevelUp | kind | new level | anchor |
+/// | 24 FinaleStarted: follows the WaveStarted | wave | | |
+/// | 25 Storm: a storm or fire took hold of a creature | kind | seconds | id |
 namespace sim.game
 
 /// Each value crosses to the host as its position in the list.
@@ -11,7 +43,8 @@ pub enum Phase {
     /// Waiting for the wave to be started.
     Ready
     Wave
-    Won
+    /// The finale has been scored.
+    Over
     Lost
 }
 
@@ -20,25 +53,47 @@ pub enum Answer {
     Ok
     WrongPhase
     OffBoard
-    /// A waystone, or the clear ground round the breach and the lantern.
+    /// A waystone, or the clear ground round the start and the end.
     Unbuildable
     Occupied
-    /// It would cut leg `leg` of the route.
+    /// It would block leg `leg` of the route.
     Blocks { leg: u64 }
     NotDrafted
     NoMatch
-    NotSlag
+    NotRock
     TooPoor
     TopLevel
+    NoTower
+    MissingGems
+    NoUpgrade
+    LowestQuality
+    /// Gone, or of a sort the tower can't hit.
+    NoCreature
+    /// No such recipe or priority.
+    Unknown
 }
 
-/// What stands on a cell. Everything but `EMPTY` blocks movement.
+/// What a tower goes for. Each value crosses to the host as its position in the list.
+@derive(Copy, Eq)
+pub enum Priority {
+    /// Least path left.
+    First
+    /// Most health.
+    Strongest
+    /// Least health.
+    Weakest
+    Nearest
+    /// The creature that the fewest towers have as their target.
+    Spread
+}
+
+/// What is built on a cell. Whether it stops walking is a matter of `walls` alone.
 pub const EMPTY: u8 = 0
-pub const SLAG: u8 = 1
+pub const ROCK: u8 = 1
 pub const DRAFTED: u8 = 2
 pub const TOWER: u8 = 3
 
-/// Gems and slag are named by their anchor, the top left of their four cells. These are the steps from there.
+/// Gems and rocks are named by their anchor, the top left of their four cells. These are the steps from there.
 pub const TILE: [u64; 4] = [0, 1, sim.content.WIDTH, sim.content.WIDTH + 1]
 
 /// Creatures walk from the middle of one cell to the next. The middle of a stop is a corner between cells, so
@@ -52,66 +107,79 @@ const HOPS: u64 = 5
 
 /// Terrain: what the map itself allows.
 pub const OPEN: u8 = 0
-/// Clear ground round the breach and the lantern: walkable, but not buildable.
+/// Clear ground round the start and the end: walkable, but not buildable.
 pub const CLEAR: u8 = 1
 /// Part of a waystone: walkable, but not buildable.
 pub const WAYSTONE: u8 = 2
 
-/// Event kinds. An event is `EVENT_SIZE` floats: kind, a, x, y, x2, y2, value, b.
 pub const EVENT_SIZE: u64 = 8
 pub const PLACED: u32 = 1
 pub const KEPT: u32 = 2
-pub const SLAGGED: u32 = 3
-pub const MERGED: u32 = 4
+pub const ROCKED: u32 = 3
+pub const COMBINED: u32 = 4
 pub const CLEARED: u32 = 5
 pub const WAVE_STARTED: u32 = 6
 pub const SPAWNED: u32 = 7
-/// A tower fired: a is the family, b the cut.
 pub const FIRED: u32 = 8
-/// Damage landed: a is the family, value the damage.
 pub const HIT: u32 = 9
-/// A creature died: a is its kind, value the gold.
 pub const DIED: u32 = 10
-/// A creature reached the lantern: a is its kind, value the lives lost.
 pub const LEAKED: u32 = 11
 pub const WAVE_ENDED: u32 = 12
-pub const WON: u32 = 13
+pub const SCORED: u32 = 13
 pub const LOST: u32 = 14
-pub const LEVELLED: u32 = 15
-/// An instant strike from (x, y) to (x2, y2).
-pub const ARC: u32 = 16
+pub const CHANCES_RAISED: u32 = 15
+pub const BEAM: u32 = 16
+pub const SPECIAL_MADE: u32 = 17
+pub const UPGRADED: u32 = 18
+pub const DOWNGRADED: u32 = 19
+pub const CRIT: u32 = 20
+pub const STUNNED: u32 = 21
+pub const GOLD_FOUND: u32 = 22
+pub const LEVEL_UP: u32 = 23
+pub const FINALE_STARTED: u32 = 24
+pub const STORM: u32 = 25
 /// Events the host doesn't collect are dropped past this many. No rule reads them.
 const MAX_EVENTS: u64 = 4096
+/// The most frequent ones are dropped earlier, so that they can't crowd out the rest.
+const MAX_FREQUENT: u64 = 3072
 
 pub const MAX_CREATURES: u64 = 1024
 pub const MAX_SHOTS: u64 = 2048
-pub const NONE: u64 = 0xffff_ffff
+pub const NONE: u64 = sim.content.NONE
 
-@derive(Copy)
-pub struct Gem {
-    pub family: u64
-    pub cut: u64
-}
-
-@derive(Copy)
+/// Not `Copy`: use it in place.
 pub struct Tower {
-    /// Its anchor.
+    /// Its anchor, unless it is `NONE`.
     pub cell: u64
-    pub gem: Gem
+    pub kind: u64
     pub x: f32
     pub y: f32
-    pub cooldown: u32
+    /// Ticks until it can attack, and between attacks with the auras on it. Whole attacks need not take whole
+    /// ticks: what is left over counts towards the next.
+    pub cooldown: f32 = 0.0
+    pub wait: f32 = 0.0
+    /// What everything it deals is multiplied by: its level and the auras on it.
+    pub power: f32 = 1.0
     /// Slot and serial of the creature it holds; `NONE` when it has none.
-    pub target: u64
-    pub target_serial: u32
-    pub damage: f32
-    pub kills: u32
+    pub target: u64 = NONE
+    pub target_serial: u32 = 0
+    pub priority: Priority = .First
+    /// Slot and serial of the creature it was told to attack; serial 0 when there is none.
+    pub focus: u64 = NONE
+    pub focus_serial: u32 = 0
+    pub damage: f32 = 0.0
+    /// Its share of the damage to each creature, added up.
+    pub credit: f32 = 0.0
+    pub level: u32 = 0
+    /// The last wave in which it found gold.
+    pub paid_wave: u32 = 0
 }
 
 @derive(Copy)
 pub struct Shot {
+    /// Index of the tower, which `craft` keeps right, and the kind it was when it fired.
     pub tower: u32
-    pub gem: Gem
+    pub kind: u32
     pub x: f32
     pub y: f32
     pub px: f32
@@ -119,12 +187,13 @@ pub struct Shot {
     /// Where the target was last seen.
     pub tx: f32
     pub ty: f32
-    pub target: u64
+    pub target: u32
     /// 0 when this shot has landed and its place is free.
     pub target_serial: u32
     pub damage: f32
     /// What was added to the target's `pending`, to take off again on landing.
     pub promised: f32
+    pub crit: bool
 }
 
 /// One column per property; a slot is free when its serial is 0.
@@ -134,7 +203,12 @@ pub struct Creatures {
     pub alive: u64
     pub next_serial: u32
     pub serial: Vec<u32>
-    pub kind: Vec<u64>
+    /// Its row in `WAVES`. The next four are copied from there, for this difficulty and per tick.
+    pub row: Vec<u64>
+    pub flies: Vec<bool>
+    pub colour: Vec<u64>
+    pub speed: Vec<f32>
+    pub armour: Vec<f32>
     pub leg: Vec<u64>
     /// The points it walks between.
     pub from: Vec<u64>
@@ -146,17 +220,47 @@ pub struct Creatures {
     pub y: Vec<f32>
     pub px: Vec<f32>
     pub py: Vec<f32>
-    /// Path distance left to the lantern, in tiles.
+    /// Path distance left to the end, in tiles.
     pub left: Vec<f32>
     pub health: Vec<f32>
     pub full_health: Vec<f32>
     /// Damage of shots in flight at it.
     pub pending: Vec<f32>
-    pub chill: Vec<f32>
-    pub chill_ticks: Vec<u32>
-    pub venom: Vec<f32>
-    pub venom_ticks: Vec<u32>
-    pub venom_tower: Vec<u64>
+    /// Towers that have it as their target.
+    pub aimed: Vec<u32>
+    /// Where it last took damage, or -1.
+    pub hurt_x: Vec<f32>
+    pub hurt_y: Vec<f32>
+    /// Share of speed taken, and ticks left of it.
+    pub slow: Vec<f32>
+    pub slow_ticks: Vec<u32>
+    /// Damage per second, ticks left of it, and the index of the tower it counts for.
+    pub poison: Vec<f32>
+    pub poison_ticks: Vec<u32>
+    pub poison_tower: Vec<u32>
+    pub storm: Vec<f32>
+    pub storm_ticks: Vec<u32>
+    pub storm_tower: Vec<u32>
+    /// Whether a tower burns it this tick.
+    pub burning: Vec<bool>
+    pub stun_ticks: Vec<u32>
+    /// Ticks until it can be stunned again, once it moves.
+    pub stun_rest: Vec<u32>
+    /// Armour that hits have removed, and ticks left of it.
+    pub armour_off: Vec<f32>
+    pub armour_off_ticks: Vec<u32>
+    /// Armour that auras take this tick.
+    pub armour_aura: Vec<f32>
+}
+
+/// A wave that is still sending creatures. Several can run at once.
+@derive(Copy)
+pub struct Spawner {
+    /// Row in `WAVES`.
+    pub row: u64
+    pub sent: u32 = 0
+    /// Ticks until the next one.
+    pub wait: u32 = 0
 }
 
 /// Distances to the end of every leg, `CELLS` per leg, with the route they give.
@@ -168,7 +272,7 @@ pub struct Paths {
     pub leg_points: [u64; 8]
     /// The cell each leg goes to from the middle of its first stop.
     pub first: [u64; 8]
-    /// Distance from each stop to the lantern, in tiles.
+    /// Distance from each stop to the end, in tiles.
     pub after: [f32; 9]
     /// Length of the whole route in tenths of a tile.
     pub length: u64
@@ -176,26 +280,35 @@ pub struct Paths {
 
 pub struct Game {
     pub phase: Phase
+    pub mode: u64
+    pub difficulty: u64
     pub tick: u64
+    /// Number of the last wave started, from 1.
     pub wave: u32
-    pub wave_tick: u64
+    pub spawners: Vec<Spawner>
     pub lives: u32
     pub gold: u32
+    /// Row in `CHANCES`.
     pub level: u64
     pub kills: u32
-    pub rng: u32
-    pub hand: [Gem; 5]
+    /// Damage to creatures that can't die.
+    pub counted: f64
+    /// Two streams, so that a seed deals the same hands however the waves go.
+    pub draft_rng: u32
+    pub combat_rng: u32
+    /// Kinds.
+    pub hand: [u64; 5]
     pub placed: u64
     /// Anchors of the gems placed this round.
     pub drafted: [u64; 5]
     pub terrain: Vec<u8>
     pub what: Vec<u8>
-    /// Which of the four cells of its gem or slag a cell is, as an index into `TILE`.
+    /// Which of the four cells of its gem or rock a cell is, as an index into `TILE`.
     pub part: Vec<u8>
     /// 1 where something built stops walking.
     pub walls: Vec<u8>
-    /// The gem over each cell.
-    pub gems: Vec<Gem>
+    /// The kind of the gem over each cell. A rock keeps the kind it was.
+    pub kinds: Vec<u64>
     pub towers: Vec<Tower>
     pub creatures: Creatures
     pub shots: Vec<Shot>
@@ -204,7 +317,7 @@ pub struct Game {
     /// The route a placement would give, kept apart from the real one.
     pub trial: Paths
     pub scratch: sim.flow.Scratch
-    /// Straight-line distance from each stop to the lantern, for fliers.
+    /// Straight-line distance from each stop to the end, for fliers.
     pub flight_after: [f32; 9]
     pub events: Vec<f32>
 }
@@ -245,7 +358,11 @@ priv fn new_creatures() -> Creatures {
         alive: 0
         next_serial: 1
         serial: Vec.filled(MAX_CREATURES, 0)
-        kind: Vec.filled(MAX_CREATURES, 0)
+        row: Vec.filled(MAX_CREATURES, 0)
+        flies: Vec.filled(MAX_CREATURES, false)
+        colour: Vec.filled(MAX_CREATURES, 0)
+        speed: Vec.filled(MAX_CREATURES, 0.0)
+        armour: Vec.filled(MAX_CREATURES, 0.0)
         leg: Vec.filled(MAX_CREATURES, 0)
         from: Vec.filled(MAX_CREATURES, 0)
         to: Vec.filled(MAX_CREATURES, 0)
@@ -259,11 +376,23 @@ priv fn new_creatures() -> Creatures {
         health: Vec.filled(MAX_CREATURES, 0.0)
         full_health: Vec.filled(MAX_CREATURES, 0.0)
         pending: Vec.filled(MAX_CREATURES, 0.0)
-        chill: Vec.filled(MAX_CREATURES, 1.0)
-        chill_ticks: Vec.filled(MAX_CREATURES, 0)
-        venom: Vec.filled(MAX_CREATURES, 0.0)
-        venom_ticks: Vec.filled(MAX_CREATURES, 0)
-        venom_tower: Vec.filled(MAX_CREATURES, 0)
+        aimed: Vec.filled(MAX_CREATURES, 0)
+        hurt_x: Vec.filled(MAX_CREATURES, 0.0)
+        hurt_y: Vec.filled(MAX_CREATURES, 0.0)
+        slow: Vec.filled(MAX_CREATURES, 0.0)
+        slow_ticks: Vec.filled(MAX_CREATURES, 0)
+        poison: Vec.filled(MAX_CREATURES, 0.0)
+        poison_ticks: Vec.filled(MAX_CREATURES, 0)
+        poison_tower: Vec.filled(MAX_CREATURES, 0)
+        storm: Vec.filled(MAX_CREATURES, 0.0)
+        storm_ticks: Vec.filled(MAX_CREATURES, 0)
+        storm_tower: Vec.filled(MAX_CREATURES, 0)
+        burning: Vec.filled(MAX_CREATURES, false)
+        stun_ticks: Vec.filled(MAX_CREATURES, 0)
+        stun_rest: Vec.filled(MAX_CREATURES, 0)
+        armour_off: Vec.filled(MAX_CREATURES, 0.0)
+        armour_off_ticks: Vec.filled(MAX_CREATURES, 0)
+        armour_aura: Vec.filled(MAX_CREATURES, 0.0)
     }
 }
 
@@ -282,26 +411,31 @@ requires stop > 0 && stop < sim.content.LEGS
     cells
 }
 
-pub fn Game.new(seed: u32) -> Game {
-    let none = Gem { family: 0, cut: 0 }
+pub fn Game.new(seed: u32, mode: u64, difficulty: u64) -> Game
+requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES.len()
+{
     let g = Game {
         phase: .Draft
+        mode
+        difficulty
         tick: 0
         wave: 0
-        wave_tick: 0
+        spawners: Vec.with_capacity(16)
         lives: sim.content.START_LIVES
         gold: sim.content.START_GOLD
         level: 0
         kills: 0
-        rng: seed ^ 0x5bd1_e995
-        hand: [none; 5]
+        counted: 0.0
+        draft_rng: seed ^ 0x5bd1_e995
+        combat_rng: seed ^ 0x1b87_3593
+        hand: [0; 5]
         placed: 0
         drafted: [NONE; 5]
         terrain: Vec.filled(sim.content.CELLS, OPEN)
         what: Vec.filled(sim.content.CELLS, EMPTY)
         part: Vec.filled(sim.content.CELLS, 0)
         walls: Vec.filled(sim.content.CELLS, 0)
-        gems: Vec.filled(sim.content.CELLS, none)
+        kinds: Vec.filled(sim.content.CELLS, 0)
         towers: Vec.with_capacity(256)
         creatures: new_creatures()
         shots: Vec.with_capacity(MAX_SHOTS)
@@ -370,7 +504,7 @@ pub fn next_point(paths: Paths, walls: Vec<u8>, leg: u64, point: u64) -> u64 {
     if next == sim.flow.NOWHERE { STOP + leg + 1 } else { next }
 }
 
-/// Distance from a point on a leg to the lantern, in tiles.
+/// Distance from a point on a leg to the end, in tiles.
 pub fn left_from(paths: Paths, leg: u64, point: u64) -> f32 {
     if point == STOP + leg + 1 { return paths.after[leg + 1] }
     paths.dist[leg * sim.content.CELLS + point].to_f32() / 10.0 + HOP + paths.after[leg + 1]
@@ -382,38 +516,65 @@ pub fn tile_cells(anchor: u64) -> [u64; 4] {
 }
 
 @overflow(wrap)
-priv fn roll(mut g: Game, sides: u32) -> u32 {
-    g.rng = g.rng + 0x9e37_79b9
-    let z = g.rng
+priv fn roll(mut state: u32) -> u32 {
+    state = state + 0x9e37_79b9
+    let z = state
     z = (z ^ (z >> 16)) * 0x85eb_ca6b
     z = (z ^ (z >> 13)) * 0xc2b2_ae35
-    (z ^ (z >> 16)) % sides
+    z ^ (z >> 16)
+}
+
+/// Rolls a chance in a thousand. A chance of 0 uses no roll.
+pub fn chance(mut g: Game, in_thousand: u32) -> bool {
+    in_thousand > 0 && roll(mut g.combat_rng) % 1000 < in_thousand
+}
+
+pub fn between(mut g: Game, low: f32, high: f32) -> f32 {
+    if low == high { return low }
+    low + (high - low) * ((roll(mut g.combat_rng) >> 8).to_f32() / 16_777_216.0)
 }
 
 /// Rolls a new hand and opens the draft.
 pub fn deal(mut g: Game) {
     for i in 0..sim.content.HAND {
-        let family = roll(mut g, sim.content.FAMILIES.len().to_u32()).to_u64()
-        let chance = roll(mut g, 100)
-        let cut: u64 = 0
-        while chance >= sim.content.ODDS[g.level][cut] {
-            chance -= sim.content.ODDS[g.level][cut]
-            cut += 1
+        let gem = roll(mut g.draft_rng).to_u64() % sim.content.TYPES
+        let rest = roll(mut g.draft_rng) % 100
+        let quality: u64 = 0
+        while rest >= sim.content.CHANCES[g.level].quality[quality] {
+            rest -= sim.content.CHANCES[g.level].quality[quality]
+            quality += 1
         }
-        g.hand[i] = Gem { family, cut }
+        g.hand[i] = gem * sim.content.QUALITIES + quality
         g.drafted[i] = NONE
     }
     g.placed = 0
     g.phase = .Draft
 }
 
-pub fn emit(mut g: Game, kind: u32, a: u64, x: f32, y: f32, value: f32, b: u64) {
-    emit_line(mut g, kind, a, x, y, x, y, value, b)
+/// Number of the wave that ends the run.
+pub fn last_wave(g: Game) -> u32 { sim.content.MODES[g.mode].waves + sim.content.MODES[g.mode].finales }
+
+/// Row in `WAVES` of a wave of this run.
+pub fn wave_row(g: Game, wave: u32) -> u64
+requires wave > 0 && wave <= last_wave(g)
+{
+    sim.content.MODES[g.mode].first + wave.to_u64() - 1
 }
 
-pub fn emit_line(mut g: Game, kind: u32, a: u64, x: f32, y: f32, x2: f32, y2: f32, value: f32, b: u64) {
-    if g.events.len() >= MAX_EVENTS * EVENT_SIZE { return }
-    g.events.push(kind.to_f32())
+/// The score so far.
+pub fn score(g: Game) -> f64 {
+    let points = g.counted * sim.content.MODES[g.mode].damage_points + g.kills.to_f64() * sim.content.MODES[g.mode].kill_points
+    points * sim.content.DIFFICULTIES[g.difficulty].score.to_f64()
+}
+
+pub fn emit(mut g: Game, event: u32, a: u64, x: f32, y: f32, value: f32, b: u64) {
+    emit_line(mut g, event, a, x, y, x, y, value, b)
+}
+
+pub fn emit_line(mut g: Game, event: u32, a: u64, x: f32, y: f32, x2: f32, y2: f32, value: f32, b: u64) {
+    let frequent = event == HIT || event == FIRED || event == BEAM
+    if g.events.len() >= (if frequent { MAX_FREQUENT } else { MAX_EVENTS }) * EVENT_SIZE { return }
+    g.events.push(event.to_f32())
     g.events.push(a.to_f32())
     g.events.push(x)
     g.events.push(y)
@@ -423,9 +584,10 @@ pub fn emit_line(mut g: Game, kind: u32, a: u64, x: f32, y: f32, x2: f32, y2: f3
     g.events.push(b.to_f32())
 }
 
-priv fn emit_tile(mut g: Game, kind: u32, cell: u64) {
-    let gem = g.gems[cell]
-    emit(mut g, kind, gem.family, middle_x(cell), middle_y(cell), 0.0, gem.cut)
+/// An event about the tile anchored at `cell` and the kind there.
+pub fn emit_tile(mut g: Game, event: u32, cell: u64, value: f32) {
+    let kind = g.kinds[cell]
+    emit(mut g, event, kind, middle_x(cell), middle_y(cell), value, cell)
 }
 
 /// Whether the tile anchored at `cell` is on the board.
@@ -433,14 +595,15 @@ priv fn fits(cell: u64) -> bool {
     cell < sim.content.CELLS - sim.content.WIDTH && cell % sim.content.WIDTH + 1 < sim.content.WIDTH
 }
 
-/// Whether the next gem can go on the tile anchored at `cell`. It may replace slag, but only all of it. On `Ok` the route it would give is in `g.trial`.
+/// Whether the next gem can go on the tile anchored at `cell`. It may replace a rock, but only all of it.
+/// On `Ok` the route it would give is in `g.trial`.
 pub fn try_place(mut g: Game, cell: u64) -> Answer {
     if g.phase != .Draft { return .WrongPhase }
     if !fits(cell) { return .OffBoard }
     for part in tile_cells(cell) {
         if g.terrain[part] != OPEN { return .Unbuildable }
     }
-    if !(g.what[cell] == SLAG && g.part[cell] == 0) {
+    if !(g.what[cell] == ROCK && g.part[cell] == 0) {
         for part in tile_cells(cell) {
             if g.what[part] != EMPTY { return .Occupied }
         }
@@ -448,11 +611,11 @@ pub fn try_place(mut g: Game, cell: u64) -> Answer {
     try_wall(mut g, cell, 1)
 }
 
-/// Whether `cell` is the anchor of slag that can be cleared now. On `Ok` the new route is in `g.trial`.
+/// Whether `cell` is the anchor of a rock that can be cleared now. On `Ok` the new route is in `g.trial`.
 pub fn try_clear(mut g: Game, cell: u64) -> Answer {
     if g.phase != .Draft && g.phase != .Choose && g.phase != .Ready { return .WrongPhase }
     if cell >= sim.content.CELLS { return .OffBoard }
-    if g.what[cell] != SLAG || g.part[cell] != 0 { return .NotSlag }
+    if g.what[cell] != ROCK || g.part[cell] != 0 { return .NotRock }
     try_wall(mut g, cell, 0)
 }
 
@@ -460,9 +623,9 @@ pub fn try_clear(mut g: Game, cell: u64) -> Answer {
 priv fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
     let old = g.walls[cell]
     for part in tile_cells(cell) { g.walls[part] = wall }
-    let cut = find_paths(g.walls, mut g.trial, mut g.scratch)
+    let blocked = find_paths(g.walls, mut g.trial, mut g.scratch)
     for part in tile_cells(cell) { g.walls[part] = old }
-    if cut == NONE { .Ok } else { .Blocks { leg: cut } }
+    if blocked == NONE { .Ok } else { .Blocks { leg: blocked } }
 }
 
 /// Changes a tile to what `try_wall` has just routed.
@@ -472,11 +635,11 @@ priv fn commit_wall(mut g: Game, cell: u64, wall: u8) {
 }
 
 /// Records what stands on the tile anchored at `cell`.
-priv fn set_tile(mut g: Game, cell: u64, what: u8, gem: Gem) {
+pub fn set_tile(mut g: Game, cell: u64, what: u8, kind: u64) {
     for i in 0..4 {
         g.what[cell + TILE[i]] = what
         g.part[cell + TILE[i]] = i.to_u8()
-        g.gems[cell + TILE[i]] = gem
+        g.kinds[cell + TILE[i]] = kind
     }
 }
 
@@ -487,90 +650,49 @@ pub fn place(mut g: Game, cell: u64) -> Answer {
     set_tile(mut g, cell, DRAFTED, g.hand[g.placed])
     g.drafted[g.placed] = cell
     g.placed += 1
-    emit_tile(mut g, PLACED, cell)
+    emit_tile(mut g, PLACED, cell, 0.0)
     if g.placed == sim.content.HAND { g.phase = .Choose }
     .Ok
 }
 
-pub fn clear_slag(mut g: Game, cell: u64) -> Answer {
+pub fn clear_rock(mut g: Game, cell: u64) -> Answer {
     let answer = try_clear(mut g, cell)
     if answer != .Ok { return answer }
     commit_wall(mut g, cell, 0)
-    set_tile(mut g, cell, EMPTY, g.gems[cell])
-    emit_tile(mut g, CLEARED, cell)
+    emit_tile(mut g, CLEARED, cell, 0.0)
+    set_tile(mut g, cell, EMPTY, 0)
     .Ok
-}
-
-/// How many of the drafted gems are the same as the one on `cell`, itself included.
-pub fn matches(g: Game, cell: u64) -> u64 {
-    let gem = g.gems[cell]
-    let count: u64 = 0
-    for other in g.drafted {
-        if other != NONE && g.gems[other].family == gem.family && g.gems[other].cut == gem.cut { count += 1 }
-    }
-    count
-}
-
-/// How many cuts higher a merge on `cell` would make the gem: one for a pair, two for four alike.
-pub fn merge_gain(g: Game, cell: u64) -> u64 {
-    let alike = matches(g, cell)
-    let gain: u64 = if alike >= 4 { 2 } else if alike >= 2 { 1 } else { 0 }
-    std.num.min(gain, sim.content.CUTS.len() - 1 - g.gems[cell].cut)
-}
-
-/// Ends the draft: the gem anchored at `cell` becomes a tower and the others slag.
-pub fn keep(mut g: Game, cell: u64, merge: bool) -> Answer {
-    if g.phase != .Choose { return .WrongPhase }
-    if cell >= sim.content.CELLS { return .OffBoard }
-    if g.what[cell] != DRAFTED || g.part[cell] != 0 { return .NotDrafted }
-    if merge {
-        let gain = merge_gain(g, cell)
-        if gain == 0 { return .NoMatch }
-        g.gems[cell].cut += gain
-    }
-    for i in 0..sim.content.HAND {
-        let other = g.drafted[i]
-        if other == cell { continue }
-        set_tile(mut g, other, SLAG, g.gems[other])
-        emit_tile(mut g, SLAGGED, other)
-    }
-    add_tower(mut g, cell)
-    emit_tile(mut g, if merge { MERGED } else { KEPT }, cell)
-    g.phase = .Ready
-    .Ok
-}
-
-priv fn add_tower(mut g: Game, cell: u64) {
-    set_tile(mut g, cell, TOWER, g.gems[cell])
-    g.towers.push(Tower {
-        cell
-        gem: g.gems[cell]
-        x: middle_x(cell)
-        y: middle_y(cell)
-        cooldown: 0
-        target: NONE
-        target_serial: 0
-        damage: 0.0
-        kills: 0
-    })
 }
 
 pub fn start_wave(mut g: Game) -> Answer {
     if g.phase != .Ready { return .WrongPhase }
     g.wave += 1
-    g.wave_tick = 0
     g.phase = .Wave
+    let row = wave_row(g, g.wave)
+    g.spawners.push(Spawner { row })
     emit(mut g, WAVE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
+    if g.wave > sim.content.MODES[g.mode].waves { emit(mut g, FINALE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0) }
     .Ok
 }
 
-pub fn level_up(mut g: Game) -> Answer {
-    if g.phase == .Won || g.phase == .Lost { return .WrongPhase }
-    if g.level + 1 >= sim.content.LEVEL_COST.len() { return .TopLevel }
-    let cost = sim.content.LEVEL_COST[g.level]
-    if g.gold < cost { return .TooPoor }
-    g.gold -= cost
+pub fn raise_chances(mut g: Game) -> Answer {
+    if ended(g) { return .WrongPhase }
+    if g.level + 1 >= sim.content.CHANCES.len() { return .TopLevel }
+    let price = sim.content.CHANCES[g.level].price
+    if g.gold < price { return .TooPoor }
+    g.gold -= price
     g.level += 1
-    emit(mut g, LEVELLED, g.level, 0.0, 0.0, 0.0, 0)
+    emit(mut g, CHANCES_RAISED, g.level, 0.0, 0.0, 0.0, 0)
     .Ok
+}
+
+pub fn ended(g: Game) -> bool { g.phase == .Over || g.phase == .Lost }
+
+/// The index of the tower anchored at `cell`, or `NONE`.
+pub fn tower_at(g: Game, cell: u64) -> u64 {
+    if cell >= sim.content.CELLS || g.what[cell] != TOWER || g.part[cell] != 0 { return NONE }
+    for i in 0..g.towers.len() {
+        if g.towers[i].cell == cell { return i }
+    }
+    NONE
 }

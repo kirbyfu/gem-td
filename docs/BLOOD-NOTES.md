@@ -34,7 +34,7 @@ mise x -- blood map --sig 'std.f32.*'   # look up signatures; run blood commands
 
 ## Size
 
-The seed is 8,634 bytes, or 6,714 after `wasm-opt -O3`. Most of it is the allocator and runtime.
+Milestone 2's rules and tables are 125 KB after `wasm-opt -O3`. The seed was 8,634 bytes, or 6,714 after `wasm-opt -O3`. Most of that was the allocator and runtime.
 For comparison: `--opt s` gives 7,127 / 5,284 and `--lto full` gives 6,967 / 6,211.
 Two builds from an empty cache gave identical files.
 
@@ -70,3 +70,13 @@ Tried in a throwaway package, run in Node 26:
   an ordinary release.
 - Integer arithmetic traps on overflow, in release builds too. Use `@overflow(wrap)` for hashes and random
   number generators.
+- **Rows of a big `const` table needn't be `Copy`.** Read them in place (`KINDS[kind].range`) or lend them to a
+  function (`affected(g, slot, KINDS[kind])`).
+- `Vec.swap_remove` fails instead of trapping: `let _ = (try v.swap_remove(i)).ok()`. There is a `try_remove`, but no
+  `try_swap_remove`.
+- An array literal in a `for` header has no type to go by: `for i in [0u64, 2, 3]`.
+- `for .. { break } else { .. }` works, and its `else` runs when the loop ends without `break`.
+- `match` accepts constants as patterns, so command numbers don't need a chain of `if`.
+- `@budget(max_heap_allocs: 0)` on a `priv fn` called from a test checks that ticks don't allocate.
+- `std.f32.pow` compiles into the module, like the other maths, so the module still has no imports.
+- In a struct of columns, mark a tower or creature by slot **and** serial. Slots are reused.

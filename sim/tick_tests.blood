@@ -1,101 +1,16 @@
 namespace sim.tick
 
 priv fn in_wave() -> sim.game.Game {
-    let g = sim.game.Game.new(3)
+    let g = sim.game.Game.new(3, 0, 1)
     g.phase = .Wave
     g.wave = 1
     g
 }
 
-/// A creature standing still at (x, y) with `left` tiles to go.
-priv fn stand(mut g: sim.game.Game, kind: u64, x: f32, y: f32, left: f32, health: f32) -> u64 {
-    let slot = add_creature(mut g, kind, health)
-    g.creatures.x[slot] = x
-    g.creatures.y[slot] = y
-    g.creatures.left[slot] = left
-    slot
-}
-
-priv fn tower(family: u64) -> sim.game.Tower {
-    sim.game.Tower {
-        cell: 0
-        gem: sim.game.Gem { family, cut: 0 }
-        x: 10.0
-        y: 10.0
-        cooldown: 0
-        target: sim.game.NONE
-        target_serial: 0
-        damage: 0.0
-        kills: 0
-    }
-}
-
-const GARNET: u64 = 0
-const MOONSTONE: u64 = 1
-const FLUORITE: u64 = 5
-
-test "a tower takes the creature with the least path left, not the nearest" {
+test "path distance left falls by the creature's speed, down to the end" {
     let g = in_wave()
-    let _ = stand(mut g, sim.content.WISP, 10.5, 10.0, 50.0, 100.0)
-    let first = stand(mut g, sim.content.WISP, 12.5, 10.0, 20.0, 100.0)
-    let _ = stand(mut g, sim.content.WISP, 20.0, 10.0, 5.0, 100.0)
-    assert choose_target(g, tower(GARNET)) == first
-}
-
-test "a target is held until it is doomed, gone or out of range" {
-    let g = in_wave()
-    let held = stand(mut g, sim.content.WISP, 11.0, 10.0, 50.0, 100.0)
-    let other = stand(mut g, sim.content.WISP, 12.0, 10.0, 20.0, 100.0)
-    let t = tower(GARNET)
-    t.target = held
-    t.target_serial = g.creatures.serial[held]
-    assert choose_target(g, t) == held
-    g.creatures.pending[held] = 100.0
-    assert choose_target(g, t) == other
-    g.creatures.pending[held] = 0.0
-    g.creatures.x[held] = 30.0
-    assert choose_target(g, t) == other
-    g.creatures.x[held] = 11.0
-    t.target_serial += 100
-    assert choose_target(g, t) == other
-}
-
-test "a doomed creature is still shot when nothing else is in range" {
-    let g = in_wave()
-    let only = stand(mut g, sim.content.WISP, 11.0, 10.0, 50.0, 100.0)
-    g.creatures.pending[only] = 500.0
-    assert choose_target(g, tower(GARNET)) == only
-}
-
-test "chill goes to creatures without it first" {
-    let g = in_wave()
-    let front = stand(mut g, sim.content.WISP, 11.0, 10.0, 20.0, 100.0)
-    let back = stand(mut g, sim.content.WISP, 12.0, 10.0, 50.0, 100.0)
-    let t = tower(MOONSTONE)
-    assert choose_target(g, t) == front
-    g.creatures.chill_ticks[front] = 30
-    assert choose_target(g, t) == back
-    g.creatures.chill_ticks[back] = 30
-    assert choose_target(g, t) == front
-}
-
-test "fluorite prefers fliers" {
-    let g = in_wave()
-    let _ = stand(mut g, sim.content.WISP, 11.0, 10.0, 5.0, 100.0)
-    let flier = stand(mut g, sim.content.DRIFTER, 13.0, 10.0, 90.0, 100.0)
-    assert choose_target(g, tower(FLUORITE)) == flier
-}
-
-test "nothing in range is no target" {
-    let g = in_wave()
-    let _ = stand(mut g, sim.content.WISP, 30.0, 30.0, 5.0, 100.0)
-    assert choose_target(g, tower(GARNET)) == sim.game.NONE
-}
-
-test "path distance left falls by the creature's speed, down to the lantern" {
-    let g = in_wave()
-    let slot = add_creature(mut g, sim.content.DART, 100.0)
-    let speed = sim.content.CREATURES[sim.content.DART].speed
+    let slot = add_creature(mut g, 6)
+    let speed = g.creatures.speed[slot]
     let whole = g.creatures.left[slot]
     // Getting to and from the middle of a stop counts for a little less than it is.
     assert (whole - g.paths.length.to_f32() / 10.0).abs() < 2.0
@@ -120,7 +35,7 @@ test "creatures walk the route point by point, through the middle of every stop"
         at += 11
     }
     g.phase = .Wave
-    let slot = add_creature(mut g, sim.content.WISP, 100.0)
+    let slot = add_creature(mut g, 0)
     // Slow enough to be seen on every step.
     let step: u64 = 0
     let start: u64 = 0
@@ -136,7 +51,7 @@ test "creatures walk the route point by point, through the middle of every stop"
             // The last tick was at most one step of walking ago.
             let dx = g.creatures.x[slot] - sim.game.middle_x(sim.content.STOPS[leg])
             let dy = g.creatures.y[slot] - sim.game.middle_y(sim.content.STOPS[leg])
-            assert (dx * dx + dy * dy).sqrt() <= sim.content.CREATURES[sim.content.WISP].speed + 0.001
+            assert (dx * dx + dy * dy).sqrt() <= g.creatures.speed[slot] + 0.001
             start = step
         }
         walk(mut g)
@@ -144,9 +59,154 @@ test "creatures walk the route point by point, through the middle of every stop"
     assert step + 2 == g.paths.route.len()
 }
 
+test "a creature is as fast on a diagonal as straight on" {
+    let g = in_wave()
+    g.phase = .Draft
+    // In the way of the first leg, so that the route has diagonals.
+    for i in 1..5 { let _ = sim.game.place(mut g, g.paths.route[10 * i]) }
+    g.phase = .Wave
+    let slot = add_creature(mut g, 0)
+    let diagonals: u64 = 0
+    for _ in 0..300 {
+        let from = g.creatures.from[slot]
+        walk(mut g)
+        if g.creatures.from[slot] != from { continue }
+        let dx = g.creatures.x[slot] - g.creatures.px[slot]
+        let dy = g.creatures.y[slot] - g.creatures.py[slot]
+        assert ((dx * dx + dy * dy).sqrt() - g.creatures.speed[slot]).abs() < 0.0001
+        if dx.abs() > 0.01 && dy.abs() > 0.01 { diagonals += 1 }
+    }
+    assert diagonals > 0
+}
+
+test "a slow never takes a creature below its wave's floor, and a stun stops it" {
+    let g = in_wave()
+    let early = add_creature(mut g, 0)
+    let late = add_creature(mut g, 48)
+    for slot in [early, late] {
+        g.creatures.slow[slot] = 0.5
+        g.creatures.slow_ticks[slot] = 2
+    }
+    let full = g.creatures.speed[late]
+    assert pace(mut g, early) == g.creatures.speed[early] * 0.5
+    assert pace(mut g, late) == full * sim.content.WAVES[48].floor && sim.content.WAVES[48].floor > 0.5
+    let _ = pace(mut g, late)
+    assert pace(mut g, late) == full
+    g.creatures.stun_ticks[late] = 2
+    g.creatures.stun_rest[late] = 1
+    assert pace(mut g, late) == 0.0 && pace(mut g, late) == 0.0 && pace(mut g, late) == full
+    assert g.creatures.stun_rest[late] == 0
+}
+
+test "fliers go straight from stop to stop, whatever is built" {
+    let g = in_wave()
+    let slot = add_creature(mut g, 3)
+    // Neither of these is on the way, or could be.
+    for cell in 0..sim.content.CELLS { g.walls[cell] = 1 }
+    let ticks: u64 = 0
+    while g.creatures.serial[slot] != 0 {
+        let leg = g.creatures.leg[slot]
+        let x = sim.game.point_x(sim.game.STOP + leg)
+        let y = sim.game.point_y(sim.game.STOP + leg)
+        assert (g.creatures.x[slot] - x).abs() < 0.001 || (g.creatures.y[slot] - y).abs() < 0.001
+        walk(mut g)
+        ticks += 1
+    }
+    assert (ticks.to_f32() * g.creatures.speed[slot] - 101.0).abs() < 0.2
+}
+
+/// Plays a wave with nothing to stop it and answers how many creatures came, and after how many ticks the last did.
+priv fn send(wave: u32) -> (u64, u64) {
+    let g = sim.game.Game.new(3, 0, 1)
+    g.lives = 1000
+    g.wave = wave - 1
+    g.phase = .Ready
+    assert sim.game.start_wave(mut g) == .Ok
+    let came: u64 = 0
+    let last: u64 = 0
+    while g.phase == .Wave {
+        let next = g.creatures.next_serial
+        tick(mut g)
+        if g.creatures.next_serial == next { continue }
+        came += 1
+        last = g.tick
+        assert g.creatures.flies[0] == (wave % 4 == 0)
+    }
+    (came, last)
+}
+
+test "ten creatures a second apart, or closer if the wave says so" {
+    assert send(1) == (10, 271)
+    assert send(4) == (10, 271)
+    assert send(5) == (10, 163)
+    assert send(30) == (1, 1)
+}
+
+test "a leak tells what is left of the creature and where it was last hurt" {
+    let g = in_wave()
+    let row: u64 = 29
+    let slot = add_creature(mut g, row)
+    let _ = sim.craft.add_tower(mut g, 0, 30)
+    g.creatures.x[slot] = 5.0
+    g.creatures.y[slot] = 6.0
+    sim.combat.wound(mut g, slot, g.creatures.health[slot] / 4.0, 0)
+    g.events.clear()
+    leak(mut g, slot)
+    let end = sim.game.STOP + sim.content.LEGS
+    let expected: [f32; 8] = [
+        sim.game.LEAKED.to_f32(), sim.content.BOSS.to_f32(), sim.game.point_x(end), sim.game.point_y(end), 5.0, 6.0, 0.75, 5.0,
+    ]
+    for i in 0..8 { assert g.events[i] == expected[i] }
+    assert g.lives == sim.content.START_LIVES - 5
+}
+
+/// The finale with one tower at the start of the route, on some difficulty.
+priv fn finale(kind: u64, difficulty: u64) -> sim.game.Game {
+    let g = sim.game.Game.new(3, 0, difficulty)
+    let cell = sim.content.STOPS[0] + 4 * sim.content.WIDTH + 4
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
+    let _ = sim.craft.add_tower(mut g, cell, kind)
+    sim.combat.refresh(mut g)
+    g.wave = sim.content.MODES[0].waves
+    g.phase = .Ready
+    assert sim.game.start_wave(mut g) == .Ok
+    while g.phase == .Wave { tick(mut g) }
+    g
+}
+
+test "the finale walks the maze once, costs no life, and its damage times the difficulty is the score" {
+    let easy = finale(54, 0)
+    assert easy.phase == .Over && easy.lives == sim.content.START_LIVES && easy.kills == 0
+    assert easy.counted > 0.0 && easy.towers[0].credit == 0.0
+    assert sim.game.score(easy) == easy.counted
+    // Burns ignore armour, so the damage is the same and only the multiplier differs.
+    let absurd = finale(54, 5)
+    assert absurd.counted == easy.counted && sim.game.score(absurd) == 32.0 * easy.counted
+    assert sim.game.start_wave(mut easy) == .WrongPhase && sim.game.raise_chances(mut easy) == .WrongPhase
+}
+
+test "no amount of damage or stuns stops the finale" {
+    let g = finale(68, 1)
+    assert g.phase == .Over && g.counted > 0.0
+    let h = in_wave()
+    let _ = sim.craft.add_tower(mut h, 0, 30)
+    let slot = add_creature(mut h, 50)
+    for _ in 0..100 { sim.combat.wound(mut h, slot, 1.0e30, 0) }
+    assert h.creatures.serial[slot] != 0 && h.creatures.health[slot] == std.f32.MAX
+    assert h.counted > 9.0e31 && sim.game.score(h).to_u32() == std.u32.MAX
+}
+
+test "wave 50 leads to one more draft, for the finale" {
+    let g = in_wave()
+    g.wave = 50
+    g.gold = 0
+    end_wave(mut g)
+    assert g.phase == .Draft && g.gold == 5 + 2 * 51
+}
+
 /// Drafts along the route, keeps the first gem and plays the wave out.
 priv fn play(seed: u32, waves: u32) -> sim.game.Game {
-    let g = sim.game.Game.new(seed)
+    let g = sim.game.Game.new(seed, 0, 1)
     while g.wave < waves && g.phase != .Lost {
         let kept: u64 = sim.game.NONE
         let at: u64 = 60
@@ -155,7 +215,7 @@ priv fn play(seed: u32, waves: u32) -> sim.game.Game {
             if cell < sim.content.CELLS && sim.game.place(mut g, cell) == .Ok && kept == sim.game.NONE { kept = cell }
             at += 7
         }
-        let _ = sim.game.keep(mut g, kept, false)
+        let _ = sim.craft.keep(mut g, kept)
         let _ = sim.game.start_wave(mut g)
         while g.phase == .Wave { tick(mut g) }
     }
@@ -163,7 +223,8 @@ priv fn play(seed: u32, waves: u32) -> sim.game.Game {
 }
 
 priv fn same(a: sim.game.Game, b: sim.game.Game) -> bool {
-    a.tick == b.tick && a.lives == b.lives && a.gold == b.gold && a.kills == b.kills && a.rng == b.rng
+    a.tick == b.tick && a.lives == b.lives && a.gold == b.gold && a.kills == b.kills
+        && a.draft_rng == b.draft_rng && a.combat_rng == b.combat_rng
         && a.walls == b.walls && a.creatures.x == b.creatures.x && a.creatures.health == b.creatures.health
         && a.events == b.events
 }
@@ -176,19 +237,32 @@ test "the same seed and commands give the same run" {
     assert !same(a, play(12, 3))
 }
 
-test "pending damage is settled when a wave ends" {
+test "nothing is left over when a wave ends" {
     let g = play(11, 2)
-    assert g.creatures.alive == 0 && g.shots_used == 0
+    assert g.creatures.alive == 0 && g.shots_used == 0 && g.spawners.len() == 0
+    for tower in g.towers { assert tower.target == sim.game.NONE && tower.focus == sim.game.NONE }
 }
 
 test "losing every life ends the run" {
     let g = in_wave()
     g.lives = 1
-    let slot = add_creature(mut g, sim.content.WARDEN, 100.0)
+    let slot = add_creature(mut g, 29)
     while g.phase == .Wave { tick(mut g) }
     assert g.phase == .Lost && g.lives == 0
     let at = g.tick
     let x = g.creatures.x[slot]
     tick(mut g)
     assert g.creatures.x[slot] == x && g.tick == at + 1
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run_without_allocating(mut g: sim.game.Game, ticks: u64) {
+    for _ in 0..ticks { tick(mut g) }
+}
+
+test "a tick doesn't allocate, even with a full board" {
+    let g = in_wave()
+    sim.stress.fill(mut g, 60, 200, 300)
+    run_without_allocating(mut g, 60)
+    assert g.creatures.alive > 150
 }

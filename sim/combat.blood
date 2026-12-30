@@ -1,0 +1,364 @@
+/// Attacks, shots, damage and effects.
+namespace sim.combat
+
+const NONE: u64 = sim.content.NONE
+const TICKS: f32 = sim.content.TICKS_PER_SECOND.to_f32()
+
+pub fn ticks(seconds: f32) -> u32 { (seconds * TICKS).round().to_u32() }
+
+@inline
+pub fn distance_squared(g: sim.game.Game, slot: u64, x: f32, y: f32) -> f32 {
+    let dx = g.creatures.x[slot] - x
+    let dy = g.creatures.y[slot] - y
+    dx * dx + dy * dy
+}
+
+@inline
+pub fn in_reach(g: sim.game.Game, index: u64, slot: u64) -> bool {
+    let range = sim.content.KINDS[g.towers[index].kind].range
+    distance_squared(g, slot, g.towers[index].x, g.towers[index].y) <= range * range
+}
+
+/// Whether a kind hits this sort of creature at all.
+@inline
+pub fn can_hit(g: sim.game.Game, kind: u64, slot: u64) -> bool {
+    if g.creatures.flies[slot] { sim.content.KINDS[kind].air } else { sim.content.KINDS[kind].ground }
+}
+
+pub fn level_for(credit: f32) -> u32 {
+    // A little extra, because shares of a kill don't add up exactly.
+    std.num.min(((credit + 0.001) / sim.content.KILLS_PER_LEVEL).to_u32(), sim.content.MAX_LEVEL)
+}
+
+/// Works out every tower's power and cooldown again. Call it when towers appear, change or gain a level.
+/// Of each aura only the strongest counts.
+pub fn refresh(mut g: sim.game.Game) {
+    for i in 0..g.towers.len() {
+        // Until the end `power` holds the strongest damage aura and `wait` the strongest speed aura.
+        g.towers[i].power = 0.0
+        g.towers[i].wait = 0.0
+    }
+    for source in 0..g.towers.len() {
+        let kind = g.towers[source].kind
+        let haste = sim.content.KINDS[kind].haste
+        let might = sim.content.KINDS[kind].might
+        if haste == 0.0 && might == 0.0 { continue }
+        let hastens = sim.content.KINDS[kind].haste_radius * sim.content.KINDS[kind].haste_radius
+        let strengthens = sim.content.KINDS[kind].might_radius * sim.content.KINDS[kind].might_radius
+        for i in 0..g.towers.len() {
+            let dx = g.towers[i].x - g.towers[source].x
+            let dy = g.towers[i].y - g.towers[source].y
+            let distance = dx * dx + dy * dy
+            if distance <= hastens { g.towers[i].wait = std.f32.max(g.towers[i].wait, haste) }
+            if distance <= strengthens { g.towers[i].power = std.f32.max(g.towers[i].power, might) }
+        }
+    }
+    for i in 0..g.towers.len() {
+        g.towers[i].power = (1.0 + g.towers[i].power) * (1.0 + g.towers[i].level.to_f32() * sim.content.LEVEL_BONUS)
+        g.towers[i].wait = sim.content.KINDS[g.towers[i].kind].cooldown * TICKS * (1.0 - g.towers[i].wait)
+    }
+}
+
+/// What armour leaves of a hit.
+pub fn armour_factor(armour: f32) -> f32 {
+    if armour >= 0.0 { return 1.0 / (1.0 + sim.content.ARMOUR_STEP * armour) }
+    2.0 - std.f32.pow(sim.content.ARMOUR_BELOW, -armour)
+}
+
+/// Damage of one hit after armour and its colour.
+pub fn landed(g: sim.game.Game, kind: u64, slot: u64, damage: f32) -> f32 {
+    let percent = sim.content.DAMAGE_TABLE[sim.content.KINDS[kind].damage_type][g.creatures.colour[slot]]
+    let armour = g.creatures.armour[slot] - g.creatures.armour_aura[slot]
+    if g.creatures.armour_off_ticks[slot] > 0 { armour -= g.creatures.armour_off[slot] }
+    damage * percent.to_f32() / 100.0 * armour_factor(armour)
+}
+
+/// Takes a creature off the board.
+pub fn remove(mut g: sim.game.Game, slot: u64) {
+    g.creatures.serial[slot] = 0
+    g.creatures.alive -= 1
+}
+
+/// Takes off health, shares out the credit and settles a death.
+pub fn wound(mut g: sim.game.Game, slot: u64, damage: f32, tower: u64) {
+    let row = g.creatures.row[slot]
+    let dealt = std.f32.min(damage, g.creatures.health[slot])
+    g.towers[tower].damage += dealt
+    g.creatures.hurt_x[slot] = g.creatures.x[slot]
+    g.creatures.hurt_y[slot] = g.creatures.y[slot]
+    if sim.content.WAVES[row].immortal {
+        g.counted += dealt.to_f64()
+        return
+    }
+    g.creatures.health[slot] -= dealt
+    let worth = sim.content.WAVES[row].worth
+    earn(mut g, tower, dealt / g.creatures.full_health[slot] * worth.to_f32())
+    if g.creatures.health[slot] > 0.0 { return }
+    let wave = (row - sim.content.MODES[g.mode].first + 1).to_u32()
+    let gold = (wave / sim.content.WAVES_PER_KILL_GOLD + 1) * worth
+    g.gold += gold
+    g.kills += 1
+    let serial = g.creatures.serial[slot].to_u64()
+    remove(mut g, slot)
+    sim.game.emit(mut g, sim.game.DIED, sim.content.WAVES[row].look.to_u64(), g.creatures.x[slot], g.creatures.y[slot], gold.to_f32(), serial)
+}
+
+/// Adds kill credit to a tower and raises its level when that is due.
+priv fn earn(mut g: sim.game.Game, tower: u64, credit: f32) {
+    g.towers[tower].credit += credit
+    let level = level_for(g.towers[tower].credit)
+    if level <= g.towers[tower].level { return }
+    g.towers[tower].level = level
+    refresh(mut g)
+    sim.game.emit_tile(mut g, sim.game.LEVEL_UP, g.towers[tower].cell, level.to_f32())
+}
+
+/// Hits a creature with a kind's effects and damage. Of slows, poisons, storms and armour loss, the strongest
+/// counts. A running poison isn't renewed by one that is no stronger.
+priv fn strike(mut g: sim.game.Game, slot: u64, kind: u64, damage: f32, crit: bool, tower: u64) {
+    let x = g.creatures.x[slot]
+    let y = g.creatures.y[slot]
+    let serial = g.creatures.serial[slot].to_u64()
+    let dealt = landed(g, kind, slot, damage)
+    sim.game.emit(mut g, sim.game.HIT, kind, x, y, dealt, serial)
+    if crit { sim.game.emit(mut g, sim.game.CRIT, kind, x, y, dealt, serial) }
+    find_gold(mut g, kind, tower)
+    wound(mut g, slot, dealt, tower)
+    if g.creatures.serial[slot] == 0 { return }
+
+    let slow = sim.content.KINDS[kind].slow
+    if slow > 0.0 && (g.creatures.slow_ticks[slot] == 0 || slow >= g.creatures.slow[slot]) && slows_here(g, slot, kind, tower) {
+        g.creatures.slow[slot] = slow
+        g.creatures.slow_ticks[slot] = ticks(sim.content.KINDS[kind].slow_seconds)
+    }
+    let poison = sim.content.KINDS[kind].poison * g.towers[tower].power
+    if poison > 0.0 && (g.creatures.poison_ticks[slot] == 0 || poison > g.creatures.poison[slot]) {
+        g.creatures.poison[slot] = poison
+        g.creatures.poison_ticks[slot] = ticks(sim.content.KINDS[kind].poison_seconds)
+        g.creatures.poison_tower[slot] = tower.to_u32()
+    }
+    let armour_hit = sim.content.KINDS[kind].armour_hit
+    if armour_hit > 0.0 && (g.creatures.armour_off_ticks[slot] == 0 || armour_hit >= g.creatures.armour_off[slot]) {
+        g.creatures.armour_off[slot] = armour_hit
+        g.creatures.armour_off_ticks[slot] = ticks(sim.content.ARMOUR_OFF_SECONDS)
+    }
+    let storm = sim.content.KINDS[kind].storm * g.towers[tower].power
+    if sim.game.chance(mut g, sim.content.KINDS[kind].storm_chance) && (g.creatures.storm_ticks[slot] == 0 || storm >= g.creatures.storm[slot]) {
+        g.creatures.storm[slot] = storm
+        g.creatures.storm_ticks[slot] = ticks(sim.content.KINDS[kind].storm_seconds)
+        g.creatures.storm_tower[slot] = tower.to_u32()
+        sim.game.emit(mut g, sim.game.STORM, kind, x, y, sim.content.KINDS[kind].storm_seconds, serial)
+    }
+    if sim.game.chance(mut g, sim.content.KINDS[kind].stun_chance) && g.creatures.stun_ticks[slot] == 0 && g.creatures.stun_rest[slot] == 0 {
+        g.creatures.stun_ticks[slot] = ticks(sim.content.KINDS[kind].stun_seconds)
+        g.creatures.stun_rest[slot] = ticks(sim.content.STUN_REST_SECONDS)
+        sim.game.emit(mut g, sim.game.STUNNED, kind, x, y, sim.content.KINDS[kind].stun_seconds, serial)
+    }
+}
+
+priv fn slows_here(g: sim.game.Game, slot: u64, kind: u64, tower: u64) -> bool {
+    let radius = sim.content.KINDS[kind].slow_radius
+    radius == 0.0 || distance_squared(g, slot, g.towers[tower].x, g.towers[tower].y) <= radius * radius
+}
+
+/// A hit may find gold, once a wave for each tower.
+priv fn find_gold(mut g: sim.game.Game, kind: u64, tower: u64) {
+    if g.towers[tower].paid_wave == g.wave || !sim.game.chance(mut g, sim.content.KINDS[kind].gold_chance) { return }
+    g.towers[tower].paid_wave = g.wave
+    let gold = sim.content.GOLD_FOUND + g.wave / 2
+    g.gold += gold
+    sim.game.emit_tile(mut g, sim.game.GOLD_FOUND, g.towers[tower].cell, gold.to_f32())
+}
+
+/// Armour auras and burns: what towers do all the time to creatures in range.
+pub fn radiate(mut g: sim.game.Game) {
+    for slot in 0..g.creatures.used {
+        g.creatures.armour_aura[slot] = 0.0
+        g.creatures.burning[slot] = false
+    }
+    for i in 0..g.towers.len() {
+        let kind = g.towers[i].kind
+        let armour = sim.content.KINDS[kind].armour_aura
+        if armour == 0.0 { continue }
+        let radius = sim.content.KINDS[kind].armour_radius
+        for slot in 0..g.creatures.used {
+            if g.creatures.serial[slot] == 0 || !can_hit(g, kind, slot) { continue }
+            if distance_squared(g, slot, g.towers[i].x, g.towers[i].y) > radius * radius { continue }
+            g.creatures.armour_aura[slot] = std.f32.max(g.creatures.armour_aura[slot], armour)
+        }
+    }
+    for i in 0..g.towers.len() {
+        let kind = g.towers[i].kind
+        if sim.content.KINDS[kind].burn == 0.0 { continue }
+        for slot in 0..g.creatures.used {
+            if g.creatures.serial[slot] == 0 || !in_reach(g, i, slot) || !can_hit(g, kind, slot) { continue }
+            g.creatures.burning[slot] = true
+            wound(mut g, slot, sim.content.KINDS[kind].burn * g.towers[i].power / TICKS, i)
+        }
+    }
+}
+
+/// What creatures carry with them runs on: poison, storms and lost armour.
+pub fn wither(mut g: sim.game.Game) {
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 { continue }
+        if g.creatures.armour_off_ticks[slot] > 0 { g.creatures.armour_off_ticks[slot] -= 1 }
+        if g.creatures.poison_ticks[slot] > 0 {
+            g.creatures.poison_ticks[slot] -= 1
+            wound(mut g, slot, g.creatures.poison[slot] / TICKS, g.creatures.poison_tower[slot].to_u64())
+        }
+        if g.creatures.serial[slot] != 0 && g.creatures.storm_ticks[slot] > 0 {
+            g.creatures.storm_ticks[slot] -= 1
+            wound(mut g, slot, g.creatures.storm[slot] / TICKS, g.creatures.storm_tower[slot].to_u64())
+        }
+    }
+}
+
+/// Every tower that is ready attacks.
+pub fn fire(mut g: sim.game.Game) {
+    let picks: [u64; 8] = [NONE; 8]
+    for i in 0..g.towers.len() {
+        let kind = g.towers[i].kind
+        if sim.content.KINDS[kind].cooldown == 0.0 { continue }
+        if g.towers[i].cooldown >= 1.0 {
+            g.towers[i].cooldown -= 1.0
+            continue
+        }
+        if sim.content.KINDS[kind].targets == sim.content.ALL {
+            strike_all(mut g, i)
+            continue
+        }
+        let count = sim.targeting.pick(mut g, i, mut picks)
+        sim.targeting.aim(mut g, i, if count > 0 { picks[0] } else { NONE })
+        if count == 0 { continue }
+        reload(mut g, i)
+        for target in picks[0..count] {
+            if sim.content.KINDS[kind].shot_speed == 0.0 { zap(mut g, i, target) } else { shoot(mut g, i, target) }
+        }
+    }
+}
+
+priv fn reload(mut g: sim.game.Game, index: u64) {
+    // This tick is one of the ticks it waits.
+    g.towers[index].cooldown += std.f32.max(g.towers[index].wait, 1.0) - 1.0
+    let kind = g.towers[index].kind
+    sim.game.emit(mut g, sim.game.FIRED, kind, g.towers[index].x, g.towers[index].y, 0.0, g.towers[index].cell)
+}
+
+/// Damage of one attack and whether it is critical.
+priv fn roll_attack(mut g: sim.game.Game, index: u64) -> (f32, bool) {
+    let kind = g.towers[index].kind
+    let damage = sim.game.between(mut g, sim.content.KINDS[kind].low, sim.content.KINDS[kind].high) * g.towers[index].power
+    if sim.game.chance(mut g, sim.content.KINDS[kind].crit_chance) { return (damage * sim.content.KINDS[kind].crit, true) }
+    (damage, false)
+}
+
+/// Strikes everything in range at once.
+priv fn strike_all(mut g: sim.game.Game, index: u64) {
+    let kind = g.towers[index].kind
+    let first = NONE
+    let attack: (f32, bool) = (0.0, false)
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 || !in_reach(g, index, slot) || !can_hit(g, kind, slot) { continue }
+        if first == NONE {
+            first = slot
+            sim.targeting.aim(mut g, index, slot)
+            reload(mut g, index)
+            attack = roll_attack(mut g, index)
+        }
+        strike(mut g, slot, kind, attack.0, attack.1, index)
+    }
+    if first == NONE { sim.targeting.aim(mut g, index, NONE) }
+}
+
+/// An instant hit.
+priv fn zap(mut g: sim.game.Game, index: u64, target: u64) {
+    let kind = g.towers[index].kind
+    let attack = roll_attack(mut g, index)
+    let x = g.creatures.x[target]
+    let y = g.creatures.y[target]
+    sim.game.emit_line(mut g, sim.game.BEAM, kind, g.towers[index].x, g.towers[index].y, x, y, attack.0, g.creatures.serial[target].to_u64())
+    hit(mut g, target, true, x, y, kind, attack.0, attack.1, index)
+}
+
+pub fn shoot(mut g: sim.game.Game, index: u64, target: u64) {
+    let kind = g.towers[index].kind
+    let attack = roll_attack(mut g, index)
+    let promised = landed(g, kind, target, attack.0)
+    let shot = sim.game.Shot {
+        tower: index.to_u32()
+        kind: kind.to_u32()
+        x: g.towers[index].x
+        y: g.towers[index].y
+        px: g.towers[index].x
+        py: g.towers[index].y
+        tx: g.creatures.x[target]
+        ty: g.creatures.y[target]
+        target: target.to_u32()
+        target_serial: g.creatures.serial[target]
+        damage: attack.0
+        promised
+        crit: attack.1
+    }
+    let slot: u64 = 0
+    while slot < g.shots_used && g.shots[slot].target_serial != 0 { slot += 1 }
+    if slot == sim.game.MAX_SHOTS { return }
+    if slot == g.shots_used { g.shots_used += 1 }
+    if slot == g.shots.len() { g.shots.push(shot) } else { g.shots[slot] = shot }
+    g.creatures.pending[target] += promised
+}
+
+/// Shots move towards their targets, or to where those were last seen.
+pub fn fly(mut g: sim.game.Game) {
+    for i in 0..g.shots_used {
+        if g.shots[i].target_serial == 0 { continue }
+        let shot = g.shots[i]
+        let target = shot.target.to_u64()
+        let kind = shot.kind.to_u64()
+        let homing = g.creatures.serial[target] == shot.target_serial
+        if homing {
+            shot.tx = g.creatures.x[target]
+            shot.ty = g.creatures.y[target]
+        }
+        shot.px = shot.x
+        shot.py = shot.y
+        let dx = shot.tx - shot.x
+        let dy = shot.ty - shot.y
+        let distance = (dx * dx + dy * dy).sqrt()
+        let speed = sim.content.KINDS[kind].shot_speed / TICKS
+        if distance > speed {
+            shot.x += dx / distance * speed
+            shot.y += dy / distance * speed
+            g.shots[i] = shot
+            continue
+        }
+        g.shots[i].target_serial = 0
+        if homing { g.creatures.pending[target] = std.f32.max(g.creatures.pending[target] - shot.promised, 0.0) }
+        hit(mut g, target, homing, shot.tx, shot.ty, kind, shot.damage, shot.crit, shot.tower.to_u64())
+    }
+    while g.shots_used > 0 && g.shots[g.shots_used - 1].target_serial == 0 { g.shots_used -= 1 }
+}
+
+/// An attack arrives at (x, y): on its target if that still lives, and on everything around it if it splashes.
+priv fn hit(mut g: sim.game.Game, target: u64, homing: bool, x: f32, y: f32, kind: u64, damage: f32, crit: bool, tower: u64) {
+    if homing { strike(mut g, target, kind, damage, crit, tower) }
+    let splash = sim.content.KINDS[kind].splash
+    if splash == 0.0 { return }
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 || (homing && slot == target) || !can_hit(g, kind, slot) { continue }
+        if distance_squared(g, slot, x, y) <= splash * splash { strike(mut g, slot, kind, damage * sim.content.SPLASH_SHARE, false, tower) }
+    }
+}
+
+/// Damage per second a creature in range can expect from a tower, before armour. Splash isn't counted.
+pub fn expected(g: sim.game.Game, index: u64) -> f32 {
+    let kind = g.towers[index].kind
+    let always = sim.content.KINDS[kind].burn + sim.content.KINDS[kind].poison
+    let wait = g.towers[index].wait
+    if wait == 0.0 { return always * g.towers[index].power }
+    let attacks = TICKS / std.f32.max(wait, 1.0)
+    let crits = 1.0 + sim.content.KINDS[kind].crit_chance.to_f32() / 1000.0 * (sim.content.KINDS[kind].crit - 1.0)
+    let hits = (sim.content.KINDS[kind].low + sim.content.KINDS[kind].high) / 2.0 * crits * attacks
+    let storms = sim.content.KINDS[kind].storm * std.f32.min(sim.content.KINDS[kind].storm_chance.to_f32() / 1000.0 * attacks * sim.content.KINDS[kind].storm_seconds, 1.0)
+    (hits + storms + always) * g.towers[index].power
+}

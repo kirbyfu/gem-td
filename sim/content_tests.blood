@@ -1,0 +1,107 @@
+namespace sim.content
+
+test "chances add up to a hundred and only the last level has no price" {
+    for i in 0..CHANCES.len() {
+        let sum: u32 = 0
+        for chance in CHANCES[i].quality { sum += chance }
+        assert sum == 100
+        assert (CHANCES[i].price == 0) == (i + 1 == CHANCES.len())
+    }
+}
+
+test "there are 8 types of 6 qualities, then the specials" {
+    assert KINDS.len() == KIND_COUNT && TYPES * QUALITIES == BASIC_KINDS
+    // Violet, water, white, green, water, red, blue, yellow.
+    let types: [u64; 8] = [0, 1, 2, 3, 1, 4, 5, 6]
+    for kind in 0..BASIC_KINDS {
+        assert KINDS[kind].damage_type == types[kind / QUALITIES]
+        assert KINDS[kind].next == NONE
+    }
+}
+
+test "every kind can do something, and its columns make sense" {
+    for i in 0..KINDS.len() {
+        assert KINDS[i].damage_type < DAMAGE_TABLE.len()
+        assert KINDS[i].range > 0.0 && (KINDS[i].ground || KINDS[i].air)
+        assert KINDS[i].cooldown > 0.0 || KINDS[i].burn > 0.0
+        assert KINDS[i].low <= KINDS[i].high
+        assert KINDS[i].targets == ALL || (KINDS[i].targets >= 1 && KINDS[i].targets <= sim.targeting.MOST)
+        assert KINDS[i].slow < 1.0 && KINDS[i].haste < 1.0
+        // An effect without a duration, or the other way round, is a mistake.
+        assert (KINDS[i].slow > 0.0) == (KINDS[i].slow_seconds > 0.0)
+        assert (KINDS[i].poison > 0.0) == (KINDS[i].poison_seconds > 0.0)
+        assert (KINDS[i].storm > 0.0) == (KINDS[i].storm_seconds > 0.0) && (KINDS[i].storm > 0.0) == (KINDS[i].storm_chance > 0)
+        assert (KINDS[i].stun_chance > 0) == (KINDS[i].stun_seconds > 0.0)
+        assert (KINDS[i].crit_chance > 0) == (KINDS[i].crit > 1.0)
+        assert (KINDS[i].haste > 0.0) == (KINDS[i].haste_radius > 0.0) && (KINDS[i].might > 0.0) == (KINDS[i].might_radius > 0.0)
+        assert (KINDS[i].armour_aura > 0.0) == (KINDS[i].armour_radius > 0.0)
+    }
+}
+
+test "upgrades cost gold, lead to a special and end, and every special is made or upgraded to" {
+    let reached: [bool; 79] = [false; 79]
+    for recipe in RECIPES {
+        let kind = recipe.result
+        let steps: u64 = 0
+        while kind != NONE {
+            assert kind >= BASIC_KINDS && kind < KIND_COUNT && !reached[kind]
+            reached[kind] = true
+            assert (KINDS[kind].next == NONE) == (KINDS[kind].price == 0)
+            kind = KINDS[kind].next
+            steps += 1
+            assert steps < 4
+        }
+    }
+    for kind in BASIC_KINDS..KIND_COUNT { assert reached[kind] }
+}
+
+test "recipes use basic gems below Great" {
+    for recipe in RECIPES {
+        let count: u64 = 0
+        for kind in recipe.from {
+            if kind == NONE { continue }
+            assert kind < BASIC_KINDS && kind % QUALITIES < QUALITIES - 1
+            count += 1
+        }
+        assert count >= 3
+    }
+}
+
+test "a damage type is best against its own colour, and all are equal against none" {
+    for i in 0..DAMAGE_TABLE.len() {
+        for colour in 0..7 {
+            if colour != i { assert DAMAGE_TABLE[i][colour] < DAMAGE_TABLE[i][i] }
+        }
+        assert DAMAGE_TABLE[i][PLAIN] == 100
+    }
+}
+
+test "fifty waves, of which every fourth flies and is weak to violet, then the finale" {
+    let mode = MODES[0]
+    assert mode.first == 0 && mode.waves == 50 && mode.finales == 1 && WAVES.len() == 51
+    let floor: f32 = 0.0
+    for wave in 1..51 {
+        let row = WAVES[wave - 1]
+        assert row.flies == (wave % 4 == 0) && row.colour < PLAIN && !row.immortal
+        if row.flies { assert row.colour == VIOLET }
+        assert row.boss == (wave == 30 || wave == 50)
+        assert row.count == if row.boss { 1 } else { 10 }
+        assert row.health > 0.0 && row.speed > 0.0 && row.lives > 0
+        assert row.floor >= floor && row.floor < 1.0 && (row.floor > 0.0) == (wave >= 17)
+        floor = row.floor
+    }
+    let finale = WAVES[50]
+    assert finale.immortal && finale.lives == 0 && !finale.flies && finale.count == 1
+}
+
+test "the weaknesses are the ones in docs/CONTENT.md" {
+    // By wave from 1: yellow, water, white, violet, green, green, violet, violet, white, blue, and so on.
+    let colours: [u64; 50] = [
+        6, 1, 2, 0, 3, 3, 0, 0, 2, 5,
+        3, 0, 6, 1, 4, 0, 4, 0, 5, 0,
+        2, 3, 4, 0, 4, 3, 5, 0, 2, 3,
+        1, 0, 4, 6, 5, 0, 6, 4, 2, 0,
+        3, 2, 6, 0, 4, 5, 1, 0, 2, 0,
+    ]
+    for i in 0..50 { assert WAVES[i].colour == colours[i] }
+}

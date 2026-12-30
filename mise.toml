@@ -42,5 +42,13 @@ run = "node scripts/smoke.mjs"
 [tasks.balance]
 description = "Play the bot over many seeds and print how the runs end"
 depends = ["sim:build"]
-usage = 'arg "[runs]" help="How many seeds" default="30"'
-run = "node scripts/balance.mjs ${usage_runs}"
+usage = """
+arg "[runs]" help="How many seeds" default="30"
+arg "[difficulty]" help="0 to 5, Easy to Absurd" default="1"
+"""
+run = "node scripts/balance.mjs ${usage_runs} ${usage_difficulty}"
+
+[tasks.bench]
+description = "Time a tick at the design's limits, and the route"
+depends = ["sim:build"]
+run = "node scripts/bench.mjs"

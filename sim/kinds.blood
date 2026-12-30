@@ -1,0 +1,208 @@
+/// The towers: every kind, and the recipes that make the special ones.
+namespace sim.content
+
+/// Chipped, Flawed, Normal, Flawless, Perfect, Great. A basic gem's kind is `type * QUALITIES + quality`.
+pub const QUALITIES: u64 = 6
+pub const TYPES: u64 = 8
+pub const BASIC_KINDS: u64 = 48
+/// `craft.Stock` has this size written out, so change it with this.
+pub const KIND_COUNT: u64 = 79
+
+/// As a number of targets: everything in range, all struck at once.
+pub const ALL: u64 = 1000
+
+/// Everything a tower does. A column left out does nothing.
+pub struct Kind {
+    /// Each attack rolls between these.
+    pub low: f32 = 0.0
+    pub high: f32 = 0.0
+    /// Seconds between attacks; 0 never attacks.
+    pub cooldown: f32 = 0.0
+    pub range: f32
+    /// What it can hit. Its burn, splash and armour aura leave the others alone too.
+    pub ground: bool = true
+    pub air: bool = true
+    pub damage_type: u64
+    /// Tiles a shot moves in a second; 0 strikes at once.
+    pub shot_speed: f32 = 0.0
+    /// At most 8, or `ALL`.
+    pub targets: u64 = 1
+    /// Radius around the target that is hit as well.
+    pub splash: f32 = 0.0
+    /// Share of speed a hit takes away, and for how long.
+    pub slow: f32 = 0.0
+    pub slow_seconds: f32 = 0.0
+    /// Only creatures this near to the tower are slowed; 0 slows all it hits.
+    pub slow_radius: f32 = 0.0
+    /// Poison, burns and storms are damage per second that ignores armour and its colour.
+    pub poison: f32 = 0.0
+    pub poison_seconds: f32 = 0.0
+    /// Burns everything in range all the time.
+    pub burn: f32 = 0.0
+    /// Chances are in a thousand and rolled for each hit.
+    pub crit_chance: u32 = 0
+    /// What a critical hit multiplies damage by.
+    pub crit: f32 = 1.0
+    pub stun_chance: u32 = 0
+    pub stun_seconds: f32 = 0.0
+    /// A storm or fire that stays on the creature.
+    pub storm_chance: u32 = 0
+    pub storm: f32 = 0.0
+    pub storm_seconds: f32 = 0.0
+    /// Armour a hit removes for a while.
+    pub armour_hit: f32 = 0.0
+    /// Armour that creatures in the radius are without.
+    pub armour_aura: f32 = 0.0
+    pub armour_radius: f32 = 0.0
+    /// Share cut from the cooldown of towers in the radius, itself included.
+    pub haste: f32 = 0.0
+    pub haste_radius: f32 = 0.0
+    /// Share added to the damage of towers in the radius, itself included.
+    pub might: f32 = 0.0
+    pub might_radius: f32 = 0.0
+    /// Pays at most once a wave for each tower.
+    pub gold_chance: u32 = 0
+    /// The kind it can be upgraded to, and the gold for it.
+    pub next: u64 = NONE
+    pub price: u32 = 0
+}
+
+// Shot speeds and the length of slows are ours throughout (?).
+pub const KINDS: [Kind; 79] = [
+    // Amethyst, 0
+    Kind { low: 9.0, high: 13.0, cooldown: 0.8, range: 7.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 18.0, high: 25.0, cooldown: 1.0, range: 8.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 9.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 60.0, high: 75.0, cooldown: 1.0, range: 10.2, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 11.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 350.0, high: 400.0, cooldown: 1.0, range: 12.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    // Aquamarine, 6
+    Kind { low: 6.0, high: 8.0, cooldown: 0.5, range: 2.7, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 12.0, high: 15.0, cooldown: 0.5, range: 2.8, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 24.0, high: 30.0, cooldown: 0.5, range: 3.0, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 48.0, high: 55.0, cooldown: 0.5, range: 3.1, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 100.0, high: 120.0, cooldown: 0.5, range: 4.3, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 280.0, high: 280.0, cooldown: 0.5, range: 4.6, damage_type: WATER, shot_speed: 14.0 },
+    // Diamond, 12
+    Kind { low: 8.0, high: 12.0, cooldown: 1.0, range: 3.9, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
+    Kind { low: 16.0, high: 18.0, cooldown: 1.0, range: 4.3, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
+    Kind { low: 30.0, high: 37.0, cooldown: 1.0, range: 4.7, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
+    Kind { low: 58.0, high: 65.0, cooldown: 1.0, range: 5.1, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
+    Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 5.9, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
+    Kind { low: 300.0, high: 350.0, cooldown: 1.0, range: 6.6, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 5.0 },
+    // Emerald, 18
+    Kind { low: 9.0, high: 13.0, cooldown: 1.0, range: 4.3, damage_type: GREEN, shot_speed: 12.0, slow: 0.15, slow_seconds: 3.0, poison: 2.0, poison_seconds: 3.0 },
+    Kind { low: 10.0, high: 14.0, cooldown: 1.0, range: 4.3, damage_type: GREEN, shot_speed: 12.0, slow: 0.2, slow_seconds: 4.0, poison: 3.0, poison_seconds: 4.0 },
+    Kind { low: 15.0, high: 25.0, cooldown: 1.0, range: 4.7, damage_type: GREEN, shot_speed: 12.0, slow: 0.25, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0 },
+    Kind { low: 30.0, high: 38.0, cooldown: 1.0, range: 5.5, damage_type: GREEN, shot_speed: 12.0, slow: 0.3, slow_seconds: 6.0, poison: 8.0, poison_seconds: 6.0 },
+    Kind { low: 80.0, high: 90.0, cooldown: 1.0, range: 7.0, damage_type: GREEN, shot_speed: 12.0, slow: 0.5, slow_seconds: 8.0, poison: 16.0, poison_seconds: 8.0 },
+    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 7.0, damage_type: GREEN, shot_speed: 12.0, slow: 0.5, slow_seconds: 30.0, poison: 50.0, poison_seconds: 30.0 },
+    // Opal, 24
+    Kind { low: 4.0, high: 5.0, cooldown: 0.8, range: 4.7, damage_type: WATER, shot_speed: 12.0, haste: 0.1, haste_radius: 4.7 },
+    Kind { low: 10.0, high: 10.0, cooldown: 1.0, range: 5.5, damage_type: WATER, shot_speed: 12.0, haste: 0.15, haste_radius: 5.5 },
+    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 6.2, damage_type: WATER, shot_speed: 12.0, haste: 0.2, haste_radius: 6.2 },
+    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 7.0, damage_type: WATER, shot_speed: 12.0, haste: 0.25, haste_radius: 7.0 },
+    Kind { low: 85.0, high: 85.0, cooldown: 1.0, range: 7.8, damage_type: WATER, shot_speed: 12.0, haste: 0.35, haste_radius: 7.8 },
+    Kind { low: 180.0, high: 180.0, cooldown: 1.0, range: 11.7, damage_type: WATER, shot_speed: 12.0, haste: 0.5, haste_radius: 11.7 },
+    // Ruby, 30
+    Kind { low: 8.0, high: 9.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.4 },
+    Kind { low: 13.0, high: 16.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.4 },
+    Kind { low: 20.0, high: 25.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
+    Kind { low: 38.0, high: 44.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
+    Kind { low: 80.0, high: 104.0, cooldown: 1.0, range: 7.0, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
+    Kind { low: 140.0, high: 140.0, cooldown: 0.5, range: 7.0, damage_type: RED, shot_speed: 14.0, targets: 3 },
+    // Sapphire, 36
+    Kind { low: 5.0, high: 8.0, cooldown: 0.8, range: 3.9, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 10.0, high: 13.0, cooldown: 1.0, range: 5.9, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 16.0, high: 21.0, cooldown: 1.0, range: 6.2, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 6.6, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 60.0, high: 75.0, cooldown: 1.0, range: 10.9, damage_type: BLUE, shot_speed: 16.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 200.0, high: 200.0, cooldown: 1.0, range: 15.6, damage_type: BLUE, shot_speed: 18.0, slow: 0.2, slow_seconds: 2.0 },
+    // Topaz, 42
+    Kind { low: 4.0, high: 4.0, cooldown: 0.8, range: 3.9, damage_type: YELLOW, targets: 3 },
+    Kind { low: 8.0, high: 8.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 3 },
+    Kind { low: 14.0, high: 14.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 4 },
+    Kind { low: 25.0, high: 25.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 4 },
+    Kind { low: 75.0, high: 75.0, cooldown: 1.0, range: 4.7, damage_type: YELLOW, targets: 5 },
+    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 5.5, damage_type: YELLOW, targets: 7 },
+    // Malachite, Vivid Malachite, Mighty Malachite, 48
+    Kind { low: 6.0, high: 6.0, cooldown: 0.5, range: 5.9, damage_type: GREEN, shot_speed: 14.0, targets: 3, next: 49, price: 25 },
+    Kind { low: 11.0, high: 11.0, cooldown: 0.5, range: 6.2, damage_type: GREEN, shot_speed: 14.0, targets: 4, next: 50, price: 280 },
+    Kind { low: 45.0, high: 45.0, cooldown: 0.55, range: 6.2, damage_type: GREEN, targets: ALL },
+    // Silver, Sterling Silver, Silver Knight, 51
+    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 5.5, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.2, slow_seconds: 2.0, next: 52, price: 25 }, // ?
+    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 6.0, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.25, slow_seconds: 2.0, next: 53, price: 290 }, // ?
+    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 6.5, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.3, slow_seconds: 2.0 }, // ?
+    // Star Ruby, Blood Star, Fire Star, 54
+    Kind { range: 3.0, damage_type: RED, burn: 40.0, next: 55, price: 25 }, // ?
+    Kind { range: 3.3, damage_type: RED, burn: 50.0, next: 56, price: 290 }, // ?
+    Kind { range: 3.6, damage_type: RED, burn: 100.0 }, // ?
+    // Jade, Asian Jade, Lucky Asian Jade, 57
+    Kind { low: 30.0, high: 35.0, cooldown: 0.5, range: 6.2, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 2.0, poison: 5.0, poison_seconds: 2.0, next: 58, price: 45 },
+    Kind { low: 50.0, high: 50.0, cooldown: 0.5, range: 6.2, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 3.0, poison: 10.0, poison_seconds: 3.0, next: 59, price: 250 },
+    Kind { low: 55.0, high: 55.0, cooldown: 0.35, range: 6.6, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 4.0, poison: 10.0, poison_seconds: 4.0, crit_chance: 50, crit: 4.0, stun_chance: 10, stun_seconds: 2.0, gold_chance: 10 },
+    // Red Crystal, Red Crystal Facet, Rose Quartz Crystal, 60
+    Kind { low: 50.0, high: 75.0, cooldown: 0.8, range: 10.2, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 4.0, armour_radius: 10.2, next: 61, price: 100 }, // ?
+    Kind { low: 75.0, high: 100.0, cooldown: 0.8, range: 10.9, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 5.0, armour_radius: 10.9, next: 62, price: 200 }, // ?
+    Kind { low: 100.0, high: 125.0, cooldown: 0.8, range: 11.7, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 6.0, armour_radius: 11.7 }, // ?
+    // Blood Stone, Ancient Blood Stone, 63
+    Kind { low: 68.0, high: 68.0, cooldown: 0.5, range: 5.5, damage_type: RED, shot_speed: 12.0, splash: 3.1, next: 64, price: 250 },
+    Kind { low: 240.0, high: 240.0, cooldown: 0.8, range: 5.5, damage_type: RED, shot_speed: 12.0, splash: 3.1, crit_chance: 150, crit: 3.0, storm_chance: 100, storm: 500.0, storm_seconds: 5.0 },
+    // Black Opal, Mystic Black Opal, 65
+    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 6.2, damage_type: WATER, shot_speed: 13.0, might: 0.3, might_radius: 6.2, next: 66, price: 250 }, // ?
+    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 7.8, damage_type: WATER, shot_speed: 13.0, might: 0.5, might_radius: 9.3 }, // ?
+    // Dark Emerald, Enchanted Emerald, 67
+    Kind { low: 90.0, high: 150.0, cooldown: 0.8, range: 4.3, damage_type: GREEN, shot_speed: 14.0, stun_chance: 125, stun_seconds: 1.5, next: 68, price: 250 },
+    Kind { low: 100.0, high: 200.0, cooldown: 0.7, range: 5.5, damage_type: GREEN, shot_speed: 14.0, crit_chance: 150, crit: 4.0, stun_chance: 150, stun_seconds: 2.0 },
+    // Gold, Egyptian Gold, 69
+    Kind { low: 160.0, high: 190.0, cooldown: 1.0, range: 6.2, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 250, crit: 2.0, armour_hit: 5.0, next: 70, price: 210 },
+    Kind { low: 160.0, high: 200.0, cooldown: 0.75, range: 6.2, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 300, crit: 2.0, armour_hit: 8.0 },
+    // Pink Diamond, Great Pink Diamond, 71
+    Kind { low: 150.0, high: 175.0, cooldown: 0.75, range: 6.2, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 100, crit: 5.0, next: 72, price: 175 },
+    Kind { low: 175.0, high: 225.0, cooldown: 0.65, range: 6.6, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 100, crit: 8.0 },
+    // Uranium 238, Uranium 235, 73
+    Kind { low: 47.0, high: 47.0, cooldown: 0.25, range: 3.5, damage_type: YELLOW, targets: ALL, slow: 0.5, slow_seconds: 0.5, next: 74, price: 250 }, // ?
+    Kind { low: 64.0, high: 64.0, cooldown: 0.25, range: 4.6, damage_type: YELLOW, targets: ALL, slow: 0.5, slow_seconds: 0.5, slow_radius: 3.5 }, // ?
+    // Yellow Sapphire, Star Yellow Sapphire, 75
+    Kind { low: 100.0, high: 100.0, cooldown: 0.8, range: 6.0, damage_type: BLUE, shot_speed: 13.0, splash: 3.1, slow: 0.2, slow_seconds: 2.0, next: 76, price: 250 }, // ?
+    Kind { low: 300.0, high: 300.0, cooldown: 0.8, range: 6.6, damage_type: BLUE, shot_speed: 13.0, splash: 3.1, slow: 0.2, slow_seconds: 2.0, might: 0.1, might_radius: 6.6 }, // ?
+    // Tourmaline, Paraiba Tourmaline, 77
+    Kind { low: 10.0, high: 400.0, cooldown: 0.75, range: 6.6, damage_type: WATER, shot_speed: 15.0, storm_chance: 200, storm: 200.0, storm_seconds: 3.0, armour_aura: 4.0, armour_radius: 4.7, next: 78, price: 350 },
+    Kind { low: 30.0, high: 420.0, cooldown: 0.75, range: 6.8, damage_type: WATER, shot_speed: 15.0, storm_chance: 200, storm: 250.0, storm_seconds: 3.0, armour_aura: 6.0, armour_radius: 5.1 },
+]
+
+/// Up to four gems that make a special; `NONE` pads. The same kind twice needs two gems.
+@derive(Copy)
+pub struct Recipe {
+    pub result: u64
+    pub from: [u64; 4]
+}
+
+pub const RECIPES: [Recipe; 13] = [
+    // Malachite: chipped emerald, chipped aquamarine, chipped opal
+    Recipe { result: 48, from: [18, 6, 24, NONE] },
+    // Silver: chipped topaz, chipped diamond, chipped sapphire
+    Recipe { result: 51, from: [42, 12, 36, NONE] },
+    // Star Ruby: flawed ruby, chipped ruby, chipped amethyst
+    Recipe { result: 54, from: [31, 30, 0, NONE] },
+    // Jade: normal emerald, normal opal, flawed sapphire
+    Recipe { result: 57, from: [20, 26, 37, NONE] },
+    // Red Crystal: flawless emerald, normal ruby, flawed amethyst
+    Recipe { result: 60, from: [21, 32, 1, NONE] },
+    // Blood Stone: perfect ruby, flawless aquamarine, normal amethyst
+    Recipe { result: 63, from: [34, 9, 2, NONE] },
+    // Black Opal: perfect opal, flawless diamond, normal aquamarine
+    Recipe { result: 65, from: [28, 15, 8, NONE] },
+    // Dark Emerald: perfect emerald, flawless sapphire, flawed topaz
+    Recipe { result: 67, from: [22, 39, 43, NONE] },
+    // Gold: perfect amethyst, flawless amethyst, flawed diamond
+    Recipe { result: 69, from: [4, 3, 13, NONE] },
+    // Pink Diamond: perfect diamond, normal diamond, normal topaz
+    Recipe { result: 71, from: [16, 14, 44, NONE] },
+    // Uranium 238: perfect topaz, normal sapphire, flawed opal
+    Recipe { result: 73, from: [46, 38, 25, NONE] },
+    // Yellow Sapphire: perfect sapphire, flawless topaz, flawless ruby
+    Recipe { result: 75, from: [40, 45, 33, NONE] },
+    // Tourmaline: perfect aquamarine, flawless opal, flawed emerald, flawed aquamarine
+    Recipe { result: 77, from: [10, 27, 19, 7] },
+]

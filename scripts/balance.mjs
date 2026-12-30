@@ -1,26 +1,59 @@
-// Plays the bot over many seeds and prints how the runs end. Usage: node scripts/balance.mjs [runs]
-import { load, PHASE } from './sim.mjs'
+// Plays the bot over many seeds in several threads and prints how the runs end.
+// Usage: node scripts/balance.mjs [runs] [difficulty]
+import { availableParallelism } from 'node:os'
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
+import { load, DIFFICULTY, PHASE } from './sim.mjs'
 import { playGame } from './bot.mjs'
 
-const runs = Number(process.argv[2] ?? 30)
-const sim = await load()
-const leaks = []
-const losses = []
-let won = 0
-let lives = 0
-for (let seed = 1; seed <= runs; seed++) {
-  const run = sim.start(seed)
-  let before = run.state().lives
-  const end = playGame(run, (s) => {
-    leaks[s.wave] = (leaks[s.wave] ?? 0) + before - s.lives
-    before = s.lives
-  })
-  if (end.phase === PHASE.WON) {
-    won++
-    lives += end.lives
-  } else losses.push(end.wave)
-  run.free()
+const MOST_THREADS = 6
+
+if (isMainThread) {
+  const runs = Number(process.argv[2] ?? 30)
+  const difficulty = Number(process.argv[3] ?? 1)
+  if (!(runs >= 1) || !DIFFICULTY[difficulty]) throw new Error('usage: balance.mjs [runs] [difficulty 0 to 5]')
+  const threads = Math.min(MOST_THREADS, availableParallelism(), runs)
+  const started = performance.now()
+  const parts = await Promise.all(Array.from({ length: threads }, (_, first) => new Promise((resolve, reject) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { first, threads, runs, difficulty } })
+    worker.once('message', resolve)
+    worker.once('error', reject)
+  })))
+  print(parts.flat(), difficulty, (performance.now() - started) / 1000)
+} else {
+  const { first, threads, runs, difficulty } = workerData
+  const sim = await load()
+  const ends = []
+  for (let seed = first + 1; seed <= runs; seed += threads) {
+    const run = sim.start(seed, { difficulty })
+    let before = run.state().lives
+    const lost = []
+    const end = playGame(run, sim, (state) => {
+      lost[state.wave] = before - state.lives
+      before = state.lives
+    })
+    ends.push({ ...end, lost, towers: run.towers().length, specials: run.towers().filter((tower) => tower.kind >= 48).length })
+    run.free()
+  }
+  parentPort.postMessage(ends)
 }
-console.log(`won ${won} of ${runs}, with ${(lives / Math.max(won, 1)).toFixed(1)} lives left on average`)
-console.log(`lives lost per run by wave: ${leaks.slice(1).map((n, i) => `${i + 1}: ${(n / runs).toFixed(1)}`).join(', ')}`)
-console.log(`lost at wave: ${losses.sort((a, b) => a - b).join(', ') || 'none'}`)
+
+function print(ends, difficulty, seconds) {
+  const sorted = (list) => [...list].sort((a, b) => a - b)
+  const spread = (list) => {
+    const s = sorted(list)
+    const at = (share) => Math.round(s[Math.floor((s.length - 1) * share)]).toLocaleString('en')
+    return s.length === 0 ? 'none' : `${at(0)} to ${at(1)}, median ${at(0.5)}`
+  }
+  const won = ends.filter((end) => end.phase === PHASE.OVER)
+  const lostAt = sorted(ends.filter((end) => end.phase === PHASE.LOST).map((end) => end.wave))
+  const past = (wave) => `${Math.round((100 * ends.filter((end) => end.phase === PHASE.OVER || end.wave > wave).length) / ends.length)}%`
+  const leaks = Array.from({ length: 51 }, (_, i) => ends.reduce((sum, end) => sum + (end.lost[i + 1] ?? 0), 0) / ends.length)
+  console.log(`${DIFFICULTY[difficulty]}, ${ends.length} runs in ${seconds.toFixed(1)} s: finished ${won.length} (${past(50)})`)
+  console.log(`got past wave 10: ${past(10)}, 20: ${past(20)}, 30: ${past(30)}, 40: ${past(40)}`)
+  console.log(`lost at wave: ${lostAt.join(', ') || 'none'}`)
+  console.log(`lives lost per run by wave: ${leaks.map((n, i) => [i + 1, n]).filter(([, n]) => n >= 0.05).map(([wave, n]) => `${wave}: ${n.toFixed(1)}`).join(', ') || 'none'}`)
+  console.log(`lives left when finished: ${spread(won.map((end) => end.lives))}`)
+  console.log(`gold left: ${spread(ends.map((end) => end.gold))}`)
+  console.log(`towers at the end: ${spread(ends.map((end) => end.towers))}; specials: ${spread(ends.map((end) => end.specials))}`)
+  console.log(`finale scores: ${spread(won.map((end) => end.score))}`)
+}

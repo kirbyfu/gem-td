@@ -1,65 +1,153 @@
-// A simple player: puts every gem where it lengthens the route most near where it crosses itself, and keeps the best one.
-import { COMMAND, PHASE, WIDTH, CELLS } from './sim.mjs'
+// A simple player. It builds rings round two waystones, which every creature has to walk into and out of again,
+// keeps the gem that adds most, makes specials when they are worth their gems, and spends its gold.
+import { COMMAND, PHASE, WIDTH, CELLS, NONE } from './sim.mjs'
 
-/** In tiles. */
-const CROSSING = { x: 23, y: 16 }
-/** Trying a place costs a route, so only this many are tried per gem, spread evenly along the route. */
-const TRIES = 60
+/** Tiles of the waystones that get rings, the first one first. */
+const CENTRES = [[31, 16], [15, 16]]
+/** Rings, counted in tiles from the centre. The ones between them stay free to walk in. */
+const RADII = [2, 4, 6]
+/** Chance levels to buy before expensive upgrades. */
+const LEVELS_FIRST = 6
+const CHEAP_UPGRADE = 50
 
-/** How far the middle of a gem anchored at `cell` is from the crossing. */
-export const reach = (cell) => Math.hypot((cell % WIDTH) / 2 - CROSSING.x, Math.floor(cell / WIDTH) / 2 - CROSSING.y)
+const anchorAt = (x, y) => y * 2 * WIDTH + x * 2
 
-/** Anchors near the crossing of gems that would stand on the route, in route order. */
-export function candidates(points) {
-  const near = new Set()
-  for (const cell of points) {
-    if (cell >= CELLS) continue
-    for (const anchor of [cell, cell - 1, cell - WIDTH, cell - WIDTH - 1]) if (anchor >= 0 && reach(anchor) < 11) near.add(anchor)
+/** The tiles of a ring, except the one that is its way through: left and right in turn, so that each ring has to be walked half round. */
+function ring([cx, cy], radius, index) {
+  const tiles = []
+  const gapX = index % 2 === 0 ? cx - radius : cx + radius
+  for (let y = cy - radius; y <= cy + radius; y++) {
+    for (let x = cx - radius; x <= cx + radius; x++) {
+      if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === radius && !(x === gapX && y === cy)) tiles.push([x, y])
+    }
   }
-  const all = [...near]
-  const step = Math.max(1, all.length / TRIES)
-  return Array.from({ length: Math.min(TRIES, all.length) }, (_, i) => all[Math.floor(i * step)])
+  const angle = ([x, y]) => Math.atan2(y - cy, x - cx)
+  return tiles.sort((a, b) => angle(a) - angle(b)).map(([x, y]) => anchorAt(x, y))
 }
 
-export function playRound(run) {
-  let state = run.state()
-  while (state.level < 5 && run.command(COMMAND.LEVEL_UP) === 0) state = run.state()
-  while (state.phase === PHASE.DRAFT) {
-    let best = { cell: -1, score: -Infinity }
-    for (const cell of candidates(run.route().points)) {
-      const trial = run.route(COMMAND.PLACE, cell)
-      if (trial.code !== 0) continue
-      const score = trial.length - 3 * reach(cell)
-      if (score > best.score) best = { cell, score }
-    }
-    if (best.cell < 0) {
-      for (let cell = 0; cell < CELLS && best.cell < 0; cell++) if (run.route(COMMAND.PLACE, cell).code === 0) best.cell = cell
-    }
-    run.command(COMMAND.PLACE, best.cell)
-    state = run.state()
+/** Where gems go, in order. */
+export const PLAN = CENTRES.flatMap((centre) => RADII.flatMap((radius, i) => ring(centre, radius, i)))
+
+const toCentre = (cell) => Math.hypot((cell % WIDTH) / 2 - CENTRES[0][0], Math.floor(cell / WIDTH) / 2 - CENTRES[0][1])
+
+/** Places the next gem at the first free place of the plan, then on rocks from the middle outwards. Answers the anchor. */
+function placeNext(run) {
+  const cells = run.cells().slice()
+  const free = PLAN.filter((cell) => (cells[cell] & 15) === 0)
+  const rocks = PLAN.filter((cell) => (cells[cell] & 15) === 1).sort((a, b) => toCentre(a) - toCentre(b))
+  for (const cell of [...free, ...rocks]) if (run.command(COMMAND.PLACE, cell) === 0) return cell
+  for (let cell = 0; cell < CELLS; cell++) if (run.command(COMMAND.PLACE, cell) === 0) return cell
+  throw new Error('no room for a gem')
+}
+
+/** How much a tower is worth, from its columns alone. */
+export function worth(k) {
+  const [low, high, wait, range, hits, , , targets, splash, slow, , , poison, , burn, crit, critTimes, stun, , storm, stormDps, stormTime, armourHit, armourAura, , haste, , might] = k
+  const attacks = wait > 0 ? 1 / wait : 0
+  const several = Math.min(targets, 5) * 0.7 + 0.3 + Math.min(splash, 3) * 0.8
+  const hit = ((low + high) / 2) * attacks * (1 + crit * (critTimes - 1)) * several
+  const lasting = burn * 3 + poison * 0.7 + stormDps * Math.min(1, storm * attacks * stormTime)
+  const reach = Math.min(range, 9) / 5
+  const sees = hits === 3 ? 1 : hits === 1 ? 0.8 : 0.3
+  return (hit + lasting) * reach * sees * (1 + slow * 0.8 + stun * 2 + armourHit * 0.04 + armourAura * 0.03 + haste * 2.5 + might * 2)
+}
+
+const tables = new WeakMap()
+/** Worth by kind, and the recipes. */
+function tablesOf(sim) {
+  if (!tables.has(sim)) tables.set(sim, { worths: Array.from({ length: 79 }, (_, kind) => worth(sim.kind(kind))), recipes: sim.recipes() })
+  return tables.get(sim)
+}
+
+/** What a gem adds to recipes whose other gems are partly there. */
+function promise({ worths, recipes }, state, kind) {
+  let best = 0
+  recipes.forEach(({ result, from }, number) => {
+    const at = from.indexOf(kind)
+    if (at < 0 || state[number] & (1 << at)) return
+    let have = 1
+    for (let i = 0; i < from.length; i++) if (state[number] & (1 << i)) have++
+    best = Math.max(best, worths[result] * 0.3 * (have / from.length) ** 2)
+  })
+  return best
+}
+
+/** Kinds on the board that count as towers. */
+const stock = (run) => new Set(run.towers().map((tower) => tower.kind))
+
+/** Settles the draft with whatever is worth most now. */
+function choose(run, sim, drafted) {
+  const t = tablesOf(sim)
+  const cells = run.cells().slice()
+  const early = run.state().wave < 2
+  const have = stock(run)
+  // Recipe bits count drafted gems too, but of those only one stays.
+  const kept = t.recipes.map(({ from }) => from.reduce((bits, kind, i) => bits | (have.has(kind) ? 1 << i : 0), 0))
+  let best = { score: -1 }
+  const consider = (score, ...command) => { if (score > best.score) best = { score, command } }
+  for (const cell of drafted) {
+    const kind = (cells[cell] >> 8) & 255
+    const options = run.options(cell)
+    // Nothing flies before wave 4.
+    const value = (k) => (early && sim.kind(k)[4] === 2 ? 0 : t.worths[k] + promise(t, kept, k))
+    consider(value(kind), COMMAND.KEEP, cell)
+    if (options.combine !== NONE) consider(value(options.combine), COMMAND.COMBINE, cell)
+    for (const number of options.recipes) consider(gain(t, number) + 1, COMMAND.SPECIAL, cell, number)
   }
-  const cells = run.cells()
-  let pick = { cell: -1, cut: -1, merge: false }
-  for (let cell = 0; cell < CELLS; cell++) {
-    // The first cell found of a gem is its anchor.
-    if ((cells[cell] & 15) !== 2) continue
-    const gain = cells[cell] >> 24
-    const cut = ((cells[cell] >> 16) & 255) + gain
-    if (cut > pick.cut) pick = { cell, cut, merge: gain > 0 }
+  const code = run.command(...best.command)
+  if (code !== 0) throw new Error(`the bot's choice was refused: ${best.command} gave ${code}`)
+}
+
+/** What a special is worth beyond the gems it uses up. Drafted ones would have been lost anyway, so this is careful. */
+const gain = ({ worths, recipes }, number) => worths[recipes[number].result] - recipes[number].from.reduce((sum, kind) => sum + worths[kind], 0) * 0.4
+
+/** Makes the specials that towers alone allow, each at the gem nearest to the middle. */
+function craft(run, sim) {
+  const t = tablesOf(sim)
+  for (let again = true; again;) {
+    again = false
+    const towers = run.towers().sort((a, b) => toCentre(a.cell) - toCentre(b.cell))
+    for (const { cell } of towers) {
+      const number = run.options(cell).recipes.find((n) => gain(t, n) > 0)
+      if (number === undefined) continue
+      run.command(COMMAND.SPECIAL, cell, number)
+      again = true
+      break
+    }
   }
-  run.command(pick.merge ? COMMAND.MERGE : COMMAND.KEEP, pick.cell)
+}
+
+function spend(run) {
+  for (;;) {
+    const { gold, level, levelPrice } = run.state()
+    const upgrades = run.towers().map(({ cell }) => ({ cell, ...run.options(cell) })).filter((o) => o.upgrade !== NONE).sort((a, b) => a.price - b.price)
+    const next = upgrades[0]
+    if (next && next.price <= gold && (next.price <= CHEAP_UPGRADE || level >= LEVELS_FIRST)) run.command(COMMAND.UPGRADE, next.cell)
+    else if (levelPrice > 0 && levelPrice <= gold && !(next && level >= LEVELS_FIRST)) run.command(COMMAND.RAISE_CHANCES)
+    else return
+  }
+}
+
+export function playRound(run, sim) {
+  spend(run)
+  const drafted = []
+  while (run.state().phase === PHASE.DRAFT) drafted.push(placeNext(run))
+  choose(run, sim, drafted)
+  craft(run, sim)
+  spend(run)
   run.command(COMMAND.START)
 }
 
-export function playGame(run, log = () => {}) {
+/** Plays until the run is over or wave `last` is. `log` gets the state after every wave. */
+export function playGame(run, sim, log = () => {}, last = Infinity) {
   for (;;) {
-    playRound(run)
+    playRound(run, sim)
     let state = run.state()
     while (state.phase === PHASE.WAVE) {
       run.tick(30)
       state = run.state()
     }
     log(state)
-    if (state.phase >= PHASE.WON) return state
+    if (state.phase >= PHASE.OVER || state.wave >= last) return state
   }
 }
