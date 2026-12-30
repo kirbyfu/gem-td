@@ -100,16 +100,14 @@ kbd { font: inherit; font-size: 12px; opacity: 0.7; margin-left: 6px; }
 #hand .gem.used { opacity: 0.4; }
 #hand .gem.better { border-color: var(--good); }
 #hand .gem.lit, #hand .gem.used:hover { opacity: 1; transform: translateX(8px); border-color: #fff; box-shadow: 0 0 0 1px #fff, 0 0 14px var(--tint); }
-#ready:empty, #groups:empty { display: none; }
+#ready:empty { display: none; }
 /* A board with every gem has thirteen, which would push the buttons below out of the window. */
 #ready { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 4px; max-height: 132px; overflow-y: auto; scrollbar-width: thin; pointer-events: auto; }
 #ready .icon { display: inline-block; flex: none; width: 20px; height: 20px; margin: -2px 5px -2px 0; vertical-align: -4px; background: var(--icons) calc(var(--x) * 100% / 9) calc(var(--y) * 100% / 7) / 1000% 800%; }
 .named { display: inline-block; white-space: nowrap; }
 .go .icon { filter: drop-shadow(0 0 1.5px rgb(40 20 0 / 80%)); }
 .chip { border-color: var(--good); color: var(--good); gap: 0.3em; }
-#groups { display: flex; flex-wrap: wrap; gap: 4px; }
-#groups b { color: var(--lamp); }
-#report { position: absolute; left: 50%; bottom: 6px; transform: translateX(calc(-50% + 60px)); display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; border-radius: 9px; background: var(--slate); border: 1px solid var(--edge); box-shadow: var(--lift); font-size: 13px; white-space: nowrap; }
+#report { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; border-radius: 9px; background: var(--slate); border: 1px solid var(--edge); box-shadow: var(--lift); font-size: 13px; white-space: nowrap; }
 #report p { font-weight: 600; }
 #report button { padding: 3px 7px; border: 0; background: none; box-shadow: none; font-size: 13px; font-weight: 400; }
 #report button > span:first-child { margin-right: 7px; color: var(--dim); }

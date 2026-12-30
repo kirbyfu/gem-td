@@ -201,6 +201,7 @@ export function refusal(code: number): string {
     case 14: return 'It is already the lowest quality'
     case 15: return "The selected gems can't hit that"
     case 16: return 'A hand only holds Chipped to Perfect gems'
+    case 17: return "Those gems don't make that together"
     default: return "That didn't work"
   }
 }

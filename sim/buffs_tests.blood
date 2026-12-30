@@ -1,0 +1,71 @@
+namespace sim.buffs
+
+const AQUAMARINE: u64 = 6
+const CHIPPED_OPAL: u64 = 24
+const PERFECT_OPAL: u64 = 28
+const STAR_RUBY: u64 = 54
+const BLACK_OPAL: u64 = 65
+const MYSTIC: u64 = 66
+
+priv fn close(a: f32, b: f32) -> bool { (a - b).abs() < 0.001 }
+priv fn at(i: u64) -> u64 { 20 * sim.content.WIDTH + 20 + 2 * i }
+
+/// Towers of these kinds in a row, a tile apart.
+priv fn with(kinds: [u64]) -> sim.game.Game {
+    let g = sim.game.Game.new(3, 0, 1)
+    for i in 0..kinds.len() {
+        sim.game.set_tile(mut g, at(i), sim.game.TOWER, kinds[i])
+        let _ = sim.craft.add_tower(mut g, at(i), kinds[i])
+    }
+    sim.combat.refresh(mut g)
+    g
+}
+
+test "the buffs told are the ones that fighting uses, with the tower each comes from" {
+    let g = with([AQUAMARINE, CHIPPED_OPAL, PERFECT_OPAL, BLACK_OPAL])
+    g.towers[0].credit = 31.0
+    g.towers[0].level = 3
+    sim.combat.refresh(mut g)
+    let now = on(g, at(0))
+    assert now.auras.haste_from == at(2) && now.auras.might_from == at(3) && now.level == 3
+    assert close(now.power, 1.3 * 1.15) && now.power == g.towers[0].power
+    assert close(attacks(AQUAMARINE, now.auras.haste), 30.0 / g.towers[0].wait)
+    assert close(attacks(AQUAMARINE, 0.0), 2.0) && close(quicker(0.35), 0.53846)
+}
+
+test "a gem that never attacks isn't told of speed" {
+    let g = with([STAR_RUBY, PERFECT_OPAL, BLACK_OPAL])
+    let now = on(g, at(0))
+    assert now.auras.haste_from == NONE && now.auras.haste == 0.0 && now.auras.might_from == at(2)
+    assert attacks(STAR_RUBY, 0.35) == 0.0
+    assert reach(g, at(1), PERFECT_OPAL, 0) == 0
+}
+
+test "an aura gem gets its own aura, drafted ones too" {
+    let g = with([PERFECT_OPAL])
+    assert on(g, at(0)).auras.haste_from == at(0)
+    sim.game.set_tile(mut g, at(1), sim.game.DRAFTED, CHIPPED_OPAL)
+    assert on(g, at(1)).auras.haste_from == at(0)
+    sim.game.set_tile(mut g, at(25), sim.game.DRAFTED, CHIPPED_OPAL)
+    assert on(g, at(25)).auras.haste_from == at(25)
+}
+
+test "an aura reaches the towers in its radius, and says where it adds nothing" {
+    let g = with([AQUAMARINE, PERFECT_OPAL, CHIPPED_OPAL, STAR_RUBY])
+    assert reach(g, at(1), PERFECT_OPAL, 0) == 1
+    assert reach(g, at(1), PERFECT_OPAL, 1) == 0
+    // The strong one covers the weak one.
+    assert reach(g, at(2), CHIPPED_OPAL, 0) == 1 | 4
+    // One that is only planned: far away, then near.
+    assert reach(g, at(25), PERFECT_OPAL, 0) == 0
+    assert reach(g, at(5), PERFECT_OPAL, 0) == 1 | 4
+    assert reach(g, at(5), BLACK_OPAL, 0) == 2 && reach(g, at(5), BLACK_OPAL, 3) == 2
+    assert reach(g, at(12), BLACK_OPAL, 0) == 0
+}
+
+test "an aura that is wider than the gem's range reaches as far as the aura" {
+    let g = with([AQUAMARINE])
+    // 9 tiles: past the 7.8 it attacks, within the 9.3 of its aura.
+    assert reach(g, at(9), MYSTIC, 0) == 2
+    assert reach(g, at(10), MYSTIC, 0) == 0
+}

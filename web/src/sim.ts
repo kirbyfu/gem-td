@@ -48,6 +48,17 @@ export interface State {
 export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
 /** What can be done with a gem now. Kinds are `NONE` when it can't. */
 export interface Options { keep: boolean; combine: number; downgrade: number; upgrade: number; price: number; recipes: number[] }
+/** Something that can be made now. `used` are the gems that go into it, the one that becomes the result first; `rest` only turns to rock. */
+export interface Offer { command: number; arg: number; result: number; used: number[]; rest: number[] }
+/** A recipe that all of some gems belong to. `gems` has a gem for each ingredient, or `NONE`; `chosen` a bit for each that is one of them. */
+export interface Fit { number: number; chosen: number; gems: number[] }
+/** What a gem does with its buffs, as listed at `sim_buffs` in sim/exports.blood. Shares are what is added; `...From` is an anchor or -1. */
+export interface Buffs {
+  attacks: number; plainAttacks: number; low: number; high: number; burn: number; poison: number; storm: number; power: number
+  haste: number; hasteFrom: number; might: number; mightFrom: number; level: number; levelShare: number
+}
+/** A tower that an aura reaches. `covered` when others already give it as much. */
+export interface Reached { anchor: number; covered: boolean }
 export interface Recipe { result: number; from: number[] }
 export interface Wave { look: number; count: number; health: number; speed: number; armour: number; colour: number; flies: boolean; boss: boolean }
 export interface Chances { levels: number; quality: number[]; price: number }
@@ -58,11 +69,13 @@ export interface Kind {
   critChance: number; crit: number; stunChance: number; stunTime: number; stormChance: number; storm: number; stormTime: number
   armourHit: number; armourAura: number; armourRadius: number; haste: number; hasteRadius: number; might: number; mightRadius: number
   goldChance: number; next: number; price: number
+  /** Attacks per second that the speed aura adds, as a share. */
+  quicker: number
 }
 const COLUMN_NAMES = [
   'low', 'high', 'cooldown', 'range', 'hits', 'damageType', 'shotSpeed', 'targets', 'splash', 'slow', 'slowTime', 'slowRadius', 'poison',
   'poisonTime', 'burn', 'critChance', 'crit', 'stunChance', 'stunTime', 'stormChance', 'storm', 'stormTime', 'armourHit', 'armourAura',
-  'armourRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price',
+  'armourRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price', 'quicker',
 ] as const
 
 /** Parts of a number from `Sim.cells`. */
@@ -94,6 +107,11 @@ interface Exports {
   sim_events(run: bigint, out: number, length: number): number
   sim_route(run: bigint, command: number, cell: number, out: number, length: number): number
   sim_options(run: bigint, cell: number, out: number, length: number): void
+  sim_make(run: bigint, command: number, cells: number, count: number, arg: number): number
+  sim_offers(run: bigint, cells: number, count: number, out: number, length: number): number
+  sim_fits(run: bigint, cells: number, count: number, out: number, length: number): number
+  sim_buffs(run: bigint, cell: number, out: number, length: number): number
+  sim_reach(run: bigint, cell: number, kind: number, out: number, length: number): number
   sim_recipes(out: number, length: number): number
   sim_recipe_state(run: bigint, out: number, length: number): number
   sim_coverage(run: bigint, out: number, length: number): number
@@ -153,6 +171,8 @@ export class Sim {
   private readonly wasm: Exports
   private run: bigint
   private readonly u32: Shared<Uint32Array>
+  /** Anchors that go in. */
+  private readonly chosen: Shared<Uint32Array>
   private readonly u8: Shared<Uint8Array>
   private readonly f32: Shared<Float32Array>
   private readonly routeBuffer: Shared<Uint32Array>
@@ -173,6 +193,7 @@ export class Sim {
     this.wasm = wasm
     this.run = wasm.sim_new(1, 0, 0)
     this.u32 = new Shared(wasm, Uint32Array, CELLS)
+    this.chosen = new Shared(wasm, Uint32Array, COLUMNS * ROWS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 64)
     this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
@@ -249,6 +270,49 @@ export class Sim {
     this.wasm.sim_options(this.run, cell, this.u32.at, this.u32.length)
     const o = this.u32.view
     return { keep: o[0] === 1, combine: o[1]!, downgrade: o[2]!, upgrade: o[3]!, price: o[4]!, recipes: Array.from(o.subarray(6, 6 + o[5]!)) }
+  }
+
+  /** Combines, or makes special `arg`, out of exactly these gems. The first becomes the result. Answers like `command`. */
+  make(command: number, cells: readonly number[], arg = 0): number {
+    this.chosen.view.set(cells)
+    return this.wasm.sim_make(this.run, command, this.chosen.at, cells.length, arg) >>> 0
+  }
+
+  /** What these gems can become. One takes the others it needs from the board, several make do with each other. */
+  offers(cells: readonly number[]): Offer[] {
+    this.chosen.view.set(cells)
+    const count = this.wasm.sim_offers(this.run, this.chosen.at, cells.length, this.u32.at, this.u32.length)
+    return Array.from({ length: count }, (_, i) => {
+      const o = this.u32.view.subarray(i * 12, i * 12 + 12)
+      const real = (from: number, to: number): number[] => Array.from(o.subarray(from, to)).filter((cell) => cell !== NONE)
+      return { command: o[0]!, arg: o[1]!, result: o[2]!, used: real(3, 7), rest: real(7, 12) }
+    })
+  }
+
+  /** The recipes that all of these gems belong to. */
+  fits(cells: readonly number[]): Fit[] {
+    this.chosen.view.set(cells)
+    const count = this.wasm.sim_fits(this.run, this.chosen.at, cells.length, this.u32.at, this.u32.length)
+    const out = this.u32.view
+    return Array.from({ length: count }, (_, i) => {
+      const number = out[i * 6]!
+      return { number, chosen: out[i * 6 + 1]!, gems: Array.from(out.subarray(i * 6 + 2, i * 6 + 2 + this.recipes[number]!.from.length)) }
+    })
+  }
+
+  /** What the gem at an anchor does with its buffs, for a drafted one if it were kept. */
+  buffs(cell: number): Buffs {
+    this.wasm.sim_buffs(this.run, cell, this.f32.at, this.f32.length)
+    const [attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare] = this.f32.view as unknown as number[] as [
+      number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+    return { attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare }
+  }
+
+  /** The other towers that the auras of a kind reach from an anchor, whether it stands there or not. */
+  reach(cell: number, kind: number): Reached[] {
+    const count = this.wasm.sim_reach(this.run, cell, kind, this.u32.at, this.u32.length)
+    const out = this.u32.view
+    return Array.from({ length: count }, (_, i) => ({ anchor: out[i * 2]!, covered: (out[i * 2 + 1]! & 4) !== 0 }))
   }
 
   /** Per recipe, a bit for each ingredient there is and bit 7 when all are. */

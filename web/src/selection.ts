@@ -1,17 +1,19 @@
 // Which gems are selected, and the control groups.
 import { play } from './audio'
-import { game, isTower, on, sim, view } from './game'
+import { toast } from './dom'
+import { game, isDrafted, isGem, isTower, on, sim, view } from './game'
 import { kindOf, middle, TOWER, What, whatOf } from './sim'
 
-/** Anchors of the selected towers, or of one drafted gem or rock. */
+/** Anchors of the selected gems, drafted ones and towers, or of one rock. What is made of them stands at the first. */
 let selected: readonly number[] = []
-/** By number, 1 to 9: anchors of towers. A gem that is combined or upgraded where it stands stays in. */
+/** By number, 1 to 9: anchors of gems. A gem that is combined or upgraded where it stands stays in. */
 const groups = new Map<number, number[]>()
 const listeners: (() => void)[] = []
 
 export const selection = (): readonly number[] => selected
 /** The only selected gem or rock, or -1. */
 export const only = (): number => (selected.length === 1 ? selected[0]! : -1)
+export const selectedGems = (): number[] => selected.filter(isGem)
 export const selectedTowers = (): number[] => selected.filter(isTower)
 export function onSelect(listener: () => void): void { listeners.push(listener) }
 
@@ -26,34 +28,55 @@ function set(anchors: readonly number[]): void {
   for (const listener of listeners) listener()
 }
 
-/** Adds a tower to the selection, or takes it out if it is in it. */
+/** Adds a gem to the selection, or takes it out if it is in it. */
 export function toggle(anchor: number): void {
-  const towers = selectedTowers()
-  select(towers.includes(anchor) ? towers.filter((other) => other !== anchor) : [...towers, anchor])
+  const gems = selectedGems()
+  select(gems.includes(anchor) ? gems.filter((other) => other !== anchor) : [...gems, anchor])
+}
+export const add = (anchors: readonly number[]): void => select([...new Set([...selectedGems(), ...anchors])])
+
+let adding = false
+/** Whether a tap adds to the selection as Shift does: for fingers. */
+export const isAdding = (): boolean => adding
+export function setAdding(on: boolean): void {
+  if (on === adding) return
+  adding = on
+  play.click()
+  for (const listener of listeners) listener()
 }
 
-/** Every tower whose foot is inside a part of the screen, optionally of one kind only. */
-export function towersIn(left: number, top: number, right: number, bottom: number, kind = -1): number[] {
-  const found: number[] = []
-  for (let i = 0; i < sim.towerCount; i++) {
-    const anchor = sim.towers[i * TOWER]!
-    if (kind >= 0 && sim.towers[i * TOWER + 1] !== kind) continue
+/** Every gem whose foot is inside a part of the screen, optionally of one kind only. */
+export function gemsIn(left: number, top: number, right: number, bottom: number, kind = -1): number[] {
+  const towers = Array.from({ length: sim.towerCount }, (_, i) => sim.towers[i * TOWER]!)
+  return [...game.drafted.filter(isDrafted), ...towers].filter((anchor) => {
+    if (kind >= 0 && kindOf(game.cells[anchor]!) !== kind) return false
     const { x, y } = view.projectTile(...middle(anchor), 0.3)
-    if (x >= left && x <= right && y >= top && y <= bottom) found.push(anchor)
-  }
-  return found
+    return x >= left && x <= right && y >= top && y <= bottom
+  })
 }
 
-export const sameKindOnScreen = (anchor: number): number[] => towersIn(0, 0, innerWidth, innerHeight, kindOf(game.cells[anchor]!))
+/** The gem itself comes first. */
+export const sameKindOnScreen = (anchor: number): number[] => [...new Set([anchor, ...gemsIn(0, 0, innerWidth, innerHeight, kindOf(game.cells[anchor]!))])]
 
 // ---------- Control groups ----------
 
 export const groupList = (): [number, number[]][] => [...groups].sort(([a], [b]) => a - b)
 
+/** Makes a group of the selected gems, or adds them to the one there is. */
 export function setGroup(number: number, extend: boolean): void {
-  const towers = selectedTowers()
-  if (towers.length === 0) return
-  groups.set(number, extend ? [...new Set([...(groups.get(number) ?? []), ...towers])] : towers)
+  const gems = selectedGems()
+  if (gems.length === 0) return toast(`Select the gems for group ${number} first`)
+  const old = groups.get(number)
+  const group = extend && old ? [...new Set([...old, ...gems])] : gems
+  groups.set(number, group)
+  play.click()
+  const count = `${group.length} ${group.length === 1 ? 'gem' : 'gems'}`
+  toast(old && extend ? `Group ${number} now has ${count}` : `Group ${number}: ${count}. Press ${number} to select it.`)
+  for (const listener of listeners) listener()
+}
+
+export function removeGroup(number: number): void {
+  groups.delete(number)
   play.click()
   for (const listener of listeners) listener()
 }
@@ -73,16 +96,17 @@ export function recallGroup(number: number): void {
 export const freeGroup = (): number => [1, 2, 3, 4, 5, 6, 7, 8].find((number) => !groups.has(number)) ?? 9
 
 on('start', () => {
+  adding = false
   groups.clear()
   set([])
 })
 /** Drops what is gone from the board. */
 on('refresh', () => {
   for (const [number, group] of groups) {
-    const left = group.filter(isTower)
+    const left = group.filter(isGem)
     if (left.length === 0) groups.delete(number)
     else groups.set(number, left)
   }
-  const left = selected.length > 1 ? selected.filter(isTower) : selected.filter((anchor) => whatOf(game.cells[anchor]!) !== What.Empty)
+  const left = selected.length > 1 ? selected.filter(isGem) : selected.filter((anchor) => whatOf(game.cells[anchor]!) !== What.Empty)
   if (left.length !== selected.length) set(left)
 })

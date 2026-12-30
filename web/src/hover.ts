@@ -1,9 +1,10 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
 import { play } from './audio'
+import { aimAura } from './auras'
 import { $, signed } from './dom'
 import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isTower, sim, view } from './game'
 import { hoverRoute } from './route'
-import { only, selectedTowers } from './selection'
+import { isAdding, only, selectedGems } from './selection'
 import { Command, KINDS, kindOf, Phase, What, whatOf } from './sim'
 import { armourColors } from './creatures'
 import { kindColors } from './towers'
@@ -43,13 +44,15 @@ export function hoverChanged(): void {
   const onGem = under === What.Drafted || under === What.Tower
   const removing = game.removing && building()
   const tool = brushing()
-  const drafting = state.phase === Phase.Draft && !removing && !tool
+  const drafting = state.phase === Phase.Draft && !removing && !tool && !isAdding()
   view.rockTool = removing
-  view.building = drafting || (tool && game.brush !== ERASER)
+  view.building = (drafting && !onGem) || (tool && game.brush !== ERASER)
   view.replacing = tool
   view.erasing = tool && game.brush === ERASER
   view.hoverBad = false
   let blocks = -1
+  /** Where a gem would go, and its kind. */
+  let next: [anchor: number, kind: number] | undefined
   const stop = pointer.over ? view.stopAt(view.hover) : -1
   $('view').classList.toggle('removing', removing || view.erasing)
   tag('')
@@ -66,13 +69,18 @@ export function hoverChanged(): void {
       tag(`${view.erasing ? 'Take it away: ' : under === What.Empty ? '' : 'Replace it: '}${signed(change)}`, change < 0)
       if (change === 0) trial = undefined
     }
-    if (!view.hoverBad && game.brush >= 0 && game.brush < KINDS) ranges = circles(cell, game.brush, true)
+    if (!view.hoverBad && game.brush >= 0 && game.brush < KINDS) {
+      ranges = circles(cell, game.brush, true)
+      next = [cell, game.brush]
+    }
   } else if (cell >= 0 && drafting && !onGem) {
     trial = sim.route(Command.Place, cell)
     if (trial.code === 0) {
       const change = Math.round((trial.length - state.length) / 10)
-      tag(under === What.Rock ? `Replace the rock: ${signed(change)}` : signed(change), change < 0)
-      ranges = circles(cell, state.hand[state.placed]!, false)
+      next = [cell, state.hand[state.placed]!]
+      const reaches = aimAura(...next)
+      tag(`${under === What.Rock ? 'Replace the rock: ' : ''}${signed(change)}${reaches}`, change < 0)
+      ranges = circles(...next, false)
     } else blocks = refused(trial.code)
   } else if (under === What.Rock && building()) {
     trial = sim.route(Command.Clear, cell)
@@ -81,13 +89,14 @@ export function hoverChanged(): void {
     if (change === 0) trial = undefined
   }
   ;[...$('hand').children].forEach((card, i) => card.classList.toggle('lit', under === What.Drafted && game.drafted[i] === cell))
+  aimAura(...(next ?? [-1]) as [number, number])
   hoverRoute(stop, trial?.code === 0 ? trial : undefined, blocks)
   if (!ranges) {
     const one = only()
-    const towers = selectedTowers()
-    if (onGem && !towers.includes(cell)) ranges = circles(cell, kindOf(at(cell)), true)
+    const gems = selectedGems()
+    if (onGem && !gems.includes(cell)) ranges = circles(cell, kindOf(at(cell)), true)
     else if (isDrafted(one) || isTower(one)) ranges = circles(one, kindOf(at(one)), true)
-    else ranges = towers.flatMap((anchor) => circles(anchor, kindOf(at(anchor)), false))
+    else ranges = gems.flatMap((anchor) => circles(anchor, kindOf(at(anchor)), false))
   }
   view.ranges = ranges
 }

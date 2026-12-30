@@ -2,7 +2,7 @@
 import { play } from './audio'
 import { runKey } from './actions'
 import { $, toast } from './dom'
-import { at, brushing, building, command, ERASER, game, isRock, isTower, NO_BRUSH, on, refresh, removeRock, setBrush, setRemoving, sim, view } from './game'
+import { at, brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, setBrush, setRemoving, sim, view } from './game'
 import { dev, useBrush } from './dev'
 import { toggleDev } from './dev-panel'
 import { hoverChanged, pointAt, pointAway } from './hover'
@@ -13,7 +13,8 @@ import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
 import { Dev } from './save'
 import { cancel, waiting } from './screens'
-import { only, recallGroup, sameKindOnScreen, select, selectedTowers, setGroup, toggle, towersIn } from './selection'
+import { previewed } from './preview'
+import { add, gemsIn, isAdding, only, onSelect, recallGroup, sameKindOnScreen, select, selectedGems, selectedTowers, setAdding, setGroup, toggle } from './selection'
 import { Command, Phase, What, whatOf } from './sim'
 
 const canvas = $<HTMLCanvasElement>('view')
@@ -57,12 +58,14 @@ function click(event: PointerEvent): void {
   else pointAt(press!.x, press!.y)
   const cell = view.target
   const stop = view.stopAt(view.hover)
+  const more = event.shiftKey || isAdding()
   if (cell < 0) {
+    if (more) return
     unpin()
     return select([])
   }
   const what = whatOf(at(view.hover))
-  if (touch && game.state.phase === Phase.Wave && what !== What.Tower && selectedTowers().length > 0) {
+  if (touch && game.state.phase === Phase.Wave && what !== What.Tower && !more && selectedTowers().length > 0) {
     const id = view.creatureAt(sim, event.clientX, event.clientY, REACH)
     if (id > 0) return void focus(id)
   }
@@ -71,15 +74,22 @@ function click(event: PointerEvent): void {
     if (game.brush !== ERASER || what !== What.Empty) useBrush(cell)
     return
   }
+  // Adding never does anything else: a miss mustn't place a gem.
+  if (more) return isGem(cell) ? toggle(cell) : undefined
   if (game.state.phase === Phase.Draft && what !== What.Tower && what !== What.Drafted) {
     // A press from before the wave ended wasn't meant to place a gem.
     if (press!.phase === Phase.Draft) command(Command.Place, cell)
   }
-  else if (what === What.Tower && event.shiftKey) toggle(cell)
-  else if (!event.shiftKey) {
+  else {
     if (what === What.Empty) unpin()
-    select(what === What.Empty ? [] : [cell])
+    select(what === What.Empty ? [] : movesResult(cell) ? [cell, ...selectedGems().filter((other) => other !== cell)] : [cell])
   }
+}
+
+/** Whether a click on this gem means that what the selected ones make should stand there. */
+function movesResult(cell: number): boolean {
+  const used = previewed()?.used ?? []
+  return used.length > 1 && used.length === selectedGems().length && used[0] !== cell && used.includes(cell)
 }
 
 function focus(id: number): void {
@@ -131,7 +141,7 @@ canvas.addEventListener('pointermove', (event) => {
     pointAt(x, y)
     // In the draft a finger moves the gem about before letting go, and a mouse that slips within a tile still clicks.
     const drafting = game.state.phase === Phase.Draft
-    const still = brushing() || (drafting && (press.touch || view.target === press.target))
+    const still = brushing() || (drafting && !isAdding() && (press.touch || view.target === press.target))
     if (press.doing === 'click' && !still && Math.hypot(x - press.x, y - press.y) > STEADY) press.doing = 'box'
     if (press.doing === 'box') drawBox(x, y)
   }
@@ -157,8 +167,9 @@ canvas.addEventListener('pointerup', (event) => {
     else if (doing === 'click') click(event)
     else if (doing === 'box') {
       const { clientX, clientY } = event
-      const found = towersIn(Math.min(x, clientX), Math.min(y, clientY), Math.max(x, clientX), Math.max(y, clientY))
-      select(event.shiftKey ? [...new Set([...selectedTowers(), ...found])] : found)
+      const found = gemsIn(Math.min(x, clientX), Math.min(y, clientY), Math.max(x, clientX), Math.max(y, clientY))
+      if (event.shiftKey || isAdding()) add(found)
+      else select(found)
     }
     drop()
   }
@@ -173,7 +184,9 @@ canvas.addEventListener('dblclick', (event) => {
   if (game.removing || brushing()) return
   // After a tap nothing is pointed at any more, but the gem is selected.
   const cell = view.hover >= 0 ? view.target : only()
-  if (isTower(cell)) select(event.shiftKey ? [...new Set([...selectedTowers(), ...sameKindOnScreen(cell)])] : sameKindOnScreen(cell))
+  if (!isGem(cell)) return
+  if (event.shiftKey || isAdding()) add(sameKindOnScreen(cell))
+  else select(sameKindOnScreen(cell))
 })
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 canvas.addEventListener('wheel', (event) => {
@@ -230,7 +243,7 @@ const KEYS: Record<string, () => void> = {
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
+  escape: () => void (closeBook() || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (only() >= 0 || selectedGems().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
 }
 
 /** Whether a field takes this key as text. */
@@ -248,6 +261,7 @@ addEventListener('keydown', (event) => {
     return
   }
   if (typing(event)) return
+  // By its place too: with Shift, or on other keyboards, the key gives a sign instead of a digit.
   const digit = /^Digit([1-9])$/.exec(event.code)?.[1]
   if (event.key === 'Alt') {
     // Otherwise some browsers open their menu.
@@ -259,6 +273,7 @@ addEventListener('keydown', (event) => {
   if (digit && !event.altKey && !event.metaKey) {
     event.preventDefault()
     if (event.repeat) return
+    // Many browsers keep Ctrl+digit for their tabs, so Shift alone has to be enough.
     if (event.ctrlKey) setGroup(Number(digit), false)
     else if (event.shiftKey) setGroup(Number(digit), true)
     else recallGroup(Number(digit))
@@ -301,6 +316,8 @@ on('refresh', () => {
   if (press?.doing === 'remove' && !building()) drop()
   hoverChanged()
 })
+// The circles belong to what is selected.
+onSelect(hoverChanged)
 on('start', () => {
   drop()
   fingers.clear()

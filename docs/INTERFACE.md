@@ -45,6 +45,11 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
 | `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine or special can be made here now |
 | `sim_options(handle, cell, u32[32])` | what can be done with the gem at an anchor: can keep, combine result (kind or `NONE`), downgrade result, upgrade result, upgrade price, count n, then n recipe numbers that can be made here now |
+| `sim_make(handle, command, u32[n], arg)` | answer code. Combines (3) or makes special `arg` (8) out of exactly the gems at these anchors, below |
+| `sim_offers(handle, u32[n], u32[m * 12])` | count; what the gems at these anchors can become now, below: command, `arg`, resulting kind, the gems it uses x4, the drafted gems that only turn to rock x5. `NONE` pads both lists |
+| `sim_fits(handle, u32[n], u32[m * 6])` | count; the recipes that all these gems belong to, in any phase: recipe, a bit for each ingredient that is one of them, then for each ingredient x4 a gem: that one, else one on the board, or `NONE` |
+| `sim_buffs(handle, cell, f32[14])` | 0 if no gem is there. What it does with its buffs, and where those come from; listed in `sim/exports.blood`. A drafted gem is told as if it were kept |
+| `sim_reach(handle, cell, kind, u32[n * 2])` | count; the towers that the auras of a kind reach from `cell`, whether it stands there or not, without itself: anchor, then bits: 1 speed, 2 damage, 4 others already give it as much |
 | `sim_recipes(u32[n * 5])` | count; result kind, then 4 ingredient kinds (`NONE` pads) |
 | `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are |
 | `sim_towers(handle, f32[n * 10])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills (its shares of kills added up, rounded down), level, priority, focused creature's id (0 for none) |
@@ -53,7 +58,7 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
 | `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place, clear, dev put or dev erase previews it |
 | `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before armour and splash; answers the number of points |
-| `sim_kind(kind, f32[32])` | the row of a kind; the columns are listed in `sim/exports.blood` |
+| `sim_kind(kind, f32[33])` | the row of a kind; the columns are listed in `sim/exports.blood` |
 | `sim_chances(level, u32[6])` | the number of chance levels; writes the chances in a hundred, Chipped to Perfect, and the price of the next level |
 | `sim_wave(handle, wave, f32[8])` | look, count, health, speed in tiles/s, armour, armour colour, flies, boss, for this run's difficulty. Waves 1 to 51; health 0 means it can't die |
 | `sim_stress(handle, towers, creatures, shots)` | only for `mise run bench`: fills the board up to these numbers |
@@ -79,10 +84,19 @@ Interpolate between the last and current position with the time since the tick.
 | 10 priority | any time | 0 First, 1 Strongest, 2 Weakest, 3 Nearest, 4 Spread |
 | 11 focus | wave | the tower attacks creature id `arg` whenever it can; 0 forgets. Forgotten when the creature is gone |
 
+**Choosing the gems.** Commands 3 and 8 pick the other gems themselves: from the draft, then the towers with the least kill
+credit. `sim_make` takes the player's choice instead. The first anchor becomes the result and no other gem is touched. It
+needs the same phases, two or four alike of this draft for 3, and for 8 one gem for each ingredient. `sim_offers` tells
+which gems would go before anything happens: for one gem all that commands 2, 3, 7 and 8 would do with it, for several only
+what they make among themselves, the earliest of each kind first. The page shows an offer on the board and sends its gems back
+as they are, so it never guesses. Another thing to make out of gems is another offer in `sim/choice.blood` and another
+command in `run_make`.
+
 **Answers (low byte):** 0 done, 1 wrong phase, 2 off the board, 3 unbuildable, 4 occupied, even in part, 5 blocks
 a leg (the leg is in the next byte), 6 no drafted gem there, 7 nothing to combine, 8 no rock there, 9 too poor,
 10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature or
-none this tower can hit, 16 no hand holds that kind, 255 unknown command, recipe, priority, kind or number.
+none this tower can hit, 16 no hand holds that kind,
+17 those gems don't make that together or one is named twice, 255 unknown command, recipe, priority, kind or number.
 
 **Dev commands** (`sim/dev.blood`, `Dev` in `web/src/save.ts`) change a run directly. Any of them, even a refused one,
 marks the run as a dev run for good; the page then keeps no best score. The board's rules hold, and a run that never uses

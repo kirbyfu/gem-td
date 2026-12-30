@@ -99,10 +99,23 @@ automatic targeting on emerald and sapphire couldn't be turned off.
 
 Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see ground units.
 
-**Controls:** click and drag-box select, double-click for all of a type on screen, Ctrl+1..9 sets a control
-group, Shift+1..9 adds, 1..9 recalls, double-tap centres the camera, right-click focuses fire, S clears it.
+**Controls:** click and drag-box select, double-click for all of a type on screen, Shift with any of them adds, in every
+phase. Shift+1..9 puts the selection in a control group and makes it if needed, because browsers on Windows keep Ctrl+1..8
+for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
+board does the same for mouse and fingers. Right-click focuses fire, S clears it.
 Skill comes from focusing the armoured unit while its armour is down, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
+
+## Choosing gems
+
+What an action takes is on the board before it is pressed: gold rings round the gems it uses, arrows to the one that stays, the
+result's name above that one, and grey broken rings round what only turns to rock. Pointing at another button, card or recipe
+shows that one. One selected gem takes what it needs by itself. Several selected gems make only what they make together, of
+just those gems, drafted ones and towers alike; the first one selected stays, and a click on another moves that. One press
+does it, without asking again. Specials can be made during a wave.
+
+A selected gem shows its real damage and speed, the buffs that count with the gem each comes from, and arrows from those. An
+aura gem shows whom it reaches, also before it is placed. Speed is told as what it adds to attacks per second, not as wait.
 
 ## Path display
 

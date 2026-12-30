@@ -49,9 +49,15 @@ In `web/src/`:
 README, `sim/dev.blood` and INTERFACE.md. Its scenarios are all on Normal. A state copied as text opens anywhere, so use
 it for bug reports.
 
+**Choosing gems is done:** Shift-choosing what is combined, marks for what an action uses, control groups with Shift+number,
+and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `actions.ts`, `preview.ts`, `links.ts`, `auras.ts`,
+`groups.ts`).
+
+**In work:** slates, as an option of a run, on branch `t3/gem-td-slates`.
+
 **Next, milestone 4:** Swarm and Time modes.
 
-**Later:** slates, replays from seed and commands, SC2's real numbers.
+**Later:** replays from seed and commands, SC2's real numbers.
 
 **Open:** the coverage view only knows ground creatures. Shots carry no origin, so the page guesses it and lobbed shots
 fly flat at 8x. The recipe book and the panel for several gems cover the board's right edge. Nobody but the user can
