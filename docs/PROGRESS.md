@@ -56,6 +56,8 @@ and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `act
 **Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
 `web/src/slates.ts`). The simple bot does worse with them (18 to 23% finished instead of 29%).
 
+**Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
+
 **Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The Crit event doesn't name the
 tower, so which gem kicks is a guess.
 
