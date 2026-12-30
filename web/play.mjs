@@ -279,7 +279,13 @@ const scenarios = {
     await page.waitForTimeout(100)
     assert.ok(await game.ask(() => window.gemtd.view.distance < 40), 'the second press moves the view there')
     await page.keyboard.press('Home')
-    await page.waitForTimeout(100)
+    // Until the view stands still, however long that takes on a busy machine.
+    await page.waitForFunction((tower) => {
+      const { x, y } = window.gemtd.view.project(tower)
+      const still = window.stood?.x === x && window.stood.y === y
+      window.stood = { x, y }
+      return still && window.gemtd.view.distance > 40
+    }, towers[0], { polling: 80 })
 
     // The kind there is most of.
     const kinds = await Promise.all(towers.map(game.kind))
