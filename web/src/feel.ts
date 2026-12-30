@@ -7,7 +7,6 @@ import { armourColors } from './creatures'
 import { $, retrigger } from './dom'
 import { Band, Look } from './effects'
 import { sim, view } from './game'
-import { STILL } from './marks'
 import { clock } from './materials'
 import { CELLS, Event, EVENT, FIRST_SLATE, middle, Shape } from './sim'
 import { kindColors } from './towers'
@@ -109,8 +108,6 @@ export function placed(kind: number, x: number, y: number, anchor: number): void
   const { step } = KIND_LOOKS[kind]!
   const { effects } = view
   view.towers.drop(anchor)
-  // One ring closes in on it, so that the eye finds where it went. After that its plate has to do (plates.ts).
-  if (!STILL) effects.ring(x, y, 2.6, 0.6, 0.45, own, Band.Shock, 0.5, 1.3)
   // It lands after a tenth of a second; what the landing raises waits for it.
   effects.burst(x, y, 0.1, DUST, 9, 2.6, 0.34, Look.Smoke, 1, 0.1)
   effects.burst(x, y, 0.15, own, 6 + step * 4, 2.6 + step * 0.3, 0.07, Look.Streak, 2, 0.1)

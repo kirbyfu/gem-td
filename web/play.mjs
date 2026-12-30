@@ -486,7 +486,7 @@ const scenarios = {
       dev.openScenario('spiral')
       const rocks = view.towers.pieces.filter(({ what }) => what === 1).map(({ anchor }) => anchor)
       for (let i = 0; i < 22; i++) dev.send(put, rocks[8 + i * 5], (i * 13 + 5) % 48)
-      ;[12, 43, 26, 45, 16].forEach((kind, i) => dev.send(hand, i, kind))
+      ;[12, 43, 26, 46, 16].forEach((kind, i) => dev.send(hand, i, kind))
       return view.towers.pieces.filter(({ what }) => what === 3).length
     }, { put: Dev.Put, hand: Dev.Hand })
     assert.ok(await crowd() >= 40, 'too few gems for a crowd')
@@ -533,22 +533,29 @@ const scenarios = {
     }
     await game.ask(() => window.gemtd.view.home())
     await page.waitForTimeout(100)
-    /** The most circles in a second and a half, how far the rest has stepped back, and the gem whose frame is stronger. */
+    /** The circles that close in on new gems, how far the rest has stepped back, and the gem whose circles are stronger. */
     const marking = () => game.ask(async () => {
       const { view } = window.gemtd
-      let circles = 0
-      for (let i = 0; i < 90; i++) {
-        await new Promise(requestAnimationFrame)
-        circles = Math.max(circles, view.marks.circles.mesh.geometry.instanceCount)
-      }
-      const { x, y } = view.plates.picked.value
-      const picked = view.towers.pieces.find((piece) => piece.x === x && piece.z === y)?.anchor ?? -1
-      return { circles, aside: Math.round(view.aside * 100) / 100, picked }
+      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
+      return { circles: view.closing.mesh.geometry.instanceCount, aside: Math.round(view.aside * 100) / 100, picked: view.picked }
     })
-    // The ready signs of old gems have a circle each. New gems have nothing that goes on moving.
-    const ready = await game.ask(() => window.gemtd.view.towers.pieces.filter(({ ready }) => ready).length)
-    const quiet = { circles: ready, aside: 1, picked: -1 }
-    assert.deepEqual(await marking(), quiet)
+    assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
+    // A second of it, a twentieth at a time.
+    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    await page.waitForTimeout(400)
+    await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(null))
+    for (let i = 0; i < 20; i++) {
+      await game.ask(async () => {
+        const { sim, view } = window.gemtd
+        for (let i = 0; i < 2; i++) view.render(sim, 1, 1 / 60)
+        await new Promise(requestAnimationFrame)
+        view.render(sim, 1, 1 / 60)
+      })
+      await page.screenshot({ path: `${OUT}drafted-film-${String(i * 5).padStart(3, '0')}.png`, clip: { x: 500, y: 130, width: 480, height: 320 } })
+    }
+    await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(window.gemtd.frame))
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.waitForTimeout(400)
 
     // A card points out its gem, and a gem its card.
     const spotlight = () => game.ask(() => window.gemtd.view.spotlight)
@@ -569,13 +576,22 @@ const scenarios = {
     await away()
     assert.equal(await page.locator('#hand .gem.lit').count(), 0)
 
-    await keep(game, anchors[0])
+    // While one is selected the others calm down.
+    await game.click(anchors[1])
     await away()
-    await page.waitForTimeout(1200)
-    assert.equal((await marking()).aside, 0, 'the rest still stands back')
+    assert.equal((await marking()).picked, anchors[1])
+    await game.shot('drafted-selected')
+    await page.keyboard.press('Escape')
+
+    await keep(game, anchors[0])
+    await game.ask(() => new Promise(requestAnimationFrame))
+    assert.equal(await game.ask(() => window.gemtd.view.closing.mesh.visible), false, 'circles go on after the choice')
+    await away()
+    await page.waitForTimeout(700)
+    assert.deepEqual(await marking(), { circles: 0, aside: 0, picked: -1 })
     await both('kept')
 
-    // Who asked for less motion gets the same, without the ring as one lands.
+    // Who asked for less motion gets one circle round each, which stands still.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
@@ -584,7 +600,7 @@ const scenarios = {
     for (const anchor of anchors) await game.click(anchor)
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), quiet)
+    assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
     await game.shot('drafted-calm')
   },
 
