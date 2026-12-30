@@ -207,7 +207,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       const chip = (number) => page.locator(`[data-group="${number}"]`)
       await board(game, [0, 1, 2, 3, 4], [6, 6, 12, 12, 18, 24])
       await page.keyboard.press('Shift+1')
-      assert.match(await game.text('#toast'), /Select the gems for group 1/)
+      assert.match(await game.text('#toast'), /Select the gems or rocks for group 1/)
       await game.click(spot(0))
       await page.keyboard.press('Shift+1')
       assert.deepEqual(await chips(), ['11'], 'Shift and a digit make a group')

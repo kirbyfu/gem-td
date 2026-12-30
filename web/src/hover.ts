@@ -3,6 +3,7 @@ import { play } from './audio'
 import { aimAura } from './auras'
 import { $, signed } from './dom'
 import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isSlateKind, isTower, kindAt, sim, view, withSlates } from './game'
+import { fillings } from './fill'
 import { hoverRoute } from './route'
 import { isAdding, only, selectedGems } from './selection'
 import { Command, KINDS, NONE, Phase, What, whatOf } from './sim'
@@ -130,7 +131,9 @@ export function hoverChanged(): void {
   if (!ranges) {
     const one = only()
     const gems = selectedGems()
+    const [filling] = fillings()
     if (onGem && !gems.includes(cell)) ranges = circles(cell, kindAt(cell), true)
+    else if (filling && gems.length === 0) ranges = circles(filling.anchor, filling.kind, true)
     else if (isDrafted(one) || isTower(one)) ranges = circles(one, kindAt(one), true)
     else ranges = gems.flatMap((anchor) => circles(anchor, kindAt(anchor), false))
   }

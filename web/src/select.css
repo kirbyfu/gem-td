@@ -18,6 +18,13 @@
 #becomes { position: absolute; left: 0; top: 0; padding: 2px 9px 2px 7px; border-radius: 8px; background: rgb(24 18 8 / 90%); border: 1px solid var(--lamp); color: #ffe6b8; font-size: 13px; font-weight: 650; white-space: nowrap; }
 #becomes i:not(.icon) { font-style: normal; color: var(--lamp); }
 
+/* Which gem goes on which of the selected rocks. */
+#filling > div { position: absolute; left: 0; top: 0; padding: 2px; border-radius: 8px; background: rgb(12 17 32 / 80%); line-height: 0; }
+#filling .icon { margin: 0; }
+#filling .first { padding: 2px 7px; border: 1px solid #cfe0ff; background: rgb(12 17 32 / 92%); font-size: 13px; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+#filling .first .icon { margin: -2px 4px -2px 0; }
+.icon.stone { background: linear-gradient(160deg, #aab0bf 0 38%, #7a8091 38% 66%, #525869 66%); clip-path: polygon(22% 14%, 66% 8%, 92% 40%, 86% 82%, 44% 94%, 8% 72%, 6% 38%); }
+
 #panel .action { margin-bottom: 7px; }
 #panel .action button { width: 100%; padding: 7px 8px; font-size: 14px; }
 #panel h2 + .action { margin-top: 7px; }

@@ -63,8 +63,10 @@ export class View {
   hover = -1
   /** The anchor of the tile a click would act on: what stands under the pointer, or else where a gem would go. */
   target = -1
-  /** Anchors of the selected gems, or of one selected rock. */
+  /** Anchors of the selected gems and rocks. */
   selected: readonly number[] = []
+  /** The selected rock that the next gem goes on, and the colour of that gem. */
+  filling: { anchor: number; color: THREE.Color } | undefined
   /** Kinds to point out on the board. */
   highlight: ReadonlySet<number> = new Set()
   /** Range circles; a single one is filled. */
@@ -521,7 +523,11 @@ export class View {
     for (const anchor of this.selected) {
       if (this.links.covers(anchor)) continue
       const [x, y] = middle(anchor)
-      this.marks.circle(worldX(x), worldZ(y), pulse, WHITE, 1, 0.1)
+      if (whatOf(this.cells[anchor]!) !== What.Rock) this.marks.circle(worldX(x), worldZ(y), pulse, WHITE, 1, 0.1)
+      else if (this.filling?.anchor === anchor) {
+        this.marks.circle(worldX(x), worldZ(y), pulse, WHITE, 1, 0.12)
+        this.marks.circle(worldX(x), worldZ(y), pulse + 0.18, this.filling.color, 1, 0.16)
+      } else this.marks.circle(worldX(x), worldZ(y), 0.72, CURSOR, 1, 0.1, 8)
     }
     // Many circles get fainter, so that they don't hide the board.
     const many = this.selected.length > 1 ? this.ranges.length : 1

@@ -185,3 +185,6 @@ export function setMoving(anchor: number): void {
 }
 /** Removes the rock on a cell, if there is one. */
 export const removeRock = (anchor: number): boolean => isRock(anchor) && command(Command.Clear, anchor)
+export function removeRocks(anchors: readonly number[]): void {
+  if (building() && anchors.length > 0) commandAll(Command.Clear, anchors)
+}

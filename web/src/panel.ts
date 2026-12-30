@@ -3,11 +3,12 @@ import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action
 import { DAMAGE, reachWords, SPEED } from './auras'
 import { KIND_LOOKS, PRIORITIES } from './content'
 import { $, button, make, number } from './dom'
-import { building, command, commandAll, ended, game, isDrafted, isRock, isSlate, isTower, kindAt, on, removeRock, setMoving, sim, view, withSlates } from './game'
-import { iconOf, named } from './icons'
+import { fillings, fillNext } from './fill'
+import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, on, removeRocks, setMoving, sim, view, withSlates } from './game'
+import { iconOf, named, ROCK_ICON } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
-import { add, only, onSelect, select, selectedGems, selectedTowers } from './selection'
-import { BASIC, Command, NONE, Phase, TOWER, type Offer } from './sim'
+import { add, only, onSelect, putFirst, select, selectedGems, selectedRocks, selectedTowers } from './selection'
+import { BASIC, Command, HAND, NONE, Phase, TOWER, type Offer } from './sim'
 import { buffsOf, statsOf } from './stats'
 
 const table = (rows: Iterable<[string, string]>): string => `<table>${[...rows].map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join('')}</table>`
@@ -85,19 +86,43 @@ export function drawPanel(): void {
   const panel = $('panel')
   const anchor = only()
   const gems = selectedGems()
+  const rocks = selectedRocks()
   panel.hidden = false
   panel.style.setProperty('--tint', 'var(--ink)')
   if (gems.length > 1) drawMany(panel, gems)
-  else if (isRock(anchor)) {
-    panel.replaceChildren(make('h2', '', 'Rock'), make('p', '', 'Blocks the way and does nothing else.'))
-    if (building()) panel.append(button('Remove this rock <kbd>Del</kbd>', () => removeRock(anchor), 'go'))
-  } else if (isDrafted(anchor) || isTower(anchor)) drawOne(panel, anchor)
+  else if (gems.length === 1) drawOne(panel, anchor)
   else {
-    panel.hidden = true
+    panel.hidden = rocks.length === 0
     panel.replaceChildren()
   }
+  if (rocks.length > 0) panel.append(...rockParts(rocks, gems.length > 0))
   drawLive()
   markShown()
+}
+
+/** The selected rocks, and what can go in their place. */
+function rockParts(rocks: number[], besideGems: boolean): HTMLElement[] {
+  const [one, many] = [rocks.length === 1, `${rocks.length} rocks`]
+  const [next] = fillings()
+  const parts: HTMLElement[] = []
+  if (besideGems) {
+    const row = button(`<span class="named">${ROCK_ICON}${one ? 'Rock' : 'Rocks'}</span><b>${rocks.length}</b>`, () => select(rocks))
+    row.title = 'Select only these'
+    const list = make('div', 'kinds')
+    list.append(row)
+    parts.push(list)
+  } else parts.push(make('h2', '', one ? 'Rock' : many), make('p', '', one ? 'Blocks the way and does nothing else.' : 'They block the way and do nothing else.'))
+  if (next) {
+    const place = button(`Place on next rock <kbd>G</kbd><br>${named(next.kind)}`, fillNext, 'go')
+    place.id = 'fill'
+    place.title = 'Puts the next gem of the hand on the marked rock. The one after it goes on the next rock.'
+    const left = HAND - game.state.placed
+    const row = make('div', 'action')
+    row.append(place, make('small', 'goes', `${left} ${left === 1 ? 'gem' : 'gems'} left to place.`))
+    parts.push(row)
+  } else if (!ended() && !besideGems) parts.push(make('div', 'part', `In the next draft, <kbd>G</kbd> puts a gem ${one ? 'here' : 'on each'}. A group keeps ${one ? 'it' : 'them'} at hand until then.`))
+  if (building() && !besideGems) parts.push(button(`Remove ${one ? 'this rock' : `these ${many}`} <kbd>Del</kbd>`, () => removeRocks(rocks)))
+  return parts
 }
 
 const turn = (count: number): string => (count === 0 ? '' : `The other ${count === 1 ? 'gem of this draft turns' : `${count} of this draft turn`} to rock.`)
@@ -175,7 +200,7 @@ function placeRow({ used }: Offer, gems: readonly number[]): HTMLElement[] {
   const row = make('div', 'tiles')
   row.append(...used.map((anchor, i) => {
     const kind = kindAt(anchor)
-    const tile = button(`${iconOf(kind)}${i === 0 ? 'stays' : 'goes'}`, () => select([anchor, ...gems.filter((other) => other !== anchor)]), i === 0 ? 'on' : '')
+    const tile = button(`${iconOf(kind)}${i === 0 ? 'stays' : 'goes'}`, () => putFirst(anchor), i === 0 ? 'on' : '')
     tile.title = i === 0 ? `The result stands here, in place of this ${KIND_LOOKS[kind]!.name}` : `Let the result stand here, in place of this ${KIND_LOOKS[kind]!.name}`
     return tile
   }))

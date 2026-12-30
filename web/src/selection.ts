@@ -1,19 +1,25 @@
-// Which gems are selected, and the control groups.
+// Which gems and rocks are selected, and the control groups.
 import { play } from './audio'
 import { toast } from './dom'
 import { game, isDrafted, isGem, isRock, isTower, kindAt, on, sim, view } from './game'
-import { middle, TOWER } from './sim'
+import { middle, TOWER, What, whatOf } from './sim'
 
-/** Anchors of the selected gems, drafted ones and towers, or of one rock. What is made of them stands at the first. */
+/** Anchors of the selected gems, drafted ones and towers, and rocks. What is made of the gems stands at the first of them,
+    and rocks are filled in this order. */
 let selected: readonly number[] = []
-/** By number, 1 to 9: anchors of gems. A gem that is combined or upgraded where it stands stays in. */
+/** By number, 1 to 9: anchors of gems and rocks. A gem that is combined or upgraded where it stands stays in. */
 const groups = new Map<number, number[]>()
 const listeners: (() => void)[] = []
 
 export const selection = (): readonly number[] => selected
-/** The only selected gem or rock, or -1. */
-export const only = (): number => (selected.length === 1 ? selected[0]! : -1)
 export const selectedGems = (): number[] => selected.filter(isGem)
+export const selectedRocks = (): number[] => selected.filter(isRock)
+/** The only selected gem, whatever rocks are selected with it, or else the only rock, or -1. */
+export function only(): number {
+  const gems = selectedGems()
+  const one = gems.length > 0 ? gems : selected
+  return one.length === 1 ? one[0]! : -1
+}
 export const selectedTowers = (): number[] => selected.filter(isTower)
 export function onSelect(listener: () => void): void { listeners.push(listener) }
 
@@ -28,12 +34,13 @@ function set(anchors: readonly number[]): void {
   for (const listener of listeners) listener()
 }
 
-/** Adds a gem to the selection, or takes it out if it is in it. */
-export function toggle(anchor: number): void {
-  const gems = selectedGems()
-  select(gems.includes(anchor) ? gems.filter((other) => other !== anchor) : [...gems, anchor])
-}
-export const add = (anchors: readonly number[]): void => select([...new Set([...selectedGems(), ...anchors])])
+/** Adds a gem or rock to the selection, or takes it out if it is in it. */
+export const toggle = (anchor: number): void => select(selected.includes(anchor) ? selected.filter((other) => other !== anchor) : [...selected, anchor])
+export const add = (anchors: readonly number[]): void => select([...new Set([...selected, ...anchors])])
+/** Makes a gem the first, so that the result stands there. */
+export const putFirst = (anchor: number): void => select([anchor, ...selected.filter((other) => other !== anchor)])
+/** Makes a rock the last to be filled. */
+export const postpone = (anchor: number): void => set([...selected.filter((other) => other !== anchor), anchor])
 
 let adding = false
 /** Whether a tap adds to the selection as Shift does: for fingers. */
@@ -50,9 +57,27 @@ export function gemsIn(left: number, top: number, right: number, bottom: number,
   const towers = Array.from({ length: sim.towerCount }, (_, i) => sim.towers[i * TOWER]!)
   return [...game.drafted.filter(isDrafted), ...towers].filter((anchor) => {
     if (kind >= 0 && kindAt(anchor) !== kind) return false
-    const { x, y } = view.projectTile(...middle(anchor), 0.3)
+    const { x, y } = footOf(anchor)
     return x >= left && x <= right && y >= top && y <= bottom
   })
+}
+const footOf = (anchor: number): { x: number; y: number } => view.projectTile(...middle(anchor), 0.3)
+
+/** What a box means that was drawn from one corner to the other: the gems in it, and only without any its rocks, from where it
+    was begun. A maze has rocks around every gem. One that adds to a selection of nothing but rocks means rocks first. */
+export function boxed(fromX: number, fromY: number, toX: number, toY: number, adding: boolean): number[] {
+  const sides = [Math.min(fromX, toX), Math.min(fromY, toY), Math.max(fromX, toX), Math.max(fromY, toY)] as const
+  const gems = gemsIn(...sides)
+  const collecting = adding && selected.length > 0 && selected.every(isRock)
+  if (gems.length > 0 && !collecting) return gems
+  const rocks: { anchor: number; off: number }[] = []
+  game.cells.forEach((cell, anchor) => {
+    // Every rock once, by the first of its cells.
+    if ((cell & 63) !== What.Rock) return
+    const { x, y } = footOf(anchor)
+    if (x >= sides[0] && x <= sides[2] && y >= sides[1] && y <= sides[3]) rocks.push({ anchor, off: Math.hypot(x - fromX, y - fromY) })
+  })
+  return rocks.length > 0 ? rocks.sort((a, b) => a.off - b.off).map(({ anchor }) => anchor) : gems
 }
 
 /** The gem itself comes first. */
@@ -62,15 +87,21 @@ export const sameKindOnScreen = (anchor: number): number[] => [...new Set([ancho
 
 export const groupList = (): [number, number[]][] => [...groups].sort(([a], [b]) => a - b)
 
-/** Makes a group of the selected gems, or adds them to the one there is. */
+/** How many gems and rocks these are, in words. */
+export function countOf(anchors: readonly number[]): string {
+  const rocks = anchors.filter(isRock).length
+  const gems = anchors.length - rocks
+  return [gems > 0 ? `${gems} ${gems === 1 ? 'gem' : 'gems'}` : '', rocks > 0 ? `${rocks} ${rocks === 1 ? 'rock' : 'rocks'}` : ''].filter(Boolean).join(' and ')
+}
+
+/** Makes a group of what is selected, or adds it to the one there is. */
 export function setGroup(number: number, extend: boolean): void {
-  const gems = selectedGems()
-  if (gems.length === 0) return toast(`Select the gems for group ${number} first`)
+  if (selected.length === 0) return toast(`Select the gems or rocks for group ${number} first`)
   const old = groups.get(number)
-  const group = extend && old ? [...new Set([...old, ...gems])] : gems
+  const group = extend && old ? [...new Set([...old, ...selected])] : [...selected]
   groups.set(number, group)
   play.click()
-  const count = `${group.length} ${group.length === 1 ? 'gem' : 'gems'}`
+  const count = countOf(group)
   toast(old && extend ? `Group ${number} now has ${count}` : `Group ${number}: ${count}. Press ${number} to select it.`)
   for (const listener of listeners) listener()
 }
@@ -108,13 +139,17 @@ on('start', () => {
   groups.clear()
   set([])
 })
-/** Drops what is gone from the board. */
+/** The board at the last look, which tells what the anchors in the lists meant. */
+let before = game.cells
+/** Drops what is gone from the board. A rock that became a gem is gone too: its place must never come to mean the gem. */
 on('refresh', () => {
+  const same = (anchor: number): boolean => (whatOf(before[anchor]!) === What.Rock ? isRock(anchor) : isGem(anchor))
   for (const [number, group] of groups) {
-    const left = group.filter(isGem)
+    const left = group.filter(same)
     if (left.length === 0) groups.delete(number)
     else groups.set(number, left)
   }
-  const left = selected.length > 1 ? selected.filter(isGem) : selected.filter((anchor) => isRock(anchor) || isGem(anchor))
+  const left = selected.filter(same)
+  before = game.cells
   if (left.length !== selected.length) set(left)
 })

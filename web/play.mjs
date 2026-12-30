@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { FIRST_SLATE, NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { choosing } from './play-choosing.mjs'
+import { planning } from './play-rocks.mjs'
 import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
 import { COMMAND, Dev, launch, openPage, PHASE, recorded, sim } from './page.mjs'
@@ -52,6 +53,7 @@ async function keep(game, anchor) {
 
 const scenarios = {
   ...choosing({ cellOf, placeHand, SMALL }),
+  ...planning({ cellOf, SMALL }),
   ...slating({ cellOf, placeHand, SMALL }),
   ...crits(OUT),
   ...results({ SMALL }),

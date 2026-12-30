@@ -26,6 +26,8 @@ const LIGHT = 0.3
 
 /** The picture of a kind, as markup. The look of `.icon` in style.css says how large it is. */
 export const iconOf = (kind: number): string => `<i class="icon" style="--x:${kind % COLUMNS};--y:${Math.floor(kind / COLUMNS)}"></i>`
+/** The picture of a rock. */
+export const ROCK_ICON = '<i class="icon stone"></i>'
 /** The picture of a kind and its name, which stay on one line. */
 export const named = (kind: number): string => `<span class="named">${iconOf(kind)}${kindName(kind)}</span>`
 

@@ -2,19 +2,20 @@
 import { play } from './audio'
 import { runKey } from './actions'
 import { $, toast } from './dom'
-import { brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, setBrush, setMoving, setRemoving, sim, view } from './game'
+import { brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, removeRocks, setBrush, setMoving, setRemoving, sim, view } from './game'
 import { dev, useBrush } from './dev'
 import { toggleDev } from './dev-panel'
 import { hoverChanged, pointAt, pointAway, standing } from './hover'
 import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
 import { clearFocus, focusOn, moveSelected, upgradeSelected } from './panel'
+import { fillNext } from './fill'
 import { closeBook, toggleBook } from './recipes'
 import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
 import { Dev } from './save'
 import { cancel, waiting } from './screens'
 import { previewed } from './preview'
-import { add, gemsIn, isAdding, only, onSelect, recallGroup, sameKindOnScreen, select, selectedGems, selectedTowers, setAdding, setGroup, toggle } from './selection'
+import { add, boxed, isAdding, only, putFirst, onSelect, recallGroup, sameKindOnScreen, select, selectedGems, selectedRocks, selectedTowers, selection, setAdding, setGroup, toggle } from './selection'
 import { Command, Phase, What } from './sim'
 
 const canvas = $<HTMLCanvasElement>('view')
@@ -76,14 +77,15 @@ function click(event: PointerEvent): void {
     return
   }
   // Adding never does anything else: a miss mustn't place a gem.
-  if (more) return isGem(cell) ? toggle(cell) : undefined
+  if (more) return isGem(cell) || isRock(cell) ? toggle(cell) : undefined
   if (game.state.phase === Phase.Draft && what !== What.Tower && what !== What.Drafted) {
     // A press from before the wave ended wasn't meant to place a gem.
     if (press!.phase === Phase.Draft) command(Command.Place, cell)
   }
   else {
     if (what === What.Empty) unpin()
-    select(what === What.Empty ? [] : movesResult(cell) ? [cell, ...selectedGems().filter((other) => other !== cell)] : [cell])
+    if (movesResult(cell)) putFirst(cell)
+    else select(what === What.Empty ? [] : [cell])
   }
 }
 
@@ -169,8 +171,9 @@ canvas.addEventListener('pointerup', (event) => {
     else if (doing === 'click') click(event)
     else if (doing === 'box') {
       const { clientX, clientY } = event
-      const found = gemsIn(Math.min(x, clientX), Math.min(y, clientY), Math.max(x, clientX), Math.max(y, clientY))
-      if (event.shiftKey || isAdding()) add(found)
+      const more = event.shiftKey || isAdding()
+      const found = boxed(x, y, clientX, clientY, more)
+      if (more) add(found)
       else select(found)
     }
     drop()
@@ -232,7 +235,8 @@ const KEYS: Record<string, () => void> = {
   u: raiseChances,
   r: () => toggleBook(),
   x: () => setRemoving(!game.removing),
-  delete: () => { if (isRock(only())) removeRock(only()) },
+  g: fillNext,
+  delete: () => { if (selectedGems().length === 0) removeRocks(selectedRocks()) },
   e: upgradeSelected,
   m: moveSelected,
   s: clearFocus,
@@ -247,7 +251,7 @@ const KEYS: Record<string, () => void> = {
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (only() >= 0 || selectedGems().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
+  escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (selection().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
 }
 
 /** Whether a field takes this key as text. */

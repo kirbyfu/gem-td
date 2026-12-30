@@ -30,10 +30,11 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | K, C, D, F, L, E | keep, combine, downgrade, make the special, make the slate, upgrade |
 | M | takes up the selected slate; a click lays it down, right-click or Esc leaves it |
 | X, or right-click and right-drag | remove rocks, before a wave |
-| drag, double-click | select a box, all of that kind |
-| Shift with a click, drag or double-click | add gems to the selection, take a selected one out |
+| drag, double-click | select a box (its gems, or its rocks if it has no gems), all of that kind |
+| Shift with a click, drag or double-click | add gems or rocks to the selection, take a selected one out |
+| G | in the draft: puts the next gem on the next selected rock |
 | click one of the selected gems | what they make will stand there |
-| Shift+1..9, 1..9 | put the selected gems in a group, select it (twice: go there) |
+| Shift+1..9, 1..9 | put the selected gems or rocks in a group, select it (twice: go there) |
 | Ctrl+1..9 | replace a group, where the browser allows it |
 | the bar under the board | the same for groups with the mouse: click, Shift-click, + Group, Edit |
 | right-click a creature, S | selected gems focus on it, forget it |
@@ -45,7 +46,11 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | backtick | dev mode |
 
 On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems, one
-on a stop pins its leg. "Add" under the board makes taps and boxes add to the selection.
+on a stop pins its leg. "Add" under the board makes taps and boxes add to the selection, rocks too;
+the panel then has the button that puts the next gem on them.
+
+To plan ahead, select the rocks where gems should go at any time, also during a wave, and press Shift+4. In the draft,
+4 G G G G G puts the five gems there, in the order the rocks were selected. A rock that became a gem leaves its group.
 
 ## Slates
 

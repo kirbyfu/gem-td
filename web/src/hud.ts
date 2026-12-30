@@ -103,9 +103,9 @@ function drawHand(): void {
 }
 
 const HINTS: Record<number, string> = {
-  [Phase.Draft]: 'Click the board to place the marked gem. A click on a rock replaces it. To make room, press X or right-click rocks to remove them.',
+  [Phase.Draft]: 'Click the board to place the marked gem. A click on a rock replaces it. With rocks selected, by Shift-click or their group, <b>G</b> puts the next gem on the next one. X or a right-click removes rocks.',
   [Phase.Choose]: 'Click a gem to see what it can become. Shift-click or drag to choose exactly which gems go together. X or a right-click removes rocks.',
-  [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several.',
+  [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several. <b>Shift+1</b> makes them a group, or rocks that should take gems in the next draft.',
 }
 const marks = (): string => EFFECT_MARKS.filter(({ bit }) => bit !== Effect.Marked || withSlates()).map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
 
