@@ -9,7 +9,7 @@ In `sim/`:
 | File | Holds |
 |---|---|
 | `content.blood` | board, chances, economy, armour table, difficulties, modes, 51 waves |
-| `kinds.blood` | all 79 towers as rows of columns, and the 13 recipes |
+| `kinds.blood` | all 91 towers and slates as rows of columns, and their recipes |
 | `game.blood` | state, events, placing, rocks, starting waves |
 | `craft.blood` | keep, combine, downgrade, specials, upgrades |
 | `targeting.blood` | priorities, holding a target, focus |
@@ -53,7 +53,13 @@ it for bug reports.
 and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `actions.ts`, `preview.ts`, `links.ts`, `auras.ts`,
 `groups.ts`).
 
-**In work:** slates, as an option of a run, on branch `t3/gem-td-slates`.
+**Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
+`web/src/slates.ts`). The simple bot does worse with them (18 to 23% finished instead of 29%).
+
+**Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The Crit event doesn't name the
+tower, so which gem kicks is a guess.
+
+**In work:** a calmer mark for new gems; then the spiral maze in every dev scene.
 
 **Next, milestone 4:** Swarm and Time modes.
 
