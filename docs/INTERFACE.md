@@ -22,7 +22,7 @@ stops are apart.
 **Kinds.** Every tower is a row of one table, `KINDS` in `sim/content.blood`, and `kind` is its row number: first
 the basic gems as `type * 6 + quality` (types in CONTENT.md's order, Chipped to Great), then each special followed
 by its upgrades. Everything a tower does is in its row's columns, so no rule asks which gem it is. Names, colours
-and descriptions belong to the host (`web/src/content.ts`), by the same numbers. Kinds 79 to 90 are slates.
+and descriptions belong to the host (`web/src/content.ts`), by the same numbers. Kind 79 is the Stone of God, 80 to 91 are slates.
 
 **Slates** are an option of a run. They are towers in every buffer that lists towers, but take no room: `sim_cells` doesn't
 show them and the route goes over them. They are named by an anchor like gems, and nothing else has that anchor.
@@ -57,22 +57,22 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine, special or slate can be made here now |
 | `sim_options(handle, cell, u32[32])` | what can be done with the gem at an anchor: can keep, combine result (kind or `NONE`), downgrade result, upgrade result, upgrade price, count n, then n recipe numbers that can be made here now |
 | `sim_make(handle, command, u32[n], arg)` | answer code. Combines (3) or makes special `arg` (8) or slate `arg` (12) out of exactly the gems at these anchors, below |
-| `sim_offers(handle, u32[n], u32[m * 13])` | count; what the gems at these anchors can become now, below: command, `arg`, resulting kind, the gems it uses x4, the drafted gems that only turn to rock x5, the anchor where the result will stand. `NONE` pads both lists |
-| `sim_fits(handle, u32[n], u32[m * 6])` | count; the recipes that all these gems belong to, in any phase: recipe, a bit for each ingredient that is one of them, then for each ingredient x4 a gem: that one, else one on the board, or `NONE`. Slate n is recipe `sim_recipes` + n, with its normal and its flawed gem or its two slates as ingredients |
-| `sim_buffs(handle, cell, f32[22])` | 0 if no gem is there. What it does with its buffs, and where those come from; listed in `sim/exports.blood`. A drafted gem is told as if it were kept |
+| `sim_offers(handle, u32[n], u32[m * 14])` | count; what the gems at these anchors can become now, below: command, `arg`, resulting kind, the gems it uses x5, the drafted gems that only turn to rock x5, the anchor where the result will stand. `NONE` pads both lists |
+| `sim_fits(handle, u32[n], u32[m * 7])` | count; the recipes that all these gems belong to, in any phase: recipe, a bit for each ingredient that is one of them, then for each ingredient x5 a gem: that one, else one on the board, or `NONE`. In a recipe of types the ingredients are its first places, a type each. Slate n is recipe `sim_recipes` + n, with its normal and its flawed gem or its two slates as ingredients |
+| `sim_buffs(handle, cell, f32[24])` | 0 if no gem is there. What it does with its buffs, and where those come from; listed in `sim/exports.blood`. A drafted gem is told as if it were kept |
 | `sim_reach(handle, cell, kind, u32[n * 2])` | count; the towers that the auras of a kind reach from `cell`, whether it stands there or not, without itself: anchor, then bits: 1 speed, 2 damage, 4 others already give it as much |
-| `sim_recipes(u32[n * 5])` | count; result kind, then 4 ingredient kinds (`NONE` pads) |
+| `sim_recipes(u32[n * 8])` | count; result kind, 5 ingredient kinds (`NONE` pads), then for the one that has none, the Stone of God's: how many gems of different types it takes, and of which quality. Else 0, 0 |
 | `sim_slates(u32[n * 7])` | count, in the order of their kinds: result kind, its normal gem, the flawed gems of which it takes one x3, the two slates it is combined from (`NONE` pads) |
 | `sim_spell(number, f32[10])` | a spell that slates cast: shape (0 around, 1 line, 2 cone, 3 the target only), damage, reach, width, most targets, 1 if it hits air, slow, its seconds, share added to the damage taken, its seconds |
 | `sim_lay(handle, kind, cell, without)` | answer code: whether a slate of that kind may lie at `cell`, with the one at `without` (or `NONE`) gone |
-| `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are |
+| `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are. A recipe of types sets as many of the first bits as there are types, at most those it takes, and from bit 8 on one for each type that is there |
 | `sim_towers(handle, f32[n * 12])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills (its shares of kills added up, rounded down), level, priority, focused creature's id (0 for none), moves left (slates), 1 if this slate can be combined now |
 | `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 takes more damage, 32 will explode, 64 lifted into the air), colour, path left |
 | `sim_shots(handle, f32[n * 5])` | kind, last x, y, x, y |
 | `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
 | `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place, clear, dev put or dev erase previews it. Not for slates, which change nothing |
 | `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before colours, difficulty and splash; answers the number of points |
-| `sim_kind(kind, f32[74])` | the row of a kind; the columns are listed in `sim/exports.blood` |
+| `sim_kind(kind, f32[75])` | the row of a kind; the columns are listed in `sim/exports.blood` |
 | `sim_chances(level, u32[6])` | the number of chance levels; writes the chances in a hundred, Chipped to Perfect, and the price of the next level |
 | `sim_wave(handle, round, f32[11])` | look, count, health, speed in tiles/s, number, colour, flies, 1 for the boss and the finale, seconds between two, lives taken at each waystone, what the difficulty multiplies damage to it by. Rounds 1 to 52; health 0 means it can't die |
 | `sim_stress(handle, towers, creatures, shots)` | only for `mise run bench`: fills the board up to these numbers |
@@ -109,7 +109,7 @@ three for each wave from the first: gold earned, lives lost, creatures that got 
 
 **Choosing the gems.** Commands 3 and 8 pick the other gems themselves: from the draft, then the towers with the least kill
 credit. `sim_make` takes the player's choice instead. The first anchor becomes the result and no other gem is touched. It
-needs the same phases, two or four alike of this draft for 3, and for 8 one gem for each ingredient. `sim_offers` tells
+needs the same phases, two or four alike of this draft for 3 (four Perfects make the Stone of God), and for 8 one gem for each ingredient or type. `sim_offers` tells
 which gems would go before anything happens: for one gem all that commands 2, 3, 7 and 8 would do with it, for several only
 what they make among themselves, the earliest of each kind first. The page shows an offer on the board and sends its gems back
 as they are, so it never guesses. Another thing to make out of gems is another offer in `sim/choice.blood` and another
@@ -144,7 +144,8 @@ them is not affected. "Before a wave" is draft, choose or ready.
 is the draft of), `gold`, `lives`, `chances`, `kills`, `hand` (kinds), `placed` (anchors of its gems on the board), `ready`
 (the draft is over), `rocks` (anchors) and `towers`, each `[anchor, kind, kills, damage, priority, moves]` without the zeros at the
 end; `moves` is for slates. `stats` are the numbers of `sim_stats` without the zeros at the end;
-when they are missing, counting begins with that round and its gold. Saves from before version 4 had other gems, waves and prices, and
+when they are missing, counting begins with that round and its gold. Version 4 had no Stone of God, so the kinds of its slates
+are one lower, and are raised when it is opened. Saves from before version 4 had other gems, waves and prices, and
 are refused with a message. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
 cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next
 attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or

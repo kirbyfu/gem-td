@@ -45,7 +45,7 @@ are unchanged.
 - **Shading:** flat facets, no textures. Colours come from the game, so one model serves every colour of creature.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
 
-Icons for the page are not files: `web/src/icons.ts` draws all 91 kinds into one image at the start, from these models
+Icons for the page are not files: `web/src/icons.ts` draws all 92 kinds into one image at the start, from these models
 with the game's own material and angle.
 
 ### What the vertices carry

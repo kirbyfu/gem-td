@@ -25,9 +25,9 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 |---|---|---|
 | Draw | Place 5 gems one at a time. Each shows its random type and quality when placed | SC2 |
 | Keep | Keep one of the five. The other four become rocks | SC2 |
-| Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great | SC2 |
+| Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great, four the Stone of God | SC2 |
 | One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
-| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood | SC2; when, ours |
+| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood. Five Perfect gems of different types make the Stone of God | SC2; when, and the Stone of God this way, ours |
 | Left behind | The other ingredients turn into rocks | SC2 |
 | Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
 | Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
@@ -48,7 +48,7 @@ answers a common SC2 complaint about hidden recipes.
   aura), Ruby (splash), Sapphire (slow), Topaz (all in range).
 - **6 qualities:** Chipped, Flawed, Normal, Flawless, Perfect, Great.
 - **13 specials** with one or two paid upgrades: Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone,
-  Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Paraiba Tourmaline.
+  Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Paraiba Tourmaline. Above them the **Stone of God**, the strongest gem there is and the one goal of a whole run.
 - **Eight damage types:** each wave has the colour of the one that hurts it most, and each type has one that it is poor against. There is no armour.
 - **Waves:** 50, a boss after the 30th, and the finale. Every 4th flies. Creatures differ by health, speed and colour. The
   special abilities people remember (evasion, magic immunity, blink) are from the Dota 2 version.
@@ -213,6 +213,7 @@ The user decided the first three and accepted the rest on 2026-12-30.
 |---|---|
 | Slates | Yes, as a switch on the start screen, off by default |
 | Modes | Damage, Swarm and Time, each with SC2's six difficulties |
+| Stone of God | In. Four equal Perfect gems of one draft make it, as in SC2, which hardly ever happens. **Five Perfect gems of five different types** make it too: that way is ours, so that a run can work towards it |
 | Lives | 15, one per leak, as in SC2 |
 | Bosses | As in the map: one after wave 30, no other before the finale |
 | Numbers | The map's, untouched. Nothing is tuned until the user has played them |
@@ -223,8 +224,6 @@ The user decided the first three and accepted the rest on 2026-12-30.
 | "Lucky Chance" | Not in the first version. Its rules are in CONTENT.md |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
 | Removing rocks during a wave | No |
-
-Open for the user: SC2's Stone of God, made of four equal Perfect gems in one hand (CONTENT.md, "Where ours differs").
 
 ## Sources
 

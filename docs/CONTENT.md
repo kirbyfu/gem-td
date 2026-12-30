@@ -91,6 +91,16 @@ One attack a second, except: Chipped ones every 0.8 s; Aquamarine every 0.5 s, C
 | Yellow Sapphire | perfect sapphire, flawless topaz, flawless ruby |
 | Tourmaline | perfect aquamarine, flawless opal, flawed emerald, flawed aquamarine |
 
+**Stone of God**, two ways:
+
+- Four equal Perfect gems of one draft combine into it. Two still make a Great. At the best chances (10% Perfect) that is about one hand in a
+  million, so it is a wonder and not a plan.
+- Five Perfect gems of five different types, standing or drafted, make it like any special. Without a choice of the player, one of a type of
+  which there are several goes first, then the one with the fewest kills. Greats and specials don't count.
+
+It has no upgrade. A bot that doesn't plan for it never made it in 240 runs. One that keeps every new Perfect type and buys all chances made
+it in 60 of 60: before wave 31 at the earliest, half of the time by 38. With chances of level 5 at most it never did.
+
 A special starts with the kills of all its ingredients, and so does a combined gem. An upgrade keeps them too.
 
 ### Stats and upgrades
@@ -128,6 +138,7 @@ A special starts with the kills of all its ingredients, and so does a combined g
 | Star Yellow Sapphire | 180 | 300 | 0.8 | 5.063 | splash 2.5 in full; slow 40% for 4 s |
 | Tourmaline | recipe | 10–400 | 0.75 | 5.063 | each hit leaps to another creature for 10–400; 20% burst 250 within 2; ground creatures within 4.5 take +20% |
 | Paraiba Tourmaline | 275 | 160–550 | 0.75 | 5.063 | each hit leaps to another creature for 10–400; 25% burst 400 within 2; ground creatures within 4.5 take +30% |
+| Stone of God | recipe | 1000–1500 | 0.5 | 8.063 | gems within 7.5, itself too: +50% damage, on top of a Black Opal's |
 
 - The names of the upgrades are ours where the map's differ (its Tourmaline is the Paraiba Tourmaline, ours is that one's upgrade).
 - Jade's gold is half the wave's number, rounded up, and each Jade finds it at most once a wave.
@@ -165,7 +176,7 @@ weak side, Flawed ones ×0.75. Poison, burns, bursts and chains follow the same 
 | Blue | Sapphire, Silver, Yellow Sapphire | red |
 | Yellow | Topaz, Uranium | water |
 
-There is no armour in SC2.
+The Stone of God has no type: ×1 against every colour, ×0.75 against the finale. There is no armour in SC2.
 
 ## Waves
 
@@ -303,8 +314,7 @@ Creatures 1.50 s apart, ten a wave, and 10 × (wave / 4 + 1) gold a wave with no
 - **Chains** go to the nearest creature they haven't struck, if there is one.
 - **Auras** end where their radius does. In SC2 they linger for a second or so.
 - **Shot speeds** are ours (?).
-- **Stone of God:** four equal Perfect gems in one hand make it in SC2: 1000–1500 damage every 0.5 s, range 7.5, +50% damage to gems within
-  7.5, no strong and no weak side. That is about one hand in a million at the best chances. Ours makes a Great out of them. Open for the user.
+- **Stone of God:** SC2 has only the four equal Perfects of one hand. The way over five types is ours (the user's decision).
 
 ## Not built yet
 
