@@ -11,17 +11,17 @@
 /// | 3 Rocked: a gem became a rock | kind it was | | anchor |
 /// | 4 Combined: the keep, from 2 or 4 alike | resulting kind | | anchor |
 /// | 5 Cleared: a rock was removed | | | anchor |
-/// | 6 WaveStarted | wave | | |
+/// | 6 WaveStarted | round | | |
 /// | 7 Spawned | look | health | id |
 /// | 8 Fired: a tower attacked | kind | | anchor |
-/// | 9 Hit: an attack landed. Not sent for poison, burns and storms | kind | damage | id |
+/// | 9 Hit: an attack landed. Not sent for poison and burns | kind | damage | id |
 /// | 10 Died | look | gold | id |
 /// | 11 Leaked: (x2, y2) is where it last took damage, or -1 | look | share of health left | lives lost |
-/// | 12 WaveEnded | wave | gold | |
-/// | 13 Scored: the finale is over and with it the run | wave | score | |
-/// | 14 Lost | wave | | |
+/// | 12 WaveEnded | round | | |
+/// | 13 Scored: the finale is over and with it the run | round | score | |
+/// | 14 Lost | round | | |
 /// | 15 ChancesRaised | level | | |
-/// | 16 Beam: an instant hit from the tower at (x, y) to (x2, y2). Not sent by towers that hit all in range | kind | damage | id |
+/// | 16 Beam: an instant hit from the tower at (x, y) to (x2, y2). Also a leap of a chain, then from the last creature. Not sent by towers that hit all in range | kind | damage | id |
 /// | 17 SpecialMade: follows a Rocked for each other ingredient | resulting kind | recipe | anchor |
 /// | 18 Upgraded | new kind | gold paid | anchor |
 /// | 19 Downgraded: the keep, one quality lower | new kind | | anchor |
@@ -29,13 +29,15 @@
 /// | 21 Stunned | kind | seconds | id |
 /// | 22 GoldFound: at the tower | kind | gold | anchor |
 /// | 23 LevelUp | kind | new level | anchor |
-/// | 24 FinaleStarted: follows the WaveStarted | wave | | |
-/// | 25 Storm: a storm or fire took hold of a creature | kind | seconds | id |
+/// | 24 FinaleStarted: follows the WaveStarted | round | | |
+/// | 25 Nova: a burst round (x, y) | kind | radius | |
 /// | 26 Cast: a slate at (x, y) cast a spell towards (x2, y2) | kind | row in `SPELLS` | anchor |
 /// | 27 Blast: a dead creature exploded | kind | outer radius | |
 /// | 28 Moved: a slate, from (x, y) to (x2, y2) | kind | old anchor | new anchor |
 /// | 29 SlateMade: follows a Rocked for each other gem, or a SlateTaken | kind | anchor of the gem it came from | anchor |
 /// | 30 SlateTaken: a slate went into another | kind | | anchor |
+/// | 31 Lifted: a ground creature into the air | kind | seconds | id |
+/// | 32 Toll: a creature took lives at a waystone and walks on | look | lives lost | id |
 namespace sim.game
 
 /// Each value crosses to the host as its position in the list.
@@ -149,12 +151,14 @@ pub const STUNNED: u32 = 21
 pub const GOLD_FOUND: u32 = 22
 pub const LEVEL_UP: u32 = 23
 pub const FINALE_STARTED: u32 = 24
-pub const STORM: u32 = 25
+pub const NOVA: u32 = 25
 pub const CAST: u32 = 26
 pub const BLAST: u32 = 27
 pub const MOVED: u32 = 28
 pub const SLATE_MADE: u32 = 29
 pub const SLATE_TAKEN: u32 = 30
+pub const LIFTED: u32 = 31
+pub const TOLL: u32 = 32
 /// Events the host doesn't collect are dropped past this many. No rule reads them.
 const MAX_EVENTS: u64 = 4096
 /// The most frequent ones are dropped earlier, so that they can't crowd out the rest.
@@ -166,6 +170,7 @@ pub const ALL_OPTIONS: u32 = 1
 
 pub const MAX_CREATURES: u64 = 1024
 pub const MAX_SHOTS: u64 = 2048
+pub const MAX_LEAPS: u64 = 4096
 pub const NONE: u64 = sim.content.NONE
 
 /// Not `Copy`: use it in place.
@@ -194,6 +199,10 @@ pub struct Tower {
     /// Its share of the damage to each creature, added up.
     pub credit: f32 = 0.0
     pub level: u32 = 0
+    /// Credit at the highest level that isn't a whole kill to pass on yet.
+    pub spare: f32 = 0.0
+    /// Ticks until it tries to lift something again.
+    pub pulse: u32 = 0
     /// The last wave in which it found gold.
     pub paid_wave: u32 = 0
     /// How often it can still be moved. Only slates can.
@@ -221,6 +230,26 @@ pub struct Shot {
     pub crit: bool
 }
 
+/// A chain between two creatures.
+@derive(Copy)
+pub struct Leap {
+    /// Index of the tower, which `craft` keeps right, and the kind it was when this began.
+    pub tower: u32
+    pub kind: u32
+    /// The next row of `LINKS`, and the one after its last.
+    pub link: u32
+    pub end: u32
+    /// Ticks until it leaps.
+    pub wait: u32
+    /// Slot and serial of the creature it is on, and where that was last.
+    pub from: u32
+    pub from_serial: u32
+    pub x: f32
+    pub y: f32
+    /// Serials of those it has struck, the latest first.
+    pub struck: [u32; 4]
+}
+
 /// One column per property; a slot is free when its serial is 0.
 pub struct Creatures {
     /// Slots at and above this one have never been used.
@@ -228,12 +257,14 @@ pub struct Creatures {
     pub alive: u64
     pub next_serial: u32
     pub serial: Vec<u32>
-    /// Its row in `WAVES`. The next four are copied from there, for this difficulty and per tick.
+    /// Its row in `WAVES`. The next three are copied from there, for this difficulty and per tick.
     pub row: Vec<u64>
     pub flies: Vec<bool>
     pub colour: Vec<u64>
     pub speed: Vec<f32>
-    pub armour: Vec<f32>
+    /// What this difficulty multiplies damage to it by, and what auras do this tick.
+    pub taken: Vec<f32>
+    pub exposed: Vec<f32>
     pub leg: Vec<u64>
     /// The points it walks between.
     pub from: Vec<u64>
@@ -256,26 +287,28 @@ pub struct Creatures {
     /// Where it last took damage, or -1.
     pub hurt_x: Vec<f32>
     pub hurt_y: Vec<f32>
-    /// Share of speed taken, and ticks left of it.
+    /// Share of speed taken, and ticks left of it, for each of `SLOW_FAMILIES`.
     pub slow: Vec<f32>
     pub slow_ticks: Vec<u32>
-    /// Damage per second, ticks left of it, and the index of the tower it counts for.
+    /// For each of `combat.POISONS`: damage of a dose, doses, ticks left, ticks until it hurts, and the kind and the index of
+    /// the tower it counts for.
     pub poison: Vec<f32>
+    pub poison_doses: Vec<u32>
     pub poison_ticks: Vec<u32>
+    pub poison_next: Vec<u32>
+    pub poison_kind: Vec<u32>
     pub poison_tower: Vec<u32>
-    pub storm: Vec<f32>
-    pub storm_ticks: Vec<u32>
-    pub storm_tower: Vec<u32>
-    /// Whether a tower burns it this tick.
-    pub burning: Vec<bool>
+    /// Ticks that it is still shown as burning.
+    pub burn_ticks: Vec<u32>
     pub stun_ticks: Vec<u32>
-    /// Ticks until it can be stunned again, once it moves.
-    pub stun_rest: Vec<u32>
-    /// Armour that hits have removed, and ticks left of it.
-    pub armour_off: Vec<f32>
-    pub armour_off_ticks: Vec<u32>
-    /// Armour that auras take this tick.
-    pub armour_aura: Vec<f32>
+    /// Ticks it stays in the air, and until it can be lifted again.
+    pub lift_ticks: Vec<u32>
+    pub lift_rest: Vec<u32>
+    /// Share added to the damage it takes, and ticks left of it, for each of `WEAKEN_SORTS`.
+    pub weak: Vec<f32>
+    pub weak_ticks: Vec<u32>
+    /// Room for `combat.expose` to work in.
+    pub aura: Vec<f32>
     /// Share of speed taken for good.
     pub drag: Vec<f32>
     /// What it does to others if it dies while `blast_ticks` last, the kind that made it so, and the tower it counts for.
@@ -332,7 +365,7 @@ pub struct Game {
     /// Bits: `WITH_SLATES`.
     pub options: u32
     pub tick: u64
-    /// Number of the last wave started, from 1.
+    /// The last round started, from 1: the wave of that row, which may be a boss.
     pub wave: u32
     pub spawners: Vec<Spawner>
     pub lives: u32
@@ -362,6 +395,9 @@ pub struct Game {
     pub creatures: Creatures
     pub shots: Vec<Shot>
     pub shots_used: u64
+    /// No place below this one is free.
+    pub shots_from: u64
+    pub leaps: Vec<Leap>
     pub blasts: Vec<Blast>
     pub paths: Paths
     /// The route a placement would give, kept apart from the real one.
@@ -413,7 +449,8 @@ priv fn new_creatures() -> Creatures {
         flies: Vec.filled(MAX_CREATURES, false)
         colour: Vec.filled(MAX_CREATURES, 0)
         speed: Vec.filled(MAX_CREATURES, 0.0)
-        armour: Vec.filled(MAX_CREATURES, 0.0)
+        taken: Vec.filled(MAX_CREATURES, 1.0)
+        exposed: Vec.filled(MAX_CREATURES, 1.0)
         leg: Vec.filled(MAX_CREATURES, 0)
         from: Vec.filled(MAX_CREATURES, 0)
         to: Vec.filled(MAX_CREATURES, 0)
@@ -430,20 +467,21 @@ priv fn new_creatures() -> Creatures {
         aimed: Vec.filled(MAX_CREATURES, 0)
         hurt_x: Vec.filled(MAX_CREATURES, 0.0)
         hurt_y: Vec.filled(MAX_CREATURES, 0.0)
-        slow: Vec.filled(MAX_CREATURES, 0.0)
-        slow_ticks: Vec.filled(MAX_CREATURES, 0)
-        poison: Vec.filled(MAX_CREATURES, 0.0)
-        poison_ticks: Vec.filled(MAX_CREATURES, 0)
-        poison_tower: Vec.filled(MAX_CREATURES, 0)
-        storm: Vec.filled(MAX_CREATURES, 0.0)
-        storm_ticks: Vec.filled(MAX_CREATURES, 0)
-        storm_tower: Vec.filled(MAX_CREATURES, 0)
-        burning: Vec.filled(MAX_CREATURES, false)
+        slow: Vec.filled(MAX_CREATURES * sim.content.SLOW_FAMILIES, 0.0)
+        slow_ticks: Vec.filled(MAX_CREATURES * sim.content.SLOW_FAMILIES, 0)
+        poison: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0.0)
+        poison_doses: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
+        poison_ticks: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
+        poison_next: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
+        poison_kind: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
+        poison_tower: Vec.filled(MAX_CREATURES * sim.combat.POISONS, 0)
+        burn_ticks: Vec.filled(MAX_CREATURES, 0)
         stun_ticks: Vec.filled(MAX_CREATURES, 0)
-        stun_rest: Vec.filled(MAX_CREATURES, 0)
-        armour_off: Vec.filled(MAX_CREATURES, 0.0)
-        armour_off_ticks: Vec.filled(MAX_CREATURES, 0)
-        armour_aura: Vec.filled(MAX_CREATURES, 0.0)
+        lift_ticks: Vec.filled(MAX_CREATURES, 0)
+        lift_rest: Vec.filled(MAX_CREATURES, 0)
+        weak: Vec.filled(MAX_CREATURES * sim.content.WEAKEN_SORTS, 0.0)
+        weak_ticks: Vec.filled(MAX_CREATURES * sim.content.WEAKEN_SORTS, 0)
+        aura: Vec.filled(MAX_CREATURES, 0.0)
         drag: Vec.filled(MAX_CREATURES, 0.0)
         blast: Vec.filled(MAX_CREATURES, 0.0)
         blast_ticks: Vec.filled(MAX_CREATURES, 0)
@@ -500,6 +538,8 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         creatures: new_creatures()
         shots: Vec.with_capacity(MAX_SHOTS)
         shots_used: 0
+        shots_from: 0
+        leaps: Vec.with_capacity(MAX_LEAPS)
         blasts: Vec.with_capacity(MAX_CREATURES)
         paths: new_paths()
         trial: new_paths()
@@ -603,9 +643,9 @@ priv fn roll(mut state: u32) -> u32 {
     z ^ (z >> 16)
 }
 
-/// Rolls a chance in a thousand. A chance of 0 uses no roll.
-pub fn chance(mut g: Game, in_thousand: u32) -> bool {
-    in_thousand > 0 && roll(mut g.combat_rng) % 1000 < in_thousand
+/// Rolls a chance in ten thousand. A chance of 0 uses no roll.
+pub fn chance(mut g: Game, of: u32) -> bool {
+    of > 0 && roll(mut g.combat_rng) % 10000 < of
 }
 
 /// Rolls one of `count` equal chances.
@@ -618,8 +658,10 @@ pub fn between(mut g: Game, low: f32, high: f32) -> f32 {
 
 /// Rolls a new hand and opens the draft.
 pub fn deal(mut g: Game) {
+    // Amethyst is the first type.
+    let least: u64 = if sim.content.WAVES[wave_row(g, g.wave + 1)].number < sim.content.FIRST_AMETHYST { 1 } else { 0 }
     for i in 0..sim.content.HAND {
-        let gem = roll(mut g.draft_rng).to_u64() % sim.content.TYPES
+        let gem = least + roll(mut g.draft_rng).to_u64() % (sim.content.TYPES - least)
         let rest = roll(mut g.draft_rng) % 100
         let quality: u64 = 0
         while rest >= sim.content.CHANCES[g.level].quality[quality] {
@@ -633,10 +675,10 @@ pub fn deal(mut g: Game) {
     g.phase = .Draft
 }
 
-/// Number of the wave that ends the run.
+/// The round that ends the run.
 pub fn last_wave(g: Game) -> u32 { sim.content.MODES[g.mode].waves + sim.content.MODES[g.mode].finales }
 
-/// Row in `WAVES` of a wave of this run.
+/// Row in `WAVES` of a round of this run.
 pub fn wave_row(g: Game, wave: u32) -> u64
 requires wave > 0 && wave <= last_wave(g)
 {
@@ -645,8 +687,7 @@ requires wave > 0 && wave <= last_wave(g)
 
 /// The score so far.
 pub fn score(g: Game) -> f64 {
-    let points = g.counted * sim.content.MODES[g.mode].damage_points + g.kills.to_f64() * sim.content.MODES[g.mode].kill_points
-    points * sim.content.DIFFICULTIES[g.difficulty].score.to_f64()
+    g.counted * sim.content.MODES[g.mode].damage_points + g.kills.to_f64() * sim.content.MODES[g.mode].kill_points
 }
 
 pub fn emit(mut g: Game, event: u32, a: u64, x: f32, y: f32, value: f32, b: u64) {
@@ -758,7 +799,7 @@ pub fn start_wave(mut g: Game) -> Answer {
     g.wave += 1
     g.phase = .Wave
     let row = wave_row(g, g.wave)
-    g.spawners.push(Spawner { row })
+    g.spawners.push(Spawner { row, wait: std.num.max(sim.combat.ticks(sim.combat.crowd(g, row).gap), 1) - 1 })
     sim.stats.wave_started(mut g)
     emit(mut g, WAVE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
     if g.wave > sim.content.MODES[g.mode].waves { emit(mut g, FINALE_STARTED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0) }

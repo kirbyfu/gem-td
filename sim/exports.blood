@@ -189,6 +189,9 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         out[22] = if g.endless { 1 } else { 0 }
         for i in 0..content.HAND { out[23 + i] = g.drafted[i].to_u32() }
         out[28] = g.options
+        // The number of the wave that is on, or was last, and the highest a wave has.
+        out[29] = if g.wave == 0 { 0 } else { content.WAVES[game.wave_row(g, g.wave)].number }
+        out[30] = content.WAVES[content.MODES[g.mode].first + content.MODES[g.mode].waves.to_u64() - 1].number
     }
 }
 
@@ -200,13 +203,12 @@ pub fn read_stats(handle: u64, mut out: [u32]) {
     }
 }
 
-/// How the score comes about: the damage to creatures that can't die, what this difficulty multiplies it by, and the score.
+/// How the score comes about: the damage to creatures that can't die, and the score.
 @export("sim_score")
 pub fn read_score(handle: u64, mut out: [f64]) {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
         out[0] = g.counted
-        out[1] = content.DIFFICULTIES[g.difficulty].score.to_f64()
-        out[2] = game.score(g)
+        out[1] = game.score(g)
     }
 }
 
@@ -340,10 +342,11 @@ pub fn read_fits(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
 
 /// What the gem or slate at an anchor does with its buffs. Answers 0 if there is none; a drafted gem is told as if it were kept.
 ///
-/// 0 attacks per second, 1 the same without buffs, 2 least damage, 3 most damage, 4 burn, 5 poison, 6 storm per second,
+/// 0 attacks per second, 1 the same without buffs, 2 least damage, 3 most damage, 4 burn, 5 poison per second, 6 nova,
 /// 7 share added to all it deals, 8 share added to its attack speed by an aura, 9 the anchor that comes from (-1 for
 /// none), 10 share added to its damage by an aura, 11 the anchor that comes from, 12 level, 13 share added by that,
-/// 14 to 17 as 8 to 11 for the auras of slates, which count besides, 18 damage added for its kills (in 2 and 3 too)
+/// 14 to 17 as 8 to 11 for the auras of slates, which count besides, 18 damage added for its kills (in 2 and 3 too),
+/// 19 venom per second of one dose, 20 and 21 as 8 and 9 for the Great Aquamarine's aura, which counts besides an opal's
 @export("sim_buffs")
 pub fn read_buffs(handle: u64, cell: u32, mut out: [f32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
@@ -359,19 +362,22 @@ pub fn read_buffs(handle: u64, cell: u32, mut out: [f32]) -> u32 {
         out[3] = (content.KINDS[k].high + grown) * now.power
         out[4] = content.KINDS[k].burn * now.power
         out[5] = content.KINDS[k].poison * now.power
-        out[6] = content.KINDS[k].storm * now.power
+        out[6] = content.KINDS[k].nova * now.power
         out[7] = now.power - 1.0
-        out[8] = buffs.quicker(now.auras.haste)
+        out[8] = now.auras.haste
         out[9] = if now.auras.haste_from == content.NONE { -1.0 } else { now.auras.haste_from.to_f32() }
         out[10] = now.auras.might
         out[11] = if now.auras.might_from == content.NONE { -1.0 } else { now.auras.might_from.to_f32() }
         out[12] = now.level.to_f32()
         out[13] = now.level.to_f32() * content.KINDS[k].level_bonus
-        out[14] = buffs.quicker(now.auras.slate_haste)
+        out[14] = now.auras.slate_haste
         out[15] = if now.auras.slate_haste_from == content.NONE { -1.0 } else { now.auras.slate_haste_from.to_f32() }
         out[16] = now.auras.slate_might
         out[17] = if now.auras.slate_might_from == content.NONE { -1.0 } else { now.auras.slate_might_from.to_f32() }
         out[18] = grown * now.power
+        out[19] = content.KINDS[k].venom * now.power
+        out[20] = now.auras.rush
+        out[21] = if now.auras.rush_from == content.NONE { -1.0 } else { now.auras.rush_from.to_f32() }
         1
     }
 }
@@ -426,7 +432,7 @@ pub fn read_lay(handle: u64, kind: u32, cell: u32, without: u32) -> u32 {
 }
 
 /// A row of the spells that slates cast: shape (0 all round, 1 a line, 2 a cone, 3 the target alone), damage, reach, width
-/// of a line, most creatures (1000 is all), 1 if it reaches fliers, slow share, its time, armour it takes, its time.
+/// of a line, most creatures (1000 is all), 1 if it reaches fliers, slow share, its time, share it adds to the damage taken, its time.
 @export("sim_spell")
 pub fn read_spell(number: u32, mut out: [f32]) {
     let i = number.to_u64()
@@ -438,8 +444,8 @@ pub fn read_spell(number: u32, mut out: [f32]) {
     out[5] = if content.SPELLS[i].air { 1.0 } else { 0.0 }
     out[6] = content.SPELLS[i].slow
     out[7] = content.SPELLS[i].slow_seconds
-    out[8] = content.SPELLS[i].armour
-    out[9] = content.SPELLS[i].armour_seconds
+    out[8] = content.SPELLS[i].weaken
+    out[9] = content.SPELLS[i].weaken_seconds
 }
 
 @export("sim_recipe_state")
@@ -505,15 +511,24 @@ pub fn read_creatures(handle: u64, mut out: [f32]) -> u32 {
     }
 }
 
-/// Bits: 1 slow, 2 poison, 4 burn or storm, 8 stun, 16 armour down, 32 explodes if it dies.
+/// Bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 takes more damage, 32 explodes if it dies, 64 lifted into the air.
 priv fn effects(g: game.Game, slot: u64) -> u32 {
     let bits: u32 = 0
-    if g.creatures.slow_ticks[slot] > 0 || g.creatures.drag[slot] > 0.0 { bits |= 1 }
-    if g.creatures.poison_ticks[slot] > 0 { bits |= 2 }
-    if g.creatures.burning[slot] || g.creatures.storm_ticks[slot] > 0 { bits |= 4 }
+    if g.creatures.drag[slot] > 0.0 { bits |= 1 }
+    for family in 0..content.SLOW_FAMILIES {
+        if g.creatures.slow_ticks[slot * content.SLOW_FAMILIES + family] > 0 { bits |= 1 }
+    }
+    for sort in 0..combat.POISONS {
+        if g.creatures.poison_ticks[slot * combat.POISONS + sort] > 0 { bits |= 2 }
+    }
+    if g.creatures.burn_ticks[slot] > 0 { bits |= 4 }
     if g.creatures.stun_ticks[slot] > 0 { bits |= 8 }
-    if g.creatures.armour_off_ticks[slot] > 0 || g.creatures.armour_aura[slot] > 0.0 { bits |= 16 }
+    if g.creatures.exposed[slot] > 1.0 { bits |= 16 }
+    for sort in 0..content.WEAKEN_SORTS {
+        if g.creatures.weak_ticks[slot * content.WEAKEN_SORTS + sort] > 0 { bits |= 16 }
+    }
     if g.creatures.blast_ticks[slot] > 0 { bits |= 32 }
+    if g.creatures.lift_ticks[slot] > 0 { bits |= 64 }
     bits
 }
 
@@ -571,7 +586,7 @@ pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
     }
 }
 
-/// Damage per second that a ground creature can expect at each point of the route now, before armour.
+/// Damage per second that a ground creature can expect at each point of the route now, whatever its colour.
 /// Answers the number of points.
 @export("sim_coverage")
 pub fn read_coverage(handle: u64, mut out: [f32]) -> u32 {
@@ -584,7 +599,7 @@ pub fn read_coverage(handle: u64, mut out: [f32]) -> u32 {
             let expected = combat.expected(g, i)
             // The part that reaches less far.
             let burn = if content.KINDS[kind].burn_radius > 0.0 { content.KINDS[kind].burn * g.towers[i].power } else { 0.0 }
-            let burn_reach = combat.burn_reach(kind)
+            let burn_reach = content.KINDS[kind].burn_radius
             for at in 0..g.paths.route.len() {
                 let dx = game.point_x(g.paths.route[at]) - g.towers[i].x
                 let dy = game.point_y(g.paths.route[at]) - g.towers[i].y
@@ -610,17 +625,21 @@ pub fn read_chances(level: u32, mut out: [u32]) -> u32 {
 ///
 /// 0 least damage, 1 most damage, 2 time between attacks (0 never attacks), 3 range, 4 hits (1 ground, 2 air, 3 both),
 /// 5 damage type, 6 shot speed (0 is instant), 7 targets (1000 is all in range), 8 splash radius,
-/// 9 slow share, 10 slow time, 11 slow radius (0 is all it hits), 12 poison per second, 13 poison time,
-/// 14 burn per second in range, 15 crit chance, 16 crit multiple, 17 stun chance, 18 stun time,
-/// 19 storm chance, 20 storm per second, 21 storm time, 22 armour a hit removes, 23 armour aura, 24 its radius,
-/// 25 speed aura (share cut from cooldowns), 26 its radius, 27 damage aura (share added), 28 its radius,
-/// 29 chance to find gold, 30 kind it upgrades to (-1 for none), 31 price of that,
-/// 32 share that the speed aura adds to attacks per second, 33 share that a level adds to its power, 34 most levels,
-/// 35 damage added per kill, 36 1 if it only attacks what it can stun, 37 longest stun (0: 18 is the only one),
-/// 38 armour a hit removes from fliers, 39 and 40 what each other one of the kind adds to 22 and to 38,
-/// 41 radius in which towers turn to what it stuns, 42 share of speed a hit takes for good, 43 how far it burns,
+/// 9 slow share, 10 slow time, 11 radius round the target where that and the poison take hold as well,
+/// 12 poison per second, 13 poison time, 14 burn per second, 15 crit chance, 16 crit multiple, 17 stun chance, 18 stun time,
+/// 19 nova chance, 20 nova damage, 21 nova radius, 22 share a hit adds to the damage its target takes, 23 share that an
+/// aura adds to that, 24 its radius, 25 speed aura (share added to attacks per second), 26 its radius, 27 damage aura
+/// (share added), 28 its radius, 29 chance to find gold, 30 kind it upgrades to (-1 for none), 31 price of that,
+/// 32 what it does to creatures of the colour it is weak against, 33 share that a level adds to its power, 34 most levels,
+/// 35 damage added per kill, 36 1 if it only attacks what isn't stunned, 37 longest stun (0: 18 is the only one),
+/// 38 as 22 for fliers, 39 and 40 what each other one of the kind adds to 22 and to 38,
+/// 41 radius in which towers turn to what it stuns, 42 share of speed a hit takes for good, 43 how far 14 burns,
 /// 44 share that each level adds to its damage aura, 45 damage of the explosion of what it has hit, 46 radius of that,
-/// 47 radius of half of it, 48 chance to cast for each attack, 49 its first spell, 50 number of its spells
+/// 47 radius of half of it, 48 chance to cast for each attack, 49 its first spell, 50 number of its spells,
+/// 51 radius out to which half the splash is left, 52 1 if its attacks are a burn, 53 venom per second of a dose, 54 venom
+/// time, 55 most doses, 56 how long 22 lasts, 57 chain chance, 58 1 if the chain starts on its target, 59 number of links,
+/// 60 radius of the last link, 61 and on least and most damage of each link x4, 69 1 if the aura of 23 is for fliers too,
+/// 70 1 if it lifts creatures, 71 chance of that each second, 72 its radius, 73 how long
 @export("sim_kind")
 pub fn read_kind(kind: u32, mut out: [f32]) {
     let k = kind.to_u64()
@@ -635,61 +654,89 @@ pub fn read_kind(kind: u32, mut out: [f32]) {
     out[8] = content.KINDS[k].splash
     out[9] = content.KINDS[k].slow
     out[10] = content.KINDS[k].slow_seconds
-    out[11] = content.KINDS[k].slow_radius
+    out[11] = content.KINDS[k].slow_around
     out[12] = content.KINDS[k].poison
     out[13] = content.KINDS[k].poison_seconds
     out[14] = content.KINDS[k].burn
-    out[15] = content.KINDS[k].crit_chance.to_f32() / 1000.0
+    out[15] = content.KINDS[k].crit_chance.to_f32() / 10000.0
     out[16] = content.KINDS[k].crit
-    out[17] = content.KINDS[k].stun_chance.to_f32() / 1000.0
+    out[17] = content.KINDS[k].stun_chance.to_f32() / 10000.0
     out[18] = content.KINDS[k].stun_seconds
-    out[19] = content.KINDS[k].storm_chance.to_f32() / 1000.0
-    out[20] = content.KINDS[k].storm
-    out[21] = content.KINDS[k].storm_seconds
-    out[22] = content.KINDS[k].armour_hit
-    out[23] = content.KINDS[k].armour_aura
-    out[24] = content.KINDS[k].armour_radius
+    out[19] = content.KINDS[k].nova_chance.to_f32() / 10000.0
+    out[20] = content.KINDS[k].nova
+    out[21] = content.KINDS[k].nova_radius
+    out[22] = content.KINDS[k].weaken_hit
+    out[23] = content.KINDS[k].weaken_aura
+    out[24] = content.KINDS[k].weaken_radius
     out[25] = content.KINDS[k].haste
     out[26] = content.KINDS[k].haste_radius
     out[27] = content.KINDS[k].might
     out[28] = content.KINDS[k].might_radius
-    out[29] = content.KINDS[k].gold_chance.to_f32() / 1000.0
+    out[29] = content.KINDS[k].gold_chance.to_f32() / 10000.0
     out[30] = if content.KINDS[k].next == content.NONE { -1.0 } else { content.KINDS[k].next.to_f32() }
     out[31] = content.KINDS[k].price.to_f32()
-    out[32] = buffs.quicker(content.KINDS[k].haste)
+    out[32] = content.KINDS[k].weak
     out[33] = content.KINDS[k].level_bonus
     out[34] = content.KINDS[k].levels.to_f32()
     out[35] = content.KINDS[k].kill_damage
     out[36] = if content.KINDS[k].grabs { 1.0 } else { 0.0 }
     out[37] = content.KINDS[k].stun_most
-    out[38] = content.KINDS[k].armour_hit_air
-    out[39] = content.KINDS[k].armour_more
-    out[40] = content.KINDS[k].armour_more_air
+    out[38] = content.KINDS[k].weaken_hit_air
+    out[39] = content.KINDS[k].weaken_more
+    out[40] = content.KINDS[k].weaken_more_air
     out[41] = content.KINDS[k].taunt
     out[42] = content.KINDS[k].drag
-    out[43] = if content.KINDS[k].burn > 0.0 { combat.burn_reach(k) } else { 0.0 }
+    out[43] = content.KINDS[k].burn_radius
     out[44] = content.KINDS[k].might_level
     out[45] = content.KINDS[k].blast
     out[46] = content.KINDS[k].blast_radius
     out[47] = content.KINDS[k].blast_outer
-    out[48] = content.KINDS[k].cast_chance.to_f32() / 1000.0
+    out[48] = content.KINDS[k].cast_chance.to_f32() / 10000.0
     out[49] = content.KINDS[k].spell.to_f32()
     out[50] = content.KINDS[k].casts.to_f32()
+    out[51] = content.KINDS[k].splash_outer
+    out[52] = if content.KINDS[k].burns { 1.0 } else { 0.0 }
+    out[53] = content.KINDS[k].venom
+    out[54] = content.KINDS[k].venom_seconds
+    out[55] = content.VENOM_STACKS.to_f32()
+    out[56] = content.WEAKEN_SECONDS
+    let links = content.KINDS[k].links
+    let from = content.KINDS[k].links_from
+    out[57] = content.KINDS[k].chain_chance.to_f32() / 10000.0
+    out[58] = if content.KINDS[k].chain_starts { 1.0 } else { 0.0 }
+    out[59] = links.to_f32()
+    out[60] = if links == 0 { 0.0 } else { content.LINKS[from + links - 1].splash }
+    for i in 0..4 {
+        out[61 + 2 * i] = if i < links { content.LINKS[from + i].low } else { 0.0 }
+        out[62 + 2 * i] = if i < links { content.LINKS[from + i].high } else { 0.0 }
+    }
+    out[69] = if content.KINDS[k].aura_air { 1.0 } else { 0.0 }
+    let lifts = content.KINDS[k].lifts
+    out[70] = if lifts { 1.0 } else { 0.0 }
+    out[71] = content.LIFT_CHANCE.to_f32() / 10000.0
+    out[72] = content.LIFT_RADIUS
+    out[73] = content.LIFT_SECONDS
 }
 
-/// Look, count, health (0 can't die), speed, armour, armour colour, flies, boss. Traps on a wave the mode lacks.
+/// Look, count, health (0 can't die), speed, number, colour, flies, 1 for a boss or the finale, seconds between two, lives it
+/// takes at each waystone, what this difficulty multiplies damage to it by. Traps on a round the mode lacks.
 @export("sim_wave")
 pub fn read_wave(handle: u64, wave: u32, mut out: [f32]) {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
-        let row = content.WAVES[game.wave_row(g, wave)]
+        let at = game.wave_row(g, wave)
+        let row = content.WAVES[at]
+        let crowd = combat.crowd(g, at)
         out[0] = row.look.to_f32()
-        out[1] = row.count.to_f32()
-        out[2] = if row.immortal { 0.0 } else { row.health * content.DIFFICULTIES[g.difficulty].health }
+        out[1] = crowd.count.to_f32()
+        out[2] = if row.immortal { 0.0 } else { row.health }
         out[3] = row.speed
-        out[4] = row.armour + content.DIFFICULTIES[g.difficulty].armour
+        out[4] = row.number.to_f32()
         out[5] = row.colour.to_f32()
         out[6] = if row.flies { 1.0 } else { 0.0 }
         out[7] = if row.boss { 1.0 } else { 0.0 }
+        out[8] = crowd.gap
+        out[9] = row.toll.to_f32()
+        out[10] = combat.taken_by(g, at)
     }
 }
 

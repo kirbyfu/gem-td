@@ -19,8 +19,7 @@ test "the host can read the chances and the price of any level" {
 
 test "there are 8 types of 6 qualities, then the specials" {
     assert KINDS.len() == KIND_COUNT && TYPES * QUALITIES == BASIC_KINDS
-    // Violet, water, white, green, water, red, blue, yellow.
-    let types: [u64; 8] = [0, 1, 2, 3, 1, 4, 5, 6]
+    let types: [u64; 8] = [VIOLET, WATER, WHITE, GREEN, OPAL, RED, BLUE, YELLOW]
     for kind in 0..BASIC_KINDS {
         assert KINDS[kind].damage_type == types[kind / QUALITIES]
         assert KINDS[kind].next == NONE
@@ -29,22 +28,27 @@ test "there are 8 types of 6 qualities, then the specials" {
 
 test "every kind can do something, and its columns make sense" {
     for i in 0..KINDS.len() {
-        assert KINDS[i].damage_type < DAMAGE_TABLE.len()
+        assert KINDS[i].damage_type < WEAK_AGAINST.len()
         assert KINDS[i].range > 0.0 && (KINDS[i].ground || KINDS[i].air)
-        assert KINDS[i].cooldown > 0.0 || KINDS[i].burn > 0.0
+        assert KINDS[i].cooldown > 0.0
         assert KINDS[i].low <= KINDS[i].high
         assert KINDS[i].targets == ALL || (KINDS[i].targets >= 1 && KINDS[i].targets <= sim.targeting.MOST)
         assert KINDS[i].slow < 1.0 && KINDS[i].haste < 1.0
         // An effect without a duration, or the other way round, is a mistake.
         assert (KINDS[i].slow > 0.0) == (KINDS[i].slow_seconds > 0.0)
-        assert (KINDS[i].poison > 0.0) == (KINDS[i].poison_seconds > 0.0)
-        assert (KINDS[i].storm > 0.0) == (KINDS[i].storm_seconds > 0.0) && (KINDS[i].storm > 0.0) == (KINDS[i].storm_chance > 0)
+        assert (KINDS[i].poison > 0.0) == (KINDS[i].poison_seconds > 0.0) && (KINDS[i].poison == 0.0 || KINDS[i].slow > 0.0)
+        assert (KINDS[i].venom > 0.0) == (KINDS[i].venom_seconds > 0.0) && (KINDS[i].venom > 0.0) == (KINDS[i].venom_sort > 0)
+        assert KINDS[i].venom_sort < sim.combat.SLATE_POISON && KINDS[i].slow_family < SLOW_FAMILIES
+        assert (KINDS[i].nova > 0.0) == (KINDS[i].nova_chance > 0) && (KINDS[i].nova == 0.0 || KINDS[i].nova_radius > 0.0)
+        assert (KINDS[i].chain_chance > 0) == (KINDS[i].links > 0) && KINDS[i].links_from + KINDS[i].links <= LINKS.len()
+        assert KINDS[i].splash_outer == 0.0 || KINDS[i].splash_outer > KINDS[i].splash
         assert (KINDS[i].stun_chance > 0) == (KINDS[i].stun_seconds > 0.0)
         assert (KINDS[i].crit_chance > 0) == (KINDS[i].crit > 1.0)
         assert (KINDS[i].haste > 0.0) == (KINDS[i].haste_radius > 0.0) && (KINDS[i].might > 0.0) == (KINDS[i].might_radius > 0.0)
         assert (KINDS[i].blast > 0.0) == (KINDS[i].blast_outer > KINDS[i].blast_radius) && (KINDS[i].casts > 0) == (KINDS[i].cast_chance > 0)
         assert KINDS[i].spell + KINDS[i].casts <= SPELLS.len() && KINDS[i].drag < 1.0 && (KINDS[i].grabs == (KINDS[i].taunt > 0.0))
-        assert (KINDS[i].armour_aura > 0.0) == (KINDS[i].armour_radius > 0.0)
+        assert (KINDS[i].weaken_aura > 0.0) == (KINDS[i].weaken_radius > 0.0)
+        assert KINDS[i].aura_family < AURA_FAMILIES && KINDS[i].weaken_sort < WEAKEN_SORTS
     }
 }
 
@@ -77,41 +81,45 @@ test "recipes use basic gems below Great" {
     }
 }
 
-test "a damage type is best against its own colour, and all are equal against none" {
-    for i in 0..DAMAGE_TABLE.len() {
-        for colour in 0..7 {
-            if colour != i { assert DAMAGE_TABLE[i][colour] < DAMAGE_TABLE[i][i] }
-        }
-        assert DAMAGE_TABLE[i][PLAIN] == 100
+test "eight damage types, each weak against another's colour" {
+    let seen: [bool; 8] = [false; 8]
+    for i in 0..WEAK_AGAINST.len() {
+        assert WEAK_AGAINST[i] != i && !seen[WEAK_AGAINST[i]]
+        // Two and two are each other's opposites.
+        assert WEAK_AGAINST[WEAK_AGAINST[i]] == i
+        seen[WEAK_AGAINST[i]] = true
     }
 }
 
-test "fifty waves, of which every fourth flies and is weak to violet, then the finale" {
+test "fifty waves, of which every fourth flies and is weak to violet, a boss after thirty and the finale" {
     let mode = MODES[0]
-    assert mode.first == 0 && mode.waves == 50 && mode.finales == 1 && WAVES.len() == 51
-    let floor: f32 = 0.0
-    for wave in 1..51 {
-        let row = WAVES[wave - 1]
-        assert row.flies == (wave % 4 == 0) && row.colour < PLAIN && !row.immortal
-        if row.flies { assert row.colour == VIOLET }
-        assert row.boss == (wave == 30 || wave == 50)
-        assert row.count == if row.boss { 1 } else { 10 }
-        assert row.health > 0.0 && row.speed > 0.0 && row.lives > 0
-        assert row.floor >= floor && row.floor < 1.0 && (row.floor > 0.0) == (wave >= 17)
-        floor = row.floor
+    assert mode.first == 0 && mode.waves == 51 && mode.finales == 1 && WAVES.len() == 52
+    let number: u32 = 0
+    for row in 0..51 {
+        let its = WAVES[row]
+        if row == 30 {
+            assert its.boss && its.count == 1 && its.health == 75000.0 && its.speed == 2.625 && its.colour == PLAIN
+            assert its.toll == 1 && its.lives == 1 && its.worth == 0 && !its.immortal
+            continue
+        }
+        number += 1
+        assert its.number == number && !its.boss && !its.immortal && its.count == 10 && its.gap == 1.5
+        assert its.flies == (number % 4 == 0) && its.colour < PLAIN && its.flies == (its.colour == VIOLET)
+        assert its.health > 0.0 && its.speed > 0.0 && its.lives == 1 && its.toll == 0 && its.worth == 1
     }
-    let finale = WAVES[50]
-    assert finale.immortal && finale.lives == 0 && !finale.flies && finale.count == 1
+    assert number == 50
+    let finale = WAVES[51]
+    assert finale.immortal && finale.lives == 0 && !finale.flies && finale.count == 1 && finale.colour == HEROIC && finale.speed == 3.625
 }
 
 test "the weaknesses are the ones in docs/CONTENT.md" {
-    // By wave from 1: yellow, water, white, violet, green, green, violet, violet, white, blue, and so on.
+    // By wave from 1, ten to a line.
     let colours: [u64; 50] = [
-        6, 1, 2, 0, 3, 3, 0, 0, 2, 5,
-        3, 0, 6, 1, 4, 0, 4, 0, 5, 0,
-        2, 3, 4, 0, 4, 3, 5, 0, 2, 3,
-        1, 0, 4, 6, 5, 0, 6, 4, 2, 0,
-        3, 2, 6, 0, 4, 5, 1, 0, 2, 0,
+        6, 7, 2, 0, 1, 3, 1, 0, 2, 5,
+        3, 0, 6, 7, 4, 0, 4, 1, 5, 0,
+        2, 7, 4, 0, 4, 3, 5, 0, 2, 1,
+        7, 0, 4, 6, 5, 0, 6, 4, 2, 0,
+        3, 5, 6, 0, 4, 7, 2, 0, 1, 3,
     ]
-    for i in 0..50 { assert WAVES[i].colour == colours[i] }
+    for i in 0..50 { assert WAVES[if i < 30 { i } else { i + 1 }].colour == colours[i] }
 }

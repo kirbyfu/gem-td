@@ -13,6 +13,23 @@ pub const FIRST_SLATE: u64 = 79
 /// As a number of targets: everything in range, all struck at once.
 pub const ALL: u64 = 1000
 
+/// How far the edge of a gem is from its middle where an attack on one creature is measured: SC2 measures weapons from
+/// there, but the areas of auras, burns and attacks on everything from the middle.
+pub const EDGE: f32 = 0.5625
+
+/// Slows of a family replace each other, those of different families multiply. An emerald's poison goes with its slow.
+pub const VENOM: u64 = 0
+pub const COLD: u64 = 1
+pub const RAYS: u64 = 2
+pub const SLATE: u64 = 3
+pub const SLOW_FAMILIES: u64 = 4
+/// The same for auras that make creatures take more damage, and for hits that do.
+pub const AURA_FAMILIES: u64 = 4
+pub const WEAKEN_SORTS: u64 = 3
+/// Attack speed auras: opals, the Great Aquamarine, slates.
+pub const HASTE: u64 = 0
+pub const RUSH: u64 = 1
+
 /// Everything a tower does. A column left out does nothing.
 pub struct Kind {
     /// Each attack rolls between these.
@@ -21,44 +38,70 @@ pub struct Kind {
     /// Seconds between attacks; 0 never attacks.
     pub cooldown: f32 = 0.0
     pub range: f32
-    /// What it can hit. Its burn, splash and armour aura leave the others alone too.
+    /// What it can hit. Its burn, splash and auras on creatures leave the others alone too.
     pub ground: bool = true
     pub air: bool = true
     pub damage_type: u64
+    /// What it does to creatures of the colour in `WEAK_AGAINST`.
+    pub weak: f32 = 0.5
     /// Tiles a shot moves in a second; 0 strikes at once.
     pub shot_speed: f32 = 0.0
     /// At most 8, or `ALL`.
     pub targets: u64 = 1
-    /// Radius around the target that is hit as well.
+    /// Radius around the target that is hit in full as well, and the one around that where half is left.
     pub splash: f32 = 0.0
+    pub splash_outer: f32 = 0.0
+    /// Its attacks are a glow that sends no events of its own.
+    pub burns: bool = false
+    /// Goes for creatures that don't carry its effect yet.
+    pub spreads: bool = false
     /// Share of speed a hit takes away, and for how long.
     pub slow: f32 = 0.0
     pub slow_seconds: f32 = 0.0
-    /// Only creatures this near to the tower are slowed; 0 slows all it hits.
-    pub slow_radius: f32 = 0.0
-    /// Poison, burns and storms are damage per second that ignores armour and its colour.
+    pub slow_family: u64 = VENOM
+    /// Creatures this near to the target get the slow and the poison too, without the damage.
+    pub slow_around: f32 = 0.0
+    /// Damage once a second. It belongs to the slow: the same creatures have both, or neither.
     pub poison: f32 = 0.0
     pub poison_seconds: f32 = 0.0
-    /// Burns everything in range all the time.
+    /// A second poison that hits pile up, up to `VENOM_STACKS`. Each sort has its own pile.
+    pub venom: f32 = 0.0
+    pub venom_seconds: f32 = 0.0
+    pub venom_sort: u64 = 0
+    /// Damage per second to everything in `burn_radius`, whatever its colour. Only slates do that.
     pub burn: f32 = 0.0
-    /// Chances are in a thousand and rolled for each hit.
+    pub burn_radius: f32 = 0.0
+    /// Chances are in ten thousand and rolled for each hit.
     pub crit_chance: u32 = 0
     /// What a critical hit multiplies damage by.
     pub crit: f32 = 1.0
     pub stun_chance: u32 = 0
     pub stun_seconds: f32 = 0.0
-    /// A storm or fire that stays on the creature.
-    pub storm_chance: u32 = 0
-    pub storm: f32 = 0.0
-    pub storm_seconds: f32 = 0.0
-    /// Armour a hit removes for a while.
-    pub armour_hit: f32 = 0.0
-    /// Armour that creatures in the radius are without.
-    pub armour_aura: f32 = 0.0
-    pub armour_radius: f32 = 0.0
-    /// Share cut from the cooldown of towers in the radius, itself included.
+    /// A burst round the target, itself included.
+    pub nova_chance: u32 = 0
+    pub nova: f32 = 0.0
+    pub nova_radius: f32 = 0.0
+    /// Leaps from creature to creature: `links` rows of `LINKS` from `links_from` on. The first is on the target, with
+    /// the attack, if `chain_starts`; else each creature it hits passes them on.
+    pub chain_chance: u32 = 0
+    pub links_from: u64 = 0
+    pub links: u64 = 0
+    pub chain_starts: bool = false
+    /// Share that a hit adds to all damage its target takes for `WEAKEN_SECONDS`. Sorts multiply, but none takes hold
+    /// under one of a higher sort.
+    pub weaken_hit: f32 = 0.0
+    pub weaken_sort: u64 = 0
+    /// The same for creatures in the radius.
+    pub weaken_aura: f32 = 0.0
+    pub weaken_radius: f32 = 0.0
+    pub aura_family: u64 = 0
+    pub aura_air: bool = true
+    /// Lifts ground creatures near it into the air, by the rules of `LIFT_…`.
+    pub lifts: bool = false
+    /// Share added to the attack speed of towers in the radius, itself included.
     pub haste: f32 = 0.0
     pub haste_radius: f32 = 0.0
+    pub haste_family: u64 = HASTE
     /// Share added to the damage of towers in the radius, itself included.
     pub might: f32 = 0.0
     pub might_radius: f32 = 0.0
@@ -70,22 +113,22 @@ pub struct Kind {
     /// What a level adds to its power, and the most levels it gains.
     pub level_bonus: f32 = LEVEL_BONUS
     pub levels: u32 = MAX_LEVEL
+
+    // The rest is for slates.
     /// Damage added for each whole kill it has credit for.
     pub kill_damage: f32 = 0.0
-    /// Only attacks creatures that can be stunned now. What it takes off their armour lasts as long as its stun.
+    /// Only attacks creatures that aren't stunned. What its hits weaken lasts as long as its stun.
     pub grabs: bool = false
     /// A stun lasts between `stun_seconds` and this; 0 is always `stun_seconds`.
     pub stun_most: f32 = 0.0
-    /// Armour a hit removes from a flier, and what each other tower of this kind adds to that and to `armour_hit`.
-    pub armour_hit_air: f32 = 0.0
-    pub armour_more: f32 = 0.0
-    pub armour_more_air: f32 = 0.0
+    /// `weaken_hit` for a flier, and what each other tower of this kind adds to that and to `weaken_hit`.
+    pub weaken_hit_air: f32 = 0.0
+    pub weaken_more: f32 = 0.0
+    pub weaken_more_air: f32 = 0.0
     /// Towers this near to a creature it grabs turn to that creature.
     pub taunt: f32 = 0.0
     /// Share of speed a hit takes away for good.
     pub drag: f32 = 0.0
-    /// How far it burns; 0 is its range.
-    pub burn_radius: f32 = 0.0
     /// What each level adds to `might`.
     pub might_level: f32 = 0.0
     /// A creature it has hit explodes if it dies within `BLAST_SECONDS`: damage within the first radius, half of that
@@ -93,132 +136,170 @@ pub struct Kind {
     pub blast: f32 = 0.0
     pub blast_radius: f32 = 0.0
     pub blast_outer: f32 = 0.0
-    /// Chance in a thousand for each attack to cast one of `casts` rows of `SPELLS` from `spell` on.
+    /// Chance for each attack to cast one of `casts` rows of `SPELLS` from `spell` on.
     pub cast_chance: u32 = 0
     pub spell: u64 = 0
     pub casts: u64 = 0
 }
 
-// Shot speeds and the length of slows are ours throughout (?).
+// From SC2, with distances halved: two of its units are a tile. Only the shot speeds are ours (?).
 pub const KINDS: [Kind; 91] = [
     // Amethyst, 0
-    Kind { low: 9.0, high: 13.0, cooldown: 0.8, range: 7.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 18.0, high: 25.0, cooldown: 1.0, range: 8.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 9.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 60.0, high: 75.0, cooldown: 1.0, range: 10.2, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 11.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 350.0, high: 400.0, cooldown: 1.0, range: 12.8, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
+    Kind { low: 10.0, high: 15.0, cooldown: 0.8, range: 5.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weak: 1.0 },
+    Kind { low: 19.0, high: 27.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weak: 0.75 },
+    Kind { low: 30.0, high: 45.0, cooldown: 1.0, range: 6.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false },
+    Kind { low: 60.0, high: 80.0, cooldown: 1.0, range: 7.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false },
+    Kind { low: 140.0, high: 170.0, cooldown: 1.0, range: 8.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false },
+    Kind { low: 350.0, high: 400.0, cooldown: 1.0, range: 9.0 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weaken_aura: 0.15, weaken_radius: 9.0, aura_family: 0, lifts: true },
     // Aquamarine, 6
-    Kind { low: 6.0, high: 8.0, cooldown: 0.5, range: 2.7, damage_type: WATER, shot_speed: 14.0 },
-    Kind { low: 12.0, high: 15.0, cooldown: 0.5, range: 2.8, damage_type: WATER, shot_speed: 14.0 },
-    Kind { low: 24.0, high: 30.0, cooldown: 0.5, range: 3.0, damage_type: WATER, shot_speed: 14.0 },
-    Kind { low: 48.0, high: 55.0, cooldown: 0.5, range: 3.1, damage_type: WATER, shot_speed: 14.0 },
-    Kind { low: 100.0, high: 120.0, cooldown: 0.5, range: 4.3, damage_type: WATER, shot_speed: 14.0 },
-    Kind { low: 280.0, high: 280.0, cooldown: 0.5, range: 4.6, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 5.0, high: 8.0, cooldown: 0.4, range: 3.0 + EDGE, damage_type: WATER, shot_speed: 14.0, weak: 1.0 },
+    Kind { low: 11.0, high: 15.0, cooldown: 0.5, range: 3.25 + EDGE, damage_type: WATER, shot_speed: 14.0, weak: 0.75 },
+    Kind { low: 23.0, high: 30.0, cooldown: 0.5, range: 3.5 + EDGE, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 47.0, high: 55.0, cooldown: 0.5, range: 3.75 + EDGE, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 100.0, high: 120.0, cooldown: 0.5, range: 4.0 + EDGE, damage_type: WATER, shot_speed: 14.0 },
+    Kind { low: 280.0, high: 280.0, cooldown: 0.5, range: 5.0 + EDGE, damage_type: WATER, shot_speed: 14.0, haste: 0.15, haste_radius: 5.0, haste_family: RUSH },
     // Diamond, 12
-    Kind { low: 8.0, high: 12.0, cooldown: 1.0, range: 3.9, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
-    Kind { low: 16.0, high: 18.0, cooldown: 1.0, range: 4.3, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
-    Kind { low: 30.0, high: 37.0, cooldown: 1.0, range: 4.7, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
-    Kind { low: 58.0, high: 65.0, cooldown: 1.0, range: 5.1, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
-    Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 5.9, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 2.0 },
-    Kind { low: 300.0, high: 350.0, cooldown: 1.0, range: 6.6, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 250, crit: 5.0 },
+    Kind { low: 7.0, high: 12.0, cooldown: 0.8, range: 3.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, weak: 1.0, crit_chance: 2500, crit: 2.0 },
+    Kind { low: 17.0, high: 24.0, cooldown: 1.0, range: 3.75 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, weak: 0.75, crit_chance: 2500, crit: 2.0 },
+    Kind { low: 29.0, high: 37.0, cooldown: 1.0, range: 4.0 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 2.0 },
+    Kind { low: 57.0, high: 65.0, cooldown: 1.0, range: 4.25 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 2.0 },
+    Kind { low: 140.0, high: 150.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 2.0 },
+    Kind { low: 300.0, high: 350.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 5.0, weaken_aura: 0.15, weaken_radius: 5.0, aura_family: 1 },
     // Emerald, 18
-    Kind { low: 9.0, high: 13.0, cooldown: 1.0, range: 4.3, damage_type: GREEN, shot_speed: 12.0, slow: 0.15, slow_seconds: 3.0, poison: 2.0, poison_seconds: 3.0 },
-    Kind { low: 10.0, high: 14.0, cooldown: 1.0, range: 4.3, damage_type: GREEN, shot_speed: 12.0, slow: 0.2, slow_seconds: 4.0, poison: 3.0, poison_seconds: 4.0 },
-    Kind { low: 15.0, high: 25.0, cooldown: 1.0, range: 4.7, damage_type: GREEN, shot_speed: 12.0, slow: 0.25, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0 },
-    Kind { low: 30.0, high: 38.0, cooldown: 1.0, range: 5.5, damage_type: GREEN, shot_speed: 12.0, slow: 0.3, slow_seconds: 6.0, poison: 8.0, poison_seconds: 6.0 },
-    Kind { low: 80.0, high: 90.0, cooldown: 1.0, range: 7.0, damage_type: GREEN, shot_speed: 12.0, slow: 0.5, slow_seconds: 8.0, poison: 16.0, poison_seconds: 8.0 },
-    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 7.0, damage_type: GREEN, shot_speed: 12.0, slow: 0.5, slow_seconds: 30.0, poison: 50.0, poison_seconds: 30.0 },
+    Kind { low: 3.0, high: 7.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 1.0, slow: 0.1, slow_seconds: 3.0, poison: 2.0, poison_seconds: 3.0, spreads: true },
+    Kind { low: 9.0, high: 13.0, cooldown: 1.0, range: 4.75 + EDGE, damage_type: GREEN, shot_speed: 12.0, weak: 0.75, slow: 0.15, slow_seconds: 4.0, poison: 3.0, poison_seconds: 4.0, spreads: true },
+    Kind { low: 15.0, high: 25.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.2, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0, spreads: true },
+    Kind { low: 29.0, high: 37.0, cooldown: 1.0, range: 5.25 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.25, slow_seconds: 6.0, poison: 8.0, poison_seconds: 6.0, spreads: true },
+    Kind { low: 80.0, high: 95.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.3, slow_seconds: 8.0, poison: 50.0, poison_seconds: 8.0, spreads: true },
+    Kind { low: 275.0, high: 275.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: GREEN, shot_speed: 12.0, slow: 0.4, slow_seconds: 60.0, poison: 50.0, poison_seconds: 60.0, spreads: true, splash: 2.0 },
     // Opal, 24
-    Kind { low: 4.0, high: 5.0, cooldown: 0.8, range: 4.7, damage_type: WATER, shot_speed: 12.0, haste: 0.1, haste_radius: 4.7 },
-    Kind { low: 10.0, high: 10.0, cooldown: 1.0, range: 5.5, damage_type: WATER, shot_speed: 12.0, haste: 0.15, haste_radius: 5.5 },
-    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 6.2, damage_type: WATER, shot_speed: 12.0, haste: 0.2, haste_radius: 6.2 },
-    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 7.0, damage_type: WATER, shot_speed: 12.0, haste: 0.25, haste_radius: 7.0 },
-    Kind { low: 85.0, high: 85.0, cooldown: 1.0, range: 7.8, damage_type: WATER, shot_speed: 12.0, haste: 0.35, haste_radius: 7.8 },
-    Kind { low: 180.0, high: 180.0, cooldown: 1.0, range: 11.7, damage_type: WATER, shot_speed: 12.0, haste: 0.5, haste_radius: 11.7 },
+    Kind { low: 7.0, high: 7.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: OPAL, shot_speed: 12.0, weak: 1.0, haste: 0.1, haste_radius: 4.5 },
+    Kind { low: 10.0, high: 10.0, cooldown: 1.0, range: 4.75 + EDGE, damage_type: OPAL, shot_speed: 12.0, weak: 0.75, haste: 0.15, haste_radius: 4.75 },
+    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 5.0 + EDGE, damage_type: OPAL, shot_speed: 12.0, haste: 0.2, haste_radius: 5.0 },
+    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 5.25 + EDGE, damage_type: OPAL, shot_speed: 12.0, haste: 0.25, haste_radius: 5.25 },
+    Kind { low: 85.0, high: 85.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: OPAL, shot_speed: 12.0, haste: 0.35, haste_radius: 5.5 },
+    Kind { low: 180.0, high: 180.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: OPAL, shot_speed: 12.0, haste: 0.5, haste_radius: 6.0 },
     // Ruby, 30
-    Kind { low: 8.0, high: 9.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.4 },
-    Kind { low: 13.0, high: 16.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.4 },
-    Kind { low: 20.0, high: 25.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
-    Kind { low: 38.0, high: 44.0, cooldown: 1.0, range: 6.2, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
-    Kind { low: 80.0, high: 104.0, cooldown: 1.0, range: 7.0, damage_type: RED, shot_speed: 10.0, splash: 1.6 },
-    Kind { low: 140.0, high: 140.0, cooldown: 0.5, range: 7.0, damage_type: RED, shot_speed: 14.0, targets: 3 },
+    Kind { low: 7.0, high: 9.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, weak: 1.0, splash: 0.75, splash_outer: 1.25 },
+    Kind { low: 12.0, high: 16.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, weak: 0.75, splash: 0.75, splash_outer: 1.25 },
+    Kind { low: 20.0, high: 25.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, splash: 1.0, splash_outer: 1.5 },
+    Kind { low: 37.0, high: 45.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, splash: 0.75, splash_outer: 1.25 },
+    Kind { low: 80.0, high: 100.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: RED, shot_speed: 10.0, splash: 0.75, splash_outer: 1.25 },
+    Kind { low: 175.0, high: 200.0, cooldown: 0.5, range: 5.0, damage_type: RED, shot_speed: 14.0, splash: 0.75, splash_outer: 1.25, targets: 3 },
     // Sapphire, 36
-    Kind { low: 5.0, high: 8.0, cooldown: 0.8, range: 3.9, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
-    Kind { low: 10.0, high: 13.0, cooldown: 1.0, range: 5.9, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
-    Kind { low: 16.0, high: 21.0, cooldown: 1.0, range: 6.2, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
-    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 6.6, damage_type: BLUE, shot_speed: 13.0, slow: 0.2, slow_seconds: 2.0 },
-    Kind { low: 60.0, high: 75.0, cooldown: 1.0, range: 10.9, damage_type: BLUE, shot_speed: 16.0, slow: 0.2, slow_seconds: 2.0 },
-    Kind { low: 200.0, high: 200.0, cooldown: 1.0, range: 15.6, damage_type: BLUE, shot_speed: 18.0, slow: 0.2, slow_seconds: 2.0 },
+    Kind { low: 4.0, high: 8.0, cooldown: 0.8, range: 5.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 1.0, slow: 0.2, slow_seconds: 4.0, slow_family: COLD, spreads: true },
+    Kind { low: 9.0, high: 14.0, cooldown: 1.0, range: 5.75 + EDGE, damage_type: BLUE, shot_speed: 13.0, weak: 0.75, slow: 0.25, slow_seconds: 4.0, slow_family: COLD, spreads: true },
+    Kind { low: 15.0, high: 22.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, spreads: true },
+    Kind { low: 30.0, high: 40.0, cooldown: 1.0, range: 6.25 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.35, slow_seconds: 4.0, slow_family: COLD, spreads: true },
+    Kind { low: 60.0, high: 80.0, cooldown: 1.0, range: 6.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.4, slow_seconds: 4.0, slow_family: COLD, spreads: true },
+    Kind { low: 275.0, high: 325.0, cooldown: 1.0, range: 8.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, slow: 0.5, slow_seconds: 60.0, slow_family: COLD, spreads: true, splash: 2.0 },
     // Topaz, 42
-    Kind { low: 4.0, high: 4.0, cooldown: 0.8, range: 3.9, damage_type: YELLOW, targets: 3 },
-    Kind { low: 8.0, high: 8.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 3 },
-    Kind { low: 14.0, high: 14.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 4 },
-    Kind { low: 25.0, high: 25.0, cooldown: 1.0, range: 3.9, damage_type: YELLOW, targets: 4 },
-    Kind { low: 75.0, high: 75.0, cooldown: 1.0, range: 4.7, damage_type: YELLOW, targets: 5 },
-    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 5.5, damage_type: YELLOW, targets: 7 },
+    Kind { low: 5.0, high: 5.0, cooldown: 0.8, range: 3.5, damage_type: YELLOW, weak: 1.0, targets: ALL },
+    Kind { low: 8.0, high: 8.0, cooldown: 1.0, range: 3.5, damage_type: YELLOW, weak: 0.75, targets: ALL },
+    Kind { low: 14.0, high: 14.0, cooldown: 1.0, range: 3.5, damage_type: YELLOW, targets: ALL },
+    Kind { low: 25.0, high: 25.0, cooldown: 1.0, range: 3.5, damage_type: YELLOW, targets: ALL },
+    Kind { low: 75.0, high: 75.0, cooldown: 1.0, range: 4.0, damage_type: YELLOW, targets: ALL },
+    Kind { low: 225.0, high: 225.0, cooldown: 1.0, range: 5.0, damage_type: YELLOW, targets: ALL, chain_chance: 10000, links_from: 7, links: 2 },
     // Malachite, Vivid Malachite, Mighty Malachite, 48
-    Kind { low: 6.0, high: 6.0, cooldown: 0.5, range: 5.9, damage_type: GREEN, shot_speed: 14.0, targets: 3, next: 49, price: 25 },
-    Kind { low: 11.0, high: 11.0, cooldown: 0.5, range: 6.2, damage_type: GREEN, shot_speed: 14.0, targets: 4, next: 50, price: 280 },
-    Kind { low: 45.0, high: 45.0, cooldown: 0.55, range: 6.2, damage_type: GREEN, targets: ALL },
+    Kind { low: 12.0, high: 12.0, cooldown: 1.0, range: 3.5, damage_type: OPAL, shot_speed: 14.0, targets: ALL, next: 49, price: 25 },
+    Kind { low: 36.0, high: 36.0, cooldown: 1.0, range: 4.5, damage_type: OPAL, shot_speed: 14.0, targets: ALL, next: 50, price: 190 },
+    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 5.5, damage_type: OPAL, shot_speed: 14.0, targets: ALL },
     // Silver, Sterling Silver, Silver Knight, 51
-    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 5.5, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.2, slow_seconds: 2.0, next: 52, price: 25 }, // ?
-    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 6.0, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.25, slow_seconds: 2.0, next: 53, price: 290 }, // ?
-    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 6.5, damage_type: BLUE, shot_speed: 13.0, splash: 2.0, slow: 0.3, slow_seconds: 2.0 }, // ?
-    // Star Ruby, Blood Star, Fire Star, 54
-    Kind { range: 3.0, damage_type: RED, burn: 40.0, next: 55, price: 25 }, // ?
-    Kind { range: 3.3, damage_type: RED, burn: 50.0, next: 56, price: 290 }, // ?
-    Kind { range: 3.6, damage_type: RED, burn: 100.0 }, // ?
-    // Jade, Asian Jade, Lucky Asian Jade, 57
-    Kind { low: 30.0, high: 35.0, cooldown: 0.5, range: 6.2, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 2.0, poison: 5.0, poison_seconds: 2.0, next: 58, price: 45 },
-    Kind { low: 50.0, high: 50.0, cooldown: 0.5, range: 6.2, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 3.0, poison: 10.0, poison_seconds: 3.0, next: 59, price: 250 },
-    Kind { low: 55.0, high: 55.0, cooldown: 0.35, range: 6.6, damage_type: WATER, shot_speed: 14.0, slow: 0.5, slow_seconds: 4.0, poison: 10.0, poison_seconds: 4.0, crit_chance: 50, crit: 4.0, stun_chance: 10, stun_seconds: 2.0, gold_chance: 10 },
-    // Red Crystal, Red Crystal Facet, Rose Quartz Crystal, 60
-    Kind { low: 50.0, high: 75.0, cooldown: 0.8, range: 10.2, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 4.0, armour_radius: 10.2, next: 61, price: 100 }, // ?
-    Kind { low: 75.0, high: 100.0, cooldown: 0.8, range: 10.9, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 5.0, armour_radius: 10.9, next: 62, price: 200 }, // ?
-    Kind { low: 100.0, high: 125.0, cooldown: 0.8, range: 11.7, ground: false, damage_type: VIOLET, shot_speed: 20.0, armour_aura: 6.0, armour_radius: 11.7 }, // ?
+    Kind { low: 20.0, high: 20.0, cooldown: 1.0, range: 4.0 + EDGE, damage_type: BLUE, shot_speed: 13.0, splash: 1.5, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, next: 52, price: 25 },
+    Kind { low: 40.0, high: 40.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, splash: 1.5, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, next: 53, price: 190 },
+    Kind { low: 200.0, high: 200.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, splash: 1.5, slow: 0.3, slow_seconds: 4.0, slow_family: COLD },
+    // Star Ruby, Blood Ruby, Fire Ruby, 54
+    Kind { low: 5.0, high: 5.0, cooldown: 0.25, range: 3.5, damage_type: RED, targets: ALL, burns: true, next: 55, price: 25 },
+    Kind { low: 10.0, high: 10.0, cooldown: 0.25, range: 4.5, damage_type: RED, targets: ALL, burns: true, next: 56, price: 165 },
+    Kind { low: 38.0, high: 38.0, cooldown: 0.25, range: 5.5, damage_type: RED, targets: ALL, burns: true },
+    // Jade, China Jade, Lucky China Jade, 57. The slow and the lesser poison are an emerald's
+    Kind { low: 35.0, high: 35.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, shot_speed: 14.0, slow: 0.2, slow_seconds: 5.0, poison: 5.0, poison_seconds: 5.0, venom: 10.0, venom_seconds: 6.0, venom_sort: 1, next: 58, price: 45 },
+    Kind { low: 50.0, high: 50.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, shot_speed: 14.0, slow: 0.2, slow_seconds: 5.0, slow_around: 0.75, poison: 5.0, poison_seconds: 5.0, venom: 20.0, venom_seconds: 8.0, venom_sort: 2, next: 59, price: 195 },
+    Kind { low: 100.0, high: 100.0, cooldown: 0.5, range: 5.0 + EDGE, damage_type: WATER, shot_speed: 14.0, slow: 0.25, slow_seconds: 6.0, slow_around: 1.25, poison: 8.0, poison_seconds: 6.0, venom: 40.0, venom_seconds: 10.0, venom_sort: 3, crit_chance: 500, crit: 5.0, stun_chance: 100, stun_seconds: 2.0, gold_chance: 500 },
+    // Red Crystal, Red Facet, Rose Quartz Crystal, 60
+    Kind { low: 100.0, high: 150.0, cooldown: 0.8, range: 7.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weaken_aura: 0.2, weaken_radius: 7.5, aura_family: 2, next: 61, price: 100 },
+    Kind { low: 200.0, high: 300.0, cooldown: 0.8, range: 8.0 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weaken_aura: 0.25, weaken_radius: 8.0, aura_family: 2, next: 62, price: 150 },
+    Kind { low: 300.0, high: 450.0, cooldown: 0.8, range: 8.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weaken_aura: 0.3, weaken_radius: 8.5, aura_family: 2 },
     // Blood Stone, Ancient Blood Stone, 63
-    Kind { low: 68.0, high: 68.0, cooldown: 0.5, range: 5.5, damage_type: RED, shot_speed: 12.0, splash: 3.1, next: 64, price: 250 },
-    Kind { low: 240.0, high: 240.0, cooldown: 0.8, range: 5.5, damage_type: RED, shot_speed: 12.0, splash: 3.1, crit_chance: 150, crit: 3.0, storm_chance: 100, storm: 500.0, storm_seconds: 5.0 },
+    Kind { low: 115.0, high: 115.0, cooldown: 1.5, range: 4.5 + EDGE, damage_type: RED, shot_speed: 12.0, splash: 2.0, chain_chance: 2500, links_from: 0, links: 3, chain_starts: true, next: 64, price: 225 },
+    Kind { low: 240.0, high: 240.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: RED, shot_speed: 12.0, splash: 2.0, chain_chance: 2500, links_from: 3, links: 4, chain_starts: true },
     // Black Opal, Mystic Black Opal, 65
-    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 6.2, damage_type: WATER, shot_speed: 13.0, might: 0.3, might_radius: 6.2, next: 66, price: 250 }, // ?
-    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 7.8, damage_type: WATER, shot_speed: 13.0, might: 0.5, might_radius: 9.3 }, // ?
+    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 5.5 + EDGE, damage_type: OPAL, shot_speed: 13.0, might: 0.3, might_radius: 5.5, next: 66, price: 275 },
+    Kind { low: 250.0, high: 250.0, cooldown: 1.0, range: 7.0 + EDGE, damage_type: OPAL, shot_speed: 13.0, might: 0.5, might_radius: 7.0 },
     // Dark Emerald, Enchanted Emerald, 67
-    Kind { low: 90.0, high: 150.0, cooldown: 0.8, range: 4.3, damage_type: GREEN, shot_speed: 14.0, stun_chance: 125, stun_seconds: 1.5, next: 68, price: 250 },
-    Kind { low: 100.0, high: 200.0, cooldown: 0.7, range: 5.5, damage_type: GREEN, shot_speed: 14.0, crit_chance: 150, crit: 4.0, stun_chance: 150, stun_seconds: 2.0 },
+    Kind { low: 90.0, high: 150.0, cooldown: 0.8, range: 3.5 + EDGE, damage_type: GREEN, shot_speed: 14.0, stun_chance: 625, stun_seconds: 1.5, next: 68, price: 225 },
+    Kind { low: 150.0, high: 300.0, cooldown: 0.7, range: 4.5 + EDGE, damage_type: GREEN, shot_speed: 14.0, crit_chance: 2000, crit: 4.0, stun_chance: 1250, stun_seconds: 1.5 },
     // Gold, Egyptian Gold, 69
-    Kind { low: 160.0, high: 190.0, cooldown: 1.0, range: 6.2, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 250, crit: 2.0, armour_hit: 5.0, next: 70, price: 210 },
-    Kind { low: 160.0, high: 200.0, cooldown: 0.75, range: 6.2, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 300, crit: 2.0, armour_hit: 8.0 },
+    Kind { low: 160.0, high: 190.0, cooldown: 1.0, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 2500, crit: 2.0, weaken_hit: 0.25, weaken_sort: 0, spreads: true, next: 70, price: 205 },
+    Kind { low: 200.0, high: 300.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: VIOLET, shot_speed: 15.0, crit_chance: 3333, crit: 4.0, weaken_hit: 0.4, weaken_sort: 1, spreads: true },
     // Pink Diamond, Great Pink Diamond, 71
-    Kind { low: 150.0, high: 175.0, cooldown: 0.75, range: 6.2, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 100, crit: 5.0, next: 72, price: 175 },
-    Kind { low: 175.0, high: 225.0, cooldown: 0.65, range: 6.6, air: false, damage_type: WHITE, shot_speed: 18.0, crit_chance: 100, crit: 8.0 },
+    Kind { low: 200.0, high: 225.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 5.0, next: 72, price: 175 },
+    Kind { low: 275.0, high: 325.0, cooldown: 0.65, range: 4.5 + EDGE, damage_type: WHITE, shot_speed: 18.0, air: false, crit_chance: 2500, crit: 8.0 },
     // Uranium 238, Uranium 235, 73
-    Kind { low: 47.0, high: 47.0, cooldown: 0.25, range: 3.5, damage_type: YELLOW, targets: ALL, slow: 0.5, slow_seconds: 0.5, next: 74, price: 250 }, // ?
-    Kind { low: 64.0, high: 64.0, cooldown: 0.25, range: 4.6, damage_type: YELLOW, targets: ALL, slow: 0.5, slow_seconds: 0.5, slow_radius: 3.5 }, // ?
+    Kind { low: 32.0, high: 32.0, cooldown: 0.25, range: 3.5, damage_type: YELLOW, targets: ALL, burns: true, slow: 0.25, slow_seconds: 0.3, slow_family: RAYS, next: 74, price: 200 },
+    Kind { low: 58.0, high: 58.0, cooldown: 0.25, range: 4.5, damage_type: YELLOW, targets: ALL, burns: true, slow: 0.25, slow_seconds: 0.3, slow_family: RAYS },
     // Yellow Sapphire, Star Yellow Sapphire, 75
-    Kind { low: 100.0, high: 100.0, cooldown: 0.8, range: 6.0, damage_type: BLUE, shot_speed: 13.0, splash: 3.1, slow: 0.2, slow_seconds: 2.0, next: 76, price: 250 }, // ?
-    Kind { low: 300.0, high: 300.0, cooldown: 0.8, range: 6.6, damage_type: BLUE, shot_speed: 13.0, splash: 3.1, slow: 0.2, slow_seconds: 2.0, might: 0.1, might_radius: 6.6 }, // ?
-    // Tourmaline, Paraiba Tourmaline, 77
-    Kind { low: 10.0, high: 400.0, cooldown: 0.75, range: 6.6, damage_type: WATER, shot_speed: 15.0, storm_chance: 200, storm: 200.0, storm_seconds: 3.0, armour_aura: 4.0, armour_radius: 4.7, next: 78, price: 350 },
-    Kind { low: 30.0, high: 420.0, cooldown: 0.75, range: 6.8, damage_type: WATER, shot_speed: 15.0, storm_chance: 200, storm: 250.0, storm_seconds: 3.0, armour_aura: 6.0, armour_radius: 5.1 },
-    // Slates, from here on. A range of 1.4 is WC3's touching distance, from edge to edge there. (?)
+    Kind { low: 150.0, high: 150.0, cooldown: 1.0, range: 3.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, splash: 2.5, slow: 0.3, slow_seconds: 4.0, slow_family: COLD, next: 76, price: 180 },
+    Kind { low: 300.0, high: 300.0, cooldown: 0.8, range: 4.5 + EDGE, damage_type: BLUE, shot_speed: 13.0, splash: 2.5, slow: 0.4, slow_seconds: 4.0, slow_family: COLD },
+    // Paraiba Tourmaline, Paraiba Tourmaline Facet, 77
+    Kind { low: 10.0, high: 400.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, chain_chance: 10000, links_from: 9, links: 1, nova_radius: 2.0, weaken_radius: 4.5, aura_family: 3, aura_air: false, nova_chance: 2000, nova: 250.0, weaken_aura: 0.2, next: 78, price: 275 },
+    Kind { low: 160.0, high: 550.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, chain_chance: 10000, links_from: 9, links: 1, nova_radius: 2.0, weaken_radius: 4.5, aura_family: 3, aura_air: false, nova_chance: 2500, nova: 400.0, weaken_aura: 0.3 },
+    // Slates, from here on; none of this is from SC2. A range of 1.4 is WC3's touching distance, from edge to edge there. (?)
     // Hold, Air, Ancient, 79
-    Kind { low: 160.0, high: 160.0, cooldown: 3.5, range: 1.4, air: false, damage_type: YELLOW, grabs: true, stun_chance: 1000, stun_seconds: 1.5, kill_damage: 20.0, levels: 0, taunt: 4.7 },
-    Kind { low: 40.0, high: 40.0, cooldown: 0.5, range: 6.6, ground: false, damage_type: VIOLET, shot_speed: 20.0 },
-    Kind { low: 640.0, high: 640.0, cooldown: 5.0, range: 1.4, damage_type: WHITE, grabs: true, stun_chance: 1000, stun_seconds: 3.0, stun_most: 7.0, armour_hit: 6.0, armour_hit_air: 3.0, armour_more: 3.0, armour_more_air: 1.0, kill_damage: 20.0, levels: 0, taunt: 4.7 },
+    Kind { low: 160.0, high: 160.0, cooldown: 3.5, range: 1.4, air: false, damage_type: YELLOW, grabs: true, stun_chance: 10000, stun_seconds: 1.5, kill_damage: 20.0, levels: 0, taunt: 4.7 },
+    Kind { low: 40.0, high: 40.0, cooldown: 0.5, range: 6.6, ground: false, damage_type: VIOLET, shot_speed: 20.0, level_bonus: 0.05 },
+    Kind { low: 640.0, high: 640.0, cooldown: 5.0, range: 1.4, damage_type: WHITE, grabs: true, stun_chance: 10000, stun_seconds: 3.0, stun_most: 7.0, weaken_hit: 0.3, weaken_sort: 2, weaken_hit_air: 0.15, weaken_more: 0.15, weaken_more_air: 0.05, kill_damage: 20.0, levels: 0, taunt: 4.7 },
     // Opal Vein, Slow, Wraith, 82
-    Kind { low: 80.0, high: 80.0, cooldown: 0.5, range: 1.4, air: false, damage_type: WATER, haste: 0.1, haste_radius: 5.5 },
-    Kind { low: 100.0, high: 100.0, cooldown: 0.5, range: 1.4, air: false, damage_type: WHITE, drag: 0.15 },
-    Kind { low: 200.0, high: 200.0, cooldown: 0.3, range: 1.4, air: false, damage_type: RED, haste: 0.1, haste_radius: 7.8, blast: 500.0, blast_radius: 1.95, blast_outer: 5.9 },
+    Kind { low: 80.0, high: 80.0, cooldown: 0.5, range: 1.4, air: false, damage_type: OPAL, haste: 0.11, haste_radius: 5.5, level_bonus: 0.05 },
+    Kind { low: 100.0, high: 100.0, cooldown: 0.5, range: 1.4, air: false, damage_type: WHITE, drag: 0.15, spreads: true, level_bonus: 0.05 },
+    Kind { low: 200.0, high: 200.0, cooldown: 0.3, range: 1.4, air: false, damage_type: RED, haste: 0.11, haste_radius: 7.8, blast: 500.0, blast_radius: 1.95, blast_outer: 5.9, level_bonus: 0.05 },
     // Spell, Poison, Elder, 85
-    Kind { low: 30.0, high: 40.0, cooldown: 0.5, range: 1.4, damage_type: WATER, cast_chance: 250, spell: 0, casts: 3 },
-    Kind { low: 20.0, high: 20.0, cooldown: 1.25, range: 1.4, damage_type: GREEN, slow: 0.25, slow_seconds: 20.1, poison: 10.0, poison_seconds: 20.1, level_bonus: 0.1, levels: 10 },
-    Kind { low: 100.0, high: 100.0, cooldown: 0.33, range: 1.4, damage_type: BLUE, cast_chance: 350, spell: 3, casts: 4, level_bonus: 0.1, levels: 10 },
+    Kind { low: 30.0, high: 40.0, cooldown: 0.5, range: 1.4, damage_type: WATER, cast_chance: 2500, spell: 0, casts: 3, level_bonus: 0.05 },
+    Kind { low: 20.0, high: 20.0, cooldown: 1.25, range: 1.4, damage_type: GREEN, slow: 0.25, slow_seconds: 20.1, slow_family: SLATE, poison: 10.0, poison_seconds: 20.1, spreads: true, level_bonus: 0.1, levels: 10 },
+    Kind { low: 100.0, high: 100.0, cooldown: 0.33, range: 1.4, damage_type: BLUE, cast_chance: 3500, spell: 3, casts: 4, level_bonus: 0.1, levels: 10 },
     // Damage, Range, Viper, 88
     Kind { low: 256.0, high: 256.0, cooldown: 1.0, range: 1.4, air: false, damage_type: WHITE, might: 0.1, might_radius: 1.95, kill_damage: 10.0, levels: 0 },
-    Kind { low: 15.0, high: 15.0, cooldown: 0.5, range: 4.7, damage_type: RED, targets: ALL },
+    Kind { low: 15.0, high: 15.0, cooldown: 0.5, range: 4.7, damage_type: RED, targets: ALL, level_bonus: 0.05 },
     Kind { low: 30.0, high: 30.0, cooldown: 0.5, range: 5.9, damage_type: RED, targets: ALL, burn: 50.0, burn_radius: 3.1, might: 0.1, might_radius: 3.1, might_level: 0.03, level_bonus: 0.1, levels: 10 },
 ]
+
+/// One leap of a chain: its damage, and the radius around it that is hurt as much.
+@derive(Copy)
+pub struct Link {
+    pub low: f32
+    pub high: f32
+    pub splash: f32 = 0.0
+}
+
+pub const LINKS: [Link; 10] = [
+    // Blood Stone, 0
+    Link { low: 300.0, high: 300.0 },
+    Link { low: 200.0, high: 200.0 },
+    Link { low: 100.0, high: 100.0 },
+    // Ancient Blood Stone, 3
+    Link { low: 500.0, high: 500.0 },
+    Link { low: 350.0, high: 350.0 },
+    Link { low: 250.0, high: 250.0 },
+    Link { low: 400.0, high: 400.0, splash: 1.0 },
+    // Great Topaz, 7
+    Link { low: 150.0, high: 150.0 },
+    Link { low: 75.0, high: 75.0 },
+    // Both Paraibas, 9
+    Link { low: 10.0, high: 400.0 },
+]
+
+/// How far a chain leaps, and how long that takes.
+pub const LEAP: f32 = 4.0
+pub const LEAP_SECONDS: f32 = 0.2
+pub const VENOM_STACKS: u32 = 5
+pub const WEAKEN_SECONDS: f32 = 5.0
+/// A lift: how often it is tried, on one creature within the radius, the chance, how long it lasts, and the time from its
+/// start until that creature can be lifted again.
+pub const LIFT_EVERY: f32 = 1.0
+pub const LIFT_RADIUS: f32 = 4.0
+pub const LIFT_CHANCE: u32 = 3000
+pub const LIFT_SECONDS: f32 = 8.0
+pub const LIFT_REST: f32 = 12.0
 
 /// How long a creature stays ready to explode after a hit that makes it.
 pub const BLAST_SECONDS: f32 = 5.0
@@ -233,7 +314,7 @@ pub const CONE: u32 = 2
 /// The target alone.
 pub const ONE: u32 = 3
 
-/// What an attack can cast besides. Damage ignores armour and its colour, like poison and burns.
+/// What an attack can cast besides. Damage doesn't depend on the creature's colour.
 @derive(Copy)
 pub struct Spell {
     pub shape: u32
@@ -244,8 +325,9 @@ pub struct Spell {
     pub air: bool = true
     pub slow: f32 = 0.0
     pub slow_seconds: f32 = 0.0
-    pub armour: f32 = 0.0
-    pub armour_seconds: f32 = 0.0
+    /// Share added to the damage it takes.
+    pub weaken: f32 = 0.0
+    pub weaken_seconds: f32 = 0.0
 }
 
 pub const SPELLS: [Spell; 7] = [
@@ -253,10 +335,10 @@ pub const SPELLS: [Spell; 7] = [
     Spell { shape: LINE, damage: 125.0, reach: 6.2, width: 1.6 }, // ? reach and width
     Spell { shape: AROUND, damage: 80.0, reach: 3.9 },
     Spell { shape: CONE, damage: 85.0, reach: 4.7, most: 9 },
-    // Elder: knives, a clap of thunder, a curse on the armour and forked lightning.
+    // Elder: knives, a clap of thunder, a curse and forked lightning.
     Spell { shape: AROUND, damage: 150.0, reach: 3.9 },
     Spell { shape: AROUND, damage: 150.0, reach: 2.7, air: false, slow: 0.5, slow_seconds: 5.0 },
-    Spell { shape: ONE, armour: 7.0, armour_seconds: 25.0 },
+    Spell { shape: ONE, weaken: 0.35, weaken_seconds: 25.0 },
     Spell { shape: CONE, damage: 200.0, reach: 4.7, most: 9 },
 ]
 
@@ -274,10 +356,10 @@ pub const RECIPES: [Recipe; 13] = [
     Recipe { result: 51, from: [42, 12, 36, NONE] },
     // Star Ruby: flawed ruby, chipped ruby, chipped amethyst
     Recipe { result: 54, from: [31, 30, 0, NONE] },
-    // Jade: normal emerald, normal opal, flawed sapphire
-    Recipe { result: 57, from: [20, 26, 37, NONE] },
-    // Red Crystal: flawless emerald, normal ruby, flawed amethyst
-    Recipe { result: 60, from: [21, 32, 1, NONE] },
+    // Jade: flawless emerald, normal opal, flawed sapphire
+    Recipe { result: 57, from: [21, 26, 37, NONE] },
+    // Red Crystal: normal ruby, normal emerald, flawed amethyst
+    Recipe { result: 60, from: [32, 20, 1, NONE] },
     // Blood Stone: perfect ruby, flawless aquamarine, normal amethyst
     Recipe { result: 63, from: [34, 9, 2, NONE] },
     // Black Opal: perfect opal, flawless diamond, normal aquamarine
@@ -292,7 +374,7 @@ pub const RECIPES: [Recipe; 13] = [
     Recipe { result: 73, from: [46, 38, 25, NONE] },
     // Yellow Sapphire: perfect sapphire, flawless topaz, flawless ruby
     Recipe { result: 75, from: [40, 45, 33, NONE] },
-    // Tourmaline: perfect aquamarine, flawless opal, flawed emerald, flawed aquamarine
+    // Paraiba Tourmaline: perfect aquamarine, flawless opal, flawed emerald, flawed aquamarine
     Recipe { result: 77, from: [10, 27, 19, 7] },
 ]
 

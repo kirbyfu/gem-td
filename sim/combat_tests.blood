@@ -4,6 +4,7 @@ const WALKERS: u64 = 0
 const FLIERS: u64 = 3
 const CHIPPED_OPAL: u64 = 24
 const PERFECT_OPAL: u64 = 28
+const BOSS_ROW: u64 = 30
 
 priv fn close(a: f32, b: f32) -> bool { (a - b).abs() < 0.001 * std.f32.max(1.0, b.abs()) }
 
@@ -21,134 +22,326 @@ priv fn with(kinds: [u64]) -> sim.game.Game {
     g
 }
 
-/// A creature at (x, 10) that has no armour.
+/// A creature at (x, 10) without a weakness.
 priv fn stand(mut g: sim.game.Game, row: u64, x: f32, health: f32) -> u64 {
     let slot = sim.tick.add_creature(mut g, row)
     g.creatures.x[slot] = x
     g.creatures.y[slot] = 10.0
     g.creatures.health[slot] = health
     g.creatures.full_health[slot] = health
-    g.creatures.armour[slot] = 0.0
     g.creatures.colour[slot] = sim.content.PLAIN
     slot
 }
 
-test "armour takes a falling share, and armour below nothing adds one" {
-    assert armour_factor(0.0) == 1.0
-    assert close(armour_factor(10.0), 0.625)
-    assert close(armour_factor(20.0), 1.0 / 2.2)
-    assert close(armour_factor(-1.0), 1.06)
-    assert close(armour_factor(-5.0), 2.0 - 0.94 * 0.94 * 0.94 * 0.94 * 0.94)
-    assert armour_factor(-100.0) < 2.0
+priv fn events(g: sim.game.Game, event: u32) -> u64 {
+    let count: u64 = 0
+    for i in 0..g.events.len() / sim.game.EVENT_SIZE {
+        if g.events[i * sim.game.EVENT_SIZE] == event.to_f32() { count += 1 }
+    }
+    count
 }
 
-test "a hit counts its colour, the armour and what has been taken off that" {
-    // Chipped ruby: red.
-    let g = with([30])
-    let slot = stand(mut g, WALKERS, 11.0, 1000.0)
-    assert close(landed(g, 30, slot, 100.0), 100.0)
-    g.creatures.colour[slot] = sim.content.RED
-    assert close(landed(g, 30, slot, 100.0), 180.0)
-    g.creatures.colour[slot] = sim.content.GREEN
-    assert close(landed(g, 30, slot, 100.0), 50.0)
-    g.creatures.armour[slot] = 10.0
-    assert close(landed(g, 30, slot, 100.0), 31.25)
-    g.creatures.armour_aura[slot] = 4.0
-    g.creatures.armour_off[slot] = 5.0
-    assert close(landed(g, 30, slot, 100.0), 50.0 / 1.36)
-    g.creatures.armour_off_ticks[slot] = 1
-    assert close(landed(g, 30, slot, 100.0), 50.0 / 1.06)
-    g.creatures.armour[slot] = 8.0
-    assert close(landed(g, 30, slot, 100.0), 50.0 * 1.06)
+/// How much a creature that began with `health` has lost.
+priv fn lost(g: sim.game.Game, slot: u64, health: f32) -> f32 { health - g.creatures.health[slot] }
+
+test "damage counts 1.75 times against its own colour, half against its opposite and three quarters against the finale" {
+    // The strong and the weak one of each type.
+    let types: [[u64; 3]; 8] = [
+        [2, sim.content.VIOLET, sim.content.GREEN],
+        [8, sim.content.WATER, sim.content.YELLOW],
+        [14, sim.content.WHITE, sim.content.OPAL],
+        [20, sim.content.GREEN, sim.content.VIOLET],
+        [26, sim.content.OPAL, sim.content.WHITE],
+        [32, sim.content.RED, sim.content.BLUE],
+        [38, sim.content.BLUE, sim.content.RED],
+        [44, sim.content.YELLOW, sim.content.WATER],
+    ]
+    for row in types {
+        for colour in 0u64..10 {
+            let wanted: f32 = if colour == row[1] { 1.75 } else if colour == row[2] { 0.5 } else if colour == sim.content.HEROIC { 0.75 } else { 1.0 }
+            assert factor(row[0], colour) == wanted
+            // Great ones and specials are the same; a chipped one has no weakness, a flawed one half of it.
+            assert factor(row[0] + 3, colour) == wanted
+            assert factor(row[0] - 2, colour) == (if colour == row[2] { 1.0 } else { wanted })
+            assert factor(row[0] - 1, colour) == (if colour == row[2] { 0.75 } else { wanted })
+        }
+    }
+    // Specials: gold and red crystal are violet, jade and paraiba water, malachite opal, blood stone red, silver blue, uranium yellow.
+    let specials: [[u64; 2]; 8] = [[69, 0], [60, 0], [57, 1], [77, 1], [48, 7], [63, 4], [51, 5], [73, 6]]
+    for one in specials { assert factor(one[0], one[1]) == 1.75 }
 }
 
-test "difficulty adds armour and can change health" {
-    for difficulty in 0..sim.content.DIFFICULTIES.len() {
+test "a difficulty multiplies damage, twice for the boss on Easy, and nothing else" {
+    let taken: [f32; 6] = [1.25, 1.0, 0.75, 0.5, 0.33, 0.25]
+    for difficulty in 0..6 {
         let g = sim.game.Game.new(1, 0, difficulty, 0)
         let slot = sim.tick.add_creature(mut g, 9)
-        let row = sim.content.DIFFICULTIES[difficulty]
-        assert g.creatures.armour[slot] == sim.content.WAVES[9].armour + row.armour
-        assert g.creatures.health[slot] == sim.content.WAVES[9].health * row.health
+        assert g.creatures.taken[slot] == taken[difficulty] && g.creatures.health[slot] == 425.0
+        let boss = sim.tick.add_creature(mut g, BOSS_ROW)
+        assert g.creatures.taken[boss] == (if difficulty == 0 { 1.5625 } else { taken[difficulty] })
+        assert g.creatures.health[boss] == 75000.0
+        assert g.creatures.taken[sim.tick.add_creature(mut g, 51)] == taken[difficulty]
     }
 }
 
-test "attacks with splash hit all around but nothing the tower can't" {
-    let g = with([30])
-    let target = stand(mut g, WALKERS, 11.0, 1000.0)
-    let beside = stand(mut g, WALKERS, 12.0, 1000.0)
-    let flier = stand(mut g, FLIERS, 11.0, 1000.0)
-    let far = stand(mut g, WALKERS, 15.0, 1000.0)
-    hit(mut g, target, true, 11.0, 10.0, 30, 100.0, false, 0)
-    assert close(g.creatures.health[target], 900.0) && close(g.creatures.health[beside], 940.0)
-    assert close(g.creatures.health[flier], 940.0) && g.creatures.health[far] == 1000.0
-    // A Red Crystal only hits fliers, so its aura is for those.
-    let r = with([60])
-    let walker = stand(mut r, WALKERS, 11.0, 1000.0)
-    let bird = stand(mut r, FLIERS, 11.0, 1000.0)
-    radiate(mut r)
-    assert r.creatures.armour_aura[walker] == 0.0 && r.creatures.armour_aura[bird] == 4.0
+test "what makes a creature take more multiplies, but only the strongest of a sort counts" {
+    // Great Amethyst, Red Crystal and Rose Quartz, all over fliers.
+    let g = with([5, 60, 62])
+    let bird = stand(mut g, FLIERS, 11.0, 1000.0)
+    let walker = stand(mut g, WALKERS, 11.0, 1000.0)
+    radiate(mut g)
+    assert close(taken(g, bird), 1.15 * 1.3) && taken(g, walker) == 1.0
+    // Great Diamond and both Paraibas, over ground creatures.
+    g = with([17, 77, 78])
+    bird = stand(mut g, FLIERS, 11.0, 1000.0)
+    walker = stand(mut g, WALKERS, 11.0, 1000.0)
+    let far = stand(mut g, WALKERS, 20.0, 1000.0)
+    radiate(mut g)
+    assert close(taken(g, walker), 1.15 * 1.3) && taken(g, bird) == 1.0 && taken(g, far) == 1.0
+    g.creatures.taken[walker] = 0.5
+    g.creatures.colour[walker] = sim.content.WHITE
+    assert close(landed(g, 14, walker, 100.0), 100.0 * 1.75 * 0.5 * 1.15 * 1.3)
 }
 
-test "of slows the strongest counts" {
-    let g = with([18, 22])
+test "gold makes its target take more for five seconds, and Egyptian Gold leaves nothing for Gold to add" {
+    let g = with([69, 70])
+    let slot = stand(mut g, WALKERS, 11.0, 1_000_000.0)
+    strike(mut g, slot, 69, 1.0, false, 0)
+    assert close(taken(g, slot), 1.25)
+    for _ in 0..149 { wither(mut g) }
+    assert close(taken(g, slot), 1.25)
+    wither(mut g)
+    assert taken(g, slot) == 1.0
+    strike(mut g, slot, 70, 1.0, false, 1)
+    strike(mut g, slot, 69, 1.0, false, 0)
+    assert close(taken(g, slot), 1.4)
+}
+
+test "a ruby hits what is near its target in full and what is a little further by half" {
+    // Normal ruby: 1 and 1.5 tiles.
+    let g = with([32])
+    let target = stand(mut g, WALKERS, 11.0, 1000.0)
+    let beside = stand(mut g, WALKERS, 11.9, 1000.0)
+    let further = stand(mut g, WALKERS, 12.4, 1000.0)
+    let flier = stand(mut g, FLIERS, 11.0, 1000.0)
+    let far = stand(mut g, WALKERS, 12.6, 1000.0)
+    hit(mut g, target, true, 11.0, 10.0, 32, 100.0, false, 0)
+    assert lost(g, target, 1000.0) == 100.0 && lost(g, beside, 1000.0) == 100.0 && lost(g, flier, 1000.0) == 100.0
+    assert lost(g, further, 1000.0) == 50.0 && lost(g, far, 1000.0) == 0.0
+    // A pink diamond never touches fliers.
+    assert !can_hit(g, 71, flier) && can_hit(g, 32, flier)
+}
+
+test "slows of a family replace each other, those of others multiply" {
+    let g = with([18, 22, 36, 53, 73])
     let slot = stand(mut g, WALKERS, 11.0, 100000.0)
+    let at = slot * sim.content.SLOW_FAMILIES
     strike(mut g, slot, 18, 1.0, false, 0)
-    assert close(g.creatures.slow[slot], 0.15) && g.creatures.slow_ticks[slot] == 90
+    assert close(g.creatures.slow[at + sim.content.VENOM], 0.1) && g.creatures.slow_ticks[at + sim.content.VENOM] == 90
     strike(mut g, slot, 22, 1.0, false, 1)
     strike(mut g, slot, 18, 1.0, false, 0)
-    assert close(g.creatures.slow[slot], 0.5) && g.creatures.slow_ticks[slot] == 240
+    assert close(g.creatures.slow[at + sim.content.VENOM], 0.3) && g.creatures.slow_ticks[at + sim.content.VENOM] == 240
+    // Silver is as cold as a sapphire, uranium is neither.
+    strike(mut g, slot, 36, 1.0, false, 2)
+    strike(mut g, slot, 53, 1.0, false, 3)
+    strike(mut g, slot, 73, 1.0, false, 4)
+    assert close(g.creatures.slow[at + sim.content.COLD], 0.3) && close(g.creatures.slow[at + sim.content.RAYS], 0.25)
+    assert g.creatures.slow_ticks[at + sim.content.SLATE] == 0
 }
 
-test "poison ignores armour, isn't renewed while it runs, and gives way to a stronger one" {
-    let g = with([18, 19])
+test "an emerald's poison ticks once a second, by its colour, and a hit renews it without a second dose" {
+    let g = with([20, 22])
     let slot = stand(mut g, WALKERS, 11.0, 1000.0)
-    g.creatures.armour[slot] = 50.0
-    strike(mut g, slot, 18, 0.0, false, 0)
+    g.creatures.colour[slot] = sim.content.GREEN
+    strike(mut g, slot, 20, 0.0, false, 0)
+    for _ in 0..29 { wither(mut g) }
+    assert lost(g, slot, 1000.0) == 0.0
+    wither(mut g)
+    assert close(lost(g, slot, 1000.0), 8.75)
+    strike(mut g, slot, 20, 0.0, false, 0)
+    for _ in 0..150 { wither(mut g) }
+    assert close(lost(g, slot, 1000.0), 8.75 * 6.0)
+    for _ in 0..60 { wither(mut g) }
+    assert close(lost(g, slot, 1000.0), 8.75 * 6.0)
+    // A perfect one does 50 a second, for eight seconds.
+    g.creatures.colour[slot] = sim.content.PLAIN
+    g.creatures.health[slot] = 1000.0
+    g.creatures.slow_ticks[slot * sim.content.SLOW_FAMILIES] = 0
+    strike(mut g, slot, 22, 0.0, false, 1)
+    for _ in 0..300 { wither(mut g) }
+    assert close(lost(g, slot, 1000.0), 400.0)
+}
+
+test "jade's poison piles up to five doses, beside the poison of its slow" {
+    let g = with([57])
+    let slot = stand(mut g, WALKERS, 11.0, 100000.0)
+    for _ in 0..7 { strike(mut g, slot, 57, 0.0, false, 0) }
     for _ in 0..30 { wither(mut g) }
-    assert close(g.creatures.health[slot], 998.0)
-    strike(mut g, slot, 18, 0.0, false, 0)
-    assert g.creatures.poison_ticks[slot] == 60
-    strike(mut g, slot, 19, 0.0, false, 1)
-    assert g.creatures.poison_ticks[slot] == 120 && g.creatures.poison_tower[slot] == 1
-    strike(mut g, slot, 18, 0.0, false, 0)
-    for _ in 0..200 { wither(mut g) }
-    assert close(g.creatures.health[slot], 998.0 - 12.0)
+    assert close(lost(g, slot, 100000.0), 5.0 * 10.0 + 5.0)
+    // Six seconds after the last hit both are gone: one runs five and the other six.
+    for _ in 0..300 { wither(mut g) }
+    assert close(lost(g, slot, 100000.0), 6.0 * 50.0 + 5.0 * 5.0)
 }
 
-test "a tower that slows by nearness leaves the rest at full speed" {
-    let g = with([74])
-    let near = stand(mut g, WALKERS, 11.0, 100000.0)
-    let far = stand(mut g, WALKERS, 14.2, 100000.0)
-    fire(mut g)
-    assert g.creatures.health[far] < 100000.0 && g.creatures.slow_ticks[far] == 0
-    assert g.creatures.slow_ticks[near] > 0
+test "a China Jade slows what stands beside its target, and poisons that a little" {
+    let g = with([58])
+    let target = stand(mut g, WALKERS, 11.0, 100000.0)
+    let beside = stand(mut g, WALKERS, 11.7, 100000.0)
+    let far = stand(mut g, WALKERS, 11.8, 100000.0)
+    hit(mut g, target, true, 11.0, 10.0, 58, 50.0, false, 0)
+    assert lost(g, target, 100000.0) == 50.0 && lost(g, beside, 100000.0) == 0.0
+    let slow = beside * sim.content.SLOW_FAMILIES
+    assert g.creatures.slow_ticks[slow] == 150 && g.creatures.slow_ticks[far * sim.content.SLOW_FAMILIES] == 0
+    for _ in 0..30 { wither(mut g) }
+    assert close(lost(g, beside, 100000.0), 5.0) && close(lost(g, target, 100000.0), 50.0 + 5.0 + 20.0)
 }
 
-test "of auras only the strongest counts, in its radius" {
-    // Chipped and Perfect Opal, two Black Opals and a Mystic one, and a ruby far away.
+test "of auras of a sort only the strongest counts, in its radius, and damage auras add up with levels" {
+    // Chipped and Perfect Opal, two Black Opals and a Mystic one.
     let g = with([30, CHIPPED_OPAL, PERFECT_OPAL, 65, 65, 66])
-    assert close(g.towers[0].wait, 30.0 * 0.65)
+    assert close(g.towers[0].wait, 24.0 / 1.35)
     assert close(g.towers[0].power, 1.5)
-    g = with([30, 65, 65])
-    assert close(g.towers[0].power, 1.3) && close(g.towers[0].wait, 30.0)
+    // A Great Aquamarine's speed counts besides an opal's.
+    g = with([30, PERFECT_OPAL, 11, 11])
+    assert close(g.towers[0].wait, 24.0 / (1.35 * 1.15))
+    g = with([30, 65])
+    g.towers[0].level = 4
+    refresh(mut g)
+    assert close(g.towers[0].power, 1.7) && close(g.towers[0].wait, 24.0)
     let far = sim.craft.add_tower(mut g, 0, 30)
     refresh(mut g)
     assert g.towers[far].power == 1.0
 }
 
-test "a level adds to power, on top of auras" {
-    let g = with([30, 65])
-    g.towers[0].level = 4
-    refresh(mut g)
-    assert close(g.towers[0].power, 1.3 * 1.2)
+test "a weapon reaches from the edge of its gem, a topaz from the middle" {
+    // Chipped ruby: 9 of the original's units. Chipped topaz: 7.
+    let g = with([30, 42])
+    let slot = stand(mut g, WALKERS, 15.0, 1000.0)
+    assert in_reach(g, 0, slot)
+    g.creatures.x[slot] = 15.1
+    assert !in_reach(g, 0, slot)
+    g.creatures.x[slot] = 14.49
+    assert in_reach(g, 1, slot)
+    g.creatures.x[slot] = 14.51
+    assert !in_reach(g, 1, slot)
+}
+
+test "a topaz strikes everything around it at once, and a Malachite shoots at all of it" {
+    let g = with([44])
+    let slots: [u64; 12] = [0; 12]
+    for i in 0..12 { slots[i] = stand(mut g, if i % 3 == 0 { FLIERS } else { WALKERS }, 9.0 + 0.3 * i.to_f32(), 1000.0) }
+    fire(mut g)
+    for slot in slots { assert lost(g, slot, 1000.0) == 14.0 }
+    assert events(g, sim.game.FIRED) == 1
+    let h = with([48])
+    for i in 0..12 { slots[i] = stand(mut h, WALKERS, 9.0 + 0.3 * i.to_f32(), 1000.0) }
+    fire(mut h)
+    assert h.shots_used == 12
+    for _ in 0..30 { fly(mut h) }
+    for slot in slots { assert lost(h, slot, 1000.0) == 12.0 }
+}
+
+test "burns strike four times a second, by their colour, and send no events" {
+    let g = with([54])
+    let slot = stand(mut g, WALKERS, 11.0, 1000.0)
+    let red = stand(mut g, WALKERS, 11.0, 1000.0)
+    let far = stand(mut g, WALKERS, 13.6, 1000.0)
+    g.creatures.colour[red] = sim.content.RED
+    g.events.clear()
+    for _ in 0..300 { fire(mut g) }
+    assert close(lost(g, slot, 1000.0), 200.0) && close(lost(g, red, 1000.0), 350.0) && lost(g, far, 1000.0) == 0.0
+    assert events(g, sim.game.HIT) == 0 && g.creatures.burn_ticks[slot] > 0 && g.creatures.burn_ticks[far] == 0
+}
+
+test "a Great Topaz's lightning goes on to two more from everything it strikes" {
+    let g = with([47])
+    // Only the first is in reach.
+    let first = stand(mut g, WALKERS, 14.9, 10000.0)
+    let second = stand(mut g, WALKERS, 16.0, 10000.0)
+    let third = stand(mut g, WALKERS, 17.5, 10000.0)
+    fire(mut g)
+    for _ in 0..12 { leap(mut g) }
+    assert lost(g, first, 10000.0) == 225.0 && lost(g, second, 10000.0) == 150.0 && lost(g, third, 10000.0) == 75.0
+    assert g.leaps.len() == 0
+}
+
+/// Fires once with a chain for sure and lets it run.
+priv fn chained(kind: u64) -> [f32; 5] {
+    let g = with([kind])
+    let slots: [u64; 5] = [0; 5]
+    for i in 0..5 { slots[i] = stand(mut g, WALKERS, 12.0 + 3.0 * i.to_f32(), 10000.0) }
+    // The dice don't always start one.
+    while g.leaps.len() == 0 { start_chain(mut g, 0, slots[0]) }
+    for _ in 0..40 { leap(mut g) }
+    let all: [f32; 5] = [0.0; 5]
+    for i in 0..5 { all[i] = lost(g, slots[i], 10000.0) }
+    all
+}
+
+test "Blood Stones chain lightning through three and four creatures" {
+    assert chained(63) == [300.0, 200.0, 100.0, 0.0, 0.0]
+    assert chained(64) == [500.0, 350.0, 250.0, 400.0, 0.0]
+}
+
+test "a chain that finds no other creature ends, and one goes back when it must" {
+    let g = with([64])
+    let only = stand(mut g, WALKERS, 12.0, 10000.0)
+    while g.leaps.len() == 0 { start_chain(mut g, 0, only) }
+    for _ in 0..40 { leap(mut g) }
+    assert lost(g, only, 10000.0) == 500.0 && g.leaps.len() == 0
+    let other = stand(mut g, WALKERS, 13.0, 10000.0)
+    g.creatures.health[only] = 10000.0
+    while g.leaps.len() == 0 { start_chain(mut g, 0, only) }
+    for _ in 0..40 { leap(mut g) }
+    // The last link hurts both.
+    assert lost(g, only, 10000.0) == 500.0 + 250.0 + 400.0 && lost(g, other, 10000.0) == 350.0 + 400.0
+}
+
+test "a Paraiba always strikes a second creature, and its nova hurts all within two tiles" {
+    let g = with([77])
+    let target = stand(mut g, WALKERS, 11.0, 1_000_000.0)
+    let second = stand(mut g, FLIERS, 12.9, 1_000_000.0)
+    let far = stand(mut g, WALKERS, 20.0, 1_000_000.0)
+    hit(mut g, target, true, 11.0, 10.0, 77, 0.0, false, 0)
+    let novas = events(g, sim.game.NOVA)
+    assert novas <= 1 && g.leaps.len() == 1
+    let before = lost(g, second, 1_000_000.0)
+    for _ in 0..10 { leap(mut g) }
+    let struck = lost(g, second, 1_000_000.0) - before
+    assert struck >= 10.0 && struck <= 400.0
+    for _ in 0..999 { hit(mut g, target, true, 11.0, 10.0, 77, 0.0, false, 0) }
+    // One in five, 250 each, on both and not on the third.
+    assert close(lost(g, far, 1_000_000.0), 0.0)
+    let count = lost(g, target, 1_000_000.0) / 250.0
+    assert count > 160.0 && count < 240.0
+}
+
+test "a Great Amethyst lifts ground creatures, which then can be hit like fliers and still like others" {
+    let g = with([5, 0, 14])
+    let slot = stand(mut g, WALKERS, 11.0, 1000.0)
+    let far = stand(mut g, WALKERS, 14.5, 1000.0)
+    assert !can_hit(g, 0, slot) && can_hit(g, 14, slot)
+    let seconds: u64 = 0
+    while g.creatures.lift_ticks[slot] == 0 {
+        for _ in 0..30 { radiate(mut g) }
+        seconds += 1
+        assert seconds < 100
+    }
+    assert g.creatures.lift_ticks[slot] == 240 && g.creatures.lift_rest[slot] == 360 && g.creatures.lift_ticks[far] == 0
+    assert can_hit(g, 0, slot) && can_hit(g, 14, slot) && events(g, sim.game.LIFTED) == 1
+    radiate(mut g)
+    // Ground creatures in the air count for its aura as well.
+    assert close(taken(g, slot), 1.15)
+    for _ in 0..240 { wither(mut g) }
+    assert !can_hit(g, 0, slot) && g.creatures.lift_rest[slot] == 120
 }
 
 test "attack speed is right on average even when it isn't whole ticks" {
-    // Uranium attacks every 7.5 ticks.
+    // Uranium burns every 7.5 ticks.
     let g = with([73])
     let slot = stand(mut g, WALKERS, 11.0, 1_000_000.0)
     for _ in 0..300 { fire(mut g) }
-    assert close((1_000_000.0 - g.creatures.health[slot]) / 47.0, 40.0)
+    assert close(lost(g, slot, 1_000_000.0) / 32.0, 40.0)
 }
 
 test "kills are credited by share of the damage" {
@@ -162,35 +355,62 @@ test "kills are credited by share of the damage" {
     assert close(g.towers[1].damage.to_f32(), 30.0)
 }
 
-test "ten kills make a level, at most twelve" {
+test "ten kills make a level of a tenth more damage, at most twelve" {
     let g = with([30])
     for i in 1..200 {
         let slot = stand(mut g, WALKERS, 11.0, 30.0)
         for _ in 0..3 { wound(mut g, slot, 10.0, 0) }
         assert g.towers[0].level == std.num.min(i / 10, 12).to_u32()
     }
-    assert close(g.towers[0].power, 1.6)
+    assert close(g.towers[0].power, 2.2)
 }
 
-test "a kill pays by the wave, and a boss by its worth" {
+test "a tower of the highest level passes what it earns to others within three tiles that aren't there yet" {
+    let g = with([30, 30, 30])
+    g.towers[0].credit = 120.0
+    g.towers[0].level = 12
+    g.towers[1].credit = 120.0
+    g.towers[1].level = 12
+    let far = sim.craft.add_tower(mut g, 0, 30)
+    for _ in 0..10 {
+        let slot = stand(mut g, WALKERS, 11.0, 10.0)
+        for _ in 0..2 { wound(mut g, slot, 5.0, 0) }
+    }
+    assert close(g.towers[2].credit, 10.0) && g.towers[2].level == 1
+    assert g.towers[1].credit == 120.0 && g.towers[far].credit == 0.0
+}
+
+test "a kill pays one, and one more for every four waves" {
+    let paid: [[u32; 2]; 5] = [[1, 1], [3, 1], [4, 2], [30, 8], [50, 13]]
+    for pair in paid {
+        let row = if pair[0] > 30 { pair[0] } else { pair[0] - 1 }
+        assert bounty(with([]), row.to_u64()) == pair[1]
+        assert sim.content.WAVES[row.to_u64()].number == pair[0]
+    }
     let g = with([30])
     g.gold = 0
     let slot = stand(mut g, 6, 11.0, 1.0)
     wound(mut g, slot, 1.0, 0)
     assert g.gold == 2
-    slot = stand(mut g, 29, 11.0, 1.0)
-    wound(mut g, slot, 1.0, 0)
-    assert g.gold == 2 + 8 * 10
+    // The boss pays nothing and teaches nothing.
+    let boss = stand(mut g, BOSS_ROW, 11.0, 1.0)
+    let credit = g.towers[0].credit
+    wound(mut g, boss, 1.0, 0)
+    assert g.gold == 2 && g.towers[0].credit == credit && g.creatures.serial[boss] == 0
 }
 
-test "burns hurt everything in range all the time and send no events" {
-    let g = with([54])
-    let slot = stand(mut g, WALKERS, 11.0, 1000.0)
-    let far = stand(mut g, WALKERS, 14.0, 1000.0)
-    g.events.clear()
-    for _ in 0..30 { radiate(mut g) }
-    assert close(g.creatures.health[slot], 960.0) && g.creatures.health[far] == 1000.0
-    assert g.events.len() == 0 && g.creatures.burning[slot] && !g.creatures.burning[far]
+test "from wave 31 the higher difficulties send twenty and from 41 thirty, twice as close and for half the gold" {
+    for difficulty in 0..6 {
+        let g = sim.game.Game.new(1, 0, difficulty, 0)
+        for row in 0..52 {
+            let wave = sim.content.WAVES[row]
+            let its = crowd(g, row)
+            let wanted = if wave.boss { 1u32 } else if wave.flies || wave.number < 31 || difficulty < 3 { 10u32 } else if wave.number < 41 || difficulty < 4 { 20u32 } else { 30u32 }
+            assert its.count == wanted && its.bounty == (if wanted > 10 { 0.5 } else { 1.0 })
+            if !wave.boss { assert its.gap == if wanted > 10 { 0.75 } else { 1.5 } }
+        }
+        if difficulty >= 4 { assert bounty(g, 41) == 6 }
+    }
 }
 
 /// Damage of a hundred seconds of attacks on one creature, with what they used of the dice.
@@ -205,7 +425,6 @@ priv fn barrage(kind: u64, seed: u32) -> (f32, u32, u32) {
         if g.creatures.stun_ticks[slot] > 0 {
             stuns += 1
             g.creatures.stun_ticks[slot] = 0
-            g.creatures.stun_rest[slot] = 0
         }
     }
     (10_000_000.0 - g.creatures.health[slot], g.combat_rng, stuns)
@@ -219,10 +438,10 @@ test "crits, stuns and damage rolls come from the seed" {
         assert a.0 == b.0 && a.1 == b.1 && a.2 == b.2
         assert a.0 != c.0
     }
-    // Enchanted Emerald: 143 attacks, 15% stuns, and crits on top of 150 on average.
+    // Enchanted Emerald: 143 attacks, an eighth stuns, and a fifth crits for four times as much, on top of 225 on average.
     let a = barrage(68, 1)
-    assert a.2 > 8 && a.2 < 40
-    assert a.0 > 142.0 * 150.0 && a.0 < 142.0 * 150.0 * 2.2
+    assert a.2 > 8 && a.2 < 32
+    assert a.0 > 142.0 * 225.0 && a.0 < 142.0 * 225.0 * 2.2
 }
 
 /// Where the critical hits so far say they came from.
@@ -273,42 +492,26 @@ test "a critical shot in flight goes by the tower that used its own up, and by o
     assert from.len() == 3 && from[0] == 12.0 && from[1] == 11.0 && from[2] == 11.0
 }
 
-test "a stun stops a creature, and then it rests from stuns" {
-    let g = with([68])
-    let slot = stand(mut g, WALKERS, 11.0, 10_000_000.0)
-    let stunned: u32 = 0
-    for _ in 0..3000 {
-        fire(mut g)
-        fly(mut g)
-        if g.creatures.stun_ticks[slot] > 0 {
-            stunned += 1
-            g.creatures.stun_ticks[slot] -= 1
-        } else if g.creatures.stun_rest[slot] > 0 {
-            g.creatures.stun_rest[slot] -= 1
-        }
-    }
-    assert stunned > 0 && stunned <= 1560
-}
-
-test "a tower finds gold at most once a wave" {
+test "a tower finds gold at most once a wave, half the wave's number" {
     let g = with([59])
-    let _ = stand(mut g, WALKERS, 11.0, 10_000_000.0)
-    g.gold = 0
-    for _ in 0..30000 {
-        fire(mut g)
-        fly(mut g)
+    let slot = stand(mut g, WALKERS, 11.0, 1_000_000_000.0)
+    let found: [u32; 4] = [1, 1, 2, 4]
+    let waves: [u32; 4] = [1, 2, 3, 8]
+    for i in 0..4 {
+        g.gold = 0
+        g.wave = waves[i]
+        for _ in 0..6000 {
+            fire(mut g)
+            fly(mut g)
+            g.creatures.health[slot] = 1_000_000_000.0
+        }
+        assert g.gold == found[i]
     }
-    assert g.gold == sim.content.GOLD_FOUND
-    g.wave = 4
-    for _ in 0..30000 {
-        fire(mut g)
-        fly(mut g)
-    }
-    assert g.gold == 2 * sim.content.GOLD_FOUND + 2
 }
 
 test "expected damage follows the columns" {
-    // Flawed Diamond: 17 a second and a quarter more for crits. Star Ruby burns.
-    let g = with([13, 54])
-    assert close(expected(g, 0), 21.25) && close(expected(g, 1), 40.0)
+    // Flawed Diamond: 20.5 a second and a quarter more for crits. Star Ruby: 5 four times a second. Jade: with all its doses.
+    let g = with([13, 54, 57])
+    assert close(expected(g, 0), 20.5 * 1.25) && close(expected(g, 1), 20.0)
+    assert close(expected(g, 2), 35.0 / 0.75 + 5.0 + 50.0)
 }

@@ -1,6 +1,7 @@
 /// Content tables: the board, chances, economy, waves, modes and difficulties. `kinds.blood` has the towers.
 /// Tuning happens in these two files and nowhere else. docs/CONTENT.md has the source of each number; `// ?`
-/// marks a value of our own. Times are in seconds and distances in tiles unless a name says otherwise.
+/// marks a value of our own; all others are from the SC2 map. Times are in game seconds and distances in tiles (two SC2 units) unless a
+/// name says otherwise.
 namespace sim.content
 
 pub const TICKS_PER_SECOND: u64 = 30
@@ -31,16 +32,13 @@ pub const STOPS: [u64; 9] = [
 ]
 
 pub const HAND: u64 = 5
-pub const START_LIVES: u32 = 10
+pub const START_LIVES: u32 = 15
 pub const START_GOLD: u32 = 10
 
-/// Clearing a wave pays `WAVE_GOLD` + `WAVE_GOLD_STEP` x the next wave's number.
-pub const WAVE_GOLD: u32 = 5
-pub const WAVE_GOLD_STEP: u32 = 2
 /// A kill pays 1, and 1 more for every so many waves.
 pub const WAVES_PER_KILL_GOLD: u32 = 4
-/// Gold a tower finds: `GOLD_FOUND` + half the wave's number.
-pub const GOLD_FOUND: u32 = 5 // ?
+/// No amethyst is dealt before this wave: nothing flies before the fourth.
+pub const FIRST_AMETHYST: u32 = 3
 
 /// Chance in a hundred of each quality that can be drawn, Chipped to Perfect, and the gold to leave this level.
 /// The last level can't be left.
@@ -62,7 +60,7 @@ pub const CHANCES: [Chances; 9] = [
     Chances { quality: [0, 30, 30, 30, 10], price: 0 },
 ]
 
-/// Damage types and armour colours share these numbers.
+/// Damage types, and the colours of creatures: the damage type that hurts them most.
 pub const VIOLET: u64 = 0
 pub const WATER: u64 = 1
 pub const WHITE: u64 = 2
@@ -70,55 +68,62 @@ pub const GREEN: u64 = 3
 pub const RED: u64 = 4
 pub const BLUE: u64 = 5
 pub const YELLOW: u64 = 6
-/// Armour of no colour: every damage type counts in full.
-pub const PLAIN: u64 = 7
+pub const OPAL: u64 = 7
+/// Colours only creatures have: every damage type counts in full, and every one counts a quarter less.
+pub const PLAIN: u64 = 8
+pub const HEROIC: u64 = 9
 
-/// Percent of damage, by damage type and then armour colour, both in the order above.
-pub const DAMAGE_TABLE: [[u32; 8]; 7] = [
-    [175, 80, 80, 80, 80, 80, 80, 100],
-    [100, 190, 80, 70, 100, 40, 100, 100],
-    [20, 100, 160, 100, 120, 100, 60, 100],
-    [150, 70, 70, 170, 70, 70, 70, 100],
-    [80, 80, 100, 50, 180, 100, 100, 100],
-    [100, 100, 100, 100, 100, 175, 100, 100],
-    [120, 100, 60, 70, 50, 100, 160, 100],
-]
+/// What damage of a type is multiplied by against its own colour.
+pub const STRONG: f32 = 1.75
+/// The colour each damage type is weak against, by `Kind.weak`.
+pub const WEAK_AGAINST: [u64; 8] = [GREEN, YELLOW, OPAL, VIOLET, BLUE, RED, WATER, WHITE]
+pub const AGAINST_HEROIC: f32 = 0.75
 
-/// Each point of armour adds this share of a hit to what it takes to do the same damage.
-pub const ARMOUR_STEP: f32 = 0.06
-/// Below 0 a hit is multiplied by 2 - this to the power of the points missing. // ?
-pub const ARMOUR_BELOW: f32 = 0.94
-
-/// What creatures around the target of a splash take of its damage.
-pub const SPLASH_SHARE: f32 = 0.6 // ?
-/// How long armour stays off after a hit that removes some.
-pub const ARMOUR_OFF_SECONDS: f32 = 5.0 // ?
-/// After a stun a creature can't be stunned for this long, so that no number of towers holds the finale for ever.
-pub const STUN_REST_SECONDS: f32 = 2.0 // ?
+/// Tiles a second that no slow and no stun takes from a creature.
+pub const LEAST_SPEED: f32 = 0.25
+/// What a stun leaves of its speed.
+pub const STUNNED: f32 = 0.01
 
 /// Tower levels: kills for each, the share of its power each adds, and the most there are.
-pub const KILLS_PER_LEVEL: f32 = 10.0 // ?
-pub const LEVEL_BONUS: f32 = 0.05 // ?
+pub const KILLS_PER_LEVEL: f32 = 10.0
+pub const LEVEL_BONUS: f32 = 0.1
 pub const MAX_LEVEL: u32 = 12
+/// What a tower of the highest level earns also goes to another that isn't there yet, this near.
+pub const PASS_ON: f32 = 3.0
 
 /// Easy, Normal, Hard, Extreme, Insane, Absurd.
 @derive(Copy)
 pub struct Difficulty {
-    /// Added to every creature's armour.
-    pub armour: f32
-    /// Multiplies every creature's health.
-    pub health: f32 = 1.0
-    /// Multiplies the score.
-    pub score: f32
+    /// Multiplies all damage to creatures.
+    pub taken: f32
+    /// The same for the boss between the waves. It gets the effect twice, but only that of Easy adds up. (? multiplied)
+    pub boss_taken: f32
 }
 
 pub const DIFFICULTIES: [Difficulty; 6] = [
-    Difficulty { armour: -5.0, health: 0.9, score: 1.0 }, // ? health
-    Difficulty { armour: 0.0, score: 2.0 },
-    Difficulty { armour: 8.0, score: 4.0 },
-    Difficulty { armour: 12.0, score: 8.0 },
-    Difficulty { armour: 16.0, score: 16.0 }, // ?
-    Difficulty { armour: 20.0, score: 32.0 }, // ?
+    Difficulty { taken: 1.25, boss_taken: 1.5625 },
+    Difficulty { taken: 1.0, boss_taken: 1.0 },
+    Difficulty { taken: 0.75, boss_taken: 0.75 },
+    Difficulty { taken: 0.5, boss_taken: 0.5 },
+    Difficulty { taken: 0.33, boss_taken: 0.33 },
+    Difficulty { taken: 0.25, boss_taken: 0.25 },
+]
+
+/// Waves that come in greater numbers from some difficulty on. The last row that fits counts. Fliers and lone creatures
+/// never do.
+@derive(Copy)
+pub struct Horde {
+    pub from_wave: u32
+    pub from_difficulty: u64
+    pub count: u32
+    pub gap: f32
+    /// Share of the wave's number that counts for gold.
+    pub bounty: f32
+}
+
+pub const HORDES: [Horde; 2] = [
+    Horde { from_wave: 31, from_difficulty: 3, count: 20, gap: 0.75, bounty: 0.5 },
+    Horde { from_wave: 41, from_difficulty: 4, count: 30, gap: 0.75, bounty: 0.5 },
 ]
 
 /// A mode is a stretch of `WAVES` and what counts as score. Every wave of a mode comes from its rows, the finale too.
@@ -126,18 +131,18 @@ pub const DIFFICULTIES: [Difficulty; 6] = [
 pub struct Mode {
     /// Row in `WAVES` of its first wave.
     pub first: u64
-    /// Ordinary waves.
+    /// Rows before the finale, the boss between the waves too. A round is one row and the draft before it.
     pub waves: u32
-    /// Waves after those that end the run and are scored.
+    /// Rows after those that end the run and are scored.
     pub finales: u32
-    /// Score for each point of damage to creatures that can't die, and for each kill.
+    /// Score for each point of damage to creatures that can't die, and for each kill. No difficulty changes it.
     pub damage_points: f64
     pub kill_points: f64
 }
 
 /// Damage.
 pub const MODES: [Mode; 1] = [
-    Mode { first: 0, waves: 50, finales: 1, damage_points: 1.0, kill_points: 0.0 },
+    Mode { first: 0, waves: 51, finales: 1, damage_points: 1.0, kill_points: 0.0 },
 ]
 
 /// What the host shows a creature as. No rule reads it.
@@ -150,83 +155,83 @@ pub const GREAT_FLIER: u32 = 5
 pub const BOSS: u32 = 6
 pub const FINALE: u32 = 7
 
-/// One wave is one type of creature.
+/// One row is one type of creature.
 @derive(Copy)
 pub struct Wave {
+    /// The wave's number, for gold and for the player. The boss and the finale have that of the wave after them.
+    pub number: u32
     pub look: u32
     pub count: u32 = 10
     pub health: f32
     /// Tiles per second, straight and diagonal.
     pub speed: f32
-    pub armour: f32
-    /// Of its armour: the damage type it is weak to.
     pub colour: u64
     pub flies: bool = false
-    /// Only tells the host.
+    /// Not one of the numbered waves.
     pub boss: bool = false
-    /// Seconds between two of them.
-    pub gap: f32 = 1.0
-    /// The share of its speed that no slow can take.
-    pub floor: f32 = 0.0
+    /// Seconds before the first and between two of them.
+    pub gap: f32 = 1.5
     /// Ordinary creatures it counts as, for gold and for kill credit.
     pub worth: u32 = 1
-    /// Lives lost when it reaches the end.
+    /// Lives lost when it reaches the end, and at each waystone before that.
     pub lives: u32 = 1
+    pub toll: u32 = 0
     /// Can't die: damage to it is counted instead. Its health is ignored.
     pub immortal: bool = false
 }
 
-/// Waves 1 to 50 and the finale of Damage. Weaknesses and fliers up to 40 are from WEB; the rest is ours.
-pub const WAVES: [Wave; 51] = [
-    Wave { look: WALKER, health: 8.0, speed: 2.20, armour: 0.2, colour: YELLOW }, // 1
-    Wave { look: HEAVY, health: 14.0, speed: 1.89, armour: 0.4, colour: WATER }, // 2
-    Wave { look: RUNNER, health: 11.0, speed: 2.81, armour: 0.6, colour: WHITE }, // 3
-    Wave { look: FLIER, health: 14.0, speed: 2.27, armour: 0.8, colour: VIOLET, flies: true }, // 4
-    Wave { look: SMALL, health: 19.0, speed: 2.40, armour: 1.0, colour: GREEN, gap: 0.6 }, // 5
-    Wave { look: HEAVY, health: 39.0, speed: 1.97, armour: 1.2, colour: GREEN }, // 6
-    Wave { look: RUNNER, health: 31.0, speed: 2.92, armour: 1.4, colour: VIOLET }, // 7
-    Wave { look: GREAT_FLIER, health: 40.0, speed: 2.24, armour: 1.6, colour: VIOLET, flies: true }, // 8
-    Wave { look: WALKER, health: 65.0, speed: 2.38, armour: 1.8, colour: WHITE }, // 9
-    Wave { look: HEAVY, health: 110.0, speed: 2.04, armour: 2.0, colour: BLUE }, // 10
-    Wave { look: RUNNER, health: 88.0, speed: 3.03, armour: 2.2, colour: GREEN }, // 11
-    Wave { look: FLIER, health: 115.0, speed: 2.45, armour: 2.4, colour: VIOLET, flies: true }, // 12
-    Wave { look: SMALL, health: 160.0, speed: 2.59, armour: 2.6, colour: YELLOW, gap: 0.6 }, // 13
-    Wave { look: HEAVY, health: 315.0, speed: 2.12, armour: 2.8, colour: WATER }, // 14
-    Wave { look: RUNNER, health: 250.0, speed: 3.14, armour: 3.0, colour: RED }, // 15
-    Wave { look: GREAT_FLIER, health: 330.0, speed: 2.41, armour: 3.2, colour: VIOLET, flies: true }, // 16
-    Wave { look: WALKER, health: 530.0, speed: 2.56, armour: 3.4, colour: RED, floor: 0.25 }, // 17
-    Wave { look: HEAVY, health: 900.0, speed: 2.19, armour: 3.6, colour: VIOLET, floor: 0.26 }, // 18
-    Wave { look: RUNNER, health: 720.0, speed: 3.26, armour: 3.8, colour: BLUE, floor: 0.28 }, // 19
-    Wave { look: FLIER, health: 935.0, speed: 2.63, armour: 4.0, colour: VIOLET, flies: true, floor: 0.29 }, // 20
-    Wave { look: SMALL, health: 1095.0, speed: 2.78, armour: 4.2, colour: WHITE, gap: 0.6, floor: 0.30 }, // 21
-    Wave { look: HEAVY, health: 1840.0, speed: 2.27, armour: 4.4, colour: GREEN, floor: 0.32 }, // 22
-    Wave { look: RUNNER, health: 1245.0, speed: 3.37, armour: 4.6, colour: RED, floor: 0.33 }, // 23
-    Wave { look: GREAT_FLIER, health: 1370.0, speed: 2.58, armour: 4.8, colour: VIOLET, flies: true, floor: 0.35 }, // 24
-    Wave { look: WALKER, health: 1885.0, speed: 2.74, armour: 5.0, colour: RED, floor: 0.36 }, // 25
-    Wave { look: HEAVY, health: 2695.0, speed: 2.35, armour: 5.2, colour: GREEN, floor: 0.37 }, // 26
-    Wave { look: RUNNER, health: 1825.0, speed: 3.48, armour: 5.4, colour: BLUE, floor: 0.39 }, // 27
-    Wave { look: FLIER, health: 2005.0, speed: 2.81, armour: 5.6, colour: VIOLET, flies: true, floor: 0.40 }, // 28
-    Wave { look: SMALL, health: 2345.0, speed: 2.97, armour: 5.8, colour: WHITE, gap: 0.6, floor: 0.41 }, // 29
-    Wave { look: BOSS, count: 1, health: 30335.0, speed: 2.28, armour: 6.0, colour: GREEN, boss: true, worth: 10, lives: 5, floor: 0.43 }, // 30
-    Wave { look: RUNNER, health: 2670.0, speed: 3.59, armour: 6.2, colour: WATER, floor: 0.44 }, // 31
-    Wave { look: GREAT_FLIER, health: 2935.0, speed: 2.75, armour: 6.4, colour: VIOLET, flies: true, floor: 0.45 }, // 32
-    Wave { look: WALKER, health: 4040.0, speed: 2.92, armour: 6.6, colour: RED, floor: 0.47 }, // 33
-    Wave { look: HEAVY, health: 5775.0, speed: 2.50, armour: 6.8, colour: YELLOW, floor: 0.48 }, // 34
-    Wave { look: RUNNER, health: 3910.0, speed: 3.70, armour: 7.0, colour: BLUE, floor: 0.50 }, // 35
-    Wave { look: FLIER, health: 4300.0, speed: 2.99, armour: 7.2, colour: VIOLET, flies: true, floor: 0.51 }, // 36
-    Wave { look: SMALL, health: 5025.0, speed: 3.16, armour: 7.4, colour: YELLOW, gap: 0.6, floor: 0.52 }, // 37
-    Wave { look: HEAVY, health: 8455.0, speed: 2.58, armour: 7.6, colour: RED, floor: 0.54 }, // 38
-    Wave { look: RUNNER, health: 5720.0, speed: 3.82, armour: 7.8, colour: WHITE, floor: 0.55 }, // 39
-    Wave { look: GREAT_FLIER, health: 6295.0, speed: 2.92, armour: 8.0, colour: VIOLET, flies: true, floor: 0.56 }, // 40
-    Wave { look: WALKER, health: 8655.0, speed: 3.10, armour: 8.2, colour: GREEN, floor: 0.58 }, // 41
-    Wave { look: HEAVY, health: 12375.0, speed: 2.65, armour: 8.4, colour: WHITE, floor: 0.59 }, // 42
-    Wave { look: RUNNER, health: 8380.0, speed: 3.93, armour: 8.6, colour: YELLOW, floor: 0.60 }, // 43
-    Wave { look: FLIER, health: 9215.0, speed: 3.17, armour: 8.8, colour: VIOLET, flies: true, floor: 0.62 }, // 44
-    Wave { look: SMALL, health: 10770.0, speed: 3.35, armour: 9.0, colour: RED, gap: 0.6, floor: 0.63 }, // 45
-    Wave { look: HEAVY, health: 18120.0, speed: 2.73, armour: 9.2, colour: BLUE, floor: 0.65 }, // 46
-    Wave { look: RUNNER, health: 12265.0, speed: 4.04, armour: 9.4, colour: WATER, floor: 0.66 }, // 47
-    Wave { look: GREAT_FLIER, health: 13495.0, speed: 3.09, armour: 9.6, colour: VIOLET, flies: true, floor: 0.67 }, // 48
-    Wave { look: WALKER, health: 18550.0, speed: 3.28, armour: 9.8, colour: WHITE, floor: 0.69 }, // 49
-    Wave { look: BOSS, count: 1, health: 204075.0, speed: 2.64, armour: 10.0, colour: VIOLET, boss: true, worth: 10, lives: 5, floor: 0.70 }, // 50
-    Wave { look: FINALE, count: 1, health: 0.0, speed: 2.2, armour: 10.0, colour: PLAIN, boss: true, lives: 0, floor: 0.7, immortal: true }, // ?
+/// Damage: 30 waves, a boss, 20 waves and the finale. Which look a wave has is ours.
+pub const WAVES: [Wave; 52] = [
+    Wave { number: 1, look: WALKER, health: 10.0, speed: 1.125, colour: YELLOW },
+    Wave { number: 2, look: HEAVY, health: 30.0, speed: 1.125, colour: OPAL },
+    Wave { number: 3, look: RUNNER, health: 45.0, speed: 1.125, colour: WHITE },
+    Wave { number: 4, look: FLIER, health: 60.0, speed: 0.875, colour: VIOLET, flies: true },
+    Wave { number: 5, look: SMALL, health: 80.0, speed: 1.125, colour: WATER },
+    Wave { number: 6, look: HEAVY, health: 105.0, speed: 1.125, colour: GREEN },
+    Wave { number: 7, look: RUNNER, health: 155.0, speed: 1.125, colour: WATER },
+    Wave { number: 8, look: GREAT_FLIER, health: 200.0, speed: 0.875, colour: VIOLET, flies: true },
+    Wave { number: 9, look: WALKER, health: 275.0, speed: 1.125, colour: WHITE },
+    Wave { number: 10, look: HEAVY, health: 425.0, speed: 1.125, colour: BLUE },
+    Wave { number: 11, look: RUNNER, health: 560.0, speed: 1.625, colour: GREEN },
+    Wave { number: 12, look: FLIER, health: 450.0, speed: 1.125, colour: VIOLET, flies: true },
+    Wave { number: 13, look: SMALL, health: 745.0, speed: 1.625, colour: YELLOW },
+    Wave { number: 14, look: HEAVY, health: 850.0, speed: 1.625, colour: OPAL },
+    Wave { number: 15, look: RUNNER, health: 1500.0, speed: 1.625, colour: RED },
+    Wave { number: 16, look: GREAT_FLIER, health: 725.0, speed: 1.125, colour: VIOLET, flies: true },
+    Wave { number: 17, look: WALKER, health: 2015.0, speed: 1.625, colour: RED },
+    Wave { number: 18, look: HEAVY, health: 2315.0, speed: 1.625, colour: WATER },
+    Wave { number: 19, look: RUNNER, health: 2910.0, speed: 1.625, colour: BLUE },
+    Wave { number: 20, look: FLIER, health: 1350.0, speed: 1.125, colour: VIOLET, flies: true },
+    Wave { number: 21, look: SMALL, health: 3925.0, speed: 2.125, colour: WHITE },
+    Wave { number: 22, look: HEAVY, health: 4315.0, speed: 2.125, colour: OPAL },
+    Wave { number: 23, look: RUNNER, health: 5310.0, speed: 2.125, colour: RED },
+    Wave { number: 24, look: GREAT_FLIER, health: 2515.0, speed: 1.375, colour: VIOLET, flies: true },
+    Wave { number: 25, look: WALKER, health: 7310.0, speed: 2.125, colour: RED },
+    Wave { number: 26, look: HEAVY, health: 8775.0, speed: 2.125, colour: GREEN },
+    Wave { number: 27, look: RUNNER, health: 9750.0, speed: 2.125, colour: BLUE },
+    Wave { number: 28, look: FLIER, health: 4150.0, speed: 1.375, colour: VIOLET, flies: true },
+    Wave { number: 29, look: SMALL, health: 13150.0, speed: 2.125, colour: WHITE },
+    Wave { number: 30, look: HEAVY, health: 15935.0, speed: 2.125, colour: WATER },
+    Wave { number: 31, look: BOSS, count: 1, health: 75000.0, speed: 2.625, colour: PLAIN, boss: true, gap: 0.0, worth: 0, toll: 1 },
+    Wave { number: 31, look: RUNNER, health: 17825.0, speed: 2.625, colour: OPAL },
+    Wave { number: 32, look: GREAT_FLIER, health: 7245.0, speed: 1.625, colour: VIOLET, flies: true },
+    Wave { number: 33, look: WALKER, health: 21275.0, speed: 2.625, colour: RED },
+    Wave { number: 34, look: HEAVY, health: 22725.0, speed: 2.625, colour: YELLOW },
+    Wave { number: 35, look: RUNNER, health: 29285.0, speed: 2.625, colour: BLUE },
+    Wave { number: 36, look: FLIER, health: 10940.0, speed: 1.625, colour: VIOLET, flies: true },
+    Wave { number: 37, look: SMALL, health: 33105.0, speed: 2.625, colour: YELLOW },
+    Wave { number: 38, look: HEAVY, health: 38195.0, speed: 2.625, colour: RED },
+    Wave { number: 39, look: RUNNER, health: 43290.0, speed: 2.625, colour: WHITE },
+    Wave { number: 40, look: GREAT_FLIER, health: 13670.0, speed: 1.625, colour: VIOLET, flies: true },
+    Wave { number: 41, look: WALKER, health: 56750.0, speed: 3.125, colour: GREEN },
+    Wave { number: 42, look: HEAVY, health: 66935.0, speed: 3.125, colour: BLUE },
+    Wave { number: 43, look: RUNNER, health: 75665.0, speed: 3.125, colour: YELLOW },
+    Wave { number: 44, look: FLIER, health: 18795.0, speed: 1.875, colour: VIOLET, flies: true },
+    Wave { number: 45, look: SMALL, health: 99780.0, speed: 3.125, colour: RED },
+    Wave { number: 46, look: HEAVY, health: 116410.0, speed: 3.125, colour: OPAL },
+    Wave { number: 47, look: RUNNER, health: 139695.0, speed: 3.125, colour: WHITE },
+    Wave { number: 48, look: GREAT_FLIER, health: 27010.0, speed: 1.875, colour: VIOLET, flies: true },
+    Wave { number: 49, look: WALKER, health: 172955.0, speed: 3.125, colour: WATER },
+    Wave { number: 50, look: HEAVY, health: 247075.0, speed: 3.125, colour: GREEN },
+    Wave { number: 51, look: FINALE, count: 1, health: 0.0, speed: 3.625, colour: HEROIC, boss: true, gap: 0.0, worth: 0, lives: 0, immortal: true },
 ]

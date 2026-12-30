@@ -79,23 +79,23 @@ test "a creature is as fast on a diagonal as straight on" {
     assert diagonals > 0
 }
 
-test "a slow never takes a creature below its wave's floor, and a stun stops it" {
+test "slows of different families multiply, a stun leaves a hundredth, and none leaves less than half a cell a second" {
     let g = in_wave()
-    let early = add_creature(mut g, 0)
-    let late = add_creature(mut g, 48)
-    for slot in [early, late] {
-        g.creatures.slow[slot] = 0.5
-        g.creatures.slow_ticks[slot] = 2
-    }
-    let full = g.creatures.speed[late]
-    assert pace(mut g, early) == g.creatures.speed[early] * 0.5
-    assert pace(mut g, late) == full * sim.content.WAVES[48].floor && sim.content.WAVES[48].floor > 0.5
-    let _ = pace(mut g, late)
-    assert pace(mut g, late) == full
-    g.creatures.stun_ticks[late] = 2
-    g.creatures.stun_rest[late] = 1
-    assert pace(mut g, late) == 0.0 && pace(mut g, late) == 0.0 && pace(mut g, late) == full
-    assert g.creatures.stun_rest[late] == 0
+    // Wave 50: 6.25 cells a second.
+    let slot = add_creature(mut g, 50)
+    let full = g.creatures.speed[slot]
+    assert (full * 60.0 - 6.25).abs() < 0.001
+    let at = slot * sim.content.SLOW_FAMILIES
+    g.creatures.slow[at + sim.content.VENOM] = 0.4
+    g.creatures.slow[at + sim.content.COLD] = 0.5
+    g.creatures.slow[at + sim.content.RAYS] = 0.25
+    for family in 0..3 { g.creatures.slow_ticks[at + family] = 1 + family.to_u32() }
+    assert (pace(mut g, slot) - full * 0.6 * 0.5 * 0.75).abs() < 0.0001
+    assert (pace(mut g, slot) - full * 0.5 * 0.75).abs() < 0.0001
+    assert (pace(mut g, slot) - full * 0.75).abs() < 0.0001 && pace(mut g, slot) == full
+    // It crawls on, and can be stunned again at once.
+    g.creatures.stun_ticks[slot] = 2
+    assert (pace(mut g, slot) * 60.0 - 0.5).abs() < 0.0001 && (pace(mut g, slot) * 60.0 - 0.5).abs() < 0.0001 && pace(mut g, slot) == full
 }
 
 test "fliers go straight from stop to stop, whatever is built" {
@@ -130,22 +130,22 @@ priv fn send(wave: u32) -> (u64, u64) {
         if g.creatures.next_serial == next { continue }
         came += 1
         last = g.tick
-        assert g.creatures.flies[0] == (wave % 4 == 0)
+        assert g.creatures.flies[0] == sim.content.WAVES[wave.to_u64() - 1].flies
     }
     (came, last)
 }
 
-test "ten creatures a second apart, or closer if the wave says so" {
-    assert send(1) == (10, 271)
-    assert send(4) == (10, 271)
-    assert send(5) == (10, 163)
-    assert send(30) == (1, 1)
+test "ten creatures, the first after a second and a half and as much between them" {
+    assert send(1) == (10, 450)
+    assert send(4) == (10, 450)
+    // The boss comes at once.
+    assert send(31) == (1, 1)
+    assert send(32) == (10, 450)
 }
 
 test "a leak tells what is left of the creature and where it was last hurt" {
     let g = in_wave()
-    let row: u64 = 29
-    let slot = add_creature(mut g, row)
+    let slot = add_creature(mut g, 29)
     let _ = sim.craft.add_tower(mut g, 0, 30)
     g.creatures.x[slot] = 5.0
     g.creatures.y[slot] = 6.0
@@ -154,10 +154,31 @@ test "a leak tells what is left of the creature and where it was last hurt" {
     leak(mut g, slot)
     let end = sim.game.STOP + sim.content.LEGS
     let expected: [f32; 8] = [
-        sim.game.LEAKED.to_f32(), sim.content.BOSS.to_f32(), sim.game.point_x(end), sim.game.point_y(end), 5.0, 6.0, 0.75, 5.0,
+        sim.game.LEAKED.to_f32(), sim.content.HEAVY.to_f32(), sim.game.point_x(end), sim.game.point_y(end), 5.0, 6.0, 0.75, 1.0,
     ]
     for i in 0..8 { assert g.events[i] == expected[i] }
-    assert g.lives == sim.content.START_LIVES - 5
+    assert g.lives == sim.content.START_LIVES - 1
+}
+
+test "the boss after wave 30 costs a life at each waystone and one at the end, but losing none it is over at once" {
+    let g = in_wave()
+    g.wave = 30
+    g.phase = .Ready
+    assert sim.game.start_wave(mut g) == .Ok
+    let tolls: u64 = 0
+    while g.phase == .Wave {
+        g.events.clear()
+        tick(mut g)
+        if g.events.len() > 0 && g.events[0] == sim.game.TOLL.to_f32() { tolls += 1 }
+    }
+    assert tolls == 7 && g.lives == sim.content.START_LIVES - 8 && g.phase == .Draft && g.wave == 31
+    // With two lives it doesn't get past the second one.
+    g.lives = 2
+    g.wave = 30
+    g.phase = .Ready
+    assert sim.game.start_wave(mut g) == .Ok
+    while g.phase == .Wave { tick(mut g) }
+    assert g.phase == .Lost && g.lives == 0 && g.creatures.leg[0] == 2
 }
 
 /// The finale with one tower at the start of the route, on some difficulty.
@@ -174,14 +195,14 @@ priv fn finale(kind: u64, difficulty: u64) -> sim.game.Game {
     g
 }
 
-test "the finale walks the maze once, costs no life, and its damage times the difficulty is the score" {
+test "the finale walks the maze once, costs no life, and the damage to it is the score" {
     let easy = finale(54, 0)
     assert easy.phase == .Over && easy.lives == sim.content.START_LIVES && easy.kills == 0
     assert easy.counted > 0.0 && easy.towers[0].credit == 0.0
     assert sim.game.score(easy) == easy.counted
-    // Burns ignore armour, so the damage is the same and only the multiplier differs.
+    // No multiplier but that on the damage itself.
     let absurd = finale(54, 5)
-    assert absurd.counted == easy.counted && sim.game.score(absurd) == 32.0 * easy.counted
+    assert absurd.counted > 0.0 && (easy.counted / absurd.counted - 5.0).abs() < 0.001 && sim.game.score(absurd) == absurd.counted
     assert sim.game.start_wave(mut easy) == .WrongPhase && sim.game.raise_chances(mut easy) == .WrongPhase
 }
 
@@ -190,18 +211,36 @@ test "no amount of damage or stuns stops the finale" {
     assert g.phase == .Over && g.counted > 0.0
     let h = in_wave()
     let _ = sim.craft.add_tower(mut h, 0, 30)
-    let slot = add_creature(mut h, 50)
+    let slot = add_creature(mut h, 51)
     for _ in 0..100 { sim.combat.wound(mut h, slot, 1.0e30, 0) }
     assert h.creatures.serial[slot] != 0 && h.creatures.health[slot] == std.f32.MAX
     assert h.counted > 9.0e31 && sim.game.score(h).to_u32() == std.u32.MAX
 }
 
-test "wave 50 leads to one more draft, for the finale" {
+test "a wave pays nothing for ending, and the last one leads to a draft for the finale" {
     let g = in_wave()
-    g.wave = 50
+    g.wave = 51
     g.gold = 0
     end_wave(mut g)
-    assert g.phase == .Draft && g.gold == 5 + 2 * 51
+    assert g.phase == .Draft && g.gold == 0
+}
+
+test "no amethyst is dealt for the first two waves, and they come as often as others after that" {
+    let violet: u32 = 0
+    for seed in 0u32..300 {
+        let g = sim.game.Game.new(seed, 0, 1, 0)
+        for wave in 1..5 {
+            for kind in g.hand {
+                if kind / sim.content.QUALITIES != 0 { continue }
+                assert wave >= 3
+                violet += 1
+            }
+            g.wave += 1
+            sim.game.deal(mut g)
+        }
+    }
+    // An eighth of 3000 is 375.
+    assert violet > 300 && violet < 450
 }
 
 /// Drafts along the route, keeps the first gem and plays the wave out.

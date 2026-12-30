@@ -1,10 +1,12 @@
 // Plays the same whole game twice through the wasm, checks that they are identical and that every buffer makes
 // sense. Usage: node scripts/smoke.mjs [seed]
 import assert from 'node:assert/strict'
-import { load, COMMAND, FIRST_SLATE, NONE, PHASE } from './sim.mjs'
+import { load, COMMAND, FIRST_SLATE, NONE, PHASE, ROUNDS, roundName } from './sim.mjs'
 import { playGame } from './bot.mjs'
 
 const KINDS = 91
+/** The dev command for lives that aren't lost. */
+const ENDLESS = 110
 const sim = await load()
 const seed = Number(process.argv[2] ?? 1)
 
@@ -39,20 +41,22 @@ function checkEnd(run) {
   const s = run.stats()
   const earned = s[2] + s[3] + s[4]
   assert.equal(s[1] + earned - s[5] - s[6], state.gold)
-  const ofWaves = (what) => Array.from({ length: 51 }, (_, i) => s[21 + i * 3 + what]).reduce((a, b) => a + b, 0)
+  const ofWaves = (what) => Array.from({ length: ROUNDS }, (_, i) => s[21 + i * 3 + what]).reduce((a, b) => a + b, 0)
   assert.equal(ofWaves(0), earned)
-  assert.equal(10 - ofWaves(1), state.lives)
-  const { damage, times, points } = run.scored()
+  assert.equal(15 - ofWaves(1), state.lives)
+  const { damage, points } = run.scored()
   const dealt = run.dealt()
   assert.ok(Math.abs(dealt.reduce((sum, one) => sum + one.finale, 0) - damage) < 0.001)
   assert.equal(Math.floor(points), state.score)
-  assert.ok(Math.abs(damage * times - points) < 0.001)
+  assert.ok(Math.abs(damage - points) < 0.001)
   assert.deepEqual(dealt.map(({ cell, kind, level }) => [cell, kind, level]), run.towers().map(({ cell, kind, level }) => [cell, kind, level]))
   return s
 }
 
 const runs = [1, 2].map(() => {
   const run = sim.start(seed, { difficulty: 0 })
+  // The bot seldom gets to the finale by itself, and that has to be played too.
+  run.dev(ENDLESS, 0, 1)
   const log = []
   const end = playGame(run, sim, (state) => {
     log.push({ ...state, towers: run.towers() })
@@ -64,9 +68,9 @@ const runs = [1, 2].map(() => {
   return { end, log, events, stats }
 })
 assert.deepEqual(runs[0], runs[1], 'the same seed and commands gave two different runs')
-for (const s of runs[0].log.filter(({ wave }) => wave % 5 === 0 || wave === 51)) {
+for (const s of runs[0].log.filter(({ wave }) => wave % 5 === 0 || wave >= ROUNDS - 1)) {
   const specials = s.towers.filter((tower) => tower.kind >= 48).length
-  console.log(`wave ${s.wave}: lives ${s.lives}, gold ${s.gold}, level ${s.level}, route ${s.length / 10}, ${s.towers.length} towers, ${specials} special`)
+  console.log(`${roundName(s.wave)}: lives ${s.lives}, gold ${s.gold}, level ${s.level}, route ${s.length / 10}, ${s.towers.length} towers, ${specials} special`)
 }
 
 const run = sim.start(seed)
@@ -76,5 +80,5 @@ for (let i = 0; i < 1000; i++) run.route(COMMAND.PLACE, cell)
 const route = (performance.now() - started) / 1000
 run.free()
 const { end } = runs[0]
-if (end.phase === PHASE.OVER) assert.ok(end.score > 0)
+assert.ok(end.phase === PHASE.OVER && end.score > 0)
 console.log(`smoke ok: ${sim.bytes} byte wasm, ${end.tick} ticks, ended in phase ${end.phase} with score ${end.score}, route recompute ${route.toFixed(3)} ms`)

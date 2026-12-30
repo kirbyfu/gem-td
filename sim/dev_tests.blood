@@ -78,7 +78,10 @@ test "every dev command marks the run, and nothing else does" {
 
 test "a wave's draft has the hand that this seed deals there" {
     let played = sim.game.Game.new(9, 0, 1, 0)
-    for _ in 0..7 { sim.game.deal(mut played) }
+    for _ in 0..7 {
+        played.wave += 1
+        sim.game.deal(mut played)
+    }
     let g = sim.game.Game.new(9, 0, 1, 0)
     assert draft(mut g, 8) == .Ok
     assert g.wave == 7 && g.phase == .Draft && g.hand == played.hand
@@ -86,8 +89,8 @@ test "a wave's draft has the hand that this seed deals there" {
     sim.game.deal(mut g)
     sim.game.deal(mut played)
     assert g.hand == played.hand
-    assert draft(mut g, 0) == .Unknown && draft(mut g, 52) == .Unknown
-    assert draft(mut g, 51) == .Ok
+    assert draft(mut g, 0) == .Unknown && draft(mut g, 53) == .Unknown
+    assert draft(mut g, 52) == .Ok
     check_run(mut g)
 }
 
@@ -186,11 +189,11 @@ test "winning a wave pays as if every creature had been killed" {
     let gold = g.gold
     for _ in 0..100 { sim.tick.tick(mut g) }
     assert win(mut g) == .Ok
-    // Ten creatures at 2 each, and 5 + 2 x 7 for the wave.
-    assert g.gold == gold + 20 + 19 && g.kills == 10 && g.wave == 6 && g.phase == .Draft
+    // Ten creatures at 2 each.
+    assert g.gold == gold + 20 && g.kills == 10 && g.wave == 6 && g.phase == .Draft
     check_run(mut g)
     // The finale can't die; it is scored.
-    assert draft(mut g, 51) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    assert draft(mut g, 52) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
     for _ in 0..200 { sim.tick.tick(mut g) }
     let counted = g.counted
     assert counted > 0.0 && win(mut g) == .Ok

@@ -8,7 +8,7 @@ const CENTRES = [[31, 16], [15, 16]]
 /** Rings, counted in tiles from the centre. The ones between them stay free to walk in. */
 const RADII = [2, 4, 6]
 /** Chance levels to buy before expensive upgrades. */
-const LEVELS_FIRST = 6
+const LEVELS_FIRST = 4
 const CHEAP_UPGRADE = 50
 
 const anchorAt = (x, y) => y * 2 * WIDTH + x * 2
@@ -44,16 +44,18 @@ export function placeNext(run, plan) {
   throw new Error('no room for a gem')
 }
 
-/** How much a tower is worth, from its columns alone. */
+/** How much a tower is worth, from its columns alone (listed at `sim_kind` in sim/exports.blood). */
 export function worth(k) {
-  const [low, high, wait, range, hits, , , targets, splash, slow, , , poison, , burn, crit, critTimes, stun, , storm, stormDps, stormTime, armourHit, armourAura, , haste, , might] = k
-  const attacks = wait > 0 ? 1 / wait : 0
-  const several = Math.min(targets, 5) * 0.7 + 0.3 + Math.min(splash, 3) * 0.8
-  const hit = ((low + high) / 2) * attacks * (1 + crit * (critTimes - 1)) * several
-  const lasting = burn * 3 + poison * 0.7 + stormDps * Math.min(1, storm * attacks * stormTime)
-  const reach = Math.min(range, 9) / 5
-  const sees = hits === 3 ? 1 : hits === 1 ? 0.8 : 0.3
-  return (hit + lasting) * reach * sees * (1 + slow * 0.8 + stun * 2 + armourHit * 0.04 + armourAura * 0.03 + haste * 2.5 + might * 2)
+  const attacks = k[2] > 0 ? 1 / k[2] : 0
+  const several = Math.min(k[7], 5) * 0.7 + 0.3 + Math.min(Math.max(k[8], k[51] * 0.7), 3) * 0.8
+  const hit = ((k[0] + k[1]) / 2) * attacks * (1 + k[15] * (k[16] - 1)) * several
+  const links = [0, 1, 2, 3].reduce((sum, i) => sum + (k[61 + 2 * i] + k[62 + 2 * i]) / 2, 0)
+  // A chain that starts at its target comes once an attack, others from everything that is hit.
+  const chains = links * k[57] * attacks * (k[58] === 1 ? 1 : Math.min(k[7], 5) * 0.7 + 0.3)
+  const lasting = k[14] * 3 + k[12] * 0.7 + k[53] * 3 + k[20] * k[19] * attacks * (1 + k[21] * 0.5)
+  const reach = Math.min(k[3], 9) / 5
+  const sees = k[4] === 3 ? 1 : k[4] === 1 ? 0.8 : 0.3
+  return (hit + chains + lasting) * reach * sees * (1 + k[9] * 0.8 + k[17] * 2 + k[22] * 1.5 + k[23] * 2 + k[25] * 2 + k[27] * 2)
 }
 
 const tables = new WeakMap()

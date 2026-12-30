@@ -3,7 +3,7 @@ namespace sim.stress
 
 /// Fills the board up to so many towers, creatures and shots, and keeps the wave going. Call it before each tick.
 pub fn fill(mut g: sim.game.Game, towers: u64, creatures: u64, shots: u64) {
-    let kinds: [u64; 10] = [5, 11, 23, 29, 34, 41, 47, 50, 62, 76]
+    let kinds: [u64; 10] = [5, 11, 23, 59, 35, 56, 47, 50, 78, 74]
     let start = g.towers.len()
     // Rows of gems with a free row between them, so that most of the route has towers beside it.
     for i in start..towers {

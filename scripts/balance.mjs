@@ -2,7 +2,7 @@
 // Usage: node scripts/balance.mjs [runs] [difficulty] [slates]
 import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { load, DIFFICULTY, FIRST_SLATE, OPTION, PHASE } from './sim.mjs'
+import { load, DIFFICULTY, FIRST_SLATE, OPTION, PHASE, ROUNDS, roundName } from './sim.mjs'
 import { playGame } from './bot.mjs'
 
 const MOST_THREADS = 6
@@ -47,13 +47,13 @@ function print(ends, difficulty, seconds) {
     return s.length === 0 ? 'none' : `${at(0)} to ${at(1)}, median ${at(0.5)}`
   }
   const won = ends.filter((end) => end.phase === PHASE.OVER)
-  const lostAt = sorted(ends.filter((end) => end.phase === PHASE.LOST).map((end) => end.wave))
-  const past = (wave) => `${Math.round((100 * ends.filter((end) => end.phase === PHASE.OVER || end.wave > wave).length) / ends.length)}%`
-  const leaks = Array.from({ length: 51 }, (_, i) => ends.reduce((sum, end) => sum + (end.lost[i + 1] ?? 0), 0) / ends.length)
+  const lostAt = sorted(ends.filter((end) => end.phase === PHASE.LOST).map((end) => end.wave)).map(roundName)
+  const past = (wave) => `${Math.round((100 * ends.filter((end) => end.phase === PHASE.OVER || end.number > wave).length) / ends.length)}%`
+  const leaks = Array.from({ length: ROUNDS }, (_, i) => ends.reduce((sum, end) => sum + (end.lost[i + 1] ?? 0), 0) / ends.length)
   console.log(`${DIFFICULTY[difficulty]}, ${ends.length} runs in ${seconds.toFixed(1)} s: finished ${won.length} (${past(50)})`)
   console.log(`got past wave 10: ${past(10)}, 20: ${past(20)}, 30: ${past(30)}, 40: ${past(40)}`)
   console.log(`lost at wave: ${lostAt.join(', ') || 'none'}`)
-  console.log(`lives lost per run by wave: ${leaks.map((n, i) => [i + 1, n]).filter(([, n]) => n >= 0.05).map(([wave, n]) => `${wave}: ${n.toFixed(1)}`).join(', ') || 'none'}`)
+  console.log(`lives lost per run by wave: ${leaks.map((n, i) => [i + 1, n]).filter(([, n]) => n >= 0.05).map(([wave, n]) => `${roundName(wave)}: ${n.toFixed(1)}`).join(', ') || 'none'}`)
   console.log(`lives left when finished: ${spread(won.map((end) => end.lives))}`)
   console.log(`gold left: ${spread(ends.map((end) => end.gold))}`)
   console.log(`towers at the end: ${spread(ends.map((end) => end.towers))}; specials: ${spread(ends.map((end) => end.specials))}; slates: ${spread(ends.map((end) => end.slates))}`)

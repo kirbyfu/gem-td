@@ -52,17 +52,21 @@ priv fn with(kinds: [u64]) -> sim.game.Game {
     g
 }
 
-/// A creature at (x, 10) that has no armour.
+/// A creature at (x, 10) without a weakness.
 priv fn stand(mut g: sim.game.Game, row: u64, x: f32, health: f32) -> u64 {
     let slot = sim.tick.add_creature(mut g, row)
     g.creatures.x[slot] = x
     g.creatures.y[slot] = 10.0
     g.creatures.health[slot] = health
     g.creatures.full_health[slot] = health
-    g.creatures.armour[slot] = 0.0
     g.creatures.colour[slot] = sim.content.PLAIN
     slot
 }
+
+/// Where a creature has what slates do to it.
+priv fn slow(slot: u64) -> u64 { slot * sim.content.SLOW_FAMILIES + sim.content.SLATE }
+priv fn weak(slot: u64) -> u64 { slot * sim.content.WEAKEN_SORTS + 2 }
+priv fn poison(slot: u64) -> u64 { slot * sim.combat.POISONS + sim.combat.SLATE_POISON }
 
 priv fn events(g: sim.game.Game, event: u32) -> u64 {
     let count: u64 = 0
@@ -275,14 +279,14 @@ test "a critical shot of a slate names the place it was moved to" {
 test "slate auras add to those of gems, but not to each other" {
     // Ruby, Perfect Opal, Black Opal, Opal Vein, Wraith.
     let g = with([30, 28, 65, OPAL_VEIN, WRAITH])
-    assert close(g.towers[0].wait, 30.0 * 0.65 * 0.9)
+    assert close(g.towers[0].wait, 24.0 / (1.35 * 1.11))
     g = with([30, DAMAGE, 65])
     assert close(g.towers[0].power, 1.4)
     // A Viper's grows with its level. Its reach is three tiles.
     g = with([30, DAMAGE, VIPER])
     g.towers[2].level = 10
     sim.combat.refresh(mut g)
-    assert close(g.towers[0].power, 1.4) && close(g.towers[2].power, 1.4 * 2.0)
+    assert close(g.towers[0].power, 1.4) && close(g.towers[2].power, 2.4)
     assert sim.buffs.reach(g, tile(11, 10), DAMAGE, 0) == 2 | 4 && sim.buffs.reach(g, tile(12, 10), VIPER, 0) == 2
     let now = sim.buffs.on(g, tile(10, 10))
     assert now.auras.slate_might_from == tile(12, 10) && now.auras.might_from == NONE && close(now.power, 1.4)
@@ -326,17 +330,17 @@ test "kills make Hold, Ancient and Damage stronger, by a fixed amount" {
     assert sim.combat.level_of(HOLD, 50.0) == 0 && sim.combat.level_of(POISON, 500.0) == 10
 }
 
-test "an Ancient takes armour for as long as it stuns, more with each other one" {
+test "an Ancient makes its prey take more damage for as long as it stuns, more with each other one" {
     let g = with([ANCIENT])
     let slot = stand(mut g, WALKERS, 10.5, 100000.0)
     sim.combat.fire(mut g)
     let stun = g.creatures.stun_ticks[slot]
-    assert stun >= 90 && stun <= 210 && g.creatures.armour_off_ticks[slot] == stun && close(g.creatures.armour_off[slot], 6.0)
+    assert stun >= 90 && stun <= 210 && g.creatures.weak_ticks[weak(slot)] == stun && close(sim.combat.taken(g, slot), 1.3)
     let h = with([ANCIENT])
     let _ = add(mut h, tile(30, 20), ANCIENT)
     let bird = stand(mut h, FLIERS, 10.5, 100000.0)
     sim.combat.fire(mut h)
-    assert close(h.creatures.armour_off[bird], 4.0)
+    assert close(sim.combat.taken(h, bird), 1.2)
 }
 
 test "a Slow slate takes speed for good, and other slows come on top" {
@@ -423,7 +427,7 @@ test "Spell and Elder cast about as often as they should, each spell alike, by t
         let total: u64 = 0
         for sum in sums { total += sum }
         let casts = sim.content.KINDS[kind].casts
-        let wanted = attacks * sim.content.KINDS[kind].cast_chance.to_u64() / 1000
+        let wanted = attacks * sim.content.KINDS[kind].cast_chance.to_u64() / 10000
         assert total * 10 > wanted * 9 && total * 9 < wanted * 10
         for i in 0..7 {
             let own = i >= sim.content.KINDS[kind].spell && i < sim.content.KINDS[kind].spell + casts
@@ -436,9 +440,9 @@ test "forked lightning reaches nine at most, and a clap leaves fliers alone" {
     let g = with([SPELL])
     for _ in 0..12 { let _ = stand(mut g, WALKERS, 12.0, 1000.0) }
     sim.combat.bewitch(mut g, 0, 4, 0)
-    assert close(g.creatures.health[0], 850.0) && close(g.creatures.slow[0], 0.5) && g.creatures.slow_ticks[0] == 150
+    assert close(g.creatures.health[0], 850.0) && close(g.creatures.slow[slow(0)], 0.5) && g.creatures.slow_ticks[slow(0)] == 150
     sim.combat.bewitch(mut g, 1, 5, 0)
-    assert close(g.creatures.armour_off[1], 7.0) && g.creatures.armour_off_ticks[1] == 750 && g.creatures.health[1] == 1000.0
+    assert close(sim.combat.taken(g, 1), 1.35) && g.creatures.weak_ticks[weak(1)] == 750 && g.creatures.health[1] == 1000.0
 }
 
 test "a Poison slate goes from one creature to the next" {
@@ -446,7 +450,7 @@ test "a Poison slate goes from one creature to the next" {
     let a = stand(mut g, WALKERS, 10.4, 100000.0)
     let b = stand(mut g, FLIERS, 10.6, 100000.0)
     for _ in 0..45 { sim.combat.fire(mut g) }
-    assert g.creatures.poison_ticks[a] > 0 && g.creatures.poison_ticks[b] > 0 && close(g.creatures.slow[a], 0.25)
+    assert g.creatures.poison_ticks[poison(a)] > 0 && g.creatures.poison_ticks[poison(b)] > 0 && close(g.creatures.slow[slow(a)], 0.25)
 }
 
 test "a Viper burns less far than it strikes" {

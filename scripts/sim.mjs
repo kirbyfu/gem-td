@@ -16,7 +16,11 @@ export const CELLS = 5120
 export const LEGS = 8
 export const NONE = 0xffffffff
 /** Numbers of `sim_stats`; those of the waves begin at 21, three for each. */
-export const STATS = 174
+export const STATS = 177
+
+/** What the player calls a round: the 31st is the boss between waves 30 and 31. */
+export const roundName = (round) => (round <= 30 ? `${round}` : round === 31 ? 'boss' : round === 52 ? 'finale' : `${round - 1}`)
+export const ROUNDS = 52
 
 export async function load() {
   const wasm = await readFile(new URL('../build/sim.wasm', import.meta.url))
@@ -43,10 +47,10 @@ export async function load() {
   const towers = buffer(Float32Array, 2560 * 12)
   const creatures = buffer(Float32Array, 1024 * 10)
   const shots = buffer(Float32Array, 2048 * 5)
-  const row = buffer(Float32Array, 64)
+  const row = buffer(Float32Array, 80)
   const chosen = buffer(Uint32Array, 1280)
   const stats = buffer(Uint32Array, STATS)
-  const score = buffer(Float64Array, 3)
+  const score = buffer(Float64Array, 2)
   const dealt = buffer(Float64Array, 2560 * 5)
   const offers = buffer(Uint32Array, 64 * 13)
 
@@ -71,7 +75,7 @@ export async function load() {
     /** The columns, in the order listed at `sim_kind` in sim/exports.blood. */
     kind(kind) {
       sim.sim_kind(kind, ...row.args)
-      return [...row.read().slice(0, 51)]
+      return [...row.read().slice(0, 74)]
     },
     start(seed, { mode = 0, difficulty = 1, extras = 0 } = {}) {
       const handle = sim.sim_new(seed, mode, difficulty, extras)
@@ -89,6 +93,8 @@ export async function load() {
             phase: s[0], wave: s[1], waves: s[2], lives: s[3], gold: s[5], level: s[6], levelPrice: s[7],
             kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
             mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)], extras: s[28],
+            /** The number of the wave that is on or was last: there is a boss between two of them. */
+            number: s[29],
           }
         },
         /** What was counted in this run, in the places that sim/stats.blood lists. */
@@ -96,11 +102,11 @@ export async function load() {
           sim.sim_stats(handle, ...stats.args)
           return [...stats.read()]
         },
-        /** The damage behind the score, what it is multiplied by, and the score. */
+        /** The damage behind the score, and the score. */
         scored() {
           sim.sim_score(handle, ...score.args)
-          const [damage, times, points] = score.read()
-          return { damage, times, points }
+          const [damage, points] = score.read()
+          return { damage, points }
         },
         /** What each tower dealt in the run and to the finale. */
         dealt() {
@@ -152,8 +158,8 @@ export async function load() {
         },
         wave(wave) {
           sim.sim_wave(handle, wave, ...row.args)
-          const [look, count, health, speed, armour, colour, flies, boss] = row.read()
-          return { look, count, health, speed, armour, colour, flies: flies === 1, boss: boss === 1 }
+          const [look, count, health, speed, number, colour, flies, boss, gap, toll, taken] = row.read()
+          return { look, count, health, speed, number, colour, flies: flies === 1, boss: boss === 1, gap, toll, taken }
         },
         towers() {
           const count = sim.sim_towers(handle, ...towers.args) >>> 0

@@ -12,6 +12,7 @@ pub fn tick(mut g: sim.game.Game) {
     sim.combat.wither(mut g)
     sim.combat.fire(mut g)
     sim.combat.fly(mut g)
+    sim.combat.leap(mut g)
     sim.combat.explode(mut g)
     if g.creatures.alive == 0 && g.spawners.len() == 0 { end_wave(mut g) }
 }
@@ -20,6 +21,8 @@ pub fn tick(mut g: sim.game.Game) {
 pub fn hold_fire(mut g: sim.game.Game) {
     for i in 0..g.shots.len() { g.shots[i].target_serial = 0 }
     g.shots_used = 0
+    g.shots_from = 0
+    g.leaps.clear()
     g.blasts.clear()
     // Serials start above any that a tower may still refer to, so these are only for tidiness.
     for i in 0..g.towers.len() {
@@ -36,10 +39,7 @@ pub fn end_wave(mut g: sim.game.Game) {
         sim.game.emit(mut g, sim.game.SCORED, g.wave.to_u64(), 0.0, 0.0, sim.game.score(g).to_f32(), 0)
         return
     }
-    let gold = sim.content.WAVE_GOLD + sim.content.WAVE_GOLD_STEP * (g.wave + 1)
-    g.gold += gold
-    sim.stats.earned(mut g, sim.stats.WAVE_GOLD, gold)
-    sim.game.emit(mut g, sim.game.WAVE_ENDED, g.wave.to_u64(), 0.0, 0.0, gold.to_f32(), 0)
+    sim.game.emit(mut g, sim.game.WAVE_ENDED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
     sim.game.deal(mut g)
 }
 
@@ -48,13 +48,14 @@ priv fn spawn(mut g: sim.game.Game) {
     let i: u64 = 0
     while i < g.spawners.len() {
         let spawner = g.spawners[i]
+        let crowd = sim.combat.crowd(g, spawner.row)
         if spawner.wait > 0 {
             g.spawners[i].wait -= 1
         } else if add_creature(mut g, spawner.row) != sim.game.NONE {
             g.spawners[i].sent += 1
-            g.spawners[i].wait = std.num.max(sim.combat.ticks(sim.content.WAVES[spawner.row].gap), 1) - 1
+            g.spawners[i].wait = std.num.max(sim.combat.ticks(crowd.gap), 1) - 1
         }
-        if g.spawners[i].sent == sim.content.WAVES[spawner.row].count { let _ = g.spawners.try_remove(i) } else { i += 1 }
+        if g.spawners[i].sent == crowd.count { let _ = g.spawners.try_remove(i) } else { i += 1 }
     }
 }
 
@@ -68,7 +69,7 @@ pub fn add_creature(mut g: sim.game.Game, row: u64) -> u64 {
     let start = sim.game.STOP
     let x = sim.game.point_x(start)
     let y = sim.game.point_y(start)
-    let health = if wave.immortal { std.f32.MAX } else { wave.health * sim.content.DIFFICULTIES[g.difficulty].health }
+    let health = if wave.immortal { std.f32.MAX } else { wave.health }
     g.creatures.serial[slot] = g.creatures.next_serial
     g.creatures.next_serial += 1
     g.creatures.alive += 1
@@ -76,7 +77,8 @@ pub fn add_creature(mut g: sim.game.Game, row: u64) -> u64 {
     g.creatures.flies[slot] = wave.flies
     g.creatures.colour[slot] = wave.colour
     g.creatures.speed[slot] = wave.speed / sim.content.TICKS_PER_SECOND.to_f32()
-    g.creatures.armour[slot] = wave.armour + sim.content.DIFFICULTIES[g.difficulty].armour
+    g.creatures.taken[slot] = sim.combat.taken_by(g, row)
+    g.creatures.exposed[slot] = 1.0
     g.creatures.x[slot] = x
     g.creatures.y[slot] = y
     g.creatures.px[slot] = x
@@ -87,14 +89,13 @@ pub fn add_creature(mut g: sim.game.Game, row: u64) -> u64 {
     g.creatures.aimed[slot] = 0
     g.creatures.hurt_x[slot] = -1.0
     g.creatures.hurt_y[slot] = -1.0
-    g.creatures.slow_ticks[slot] = 0
-    g.creatures.poison_ticks[slot] = 0
-    g.creatures.storm_ticks[slot] = 0
-    g.creatures.burning[slot] = false
+    for family in 0..sim.content.SLOW_FAMILIES { g.creatures.slow_ticks[slot * sim.content.SLOW_FAMILIES + family] = 0 }
+    for sort in 0..sim.combat.POISONS { g.creatures.poison_ticks[slot * sim.combat.POISONS + sort] = 0 }
+    for sort in 0..sim.content.WEAKEN_SORTS { g.creatures.weak_ticks[slot * sim.content.WEAKEN_SORTS + sort] = 0 }
+    g.creatures.burn_ticks[slot] = 0
     g.creatures.stun_ticks[slot] = 0
-    g.creatures.stun_rest[slot] = 0
-    g.creatures.armour_off_ticks[slot] = 0
-    g.creatures.armour_aura[slot] = 0.0
+    g.creatures.lift_ticks[slot] = 0
+    g.creatures.lift_rest[slot] = 0
     g.creatures.drag[slot] = 0.0
     g.creatures.blast_ticks[slot] = 0
     move_to(mut g, slot, 0)
@@ -138,21 +139,20 @@ priv fn locate(mut g: sim.game.Game, slot: u64) {
     g.creatures.left[slot] = step + (if g.creatures.flies[slot] { g.flight_after[leg + 1] } else { sim.game.left_from(g.paths, leg, to) })
 }
 
-/// Tiles a creature walks in this tick. Of slows the strongest counts, on top of what it has lost for good, but its wave's
-/// floor remains.
+/// Tiles a creature walks in this tick. Slows of different families multiply, and so does a stun, but something is left.
 priv fn pace(mut g: sim.game.Game, slot: u64) -> f32 {
     let share: f32 = 1.0 - g.creatures.drag[slot]
-    if g.creatures.slow_ticks[slot] > 0 {
-        g.creatures.slow_ticks[slot] -= 1
-        share *= 1.0 - g.creatures.slow[slot]
+    for family in 0..sim.content.SLOW_FAMILIES {
+        let at = slot * sim.content.SLOW_FAMILIES + family
+        if g.creatures.slow_ticks[at] == 0 { continue }
+        g.creatures.slow_ticks[at] -= 1
+        share *= 1.0 - g.creatures.slow[at]
     }
-    share = std.f32.max(share, sim.content.WAVES[g.creatures.row[slot]].floor)
     if g.creatures.stun_ticks[slot] > 0 {
         g.creatures.stun_ticks[slot] -= 1
-        return 0.0
+        share *= sim.content.STUNNED
     }
-    if g.creatures.stun_rest[slot] > 0 { g.creatures.stun_rest[slot] -= 1 }
-    g.creatures.speed[slot] * share
+    std.f32.max(g.creatures.speed[slot] * share, sim.content.LEAST_SPEED / sim.content.TICKS_PER_SECOND.to_f32())
 }
 
 priv fn walk(mut g: sim.game.Game) {
@@ -172,6 +172,8 @@ priv fn walk(mut g: sim.game.Game) {
                     home = true
                     break
                 }
+                take_toll(mut g, slot)
+                if g.phase != .Wave { return }
             }
             head_on(mut g, slot)
         }
@@ -184,18 +186,37 @@ priv fn walk(mut g: sim.game.Game) {
     }
 }
 
+/// Takes lives for a creature. Answers how many went.
+priv fn take_lives(mut g: sim.game.Game, lives: u32) -> u32 {
+    let lost = if g.endless { 0 } else { std.num.min(lives, g.lives) }
+    g.lives -= lost
+    sim.stats.add_wave(mut g, sim.stats.LIVES, lost)
+    lost
+}
+
+priv fn check_lost(mut g: sim.game.Game) {
+    if g.lives > 0 { return }
+    g.phase = .Lost
+    sim.game.emit(mut g, sim.game.LOST, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
+}
+
+/// What a creature costs when it reaches a waystone.
+priv fn take_toll(mut g: sim.game.Game, slot: u64) {
+    let wave = sim.content.WAVES[g.creatures.row[slot]]
+    if wave.toll == 0 { return }
+    let lost = take_lives(mut g, wave.toll)
+    let at = sim.game.STOP + g.creatures.leg[slot]
+    sim.game.emit(mut g, sim.game.TOLL, wave.look.to_u64(), sim.game.point_x(at), sim.game.point_y(at), lost.to_f32(), g.creatures.serial[slot].to_u64())
+    check_lost(mut g)
+}
+
 priv fn leak(mut g: sim.game.Game, slot: u64) {
     let wave = sim.content.WAVES[g.creatures.row[slot]]
-    let lost = if g.endless { 0 } else { std.num.min(wave.lives, g.lives) }
     let end = sim.game.STOP + sim.content.LEGS
     let health = g.creatures.health[slot] / g.creatures.full_health[slot]
     sim.combat.remove(mut g, slot)
-    g.lives -= lost
-    sim.stats.add_wave(mut g, sim.stats.LIVES, lost)
+    let lost = take_lives(mut g, wave.lives)
     sim.stats.add_wave(mut g, sim.stats.THROUGH, 1)
     sim.game.emit_line(mut g, sim.game.LEAKED, wave.look.to_u64(), sim.game.point_x(end), sim.game.point_y(end), g.creatures.hurt_x[slot], g.creatures.hurt_y[slot], health, lost.to_u64())
-    if g.lives == 0 {
-        g.phase = .Lost
-        sim.game.emit(mut g, sim.game.LOST, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
-    }
+    check_lost(mut g)
 }

@@ -222,7 +222,7 @@ test "keeping and clearing go by the anchor" {
 
 test "chances cost gold and stop at the top" {
     let g = Game.new(1, 0, 1, 0)
-    assert g.gold == 10 && g.lives == 10
+    assert g.gold == 10 && g.lives == 15
     assert raise_chances(mut g) == .TooPoor
     g.gold = 1000
     for _ in 1..sim.content.CHANCES.len() { assert raise_chances(mut g) == .Ok }

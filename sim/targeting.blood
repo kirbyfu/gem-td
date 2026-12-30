@@ -68,19 +68,20 @@ priv fn doomed(g: sim.game.Game, slot: u64) -> bool {
     g.creatures.pending[slot] >= g.creatures.health[slot]
 }
 
-/// Whether a kind has effects that last, and the creature already carries all of them at least as strongly.
+/// Whether a kind looks for creatures without its effect, and this one carries it already at least as strongly.
 priv fn affected(g: sim.game.Game, slot: u64, kind: sim.content.Kind) -> bool {
-    if kind.grabs || (kind.slow == 0.0 && kind.poison == 0.0 && kind.armour_hit == 0.0 && kind.drag == 0.0) { return false }
-    (kind.slow == 0.0 || (g.creatures.slow_ticks[slot] > 0 && g.creatures.slow[slot] >= kind.slow))
-        && (kind.poison == 0.0 || (g.creatures.poison_ticks[slot] > 0 && g.creatures.poison[slot] >= kind.poison))
-        && (kind.armour_hit == 0.0 || (g.creatures.armour_off_ticks[slot] > 0 && g.creatures.armour_off[slot] >= kind.armour_hit))
+    if !kind.spreads { return false }
+    let slow = slot * sim.content.SLOW_FAMILIES + kind.slow_family
+    let weak = slot * sim.content.WEAKEN_SORTS + kind.weaken_sort
+    (kind.slow == 0.0 || (g.creatures.slow_ticks[slow] > 0 && g.creatures.slow[slow] >= kind.slow))
+        && (kind.weaken_hit == 0.0 || g.creatures.weak_ticks[weak] > 0)
         && g.creatures.drag[slot] >= kind.drag
 }
 
 /// Whether a kind can attack a creature now, wherever it is.
 @inline
 priv fn suits(g: sim.game.Game, kind: u64, slot: u64) -> bool {
-    sim.combat.can_hit(g, kind, slot) && (!sim.content.KINDS[kind].grabs || (g.creatures.stun_ticks[slot] == 0 && g.creatures.stun_rest[slot] == 0))
+    sim.combat.can_hit(g, kind, slot) && (!sim.content.KINDS[kind].grabs || g.creatures.stun_ticks[slot] == 0)
 }
 
 /// How well a creature suits a tower; less is better, compared from the first field to the last.

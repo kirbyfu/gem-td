@@ -23,7 +23,7 @@ priv fn play_wave(mut g: sim.game.Game) {
 /// What is true of the statistics of any run that no dev command has touched.
 priv fn check(g: sim.game.Game) {
     let s = g.stats.of
-    let earned = s[KILL_GOLD] + s[WAVE_GOLD] + s[FOUND_GOLD]
+    let earned = s[KILL_GOLD] + s[FOUND_GOLD]
     assert s[START_GOLD] + earned == s[ON_CHANCES] + s[ON_UPGRADES] + g.gold
     let gold: u32 = 0
     let lives: u32 = 0
@@ -52,7 +52,7 @@ test "there is a place for every wave" {
 test "what the towers did to the finale adds up to the damage behind the score, also when some are used up on the way" {
     let g = sim.game.Game.new(5, 0, 1, sim.game.WITH_SLATES)
     g.phase = .Ready
-    g.wave = 50
+    g.wave = 51
     // Along the first leg: bursts, poison, a burn, storms, all in range, and the gems of a Silver to be made on the way.
     let kinds: [u64; 12] = [35, 22, 71, 75, 50, 41, 65, 67, 73, 12, 36, 42]
     for i in 0..12 { stand(mut g, tile(3 + i, 2), kinds[i]) }
@@ -88,11 +88,14 @@ test "what the towers did to the finale adds up to the damage behind the score, 
         if tower.finale > 0.0 { working += 1 }
     }
     assert working >= 8
-    assert g.stats.of[SPECIALS] == 1 && g.stats.of[SLATES] == 1 && g.stats.of[HIT] > 0 && g.stats.of[HIT_WAVE] == 51
+    assert g.stats.of[SPECIALS] == 1 && g.stats.of[SLATES] == 1 && g.stats.of[HIT] > 0 && g.stats.of[HIT_WAVE] == 52
 }
 
 test "a whole run that is lost: gold, lives, gems and waves add up" {
     let g = sim.game.Game.new(9, 0, 1, 0)
+    // Enough for one level of the chances.
+    g.gold = 20
+    g.stats.of[START_GOLD] = 20
     let gems: u32 = 0
     let raised: u32 = 0
     let at: u64 = 0
@@ -105,7 +108,10 @@ test "a whole run that is lost: gold, lives, gems and waves add up" {
         }
         if sim.game.raise_chances(mut g) == .Ok { raised += 1 }
         let first = g.drafted[0]
-        if sim.craft.combine(mut g, first) != .Ok { assert sim.craft.keep(mut g, first) == .Ok }
+        for gem in g.drafted {
+            if g.phase == .Choose { let _ = sim.craft.combine(mut g, gem) }
+        }
+        if g.phase == .Choose { assert sim.craft.keep(mut g, first) == .Ok }
         assert sim.game.start_wave(mut g) == .Ok
         let before = g.tick
         play_wave(mut g)
@@ -165,11 +171,11 @@ test "going back to the finale's draft begins the ranking again with the score" 
     stand(mut g, tile(6, 2), 11)
     sim.combat.refresh(mut g)
     g.phase = .Ready
-    g.wave = 50
+    g.wave = 51
     let _ = sim.game.start_wave(mut g)
     play_wave(mut g)
     let whole = g.towers[0].damage
     assert g.towers[0].finale > 0.0
-    assert sim.dev.draft(mut g, 51) == .Ok
+    assert sim.dev.draft(mut g, 52) == .Ok
     assert g.towers[0].finale == 0.0 && g.counted == 0.0 && g.towers[0].damage == whole
 }

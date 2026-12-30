@@ -257,7 +257,8 @@ priv fn make(mut g: sim.game.Game, cell: u64, number: u64, used: [u64; 4]) -> si
     .Ok
 }
 
-/// The gem of a kind to use up, not in `used`: drafted ones first, then the tower with the least kill credit.
+/// The gem of a kind to use up, not in `used`: drafted ones first, then the tower with the most kill credit,
+/// which goes to the special.
 /// The lowest anchor decides between equals.
 priv fn spare(g: sim.game.Game, kind: u64, used: [u64]) -> u64 {
     let best = NONE
@@ -269,7 +270,7 @@ priv fn spare(g: sim.game.Game, kind: u64, used: [u64]) -> u64 {
     let credit: f32 = 0.0
     for tower in g.towers {
         if tower.kind != kind || among(used, tower.cell) { continue }
-        if best == NONE || tower.credit < credit || (tower.credit == credit && tower.cell < best) {
+        if best == NONE || tower.credit > credit || (tower.credit == credit && tower.cell < best) {
             best = tower.cell
             credit = tower.credit
         }
@@ -296,9 +297,11 @@ pub fn absorb(mut g: sim.game.Game, heir: u64, old: u64) -> u64 {
     let _ = (try g.towers.swap_remove(old)).ok()
     let heir_now = if heir == last { old } else { heir }
     for i in 0..g.shots_used { g.shots[i].tower = moved(g.shots[i].tower, old, last, heir_now) }
+    for i in 0..g.leaps.len() { g.leaps[i].tower = moved(g.leaps[i].tower, old, last, heir_now) }
     for slot in 0..g.creatures.used {
-        g.creatures.poison_tower[slot] = moved(g.creatures.poison_tower[slot], old, last, heir_now)
-        g.creatures.storm_tower[slot] = moved(g.creatures.storm_tower[slot], old, last, heir_now)
+        for at in slot * sim.combat.POISONS..(slot + 1) * sim.combat.POISONS {
+            g.creatures.poison_tower[at] = moved(g.creatures.poison_tower[at], old, last, heir_now)
+        }
         g.creatures.blast_tower[slot] = moved(g.creatures.blast_tower[slot], old, last, heir_now)
     }
     heir_now

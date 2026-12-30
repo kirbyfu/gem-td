@@ -2,7 +2,7 @@ namespace sim.targeting
 
 const RUBY: u64 = 30
 const SAPPHIRE: u64 = 36
-const TOPAZ: u64 = 42
+const GREAT_RUBY: u64 = 35
 const AMETHYST: u64 = 0
 const DIAMOND: u64 = 12
 /// Rows in `WAVES`.
@@ -30,6 +30,8 @@ priv fn stand(mut g: sim.game.Game, row: u64, x: f32, left: f32, health: f32) ->
     g.creatures.health[slot] = health
     slot
 }
+
+priv fn cold(slot: u64) -> u64 { slot * sim.content.SLOW_FAMILIES + sim.content.COLD }
 
 /// The main target of a tower, or `NONE`.
 priv fn choose(mut g: sim.game.Game, index: u64) -> u64 {
@@ -74,15 +76,15 @@ test "slows go to creatures without one first" {
     let back = stand(mut g, WALKERS, 12.0, 50.0, 100.0)
     assert choose(mut g, 0) == front
     aim(mut g, 0, front)
-    g.creatures.slow[front] = 0.2
-    g.creatures.slow_ticks[front] = 30
+    g.creatures.slow[cold(front)] = 0.2
+    g.creatures.slow_ticks[cold(front)] = 30
     assert choose(mut g, 0) == back
     // A weaker slow leaves something to add.
-    g.creatures.slow[front] = 0.1
+    g.creatures.slow[cold(front)] = 0.1
     assert choose(mut g, 0) == front
-    g.creatures.slow[front] = 0.5
-    g.creatures.slow[back] = 0.5
-    g.creatures.slow_ticks[back] = 30
+    g.creatures.slow[cold(front)] = 0.5
+    g.creatures.slow[cold(back)] = 0.5
+    g.creatures.slow_ticks[cold(back)] = 30
     assert choose(mut g, 0) == front
 }
 
@@ -140,7 +142,7 @@ test "towers only see what they can hit" {
 }
 
 test "towers with several targets take the best ones, each once" {
-    let g = with([TOPAZ])
+    let g = with([GREAT_RUBY])
     let far = stand(mut g, WALKERS, 11.0, 50.0, 100.0)
     let c = stand(mut g, WALKERS, 11.0, 30.0, 100.0)
     let a = stand(mut g, WALKERS, 11.0, 10.0, 100.0)

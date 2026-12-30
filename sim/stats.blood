@@ -11,6 +11,7 @@ pub const SINCE: u64 = 0
 pub const START_GOLD: u64 = 1
 /// Gold by where it came from and what it went for.
 pub const KILL_GOLD: u64 = 2
+/// Always 0: a wave pays nothing for being cleared.
 pub const WAVE_GOLD: u64 = 3
 pub const FOUND_GOLD: u64 = 4
 pub const ON_CHANCES: u64 = 5
@@ -33,7 +34,7 @@ pub const HIT_WAVE: u64 = 17
 pub const CRIT: u64 = 18
 pub const CRIT_KIND: u64 = 19
 pub const CRIT_WAVE: u64 = 20
-/// Then so many for each wave from the first.
+/// Then so many for each round from the first.
 pub const WAVES: u64 = 21
 pub const PER_WAVE: u64 = 3
 /// Gold earned in it, lives lost and creatures that got through.
@@ -41,17 +42,17 @@ pub const GOLD: u64 = 0
 pub const LIVES: u64 = 1
 pub const THROUGH: u64 = 2
 
-/// `WAVES` and `PER_WAVE` for each of the 51 waves.
-pub const COUNT: u64 = 174
+/// `WAVES` and `PER_WAVE` for each of the 52 rounds.
+pub const COUNT: u64 = 177
 /// The most that one can be set to, far from where counting on would overflow.
 pub const MOST: u32 = 1_000_000_000
 
 pub struct Stats {
-    pub of: [u32; 174]
+    pub of: [u32; 177]
 }
 
 pub fn Stats.new() -> Stats {
-    let s = Stats { of: [0; 174] }
+    let s = Stats { of: [0; 177] }
     s.of[SINCE] = 1
     s.of[START_GOLD] = sim.content.START_GOLD
     s

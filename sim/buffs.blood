@@ -22,7 +22,12 @@ requires sim.craft.is_piece(g, cell)
     } else {
         let haste = sim.content.KINDS[kind].haste
         let might = sim.content.KINDS[kind].might
-        if haste > auras.haste {
+        let rushes = sim.content.KINDS[kind].haste_family == sim.content.RUSH
+        if rushes && haste > auras.rush {
+            auras.rush = haste
+            auras.rush_from = cell
+        }
+        if !rushes && haste > auras.haste {
             auras.haste = haste
             auras.haste_from = cell
         }
@@ -35,6 +40,8 @@ requires sim.craft.is_piece(g, cell)
     if sim.content.KINDS[kind].cooldown == 0.0 {
         auras.haste = 0.0
         auras.haste_from = NONE
+        auras.rush = 0.0
+        auras.rush_from = NONE
         auras.slate_haste = 0.0
         auras.slate_haste_from = NONE
     }
@@ -47,9 +54,6 @@ pub fn attacks(kind: u64, auras: sim.combat.Auras) -> f32 {
     // A tower attacks at most once a tick.
     sim.content.TICKS_PER_SECOND.to_f32() / std.f32.max(sim.combat.wait_of(kind, auras), 1.0)
 }
-
-/// The share that a speed aura adds to attacks per second: half the wait is twice as many.
-pub fn quicker(haste: f32) -> f32 { 1.0 / (1.0 - haste) - 1.0 }
 
 /// Which auras of `kind`, standing at `cell`, tower `index` gets: 1 speed, 2 damage. 4 is added when other towers already
 /// give it as much of all that. 0 out of reach, and for the tower at `cell` itself.
@@ -67,9 +71,9 @@ pub fn reach(g: sim.game.Game, cell: u64, kind: u64, index: u64) -> u32 {
     let strengthens = might > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].might_radius)
     if !hastens && !strengthens { return 0 }
     let others = sim.combat.auras_at(g, x, y, cell)
-    // Slates only make up for slates.
+    // Slates only make up for slates, and an opal for an opal.
     let slate = sim.slates.is_slate(kind)
-    let other_haste = if slate { others.slate_haste } else { others.haste }
+    let other_haste = if slate { others.slate_haste } else if sim.content.KINDS[kind].haste_family == sim.content.RUSH { others.rush } else { others.haste }
     let other_might = if slate { others.slate_might } else { others.might }
     let bits: u32 = 0
     if hastens { bits |= 1 }

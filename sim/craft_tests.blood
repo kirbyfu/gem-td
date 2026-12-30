@@ -116,13 +116,13 @@ test "specials can be made in a wave but not while drafting" {
     assert special(mut g, tile(7, 28), 0) == .Ok
 }
 
-test "drafted gems are used first, then the tower with the least credit, then the lowest anchor" {
+test "drafted gems are used first, then the tower with the most credit, then the lowest anchor" {
     let g = drafted([6, 0, 0, 0, 0])
     build(mut g, tile(3, 28), 6, 0.0)
     build(mut g, tile(5, 28), 18, 0.0)
-    build(mut g, tile(9, 28), 24, 5.0)
-    build(mut g, tile(13, 28), 24, 1.0)
-    build(mut g, tile(11, 28), 24, 1.0)
+    build(mut g, tile(9, 28), 24, 1.0)
+    build(mut g, tile(13, 28), 24, 5.0)
+    build(mut g, tile(11, 28), 24, 5.0)
     assert special(mut g, tile(5, 28), 0) == .Ok
     assert g.what[spot(0)] == sim.game.ROCK && tower_kind(g, tile(3, 28)) == 6
     assert g.what[tile(11, 28)] == sim.game.ROCK
@@ -158,12 +158,12 @@ test "shots and poison of a tower that was used up count for the special" {
     g.phase = .Wave
     let slot = sim.tick.add_creature(mut g, 20)
     for i in 0..4 { sim.combat.shoot(mut g, i, slot) }
-    g.creatures.poison_tower[slot] = 1
+    g.creatures.poison_tower[slot * sim.combat.POISONS + 1] = 1
     // The heir is the last tower, which moves.
     assert special(mut g, tile(11, 28), 0) == .Ok
     let heir = sim.game.tower_at(g, tile(11, 28))
     let other = sim.game.tower_at(g, tile(9, 28))
-    assert g.creatures.poison_tower[slot] == heir
+    assert g.creatures.poison_tower[slot * sim.combat.POISONS + 1] == heir
     for i in 0..4 { assert g.shots[i].tower == if i == 2 { other } else { heir } }
 }
 
@@ -214,9 +214,9 @@ test "an upgrade costs its price and keeps credit, level, priority and focus" {
     assert sim.targeting.set_focus(mut g, cell, id) == .Ok
     g.gold = 24
     assert upgrade(mut g, cell) == .TooPoor && upgrade(mut g, tile(7, 28)) == .NoUpgrade && upgrade(mut g, 0) == .NoTower
-    g.gold = 306
+    g.gold = 216
     assert upgrade(mut g, cell) == .Ok
-    assert g.gold == 281 && tower_kind(g, cell) == 49
+    assert g.gold == 191 && tower_kind(g, cell) == 49
     assert upgrade(mut g, cell) == .Ok
     assert g.gold == 1 && tower_kind(g, cell) == 50 && g.kinds[cell + 1] == 50
     assert g.towers[0].credit == 23.0 && g.towers[0].level == 2

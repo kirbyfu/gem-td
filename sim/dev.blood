@@ -25,7 +25,7 @@ priv fn slot_of(g: sim.game.Game, cell: u64) -> u64 {
     NONE
 }
 
-/// Goes to the draft before `wave`, from any phase. Creatures leave without pay, and gems of an unfinished draft go
+/// Goes to the draft before the round `wave`, from any phase. Creatures leave without pay, and gems of an unfinished draft go
 /// back. The hand is the one that this seed deals there.
 pub fn draft(mut g: sim.game.Game, wave: u32) -> sim.game.Answer {
     if wave == 0 || wave > sim.game.last_wave(g) { return .Unknown }
@@ -194,7 +194,7 @@ pub fn win(mut g: sim.game.Game) -> sim.game.Answer {
     if g.phase != .Wave { return .WrongPhase }
     for i in 0..g.spawners.len() {
         let spawner = g.spawners[i]
-        let left = sim.content.WAVES[spawner.row].count - spawner.sent
+        let left = sim.combat.crowd(g, spawner.row).count - spawner.sent
         if sim.content.WAVES[spawner.row].immortal { continue }
         let gold = left * sim.combat.bounty(g, spawner.row)
         g.gold += gold
