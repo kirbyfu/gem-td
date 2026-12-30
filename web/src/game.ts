@@ -50,6 +50,7 @@ export const ended = (): boolean => game.state.phase >= Phase.Over
 export const at = (cell: number): number => (cell >= 0 ? game.cells[cell]! : 0)
 export const isTower = (cell: number): boolean => whatOf(at(cell)) === What.Tower
 export const isDrafted = (cell: number): boolean => whatOf(at(cell)) === What.Drafted
+export const isGem = (cell: number): boolean => isTower(cell) || isDrafted(cell)
 export const isRock = (cell: number): boolean => whatOf(at(cell)) === What.Rock
 
 /** Whether the dev mode's tool acts on the board now. During a wave the pointer does what it always does. */
@@ -96,6 +97,8 @@ export function advance(count: number): void {
 
 /** Sends a command, shows what came of it, and answers whether it was allowed. */
 export const command = (kind: number, cell = 0, arg = 0): boolean => settle(sim.command(kind, cell, arg))
+/** Makes something out of exactly these gems. The first becomes the result. */
+export const makeFrom = (kind: number, cells: readonly number[], arg = 0): boolean => settle(sim.make(kind, cells, arg))
 /** The same for a command of the dev mode. Send them with `dev` in dev.ts. */
 export const devCommand = (kind: number, cell = 0, arg = 0): boolean => settle(sim.dev(kind, cell, arg))
 

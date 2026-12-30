@@ -1,15 +1,17 @@
 // The header and the left column.
 import { play } from './audio'
-import { canRaise, mainAction } from './actions'
+import { canRaise, likelyFor, mainAction, offerOf } from './actions'
 import { EFFECT_MARKS } from './creatures'
 import { dev } from './dev'
 import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { brushing, building, command, ended, ERASER, game, isDrafted, NO_BRUSH, on, setRemoving, sim, view } from './game'
+import { brushing, building, command, ended, ERASER, game, NO_BRUSH, on, setRemoving, sim, view } from './game'
 import { iconOf, named } from './icons'
+import { pointsTo } from './preview'
+import { showOffer } from './recipes'
 import { Dev, ROCK } from './save'
-import { groupList, only, onSelect, recallGroup, select, selection } from './selection'
-import { Command, NONE, Phase, QUALITIES, TOWER } from './sim'
+import { isAdding, onSelect, select, selection, toggle } from './selection'
+import { Command, NONE, Phase, QUALITIES } from './sim'
 
 const shown = new Map<string, number>()
 /** Writes a number in the header if it changed, with a nudge. */
@@ -90,15 +92,16 @@ function drawHand(): void {
       card.append(make('em', '', `→ ${named(best)}`))
     }
     card.classList.add('pick')
-    card.classList.toggle('chosen', cell === only())
-    card.onclick = () => select([cell])
+    card.classList.toggle('chosen', selection().includes(cell))
+    card.onclick = (event) => (event.shiftKey || isAdding() ? toggle(cell) : select([cell]))
+    pointsTo(card, likelyFor(cell))
     return swap ? swapping(card, i) : card
   }))
 }
 
 const HINTS: Record<number, string> = {
   [Phase.Draft]: 'Click the board to place the marked gem. A click on a rock replaces it. To make room, press X or right-click rocks to remove them.',
-  [Phase.Choose]: 'Click a gem to see what it can become. The others turn to rock. X or a right-click removes rocks.',
+  [Phase.Choose]: 'Click a gem to see what it can become. Shift-click or drag to choose exactly which gems go together. X or a right-click removes rocks.',
   [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several.',
 }
 const MARKS = EFFECT_MARKS.map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
@@ -123,7 +126,7 @@ function drawTools(): void {
   $('banner').hidden = !game.removing
   $('hint').innerHTML = game.removing ? 'Click a rock or drag over several. They come away for free.'
     : brushing() ? 'The dev mode has a tool in hand: a click on the board uses it. <b>Esc</b> puts it down.'
-    : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.<br>${MARKS}` : HINTS[state.phase] ?? ''
+    : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.${$('ready').hidden ? '' : ' Specials that are ready can be made now.'}<br>${MARKS}` : HINTS[state.phase] ?? ''
 
   const { quality, levels, price } = sim.chances(state.level)
   const level = $('level')
@@ -143,31 +146,11 @@ function drawReady(): void {
   ready.hidden = numbers.length === 0
   ready.replaceChildren(...numbers.map((number) => {
     const { result } = sim.recipes[number]!
-    const maker = makerOf(number)
-    const chip = button(`${named(result)} ${maker < 0 ? 'after placing' : 'is ready'}`, () => select([maker]), 'chip')
-    chip.disabled = maker < 0
-    return chip
-  }))
-}
-
-/** A gem on the board that can become recipe `number` now, drafted ones first, or -1. */
-export function makerOf(number: number): number {
-  const from = sim.recipes[number]!.from
-  const able = (anchor: number): boolean => sim.options(anchor).recipes.includes(number)
-  const drafted = game.drafted.find((anchor) => isDrafted(anchor) && able(anchor))
-  if (drafted !== undefined) return drafted
-  for (let i = 0; i < sim.towerCount; i++) {
-    if (from.includes(sim.towers[i * TOWER + 1]!) && able(sim.towers[i * TOWER]!)) return sim.towers[i * TOWER]!
-  }
-  return -1
-}
-
-function drawGroups(): void {
-  const selected = selection()
-  $('groups').replaceChildren(...groupList().map(([number, group]) => {
-    const chip = button(`<b>${number}</b> ${group.length}`, () => recallGroup(number), 'chip')
-    chip.title = `Group ${number}: press ${number} to select it, twice to go there`
-    chip.classList.toggle('on', group.length === selected.length && group.every((anchor) => selected.includes(anchor)))
+    const offer = offerOf(number)
+    const chip = button(`${named(result)} ${offer ? 'is ready' : 'after placing'}`, () => { if (offer) showOffer(offer) }, 'chip')
+    chip.disabled = !offer
+    if (offer) chip.title = 'Select its gems, to make it now'
+    pointsTo(chip, offer)
     return chip
   }))
 }
@@ -210,12 +193,10 @@ on('refresh', () => {
   drawNext()
   drawHand()
   drawMain()
-  drawTools()
   drawReady()
-  drawGroups()
+  drawTools()
 })
 onSelect(() => {
   drawHand()
   drawMain()
-  drawGroups()
 })

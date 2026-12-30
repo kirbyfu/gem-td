@@ -10,6 +10,8 @@ import { toggleDev } from './dev-panel'
 import { drawStats, runMain } from './hud'
 import { drawLive } from './panel'
 import { panFromKeys } from './input'
+import './groups'
+import { placePreview } from './preview'
 import { placeMarks } from './report'
 import { placeLeg } from './route'
 import { begin, showStart, waiting } from './screens'
@@ -82,6 +84,7 @@ function frame(now: number): void {
   }
   placeMarks()
   placeLeg()
+  placePreview()
   view.render(sim, owed / TICK, dt)
   watchFrames(now)
 }

@@ -119,6 +119,8 @@ pub fn combine_from(mut g: sim.game.Game, cells: [u32]) -> sim.game.Answer {
     let cell = cells[0].to_u64()
     let kind = grown(g.kinds[cell], cells.len())
     if kind == NONE { return .WrongGems }
+    // Before the rest of the draft, so that their events tell which gems went into it.
+    for i in 1..cells.len() { petrify(mut g, cells[i].to_u64()) }
     settle(mut g, cell, kind, sim.game.COMBINED)
 }
 

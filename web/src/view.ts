@@ -5,6 +5,7 @@ import { KIND_LOOKS } from './content'
 import { Creatures } from './creatures'
 import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
+import { Links } from './links'
 import { paintIcons } from './icons'
 import { Marks, Sign } from './marks'
 import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
@@ -54,6 +55,8 @@ export class View {
   /** The stop whose leg is pinned, or -1. */
   pinned = -1
   readonly effects: Effects
+  /** What ties gems to each other: the ones an action takes, and auras. */
+  readonly links = new Links()
   /** The cell under the pointer, or -1. */
   hover = -1
   /** The anchor of the tile a click would act on: what stands under the pointer, or else where a gem would go. */
@@ -147,7 +150,7 @@ export class View {
     for (const mesh of this.creatures.meshes) mesh.renderOrder ||= -2
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
-      this.board.group, ...this.towers.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes,
+      this.board.group, ...this.towers.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh,
       this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
@@ -156,7 +159,7 @@ export class View {
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
     const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
-    const hidden = [...this.towers.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
+    const hidden = [...this.towers.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -381,6 +384,7 @@ export class View {
     this.drawFlight()
     this.effects.endShots()
     this.drawPointers()
+    this.links.draw(this.marks)
     this.drawAir(step)
     this.marks.end()
     this.board.draw(this.camera, step)
@@ -404,7 +408,7 @@ export class View {
         const c = kindColors[kind]!
         this.spill.add(x, z, burn, c.r * 0.35, c.g * 0.35, c.b * 0.35)
       }
-      if (ready) {
+      if (ready && !this.links.covers(anchor)) {
         this.marks.circle(x, z, 0.72 + Math.sin(now * 5) * 0.04, READY, 0.95, 0.11, 6, 0.6)
         this.marks.sign(x, 1.6 + Math.sin(now * 4) * 0.08, z, 0.34, Sign.Ready, READY)
       }
@@ -464,6 +468,7 @@ export class View {
     lit.z += (power - lit.z) * 0.15
     const pulse = 0.72 + Math.sin(clock.value * 6) * 0.03
     for (const anchor of this.selected) {
+      if (this.links.covers(anchor)) continue
       const [x, y] = middle(anchor)
       this.marks.circle(worldX(x), worldZ(y), pulse, WHITE, 1, 0.1)
     }

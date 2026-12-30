@@ -25,11 +25,15 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | Input | Does |
 |---|---|
 | click | places a gem in the draft, otherwise selects |
-| Space | what the big button says: combine, keep, start the wave |
+| Space | what the big button says: combine, keep, start the wave. The board marks the gems it would take |
 | K, C, D, F, E | keep, combine, downgrade, make the special, upgrade |
 | X, or right-click and right-drag | remove rocks, before a wave |
-| drag, Shift, double-click | select a box, add, all of that kind |
-| Ctrl+1..9, Shift+1..9, 1..9 | set a group, add to it, select it (twice: go there) |
+| drag, double-click | select a box, all of that kind |
+| Shift with a click, drag or double-click | add gems to the selection, take a selected one out |
+| click one of the selected gems | what they make will stand there |
+| Shift+1..9, 1..9 | put the selected gems in a group, select it (twice: go there) |
+| Ctrl+1..9 | replace a group, where the browser allows it |
+| the bar under the board | the same for groups with the mouse: click, Shift-click, + Group, Edit |
 | right-click a creature, S | selected gems focus on it, forget it |
 | point at a stop, click it | shows the leg that leaves it and its length, pins it; again, Esc or empty ground lets go |
 | T | shows or hides the route |
@@ -39,7 +43,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | backtick | dev mode |
 
 On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems, one
-on a stop pins its leg.
+on a stop pins its leg. "Add" under the board makes taps and boxes add to the selection.
 
 ## Dev mode
 

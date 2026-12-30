@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
+import { choosing } from './play-choosing.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -47,6 +48,7 @@ async function keep(game, anchor) {
 }
 
 const scenarios = {
+  ...choosing({ cellOf, placeHand, SMALL }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })
@@ -87,12 +89,15 @@ const scenarios = {
     await page.waitForTimeout(200)
     await game.shot('draft')
     let placed = await placeHand(game)
-    // First a gem without a partner: Space must not throw the pair away at once.
-    const lone = placed[pair.hand.findIndex((kind) => kind !== pair.kind)]
-    await game.click(lone)
+    // First a gem without a partner: one press keeps it, though that gives up the pair.
+    const lone = pair.hand.findIndex((kind) => kind !== pair.kind)
+    await game.click(placed[lone])
+    assert.equal(await page.locator('#note').isVisible(), false)
     await page.keyboard.press(' ')
-    assert.equal((await game.state()).phase, PHASE.CHOOSE, 'Space gave up a pair without asking')
-    assert.match(await game.text('#toast'), /Gives up Flawed/)
+    assert.equal((await game.state()).phase, PHASE.READY, 'Space asked again')
+    assert.equal(await game.kind(placed[lone]), pair.hand[lone])
+    await game.ask((seed) => window.gemtd.begin(seed, 0), pair.seed)
+    placed = await placeHand(game)
     const one = placed[pair.hand.indexOf(pair.kind)]
     await game.click(one)
     assert.match(await game.text('#main'), /^Combine into Flawed/)

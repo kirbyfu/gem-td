@@ -3,10 +3,12 @@ import { play } from './audio'
 import { KIND_LOOKS } from './content'
 import { $, button, make } from './dom'
 import { on, sim, view } from './game'
-import { makerOf } from './hud'
+import { offerOf } from './actions'
 import { named } from './icons'
 import { ingredients } from './panel'
+import { pointsTo } from './preview'
 import { onSelect, select } from './selection'
+import { middle, type Offer } from './sim'
 
 const NOTHING: ReadonlySet<number> = new Set()
 const isOpen = (): boolean => !$('book').hidden
@@ -24,6 +26,16 @@ export const closeBook = (): boolean => {
   if (!isOpen()) return false
   toggleBook(false)
   return true
+}
+
+/** Selects the gems that something would be made of, and goes there if some are out of view. */
+export function showOffer({ used }: Offer): void {
+  select(used)
+  const seen = used.every((anchor) => {
+    const { x, y } = view.projectTile(...middle(anchor))
+    return x > 0 && x < innerWidth && y > 0 && y < innerHeight
+  })
+  if (!seen) view.centre(used)
 }
 
 function drawBook(): void {
@@ -44,8 +56,13 @@ function drawBook(): void {
     row.onpointerenter = () => (view.highlight = new Set([...from, result]))
     row.onpointerleave = () => (view.highlight = NOTHING)
     if (missing(number) === 0) {
-      const maker = makerOf(number)
-      row.append(maker < 0 ? make('small', '', 'All here. Make it once the hand is placed.') : button('Show me', () => select([maker]), 'go'))
+      const offer = offerOf(number)
+      if (offer) {
+        // The row does it too, wherever it is clicked.
+        row.onclick = () => showOffer(offer)
+        pointsTo(row, offer)
+      }
+      row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'All here. Make it once the hand is placed.'))
     }
     return row
   }))
