@@ -45,6 +45,10 @@ export function remember(key: string, value: unknown): boolean {
   try { localStorage.setItem(`gemtd.${key}`, JSON.stringify(value)) } catch { return false }
   return true
 }
+/** Takes something out of what is remembered. */
+export function forget(key: string): void {
+  try { localStorage.removeItem(`gemtd.${key}`) } catch { /* Then there was nothing. */ }
+}
 export function recall<T>(key: string, otherwise: T): T {
   try { return (JSON.parse(localStorage.getItem(`gemtd.${key}`) ?? 'null') as T | null) ?? otherwise } catch { return otherwise }
 }

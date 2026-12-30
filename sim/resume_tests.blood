@@ -1,0 +1,119 @@
+namespace sim.resume
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+
+priv fn numbers(g: sim.game.Game) -> Vec<f64> {
+    let all: Vec<f64> = []
+    for i in 0..count(g) { all.push(carried(g, i)) }
+    all
+}
+
+priv fn dev(mut g: sim.game.Game, command: u32, cell: u64, arg: u32) { assert sim.run_dev_command(mut g, command, cell, arg) == .Ok }
+
+/// The gems beside the first leg that these runs have: one that lifts, one with crits and one that was made for its aura.
+const KINDS: [u32; 4] = [41, 5, 60, 47]
+
+priv fn build(mut g: sim.game.Game, wave: u32) {
+    dev(mut g, sim.DEV_DRAFT, 0, wave)
+    for i in 0..4 { dev(mut g, sim.DEV_PUT, tile(4 + i, 2), KINDS[i]) }
+    dev(mut g, sim.DEV_SETTLE, 0, 0)
+}
+
+priv fn play_wave(mut g: sim.game.Game) {
+    assert sim.game.start_wave(mut g) == .Ok
+    for _ in 0..30_000 {
+        if g.phase != .Wave { return }
+        sim.tick.tick(mut g)
+    }
+    assert false
+}
+
+/// Fights one wave and settles the next draft.
+priv fn fought(seed: u32) -> sim.game.Game {
+    let g = sim.game.Game.new(seed, 0, 0, 0)
+    build(mut g, 3)
+    dev(mut g, sim.DEV_ENDLESS, 0, 1)
+    play_wave(mut g)
+    assert sim.dev.settle(mut g) == .Ok
+    g
+}
+
+/// The same board, as the host would build it.
+priv fn rebuilt(g: sim.game.Game) -> sim.game.Game {
+    let other = sim.game.Game.new(g.seed, 0, 0, 0)
+    build(mut other, g.wave + 1)
+    dev(mut other, sim.DEV_GOLD, 0, g.gold)
+    dev(mut other, sim.DEV_KILLS, 0, g.kills)
+    other
+}
+
+test "a run that goes on fights like the one that never stopped" {
+    let g = fought(7)
+    assert g.towers[0].credit > 0.0
+    let other = rebuilt(g)
+    assert numbers(other) != numbers(g)
+    assert resume(mut other, numbers(g), true) == .Ok
+    assert numbers(other) == numbers(g) && other.tick == g.tick
+    dev(mut other, sim.DEV_ENDLESS, 0, 1)
+    play_wave(mut g)
+    play_wave(mut other)
+    assert numbers(other) == numbers(g) && other.gold == g.gold && other.kills == g.kills && other.hand == g.hand
+    for i in 0..g.towers.len() { assert other.towers[i].level == g.towers[i].level && other.towers[i].power == g.towers[i].power }
+}
+
+test "only going on with a run that wasn't one takes the mark of a dev run away" {
+    let g = fought(7)
+    let from = numbers(g)
+    let kept_dev = rebuilt(g)
+    assert kept_dev.dev && resume(mut kept_dev, from, true) == .Ok && kept_dev.dev
+    let real = rebuilt(g)
+    dev(mut real, sim.DEV_ENDLESS, 0, 1)
+    assert resume(mut real, from, false) == .Ok
+    assert !real.dev && !real.endless
+    // From here on dev commands count again, even a refused one, and nothing takes that back.
+    assert sim.run_dev_command(mut real, sim.DEV_LIVES, 0, 0) == .Unknown
+    assert real.dev
+    assert resume(mut real, from, false) == .WrongPhase && real.dev
+}
+
+test "it works once, in the first draft too" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    let from = numbers(g)
+    dev(mut g, sim.DEV_GOLD, 0, 5)
+    assert resume(mut g, from, false) == .Ok && !g.dev && g.tick == 0
+    dev(mut g, sim.DEV_GOLD, 0, 500)
+    assert resume(mut g, from, false) == .WrongPhase && g.dev
+}
+
+test "a run that has been played on can't be made another" {
+    let g = fought(7)
+    let from = numbers(g)
+    assert resume(mut g, from, false) == .WrongPhase && g.dev
+    let other = rebuilt(g)
+    assert sim.game.start_wave(mut other) == .Ok
+    assert resume(mut other, from, false) == .WrongPhase && other.dev
+}
+
+test "numbers that no run has are refused and change nothing" {
+    let g = fought(7)
+    let other = rebuilt(g)
+    let before = numbers(other)
+    let none: Vec<f64> = []
+    assert resume(mut other, none, false) == .Unknown
+    let short = numbers(g)
+    let _ = (try short.pop()).ok()
+    assert resume(mut other, short, false) == .Unknown
+    for bad in [-1.0f64, 1e18, 0.0 / 0.0, 1.0 / 0.0] {
+        for at in 0..HEAD + EACH {
+            let from = numbers(g)
+            from[at] = bad
+            assert resume(mut other, from, false) == .Unknown
+        }
+    }
+    assert other.dev && numbers(other) == before
+    // One for a tower that isn't there is passed over.
+    let from = numbers(g)
+    from[HEAD] = tile(30, 28).to_f64()
+    assert resume(mut other, from, false) == .Ok
+    assert !other.dev && other.towers[0].credit == 0.0 && other.towers[1].credit == g.towers[1].credit
+}

@@ -1,8 +1,9 @@
 // Plays the same whole game twice through the wasm, checks that they are identical and that every buffer makes
-// sense. Usage: node scripts/smoke.mjs [seed]
+// sense. Then plays runs that are put away and gone on with. Usage: node scripts/smoke.mjs [seed]
 import assert from 'node:assert/strict'
 import { load, COMMAND, FIRST_SLATE, NONE, PHASE, ROUNDS, roundName } from './sim.mjs'
 import { playGame } from './bot.mjs'
+import { continued } from './continued.mjs'
 
 const KINDS = 92
 /** The dev command for lives that aren't lost. */
@@ -79,6 +80,7 @@ const started = performance.now()
 for (let i = 0; i < 1000; i++) run.route(COMMAND.PLACE, cell)
 const route = (performance.now() - started) / 1000
 run.free()
+continued(sim)
 const { end } = runs[0]
 assert.ok(end.phase === PHASE.OVER && end.score > 0)
 console.log(`smoke ok: ${sim.bytes} byte wasm, ${end.tick} ticks, ended in phase ${end.phase} with score ${end.score}, route recompute ${route.toFixed(3)} ms`)

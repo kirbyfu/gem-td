@@ -12,7 +12,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | Task | What it does |
 |---|---|
 | `mise run sim:test`, `sim:check` | Blood tests, types and lint |
-| `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs |
+| `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs; then runs that are continued many times with the same ones left alone |
 | `mise run balance` | plays a simple bot over many seeds; `balance 300 1 slates` on Normal with slates, `balance 60 1 spiral` in the scenarios' maze |
 | `mise run scenarios` | writes the dev mode's scenarios again; run it when rules or kinds change |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
@@ -52,6 +52,12 @@ the panel then has the button that puts the next gem on them.
 
 To plan ahead, select the rocks where gems should go at any time, also during a wave, and press Shift+4. In the draft,
 4 G G G G G puts the five gems there, in the order the rocks were selected. A rock that became a gem leaves its group.
+
+## Coming back
+
+The browser keeps the run by itself. After a reload or a closed tab the start screen offers "Continue: wave 23"; a wave that was
+interrupted starts over from before it. The run counts for the best scores as before, and control groups, speed and auto-start come back
+too. There is one such run: it goes when it ends, or when a gem is placed in another.
 
 ## Lucky Chance
 

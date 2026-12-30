@@ -87,7 +87,9 @@
       <div id="shade" hidden></div>
       <form id="start" class="dialog" hidden>
         <h2>Gem TD</h2>
-        <p>Place five gems, keep one, and the rest become the rocks of your maze. The right gems together make special ones.</p>
+        <button id="continue" type="button" hidden></button>
+        <p id="or" hidden>Or begin a new run. It takes the place of that one once you place a gem.</p>
+        <p id="about">Place five gems, keep one, and the rest become the rocks of your maze. The right gems together make special ones.</p>
         <h3>Mode</h3>
         <div id="modes" class="cards"></div>
         <h3>Difficulty</h3>
@@ -96,7 +98,7 @@
         <div class="choices">
           <label>Seed <input id="seed" placeholder="random" autocomplete="off" spellcheck="false" maxlength="24" /></label>
           <button id="start-dev" type="button" title="Jump to any situation, change anything, save and load (`)">Dev mode</button>
-          <button class="go" type="submit">Play</button>
+          <button id="play" type="submit">Play</button>
         </div>
       </form>
       <section id="ask" class="dialog" hidden></section>

@@ -371,6 +371,8 @@ pub struct Game {
     pub dev: bool
     /// Leaks cost no lives. Only a dev run can have it.
     pub endless: bool
+    /// Whether `resume.blood` has made it the going on of a kept run, which works once.
+    pub resumed: bool
     pub seed: u32
     pub mode: u64
     pub difficulty: u64
@@ -530,6 +532,7 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         phase: .Draft
         dev: false
         endless: false
+        resumed: false
         seed
         mode
         difficulty

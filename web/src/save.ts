@@ -72,7 +72,7 @@ export function capture(seed: number, state: State, cells: Uint32Array, towers: 
     ready: state.phase === READY, rocks: anchors(1),
     towers: Array.from({ length: towerCount }, (_, i) => {
       const at = i * TOWER
-      const all = [towers[at]!, towers[at + 1]!, towers[at + 6]!, Math.round(towers[at + 5]!), towers[at + 8]!, towers[at + 1]! >= FIRST_SLATE ? towers[at + 10]! : 0]
+      const all = [towers[at]!, towers[at + 1]!, towers[at + 6]!, Math.min(Math.round(towers[at + 5]!), 0xffffffff), towers[at + 8]!, towers[at + 1]! >= FIRST_SLATE ? towers[at + 10]! : 0]
       while (all.length > 2 && all.at(-1) === 0) all.pop()
       return all
     }),
@@ -149,4 +149,38 @@ export function check(raw: unknown): Save | string {
     ready: save.ready === true, rocks: save.rocks as number[], towers: (towers as SavedTower[]).map(([cell, kind, ...rest]) => [cell!, now(kind!), ...rest]),
     ...(stats !== undefined && { stats: (stats as number[]).map((value, at) => (STATS_KINDS.includes(at) ? now(value) : value)) }),
   }
+}
+
+// ---------- The run that goes on ----------
+
+/** The run that the browser keeps by itself, with what a save leaves out: it goes on exactly as it would have. */
+export interface Kept {
+  /** Tells runs apart, for a page that ends one while another page plays another. */
+  id: string
+  save: Save
+  /** The numbers of `sim_carry`. */
+  carry: number[]
+  dev: boolean
+  endless: boolean
+}
+
+/** A new run that can become a kept one. */
+export interface Resumable extends Run { resume(numbers: readonly number[], dev: boolean): number }
+
+/** Builds a kept run in a new one of its seed, mode, difficulty and options. It is a dev run only if it was one. Answers like `restore`. */
+export function goOn(run: Resumable, { save, carry, dev, endless }: Kept): string[] {
+  const lost = restore(run, save)
+  if (endless) run.dev(Dev.Endless, 0, 1)
+  if (run.resume(carry, dev) !== 0) lost.push('the state of the battles')
+  return lost
+}
+
+/** Makes sure that what the browser kept can be gone on with. Anything else is as good as nothing. */
+export function checkKept(raw: unknown): Kept | undefined {
+  const kept = (raw ?? {}) as Partial<Record<keyof Kept, unknown>>
+  const save = check(kept.save)
+  const { id, carry, dev, endless } = kept
+  if (typeof save === 'string' || typeof id !== 'string' || typeof dev !== 'boolean' || typeof endless !== 'boolean') return undefined
+  if (save.wave < 1 || save.lives < 1 || !Array.isArray(carry) || !carry.every((value) => Number.isFinite(value) && value >= 0)) return undefined
+  return { id, save, carry: carry as number[], dev, endless }
 }

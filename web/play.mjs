@@ -12,6 +12,7 @@ import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
 import { stone } from './play-stone.mjs'
 import { lucky } from './play-luck.mjs'
+import { continuing } from './play-continue.mjs'
 import { kinds } from './play-kinds.mjs'
 import { coins } from './play-coins.mjs'
 import { afflictions } from './play-afflictions.mjs'
@@ -64,6 +65,7 @@ const scenarios = {
   ...crits(OUT),
   ...stone({ placeHand, SMALL }),
   ...lucky({ cellOf, SMALL }),
+  ...continuing({ cellOf, SMALL }),
   ...kinds({ placeHand, SMALL }),
   ...coins({ SMALL }),
   ...afflictions({ OUT }),
@@ -1137,7 +1139,7 @@ const scenarios = {
     await page.click('#end button:has-text("Start screen")')
     assert.equal(await game.ask(() => localStorage.getItem('gemtd.best-2')), null)
     assert.doesNotMatch(await game.text('#difficulties'), /best/)
-    await page.click('#start .go')
+    await page.click('#play')
     assert.equal((await game.state()).dev, false, 'a new run is an ordinary one')
     // The same mode from the settings.
     await page.click('#settings-toggle')

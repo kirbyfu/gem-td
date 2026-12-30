@@ -48,6 +48,8 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
 | `sim_dev(handle, command, cell, arg)` | answer code; the dev mode's commands, below |
+| `sim_carry(handle, f64[3 + n * 6])` | how many numbers; what the dev commands can't put back exactly, to keep between waves. Listed in `sim/resume.blood` |
+| `sim_resume(handle, f64[n], dev)` | answer code; makes a run that dev commands have built again the one that these numbers are from. Below |
 | `sim_state(handle, u32[36])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options, the number of the wave, the highest number, luck level (0 without Lucky Chance), next level's price (0 at the top), the type wished for in this draft or `NONE`, 1 when a gem has become it, the answer code to a wish now |
 | `sim_stats(handle, u32[177])` | what was counted in the run, for its end. Below |
 | `sim_score(handle, f64[2])` | the damage to creatures that can't die, and the score, which `sim_state` cuts to a whole number |
@@ -130,7 +132,7 @@ none this tower can hit, 16 no hand holds that kind,
 17 those gems don't make that together or one is named twice, 18 too near a slate of its family, 19 no moves left, 20 no luck before the best chances, 21 already wished in this draft, 22 a gem of the hand is placed already, 255 unknown command, recipe, priority, kind or number.
 
 **Dev commands** (`sim/dev.blood`, `Dev` in `web/src/save.ts`) change a run directly. Any of them, even a refused one,
-marks the run as a dev run for good; the page then keeps no best score. The board's rules hold, and a run that never uses
+marks the run as a dev run for good; the page then keeps no best score. Only `sim_resume` can take the mark away. The board's rules hold, and a run that never uses
 them is not affected. "Before a wave" is draft, choose or ready.
 
 | Command | When | Does |
@@ -159,8 +161,18 @@ without them, as in older saves, luck is what the chances bring and there is no 
 are one lower, and are raised when it is opened. Saves from before version 4 had other gems, waves and prices, and
 are refused with a message. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
 cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next
-attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
+attack aren't in it, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
 `window.gemtd.dev.openText(text)` in the page.
+
+**The run that goes on** (`Kept` and `goOn` in `web/src/save.ts`, `web/src/saved.ts`). The page keeps the run being played in `localStorage` under
+`gemtd.run`: `id` of the run, `save` as above, `carry` (the numbers of `sim_carry`), `dev`, `endless`, and of the page `groups`, `speed` and `auto`. To go on, it
+begins a run of that seed, sends the save as dev commands, and calls `sim_resume` with `carry` and `dev`. That puts back the dice of
+combat, the ticks, the next creature's id and each tower's cooldown, credit, spare credit, pulse and damage, by its anchor; towers that are
+gone are passed over. With `dev` 0 the run is a real one again, without endless lives. It works once in a run, between waves and before
+its first tick (else 1), and refuses numbers that no run has (255); refused, it changes nothing and the run stays a dev run. The sim
+takes the host's word for `dev`, so only `goOn` may call it; opening saves, scenarios and texts never does. Such a run goes on exactly like one that
+never stopped, which `scripts/continued.mjs` checks in `mise run smoke`. What isn't there again: the gems of a draft that is over
+(`sim_state` has 0 placed) and the kinds that rocks were, which no rule reads.
 
 **Events:** listed with their fields at the top of `sim/game.blood`. A Crit names the gem or slate that dealt it by its middle, (x2, y2):
 `anchorAt` in `web/src/sim.ts` turns that into the anchor. A shot outlives changes to its tower: after an upgrade or a move it is

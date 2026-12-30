@@ -28,6 +28,8 @@ export const game = {
   drafted: [] as number[],
   /** Times the simulation goes faster than usual; 0 is paused. */
   speed: 1,
+  /** The speed that goes on after a pause. */
+  pace: 1,
   /** Whether waves start by themselves. */
   auto: false,
   /** Whether the tool for removing rocks is on. */
@@ -43,8 +45,8 @@ export const game = {
 }
 
 type Listener = () => void
-const listeners: Record<'start' | 'events' | 'refresh' | 'blocked', Listener[]> = { start: [], events: [], refresh: [], blocked: [] }
-/** `start`: a new run. `events`: the simulation did something. `refresh`: the board or the phase may have changed. `blocked`: `game.blocked` changed. */
+const listeners: Record<'leave' | 'start' | 'events' | 'refresh' | 'blocked', Listener[]> = { leave: [], start: [], events: [], refresh: [], blocked: [] }
+/** `leave`: this run is about to make way for another. `start`: a new run. `events`: the simulation did something. `refresh`: the board or the phase may have changed. `blocked`: `game.blocked` changed. */
 export function on(what: keyof typeof listeners, listener: Listener): void { listeners[what].push(listener) }
 const tell = (what: keyof typeof listeners): void => { for (const listener of listeners[what]) listener() }
 
@@ -80,6 +82,7 @@ export const brushCommand = (): number => (game.brush === ERASER ? Dev.Erase : D
 
 /** Begins a run. `fill` may put something in it before it shows. */
 export function startRun(seed: number, difficulty: number, mode = 0, options = 0, fill?: () => void): void {
+  tell('leave')
   Object.assign(game, { seed, mode, difficulty, options, removing: false, moving: -1 })
   sim.start(seed, mode, difficulty, options)
   fill?.()

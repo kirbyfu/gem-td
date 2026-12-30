@@ -14,6 +14,7 @@ In `sim/`:
 | `craft.blood` | keep, combine, downgrade, specials, upgrades |
 | `targeting.blood` | priorities, holding a target, focus |
 | `combat.blood` | attacks, shots, damage, effects, auras, levels |
+| `resume.blood` | going on with a run that the page kept |
 | `tick.blood` | spawning, walking, leaks, end of a wave, score |
 | `stress.blood` | a full board, only for `mise run bench` |
 
@@ -29,6 +30,7 @@ In `web/src/`:
 |---|---|
 | `sim.ts` | the wasm interface, its only caller |
 | `game.ts` | the run being played, and the one way commands go to the simulation |
+| `saved.ts` | the run that the browser keeps by itself |
 | `content.ts` | names, colours and words for every number the simulation uses |
 | `actions.ts` | what a gem can become, and what Space does |
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
@@ -73,6 +75,10 @@ setting of its own. Bosses pay nothing, so they show nothing.
 **Effects on creatures are told by shape and place, not by colour alone** (`afflictions.ts`, body in `materials.ts`): snowflake,
 bubbles and spots, flames, stars, burst ring and cracks, wind, a ring that closes in. The beads stay as the legend.
 `mise run web:play effects` draws them all side by side.
+
+**Continue is done:** the browser keeps the run after every change between waves (`saved.ts`), and the start screen offers to go on
+with it, exactly as it would have gone and as a real run (`sim/resume.blood`). An interrupted wave starts over.
+`mise run web:play continueDraft` and the others in `play-continue.mjs`.
 
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.

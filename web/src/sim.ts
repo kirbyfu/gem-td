@@ -173,6 +173,8 @@ interface Exports {
   sim_free(run: bigint): void
   sim_command(run: bigint, command: number, cell: number, arg: number): number
   sim_dev(run: bigint, command: number, cell: number, arg: number): number
+  sim_carry(run: bigint, out: number, length: number): number
+  sim_resume(run: bigint, from: number, count: number, dev: number): number
   sim_tick(run: bigint, count: number): void
   sim_state(run: bigint, out: number, length: number): void
   sim_stats(run: bigint, out: number, length: number): void
@@ -233,6 +235,8 @@ class Shared<T extends Float32Array | Float64Array | Uint32Array | Uint8Array> {
   private make(): T { return new this.kind(this.wasm.memory.buffer, this.at, this.length) as T }
 }
 
+/** The answer to what no run could have. */
+const UNKNOWN = 255
 /** Points in the longest route there could be. */
 const MAX_POINTS = (CELLS + 2) * LEGS
 /** The numbers of `sim_stats`, where those of the waves begin, and how many each wave has. */
@@ -287,7 +291,7 @@ export class Sim {
     this.chosen = new Shared(wasm, Uint32Array, COLUMNS * ROWS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 80)
-    this.f64 = new Shared(wasm, Float64Array, COLUMNS * ROWS * 2 * 5)
+    this.f64 = new Shared(wasm, Float64Array, COLUMNS * ROWS * 2 * 6 + 2)
     this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
     this.coverageBuffer = new Shared(wasm, Float32Array, MAX_POINTS)
     this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * 2 * TOWER)
@@ -314,6 +318,17 @@ export class Sim {
   command(command: number, cell = 0, arg = 0): number { return this.wasm.sim_command(this.run, command, cell, arg) >>> 0 }
   /** A command of the dev mode, from `Dev` in save.ts. Answers like `command`. */
   dev(command: number, cell = 0, arg = 0): number { return this.wasm.sim_dev(this.run, command, cell, arg) >>> 0 }
+  /** What `resume` needs besides a save, for the run to go on exactly as it would have. Plain numbers, listed in sim/resume.blood. */
+  carry(): number[] {
+    const count = this.wasm.sim_carry(this.run, this.f64.at, this.f64.length)
+    return Array.from(this.f64.view.subarray(0, count))
+  }
+  /** Makes this run, built again with dev commands, the one that `numbers` are from: a dev run or not. Answers like `command`. */
+  resume(numbers: readonly number[], dev: boolean): number {
+    if (numbers.length > this.f64.length) return UNKNOWN
+    this.f64.view.set(numbers)
+    return this.wasm.sim_resume(this.run, this.f64.at, numbers.length, Number(dev)) >>> 0
+  }
   tick(count: number): void { this.wasm.sim_tick(this.run, count) }
 
   state(): State {

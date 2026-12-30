@@ -118,7 +118,8 @@ pub fn run_make(mut g: game.Game, command: u32, cells: [u32], arg: u32) -> game.
     }
 }
 
-/// The dev mode's own commands, apart from those that a player has. Any of them marks the run as a dev run for good.
+/// The dev mode's own commands, apart from those that a player has. Any of them marks the run as a dev run for good,
+/// unless `sim_resume` finds that it only built a kept run again.
 @export("sim_dev")
 pub fn dev_command(handle: u64, command: u32, cell: u32, arg: u32) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g => answer_code(run_dev_command(mut g, command, cell.to_u64(), arg)) }
@@ -146,6 +147,23 @@ pub fn run_dev_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> g
         DEV_WISH => dev.set_wish(mut g, cell, arg.to_u64())
         _ => .Unknown
     }
+}
+
+/// What the dev commands can't put back exactly, to keep with a run between waves and give to `sim_resume`. The numbers are
+/// listed in `sim/resume.blood`. Answers how many.
+@export("sim_carry")
+pub fn read_carried(handle: u64, mut out: [f64]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let count = resume.count(g)
+        for i in 0..count { out[i] = resume.carried(g, i) }
+        count.to_u32()
+    }
+}
+
+/// Makes a run that dev commands have built again the one that these numbers are from. With `dev` 0 it isn't a dev run any more.
+@export("sim_resume")
+pub fn resume_run(handle: u64, from: [f64], dev: u32) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g => answer_code(resume.resume(mut g, from, dev != 0)) }
 }
 
 @export("sim_tick")

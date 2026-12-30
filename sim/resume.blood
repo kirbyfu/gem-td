@@ -1,0 +1,75 @@
+/// Going on with a run that the host kept between waves. The host builds the board again with dev commands, which check every
+/// part of it and mark the run. `resume` then puts back what they are too coarse for, and is the only way to lose the mark.
+///
+/// The numbers of `carried`: how far the dice of combat are, the ticks so far and the next creature's id, then `EACH` for every tower: its
+/// anchor, cooldown, credit, spare credit, pulse and damage. They have no fractions cut off, so the fights go on as they would have.
+namespace sim.resume
+
+pub const HEAD: u64 = 3
+pub const EACH: u64 = 6
+
+pub fn count(g: sim.game.Game) -> u64 { HEAD + g.towers.len() * EACH }
+
+/// One of the numbers of a run, by its place among them.
+pub fn carried(g: sim.game.Game, at: u64) -> f64
+requires at < count(g)
+{
+    if at == 0 { return g.combat_rng.to_f64() }
+    if at == 1 { return g.tick.to_f64() }
+    if at == 2 { return g.creatures.next_serial.to_f64() }
+    let i = (at - HEAD) / EACH
+    match (at - HEAD) % EACH {
+        0 => g.towers[i].cell.to_f64()
+        1 => g.towers[i].cooldown.to_f64()
+        2 => g.towers[i].credit.to_f64()
+        3 => g.towers[i].spare.to_f64()
+        4 => g.towers[i].pulse.to_f64()
+        _ => g.towers[i].damage
+    }
+}
+
+/// Whether these can be the numbers of a run. Checked before any is used, because a number out of bounds would trap.
+priv fn sound(from: [f64]) -> bool {
+    if from.len() < HEAD || (from.len() - HEAD) % EACH != 0 { return false }
+    // An id of 0 would be no creature.
+    if !(within(from[0], 4_294_967_295.0) && within(from[1], 1e15) && from[2] >= 1.0 && within(from[2], 1e9)) { return false }
+    for i in HEAD..from.len() {
+        let most: f64 = if (i - HEAD) % EACH == 5 { 1e15 } else { sim.dev.MOST.to_f64() }
+        if !within(from[i], most) { return false }
+    }
+    true
+}
+
+/// Also false for what isn't a number.
+priv fn within(value: f64, most: f64) -> bool { value >= 0.0 && value <= most }
+
+/// Puts the numbers of a run that was kept into one that dev commands have built again, before anything moves in it. `dev` says
+/// whether the kept run was a dev run; if not, this one stops being one. A tower that is gone is passed over.
+/// Refused, it changes nothing, and the run stays a dev run.
+pub fn resume(mut g: sim.game.Game, from: [f64], dev: bool) -> sim.game.Answer {
+    // A run that has been played on isn't the kept one any more.
+    if g.resumed || g.tick > 0 || !(g.phase == .Draft || g.phase == .Choose || g.phase == .Ready) { return .WrongPhase }
+    if !sound(from) { return .Unknown }
+    g.resumed = true
+    g.combat_rng = from[0].to_u32()
+    g.tick = from[1].to_u64()
+    g.creatures.next_serial = from[2].to_u32()
+    for i in 0..(from.len() - HEAD) / EACH {
+        let at = HEAD + i * EACH
+        let index = sim.game.tower_at(g, from[at].to_u64())
+        if index == sim.game.NONE { continue }
+        g.towers[index].cooldown = from[at + 1].to_f32()
+        g.towers[index].credit = from[at + 2].to_f32()
+        g.towers[index].spare = from[at + 3].to_f32()
+        g.towers[index].pulse = from[at + 4].to_u32()
+        g.towers[index].damage = from[at + 5]
+        g.towers[index].level = sim.combat.level_of(g.towers[index].kind, g.towers[index].credit)
+    }
+    sim.combat.refresh(mut g)
+    if !dev {
+        g.dev = false
+        // Only a dev run can have it.
+        g.endless = false
+    }
+    .Ok
+}

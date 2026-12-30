@@ -52,7 +52,7 @@ export async function load() {
   const chosen = buffer(Uint32Array, 1280)
   const stats = buffer(Uint32Array, STATS)
   const score = buffer(Float64Array, 2)
-  const dealt = buffer(Float64Array, 2560 * 5)
+  const dealt = buffer(Float64Array, 2560 * 6 + 2)
   const offers = buffer(Uint32Array, 64 * 14)
 
   /** Splits the first `count` records of a buffer into objects with these names. */
@@ -94,6 +94,16 @@ export async function load() {
         command: (kind, cell = 0, arg = 0) => sim.sim_command(handle, kind, cell, arg) >>> 0,
         /** Commands of the dev mode, listed as `Dev` in web/src/save.ts. */
         dev: (kind, cell = 0, arg = 0) => sim.sim_dev(handle, kind, cell, arg) >>> 0,
+        /** What `resume` needs besides a save, for the run to go on exactly as it would have. */
+        carry() {
+          const count = sim.sim_carry(handle, ...dealt.args) >>> 0
+          return [...dealt.read().slice(0, count)]
+        },
+        /** Makes this the run that these numbers are from, a dev run or not. */
+        resume(numbers, dev) {
+          dealt.read().set(numbers)
+          return sim.sim_resume(handle, dealt.args[0], numbers.length, Number(dev)) >>> 0
+        },
         tick: (count = 1) => sim.sim_tick(handle, count),
         free: () => sim.sim_free(handle),
         stress: (towers, creatures, shots) => sim.sim_stress(handle, towers, creatures, shots),

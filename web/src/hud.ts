@@ -173,25 +173,30 @@ function drawReady(): void {
 }
 
 export function setSpeed(value: number): void {
-  if (value > 0) resumeSpeed = value
+  if (value > 0) game.pace = value
   game.speed = value
   play.click()
+  drawSwitches()
+}
+/** The buttons for speed and auto-start, which a run that is continued sets as well. */
+function drawSwitches(): void {
+  const { speed: value, auto } = game
+  $('auto').classList.toggle('on', auto)
+  $('auto').setAttribute('aria-pressed', String(auto))
   for (const one of document.querySelectorAll<HTMLElement>('[data-speed]')) one.classList.toggle('on', Number(one.dataset.speed) === value)
 }
-let resumeSpeed = 1
-export const togglePause = (): void => setSpeed(game.speed === 0 ? resumeSpeed : 0)
+export const togglePause = (): void => setSpeed(game.speed === 0 ? game.pace : 0)
 const SPEEDS = [1, 2, 4, 8]
 /** Goes to the next speed up or down. */
 export function changeSpeed(step: number): void {
-  const now = SPEEDS.indexOf(game.speed === 0 ? resumeSpeed : game.speed)
+  const now = SPEEDS.indexOf(game.speed === 0 ? game.pace : game.speed)
   setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, now + step))]!)
 }
 
 export function setAuto(value: boolean): void {
   game.auto = value
   play.click()
-  $('auto').classList.toggle('on', value)
-  $('auto').setAttribute('aria-pressed', String(value))
+  drawSwitches()
 }
 
 /** Buys the next level of the chances, and after the last of luck. */
@@ -205,7 +210,10 @@ $('main').onclick = runMain
 $('rocks').onclick = () => setRemoving(!game.removing)
 $('auto').onclick = () => setAuto(!game.auto)
 
-on('start', () => shown.clear())
+on('start', () => {
+  shown.clear()
+  drawSwitches()
+})
 on('refresh', () => {
   drawStats()
   drawNext()

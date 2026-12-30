@@ -1,13 +1,14 @@
 // The panel of the dev mode at the right: scenarios and saves, the numbers of the run, and a palette for the board.
 import { play } from './audio'
 import './dev.css'
-import { current, dev, forget, open, openSlot, openText, restartWave, saveAs, SCENARIOS, slots } from './dev'
+import { dev, forget, open, openSlot, openText, restartWave, saveAs, SCENARIOS, slots } from './dev'
 import { CREATURES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, plain, recall, remember, toast } from './dom'
 import { building, ERASER, game, isSlateKind, NO_BRUSH, on, roundMark, RoundName, roundName, setBrush, sim, view, withSlates } from './game'
 import { iconOf } from './icons'
 import { closeBook } from './recipes'
 import { Dev, ROCK } from './save'
+import { current } from './saved'
 import { onSelect, select } from './selection'
 import { BASIC, FIRST_SLATE, KINDS, Phase, QUALITIES } from './sim'
 

@@ -125,6 +125,17 @@ export function setGroup(number: number, extend: boolean): void {
   for (const listener of listeners) listener()
 }
 
+/** Puts back the groups of a run that is continued, with what is still there of them. */
+export function putGroups(all: readonly [number, number[]][]): void {
+  for (const entry of all) {
+    if (!Array.isArray(entry) || !Array.isArray(entry[1])) continue
+    const [number, group] = entry
+    const left = group.filter((anchor) => isGem(anchor) || isRock(anchor))
+    if ([1, 2, 3, 4, 5, 6, 7, 8, 9].includes(number) && left.length > 0) groups.set(number, left)
+  }
+  for (const listener of listeners) listener()
+}
+
 export function removeGroup(number: number): void {
   groups.delete(number)
   play.click()

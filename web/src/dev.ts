@@ -2,7 +2,8 @@
 // work; see `sim_dev` in docs/INTERFACE.md. The panel is in dev-panel.ts.
 import { plain, recall, remember, toast } from './dom'
 import { brushCommand, building, devCommand, ERASER, game, on, RoundName, sim, startRun } from './game'
-import { capture, check, Dev, parse, restore, type Save } from './save'
+import { check, Dev, parse, restore, type Save } from './save'
+import { current } from './saved'
 import scenarios from './scenarios.json'
 import { leave, waiting } from './screens'
 import { Phase } from './sim'
@@ -12,20 +13,14 @@ export const SCENARIOS: readonly Scenario[] = scenarios
 
 // ---------- Where the run was ----------
 
-/** The run as it was last between waves, and at the start of that round's draft or as it was opened in the middle of it. */
-let latest: Save | undefined
+/** The run at the start of this round's draft, or as it was opened in the middle of it. */
 let drafting: Save | undefined
-const now = (): Save => capture(game.seed, game.state, game.cells, sim.towers, sim.towerCount, sim.counts())
 
-on('start', () => (latest = drafting = undefined))
+on('start', () => (drafting = undefined))
+// After saved.ts has looked at the run.
 on('refresh', () => {
-  if (!building()) return
-  latest = now()
-  if (!drafting || (game.state.phase === Phase.Draft && game.state.placed === 0)) drafting = latest
+  if (building() && (!drafting || (game.state.phase === Phase.Draft && game.state.placed === 0))) drafting = current()
 })
-
-/** What a save keeps now. During a wave that is the state from before it. */
-export const current = (): Save => latest ?? now()
 
 /** Sends a dev command. Behind the start screen it goes to a new run. */
 export function dev(kind: number, cell = 0, arg = 0): boolean {
@@ -44,7 +39,8 @@ const unplaced = ({ stats = [] }: Save, before: Save): number[] =>
 
 /** Lets a change count for the restart too, whenever in the round it was made. */
 function follow(kind: number): void {
-  if (!drafting || !latest) return
+  if (!drafting) return
+  const latest = current()
   const { gold, lives, level: chances, luck, hand } = game.state
   if (kind === Dev.Gold) drafting = { ...drafting, gold }
   if (kind === Dev.Lives) drafting = { ...drafting, lives }

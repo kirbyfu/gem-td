@@ -1,9 +1,10 @@
 // The start screen, the question before a restart, and the end of a run.
 import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
-import { $, button, make, number, recall, remember } from './dom'
-import { game, newSeed, on, startRun, withSlates } from './game'
+import { $, button, forget, make, number, recall, remember, toast } from './dom'
+import { game, newSeed, on, roundName, startRun } from './game'
 import { arrive, results } from './results'
+import { flush, isHere, kept, resume } from './saved'
 import { Option, Phase } from './sim'
 
 const DIALOGS = ['start', 'ask', 'end']
@@ -32,7 +33,9 @@ let difficulty = Math.min(recall('difficulty', 1), DIFFICULTIES.length - 1)
 let options: number = recall('slates', false) ? Option.Slates : 0
 
 export function showStart(seed = ''): void {
+  flush()
   drawStart()
+  drawOffer()
   $<HTMLInputElement>('seed').value = seed
   open('start')
 }
@@ -59,6 +62,44 @@ function drawStart(): void {
   $('slates').setAttribute('aria-checked', String(on))
   $('slates').querySelector('em')!.textContent = on ? 'On' : 'Off'
 }
+/** Offers to go on with the run that is kept, if there is one. Then that is the big button, which Enter presses. */
+function drawOffer(): void {
+  const run = kept()
+  const offer = $('continue')
+  offer.hidden = $('or').hidden = !run
+  $('about').hidden = run !== undefined
+  offer.classList.toggle('go', run !== undefined)
+  $('play').classList.toggle('go', !run)
+  $('play').textContent = run ? 'New run' : 'Play'
+  if (!run) return
+  const { wave, difficulty, options, lives, gold } = run.save
+  const parts = [runName(difficulty, options), run.endless ? 'endless lives' : `${number(lives)} ${lives === 1 ? 'life' : 'lives'}`, `${number(gold)} gold`, run.dev ? 'dev run' : '']
+  offer.innerHTML = `<b>Continue: ${roundName(wave)}</b><span>${parts.filter(Boolean).join(' · ')}</span>`
+}
+// Another page may have played on, or lost.
+addEventListener('storage', () => { if (!$('start').hidden) drawOffer() })
+
+$('continue').onclick = () => {
+  const run = kept()
+  if (!run) {
+    toast('That run is over', true)
+    drawOffer()
+    $('play').focus()
+    return
+  }
+  play.keep(2)
+  // From Restart: it is still there behind this screen, even in the middle of a wave.
+  if (isHere()) return close()
+  let lost: string[]
+  try { lost = resume(run) } catch (error) {
+    if (!(error instanceof WebAssembly.RuntimeError)) throw error
+    // The simulation can't go on after it has stopped, and neither can this run.
+    forget('run')
+    return location.reload()
+  }
+  if (lost.length > 0) toast(`The game has changed since. This no longer fits the rules: ${lost.join(', ')}`, true)
+}
+
 $('slates').onclick = () => {
   options ^= Option.Slates
   play.click()
@@ -101,7 +142,7 @@ const again = (): void => begin(newSeed(), game.difficulty, game.options)
 const same = (): void => begin(game.seed, game.difficulty, game.options)
 
 /** What a run is called: its difficulty, and that it has slates. */
-const runName = (): string => `${DIFFICULTIES[game.difficulty]!.name}${withSlates() ? ' with slates' : ''}`
+const runName = (difficulty = game.difficulty, options = game.options): string => `${DIFFICULTIES[difficulty]!.name}${options & Option.Slates ? ' with slates' : ''}`
 
 export function askRestart(): void {
   if (waiting()) return
