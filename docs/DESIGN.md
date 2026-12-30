@@ -84,8 +84,8 @@ replays, verified scores and tests.
 
 ## Targeting
 
-Automatic targeting should do well by itself, and manual control earns more. The order is ours; SC2 attacks what is nearest, and its Emerald,
-Sapphire and Gold look for creatures without their effect.
+Automatic targeting should do well by itself, and manual control earns more. How a tower picks its target is ours, SC2 takes what is nearest;
+how Emerald, Sapphire and Gold spread their effect from there is SC2's.
 
 1. **Default: First, sticky.** Acquire the target in range with the least *path distance left to the end*.
    That one is closest to leaking. Keep it until it dies, leaves range or is doomed (below).
@@ -93,9 +93,14 @@ Sapphire and Gold look for creatures without their effect.
    doubles back; always chasing lowest health spreads shots and lets tanks through.
 2. **Overkill avoidance.** Each creature tracks damage already in flight. If that kills it, it is doomed and
    towers skip it, unless nothing else is in range. Applies to projectiles, not instant hits.
-3. **Effect awareness.** Emerald, Sapphire and Gold prefer targets without their effect, then rule 1.
+3. **Passing on.** Emerald, Sapphire and Gold (all qualities, both Golds) keep their target like any other tower, but at each attack they look
+   around *that target*, as far as their range without the edge, and shoot the nearest creature without their effect, the target itself
+   first. That may be out of their own range. If all have it, the target gets it again. Only the exact effect of the tower's own kind counts: a
+   stronger one, or that of a Silver, is as good as none. Shots in flight and time left don't matter. Jade, Silver, Yellow Sapphire
+   and all others just hit their target. Slates with a lasting effect (Slow, Poison) go for creatures without it within their range.
 4. **Per-tower priority:** First, Strongest, Weakest, Nearest, Spread.
 5. **Manual focus.** Order selected towers onto a creature. They hold it while in range, then go back to auto.
+   It isn't passed on, so it also turns that off, which players of the original missed.
    Towers not in range yet remember the order for as long as the target lives.
 
 Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see ground units.

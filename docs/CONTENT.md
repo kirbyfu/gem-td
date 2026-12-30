@@ -298,8 +298,8 @@ Creatures 1.50 s apart, ten a wave, and 10 × (wave / 4 + 1) gold a wave with no
 - **Kill credit** is shared by damage (the user's decision).
 - **Making specials** is allowed whenever the draft is settled, also from standing gems before a wave. SC2 only takes gems of the hand before a wave and
   standing ones during it.
-- **Who is attacked first** is our own rule (DESIGN.md). Emerald, Sapphire and Gold look for creatures without their effect, as in SC2, but only
-  within their range, where SC2 searches round the target it has.
+- **Who is attacked first** is our own rule (DESIGN.md). Emerald, Sapphire and Gold pass their attacks on from there as in SC2, except when
+  the player ordered the target, and creatures that shots in flight will kill come last.
 - **Chains** go to the nearest creature they haven't struck, if there is one.
 - **Auras** end where their radius does. In SC2 they linger for a second or so.
 - **Shot speeds** are ours (?).
