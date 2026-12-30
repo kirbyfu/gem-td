@@ -2,16 +2,19 @@
 import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, make, number, recall, remember } from './dom'
-import { game, newSeed, on, startRun } from './game'
+import { game, isSlateKind, newSeed, on, startRun, withSlates } from './game'
 import { named } from './icons'
 import { best } from './report'
+import { Option } from './sim'
 
 const DIALOGS = ['start', 'ask', 'end']
 /** Whether something is open that the game waits for. */
 export const waiting = (): boolean => DIALOGS.some((id) => !$(id).hidden)
 
 type Scores = Record<string, number>
-const scoreOf = (mode: number, difficulty: number): number => recall<Scores>('best', {})[`${mode}-${difficulty}`] ?? 0
+/** Runs with slates have scores of their own. */
+const scoreKey = (mode: number, difficulty: number, options: number): string => `${mode}-${difficulty}${options & Option.Slates ? '-slates' : ''}`
+const scoreOf = (mode: number, difficulty: number, options: number): number => recall<Scores>('best', {})[scoreKey(mode, difficulty, options)] ?? 0
 
 function open(id: string): void {
   for (const other of DIALOGS) $(other).hidden = other !== id
@@ -24,6 +27,7 @@ const close = (): void => { for (const id of ['shade', ...DIALOGS]) $(id).hidden
 // ---------- Start ----------
 
 let difficulty = Math.min(recall('difficulty', 1), DIFFICULTIES.length - 1)
+let options: number = recall('slates', false) ? Option.Slates : 0
 
 export function showStart(seed = ''): void {
   drawStart()
@@ -38,7 +42,7 @@ function drawStart(): void {
     return card
   }))
   $('difficulties').replaceChildren(...DIFFICULTIES.map(({ name, about }, i) => {
-    const score = scoreOf(0, i)
+    const score = scoreOf(0, i, options)
     const card = button(`<b>${name}</b><span>${about}</span><em>${score ? `best ${number(score)}` : 'no score yet'}</em>`, () => {
       difficulty = i
       play.click()
@@ -48,6 +52,15 @@ function drawStart(): void {
     card.setAttribute('aria-pressed', String(i === difficulty))
     return card
   }))
+  const on = options !== 0
+  $('slates').classList.toggle('on', on)
+  $('slates').setAttribute('aria-checked', String(on))
+  $('slates').querySelector('em')!.textContent = on ? 'On' : 'Off'
+}
+$('slates').onclick = () => {
+  options ^= Option.Slates
+  play.click()
+  drawStart()
 }
 
 /** A seed as typed: a number as it is, words by their letters. */
@@ -62,33 +75,38 @@ function seedFrom(text: string): number {
 $<HTMLFormElement>('start').onsubmit = (event) => {
   event.preventDefault()
   play.keep(2)
-  begin(seedFrom($<HTMLInputElement>('seed').value.trim()), difficulty)
+  begin(seedFrom($<HTMLInputElement>('seed').value.trim()), difficulty, options)
 }
 
-export function begin(seed: number, chosen: number): void {
+export function begin(seed: number, chosen: number, extras = 0): void {
   remember('difficulty', chosen)
+  remember('slates', (extras & Option.Slates) !== 0)
   difficulty = chosen
-  startRun(seed, chosen)
+  options = extras
+  startRun(seed, chosen, 0, extras)
 }
 on('start', close)
 
 /** Closes whatever is open, for the dev mode. Behind the start screen there is no run yet, so it begins one. */
 export function leave(): void {
-  if (!$('start').hidden) begin(newSeed(), difficulty)
+  if (!$('start').hidden) begin(newSeed(), difficulty, options)
   else close()
 }
 
 // ---------- Restart ----------
 
-const again = (): void => begin(newSeed(), game.difficulty)
-const same = (): void => begin(game.seed, game.difficulty)
+const again = (): void => begin(newSeed(), game.difficulty, game.options)
+const same = (): void => begin(game.seed, game.difficulty, game.options)
+
+/** What a run is called: its difficulty, and that it has slates. */
+const runName = (): string => `${DIFFICULTIES[game.difficulty]!.name}${withSlates() ? ' with slates' : ''}`
 
 export function askRestart(): void {
   if (waiting()) return
   play.click()
   const ask = $('ask')
   ask.replaceChildren(
-    make('h2', '', 'Start over?'), make('p', '', `This run on ${DIFFICULTIES[game.difficulty]!.name} ends here. Its seed is ${game.seed}.`),
+    make('h2', '', 'Start over?'), make('p', '', `This run on ${runName()} ends here. Its seed is ${game.seed}.`),
     choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Keep playing <kbd>Esc</kbd>', close)),
   )
   open('ask')
@@ -115,18 +133,18 @@ export function showEnd(scored: boolean): void {
   const top = best(false)
   const parts: HTMLElement[] = []
   if (scored) {
-    const old = scoreOf(mode, state.difficulty)
+    const old = scoreOf(mode, state.difficulty, state.options)
     const record = state.score > old && !state.dev
-    if (record) remember('best', { ...recall<Scores>('best', {}), [`${mode}-${state.difficulty}`]: state.score })
+    if (record) remember('best', { ...recall<Scores>('best', {}), [scoreKey(mode, state.difficulty, state.options)]: state.score })
     parts.push(
       make('h2', '', 'All waves held'), make('div', 'big', number(state.score)),
-      make('p', record ? 'good' : '', state.dev ? 'A dev run, so this is not kept as a best score.' : record ? (old ? `New best on ${DIFFICULTIES[state.difficulty]!.name}! It was ${number(old)}.` : `Your first score on ${DIFFICULTIES[state.difficulty]!.name}.`) : `Your best on ${DIFFICULTIES[state.difficulty]!.name} is ${number(old)}.`),
+      make('p', record ? 'good' : '', state.dev ? 'A dev run, so this is not kept as a best score.' : record ? (old ? `New best on ${runName()}! It was ${number(old)}.` : `Your first score on ${runName()}.`) : `Your best on ${runName()} is ${number(old)}.`),
       make('p', '', `${state.lives} of ${state.fullLives} lives left, ${number(state.kills)} creatures stopped.`),
     )
   } else {
     parts.push(make('h2', '', 'They got through'), make('p', '', `Your last life went in wave ${state.wave} of ${state.waves}, after ${number(state.kills)} creatures stopped.`))
   }
-  if (top) parts.push(make('p', '', `Best gem: ${named(top.kind)}, ${number(top.damage)} damage.`))
+  if (top) parts.push(make('p', '', `Best ${isSlateKind(top.kind) ? 'slate' : 'gem'}: ${named(top.kind)}, ${number(top.damage)} damage.`))
   parts.push(choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board', close)))
   end.replaceChildren(...parts)
   open('end')

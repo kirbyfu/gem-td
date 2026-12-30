@@ -38,9 +38,9 @@ export function pointsTo(element: HTMLElement, offer: Offer | undefined): void {
 
 /** Keeps the name of the result above the gem that becomes it. */
 export function placePreview(): void {
-  const stays = view.links.plan?.used[0]
-  if (stays === undefined) return
-  const { x, y } = view.projectTile(...middle(stays), 1.5)
+  const place = view.links.plan?.place
+  if (place === undefined) return
+  const { x, y } = view.projectTile(...middle(place), 1.5)
   $('becomes').style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
 }
 

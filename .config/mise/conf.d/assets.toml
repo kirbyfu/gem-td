@@ -16,7 +16,7 @@ description = "Build every model of the game to build/art/*.glb; skipped while t
 dir = "{{config_root}}"
 run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/build.py --"
 sources = ["tools/art/*.py"]
-outputs = ["build/art/gems.glb", "build/art/specials.glb", "build/art/creatures.glb", "build/art/props.glb"]
+outputs = ["build/art/gems.glb", "build/art/specials.glb", "build/art/slates.glb", "build/art/creatures.glb", "build/art/props.glb"]
 
 [tasks."art:sheet"]
 description = "Render all models of a GLB on one sheet, to look them over"

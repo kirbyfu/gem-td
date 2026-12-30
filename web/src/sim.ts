@@ -15,23 +15,28 @@ export const NONE = 0xffffffff
 /** Of the basic kinds, which come first: `type * QUALITIES + quality`. */
 export const QUALITIES = 6
 export const BASIC = 48
-export const KINDS = 79
+/** Kinds from here on are slates, which lie in the floor. Only runs with that option have them. */
+export const FIRST_SLATE = 79
+export const KINDS = 91
 export const HAND = 5
 
 export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 } as const
 export const Command = {
-  Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11,
+  Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11, Slate: 12, Move: 13,
 } as const
+/** What a run can be begun with, as bits. */
+export const Option = { Slates: 1 } as const
 export const What = { Empty: 0, Rock: 1, Drafted: 2, Tower: 3 } as const
 export const Event = {
   Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
   WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
   Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Storm: 25,
+  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30,
 } as const
 /** Bits of a creature's effects. */
-export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, ArmourDown: 16 } as const
+export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, ArmourDown: 16, Marked: 32 } as const
 /** Numbers per record in the buffers. */
-export const TOWER = 10
+export const TOWER = 12
 export const CREATURE = 10
 export const SHOT = 5
 export const EVENT = 8
@@ -40,6 +45,8 @@ export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
   level: number; levelPrice: number; kills: number; alive: number; length: number; placed: number; hand: number[]
   mode: number; difficulty: number; score: number
+  /** Bits of `Option`. */
+  options: number
   /** Whether a dev command has ever changed this run, and whether leaks cost no lives. */
   dev: boolean; endless: boolean
   /** Anchors of this round's gems in the order they were placed, `NONE` for those that aren't. */
@@ -48,18 +55,27 @@ export interface State {
 export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
 /** What can be done with a gem now. Kinds are `NONE` when it can't. */
 export interface Options { keep: boolean; combine: number; downgrade: number; upgrade: number; price: number; recipes: number[] }
-/** Something that can be made now. `used` are the gems that go into it, the one that becomes the result first; `rest` only turns to rock. */
-export interface Offer { command: number; arg: number; result: number; used: number[]; rest: number[] }
-/** A recipe that all of some gems belong to. `gems` has a gem for each ingredient, or `NONE`; `chosen` a bit for each that is one of them. */
+/** Something that can be made now. `used` are the gems that go into it, the one that becomes the result first; `rest` only turns to rock.
+    The result stands at `place`, which only for a slate can be another than that of the first. */
+export interface Offer { command: number; arg: number; result: number; used: number[]; rest: number[]; place: number }
+/** A recipe that all of some gems belong to; those of slates count on from the others. `gems` has a gem for each ingredient, or `NONE`; `chosen` a bit for each that is one of them. */
 export interface Fit { number: number; chosen: number; gems: number[] }
 /** What a gem does with its buffs, as listed at `sim_buffs` in sim/exports.blood. Shares are what is added; `...From` is an anchor or -1. */
 export interface Buffs {
   attacks: number; plainAttacks: number; low: number; high: number; burn: number; poison: number; storm: number; power: number
   haste: number; hasteFrom: number; might: number; mightFrom: number; level: number; levelShare: number
+  /** What slates add to that. */
+  slateHaste: number; slateHasteFrom: number; slateMight: number; slateMightFrom: number
+  /** Damage added for kills. */
+  grown: number
 }
 /** A tower that an aura reaches. `covered` when others already give it as much. */
 export interface Reached { anchor: number; covered: boolean }
 export interface Recipe { result: number; from: number[] }
+/** A slate is made of `gem` and one of `beside` from the same draft, or of the two slates in `parts`. */
+export interface SlateRecipe { result: number; gem: number; beside: number[]; parts: number[] }
+export const Shape = { Around: 0, Line: 1, Cone: 2, One: 3 } as const
+export interface Spell { shape: number; damage: number; reach: number; width: number; most: number; air: boolean; slow: number; slowTime: number; armour: number; armourTime: number }
 export interface Wave { look: number; count: number; health: number; speed: number; armour: number; colour: number; flies: boolean; boss: boolean }
 export interface Chances { levels: number; quality: number[]; price: number }
 /** The columns of a kind, as listed at `sim_kind` in sim/exports.blood. */
@@ -71,11 +87,19 @@ export interface Kind {
   goldChance: number; next: number; price: number
   /** Attacks per second that the speed aura adds, as a share. */
   quicker: number
+  /** Share of its damage that a level adds, and how many levels there are; 0 is no end. */
+  perLevel: number; levels: number; perKill: number
+  /** Slates: whether it stops what it hits and can't stop again at once, and for how long at most. */
+  grabs: number; stunMost: number; armourHitAir: number; perOther: number; perOtherAir: number; taunt: number
+  drag: number; burnReach: number; mightPerLevel: number; blast: number; blastRadius: number; blastOuter: number
+  castChance: number; spell: number; spells: number
 }
 const COLUMN_NAMES = [
   'low', 'high', 'cooldown', 'range', 'hits', 'damageType', 'shotSpeed', 'targets', 'splash', 'slow', 'slowTime', 'slowRadius', 'poison',
   'poisonTime', 'burn', 'critChance', 'crit', 'stunChance', 'stunTime', 'stormChance', 'storm', 'stormTime', 'armourHit', 'armourAura',
   'armourRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price', 'quicker',
+  'perLevel', 'levels', 'perKill', 'grabs', 'stunMost', 'armourHitAir', 'perOther', 'perOtherAir', 'taunt', 'drag', 'burnReach', 'mightPerLevel',
+  'blast', 'blastRadius', 'blastOuter', 'castChance', 'spell', 'spells',
 ] as const
 
 /** Parts of a number from `Sim.cells`. */
@@ -92,7 +116,7 @@ interface Exports {
   memory: WebAssembly.Memory
   __wasm_call_ctors(): void
   blood_alloc(bytes: number, align: number): number
-  sim_new(seed: number, mode: number, difficulty: number): bigint
+  sim_new(seed: number, mode: number, difficulty: number, options: number): bigint
   sim_free(run: bigint): void
   sim_command(run: bigint, command: number, cell: number, arg: number): number
   sim_dev(run: bigint, command: number, cell: number, arg: number): number
@@ -113,6 +137,9 @@ interface Exports {
   sim_buffs(run: bigint, cell: number, out: number, length: number): number
   sim_reach(run: bigint, cell: number, kind: number, out: number, length: number): number
   sim_recipes(out: number, length: number): number
+  sim_slates(out: number, length: number): number
+  sim_spell(number: number, out: number, length: number): void
+  sim_lay(run: bigint, kind: number, cell: number, without: number): number
   sim_recipe_state(run: bigint, out: number, length: number): number
   sim_coverage(run: bigint, out: number, length: number): number
   sim_kind(kind: number, out: number, length: number): void
@@ -166,6 +193,8 @@ export class Sim {
   /** Tables that never change. */
   readonly kinds: Kind[]
   readonly recipes: Recipe[]
+  readonly slates: SlateRecipe[]
+  readonly spells: Spell[]
   readonly stops: number[]
 
   private readonly wasm: Exports
@@ -191,26 +220,28 @@ export class Sim {
 
   private constructor(wasm: Exports) {
     this.wasm = wasm
-    this.run = wasm.sim_new(1, 0, 0)
+    this.run = wasm.sim_new(1, 0, 0, 0)
     this.u32 = new Shared(wasm, Uint32Array, CELLS)
     this.chosen = new Shared(wasm, Uint32Array, COLUMNS * ROWS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 64)
     this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
     this.coverageBuffer = new Shared(wasm, Float32Array, MAX_POINTS)
-    this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * TOWER)
+    this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * 2 * TOWER)
     this.creatureBuffer = new Shared(wasm, Float32Array, 1024 * CREATURE)
     this.shotBuffer = new Shared(wasm, Float32Array, 2048 * SHOT)
     this.eventBuffer = new Shared(wasm, Float32Array, 4096 * EVENT)
     this.stops = Array.from(this.u32.view.subarray(0, wasm.sim_stops(this.u32.at, this.u32.length)))
     this.kinds = Array.from({ length: KINDS }, (_, kind) => this.readKind(kind))
     this.recipes = this.readRecipes()
+    this.slates = this.readSlates()
+    this.spells = Array.from({ length: Math.max(...this.kinds.map((kind) => kind.spell + kind.spells)) }, (_, number) => this.readSpell(number))
   }
 
   /** Begins another run. */
-  start(seed: number, mode: number, difficulty: number): void {
+  start(seed: number, mode: number, difficulty: number, options = 0): void {
     this.wasm.sim_free(this.run)
-    this.run = this.wasm.sim_new(seed, mode, difficulty)
+    this.run = this.wasm.sim_new(seed, mode, difficulty, options)
     this.takeEvents()
     this.readTowers()
     this.readMoving()
@@ -228,7 +259,7 @@ export class Sim {
     return {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
-      mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)),
+      mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!,
     }
   }
 
@@ -283,9 +314,9 @@ export class Sim {
     this.chosen.view.set(cells)
     const count = this.wasm.sim_offers(this.run, this.chosen.at, cells.length, this.u32.at, this.u32.length)
     return Array.from({ length: count }, (_, i) => {
-      const o = this.u32.view.subarray(i * 12, i * 12 + 12)
+      const o = this.u32.view.subarray(i * 13, i * 13 + 13)
       const real = (from: number, to: number): number[] => Array.from(o.subarray(from, to)).filter((cell) => cell !== NONE)
-      return { command: o[0]!, arg: o[1]!, result: o[2]!, used: real(3, 7), rest: real(7, 12) }
+      return { command: o[0]!, arg: o[1]!, result: o[2]!, used: real(3, 7), rest: real(7, 12), place: o[12]! }
     })
   }
 
@@ -296,16 +327,16 @@ export class Sim {
     const out = this.u32.view
     return Array.from({ length: count }, (_, i) => {
       const number = out[i * 6]!
-      return { number, chosen: out[i * 6 + 1]!, gems: Array.from(out.subarray(i * 6 + 2, i * 6 + 2 + this.recipes[number]!.from.length)) }
+      return { number, chosen: out[i * 6 + 1]!, gems: Array.from(out.subarray(i * 6 + 2, i * 6 + 2 + (this.recipes[number]?.from.length ?? 2))) }
     })
   }
 
   /** What the gem at an anchor does with its buffs, for a drafted one if it were kept. */
   buffs(cell: number): Buffs {
     this.wasm.sim_buffs(this.run, cell, this.f32.at, this.f32.length)
-    const [attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare] = this.f32.view as unknown as number[] as [
-      number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-    return { attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare }
+    const [attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown] = this.f32.view as unknown as number[] as [
+      number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+    return { attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown }
   }
 
   /** The other towers that the auras of a kind reach from an anchor, whether it stands there or not. */
@@ -314,6 +345,9 @@ export class Sim {
     const out = this.u32.view
     return Array.from({ length: count }, (_, i) => ({ anchor: out[i * 2]!, covered: (out[i * 2 + 1]! & 4) !== 0 }))
   }
+
+  /** Whether a slate of a kind may lie on a place, one that is there now left out: 0, or why not. */
+  lay(kind: number, cell: number, without = NONE): number { return this.wasm.sim_lay(this.run, kind, cell, without) >>> 0 }
 
   /** Per recipe, a bit for each ingredient there is and bit 7 when all are. */
   recipeState(): number[] {
@@ -358,6 +392,19 @@ export class Sim {
   private readKind(kind: number): Kind {
     this.wasm.sim_kind(kind, this.f32.at, this.f32.length)
     return Object.fromEntries(COLUMN_NAMES.map((name, i) => [name, this.f32.view[i]!])) as unknown as Kind
+  }
+
+  private readSlates(): SlateRecipe[] {
+    const count = this.wasm.sim_slates(this.u32.at, this.u32.length)
+    const out = this.u32.view
+    const real = (from: number, to: number): number[] => Array.from(out.subarray(from, to)).filter((kind) => kind !== NONE)
+    return Array.from({ length: count }, (_, i) => ({ result: out[i * 7]!, gem: out[i * 7 + 1]!, beside: real(i * 7 + 2, i * 7 + 5), parts: real(i * 7 + 5, i * 7 + 7) }))
+  }
+
+  private readSpell(number: number): Spell {
+    this.wasm.sim_spell(number, this.f32.at, this.f32.length)
+    const [shape, damage, reach, width, most, air, slow, slowTime, armour, armourTime] = this.f32.view as unknown as [number, number, number, number, number, number, number, number, number, number]
+    return { shape, damage, reach, width, most, air: air === 1, slow, slowTime, armour, armourTime }
   }
 
   private readRecipes(): Recipe[] {

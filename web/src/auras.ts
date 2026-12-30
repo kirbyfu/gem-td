@@ -1,8 +1,8 @@
 // Which gems speed up or strengthen which: marks on the board for the selected gem, or for one about to be placed.
 import * as THREE from 'three/webgpu'
-import { isGem, game, on, sim, view } from './game'
+import { isGem, kindAt, on, sim, view } from './game'
 import { only, onSelect } from './selection'
-import { kindOf, type Reached } from './sim'
+import type { Reached } from './sim'
 
 export const SPEED = new THREE.Color('#ff9fd8')
 export const DAMAGE = new THREE.Color('#b9a0ff')
@@ -18,9 +18,11 @@ function draw(): void {
   const anchor = only()
   if (aimed) view.links.aura = { ...aimed, sources: [], reached: reachOf(aimed.anchor, aimed.kind), color: colorOf(aimed.kind) }
   else if (isGem(anchor)) {
-    const { hasteFrom, mightFrom } = sim.buffs(anchor)
-    const kind = kindOf(game.cells[anchor]!)
-    const sources = [{ anchor: hasteFrom, color: SPEED }, { anchor: mightFrom, color: DAMAGE }].filter((source) => source.anchor >= 0)
+    const { hasteFrom, mightFrom, slateHasteFrom, slateMightFrom } = sim.buffs(anchor)
+    const kind = kindAt(anchor)
+    const sources = [
+      { anchor: hasteFrom, color: SPEED }, { anchor: slateHasteFrom, color: SPEED }, { anchor: mightFrom, color: DAMAGE }, { anchor: slateMightFrom, color: DAMAGE },
+    ].filter((source) => source.anchor >= 0)
     view.links.aura = { anchor, sources, reached: reachOf(anchor, kind), color: colorOf(kind) }
   } else view.links.aura = undefined
 }

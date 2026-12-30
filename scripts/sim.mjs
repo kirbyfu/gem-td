@@ -30,6 +30,7 @@ export async function load() {
   }
   const state = buffer(Uint32Array, 32)
   const cells = buffer(Uint32Array, CELLS)
+  const terrain = buffer(Uint8Array, CELLS)
   const options = buffer(Uint32Array, 32)
   const recipes = buffer(Uint32Array, 32 * 5)
   const slates = buffer(Uint32Array, 32 * 7)
@@ -84,6 +85,11 @@ export async function load() {
             kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
             mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)], extras: s[28],
           }
+        },
+        /** 0 where anything can be built. */
+        terrain() {
+          sim.sim_terrain(handle, ...terrain.args)
+          return terrain.read()
         },
         cells() {
           sim.sim_cells(handle, ...cells.args)

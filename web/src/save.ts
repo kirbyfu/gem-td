@@ -5,21 +5,23 @@ import type { State } from './sim'
 /** The commands of `sim_dev`, listed in docs/INTERFACE.md. */
 export const Dev = {
   Draft: 101, Gold: 102, Lives: 103, Chances: 104, Put: 105, Erase: 106, Hand: 107, Settle: 108, Win: 109, Endless: 110,
-  Kills: 111, TowerKills: 112, TowerDamage: 113,
+  Kills: 111, TowerKills: 112, TowerDamage: 113, Moves: 114,
 } as const
 /** What `Dev.Put` takes for a rock. */
 export const ROCK = 0xffffffff
 
 /** Raise it when the numbers of kinds, cells or priorities change their meaning, and turn older saves into the new ones in `parse`. */
-export const VERSION = 1
+export const VERSION = 2
 
-/** Anchor and kind, then kills, damage and priority as far as they aren't 0. */
+/** Anchor and kind, then kills, damage, priority and, for slates, moves left, as far as they aren't 0. */
 export type SavedTower = number[]
 export interface Save {
   v: number
   seed: number
   mode: number
   difficulty: number
+  /** Bits of `Option` in sim.ts. New in version 2: older saves have none. */
+  options: number
   /** The wave that this is the draft of. */
   wave: number
   gold: number
@@ -38,7 +40,8 @@ export interface Save {
 }
 
 const READY = 2
-const TOWER = 10
+const TOWER = 12
+const FIRST_SLATE = 79
 const PLACE = 1
 const PRIORITY = 10
 
@@ -46,12 +49,12 @@ const PRIORITY = 10
 export function capture(seed: number, state: State, cells: Uint32Array, towers: ArrayLike<number>, towerCount: number): Save {
   const anchors = (what: number): number[] => [...cells].flatMap((cell, at) => ((cell & 63) === what ? [at] : []))
   return {
-    v: VERSION, seed, mode: state.mode, difficulty: state.difficulty, wave: state.wave + 1, gold: state.gold, lives: state.lives,
+    v: VERSION, seed, mode: state.mode, difficulty: state.difficulty, options: state.options, wave: state.wave + 1, gold: state.gold, lives: state.lives,
     chances: state.level, kills: state.kills, hand: [...state.hand], placed: state.drafted.filter((anchor) => (cells[anchor]! & 63) === 2),
     ready: state.phase === READY, rocks: anchors(1),
     towers: Array.from({ length: towerCount }, (_, i) => {
       const at = i * TOWER
-      const all = [towers[at]!, towers[at + 1]!, towers[at + 6]!, Math.round(towers[at + 5]!), towers[at + 8]!]
+      const all = [towers[at]!, towers[at + 1]!, towers[at + 6]!, Math.round(towers[at + 5]!), towers[at + 8]!, towers[at + 1]! >= FIRST_SLATE ? towers[at + 10]! : 0]
       while (all.length > 2 && all.at(-1) === 0) all.pop()
       return all
     }),
@@ -64,7 +67,7 @@ export interface Run {
   dev(command: number, cell?: number, arg?: number): number
 }
 
-/** Builds a save in a new run of its seed, mode and difficulty. Answers in words what the rules no longer allow. */
+/** Builds a save in a new run of its seed, mode, difficulty and options. Answers in words what the rules no longer allow. */
 export function restore(run: Run, save: Save): string[] {
   const lost = new Map<string, number>()
   const attempt = (what: string, code: number): boolean => {
@@ -77,11 +80,12 @@ export function restore(run: Run, save: Save): string[] {
   attempt('the lives', run.dev(Dev.Lives, 0, save.lives))
   run.dev(Dev.Kills, 0, save.kills)
   for (const cell of save.rocks) attempt('rocks', run.dev(Dev.Put, cell, ROCK))
-  for (const [cell = 0, kind = 0, kills = 0, damage = 0, priority = 0] of save.towers) {
+  for (const [cell = 0, kind = 0, kills = 0, damage = 0, priority = 0, moves = 0] of save.towers) {
     if (!attempt('gems', run.dev(Dev.Put, cell, kind))) continue
     if (kills > 0) run.dev(Dev.TowerKills, cell, kills)
     if (damage > 0) run.dev(Dev.TowerDamage, cell, damage)
     if (priority > 0) attempt('priorities', run.command(PRIORITY, cell, priority))
+    if (kind >= FIRST_SLATE) run.dev(Dev.Moves, cell, moves)
   }
   save.hand.forEach((kind, slot) => attempt('gems of the hand', run.dev(Dev.Hand, slot, kind)))
   for (const cell of save.placed) attempt('gems of the hand', run.command(PLACE, cell))
@@ -105,13 +109,14 @@ export function check(raw: unknown): Save | string {
   if (save.v > VERSION) return 'That state was saved by a newer version of the game'
   const whole = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 0xffffffff
   const list = (value: unknown): value is number[] => Array.isArray(value) && value.length <= 5120 && value.every(whole)
-  const numbers = [save.seed, save.mode, save.difficulty, save.wave, save.gold, save.lives, save.chances, save.kills]
+  const options = save.v < 2 ? 0 : save.options
+  const numbers = [options, save.seed, save.mode, save.difficulty, save.wave, save.gold, save.lives, save.chances, save.kills]
   const towers = save.towers
   const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2)
   // The simulation has no answer for these two, it stops.
-  if (!fine || (save.mode as number) > 0 || (save.difficulty as number) > 5) return 'That saved state is damaged'
+  if (!fine || (save.mode as number) > 0 || (save.difficulty as number) > 5 || (options as number) > 1) return 'That saved state is damaged'
   return {
-    v: VERSION, seed: save.seed as number, mode: save.mode as number, difficulty: save.difficulty as number, wave: save.wave as number, gold: save.gold as number,
+    v: VERSION, seed: save.seed as number, mode: save.mode as number, difficulty: save.difficulty as number, options: options as number, wave: save.wave as number, gold: save.gold as number,
     lives: save.lives as number, chances: save.chances as number, kills: save.kills as number, hand: save.hand as number[], placed: save.placed as number[],
     ready: save.ready === true, rocks: save.rocks as number[], towers: towers as SavedTower[],
   }

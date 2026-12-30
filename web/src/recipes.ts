@@ -1,9 +1,9 @@
-// The recipe book: every special, what it takes, and what of that is on the board.
+// The recipe book: every special and slate, what it takes, and what of that is on the board.
 import { play } from './audio'
 import { KIND_LOOKS } from './content'
 import { $, button, make } from './dom'
-import { on, sim, view } from './game'
-import { offerOf } from './actions'
+import { on, view, withSlates } from './game'
+import { slates, specials, type Recipe } from './actions'
 import { named } from './icons'
 import { ingredients } from './panel'
 import { pointsTo } from './preview'
@@ -38,35 +38,39 @@ export function showOffer({ used }: Offer): void {
   if (!seen) view.centre(used)
 }
 
+const found = ({ have }: Recipe): number => have.filter(Boolean).length
+const missing = (one: Recipe): number => one.have.length - found(one)
+
+function rowOf(recipe: Recipe): HTMLElement {
+  const { number, result, slots, offer } = recipe
+  const whole = offer !== undefined || missing(recipe) === 0
+  const row = make('div', whole ? 'recipe ready' : 'recipe', `<h3>${named(result)}</h3>${ingredients(recipe)}`)
+  row.dataset.recipe = String(number)
+  row.title = KIND_LOOKS[result]!.about
+  // A touch counts as hovering too.
+  row.onpointerenter = () => (view.highlight = new Set([...slots.flat(), result]))
+  row.onpointerleave = () => (view.highlight = NOTHING)
+  if (offer) {
+    // The row does it too, wherever it is clicked.
+    row.onclick = () => showOffer(offer)
+    pointsTo(row, offer)
+  }
+  if (whole) row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'All here. Make it once the hand is placed.'))
+  return row
+}
+
+const inOrder = (all: Recipe[]): Recipe[] => all.sort((a, b) => Number(b.offer !== undefined) - Number(a.offer !== undefined) || missing(a) - missing(b) || found(b) - found(a) || a.number - b.number)
+
 function drawBook(): void {
   if (!isOpen()) return
-  const bits = sim.recipeState()
-  const found = (number: number): number => sim.recipes[number]!.from.filter((_, i) => bits[number]! & (1 << i)).length
-  const missing = (number: number): number => sim.recipes[number]!.from.length - found(number)
-  const order = sim.recipes.map((_, number) => number).sort((a, b) => missing(a) - missing(b) || found(b) - found(a) || a - b)
   const list = $('book-list')
   const top = list.scrollTop
-  list.replaceChildren(...order.map((number) => {
-    const { result, from } = sim.recipes[number]!
-    const { about } = KIND_LOOKS[result]!
-    const row = make('div', missing(number) === 0 ? 'recipe ready' : 'recipe', `<h3>${named(result)}</h3>${ingredients(from, bits[number]!)}`)
-    row.dataset.recipe = String(number)
-    row.title = about
-    // A touch counts as hovering too.
-    row.onpointerenter = () => (view.highlight = new Set([...from, result]))
-    row.onpointerleave = () => (view.highlight = NOTHING)
-    if (missing(number) === 0) {
-      const offer = offerOf(number)
-      if (offer) {
-        // The row does it too, wherever it is clicked.
-        row.onclick = () => showOffer(offer)
-        pointsTo(row, offer)
-      }
-      row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'All here. Make it once the hand is placed.'))
-    }
-    return row
-  }))
+  list.replaceChildren(...inOrder(specials()).map(rowOf))
   list.scrollTop = top
+  const plates = $('book-slates')
+  plates.hidden = !withSlates()
+  if (plates.hidden) return
+  plates.replaceChildren(make('h2', '', 'Slates'), make('p', '', 'The two gems have to be of the same draft. A combined slate takes two that lie on the board, or all four gems of one draft.'), ...slates().map(rowOf))
 }
 
 $('book-toggle').onclick = () => toggleBook()

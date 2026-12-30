@@ -82,15 +82,32 @@ export const SPECIALS = [
   ] },
 ] as const
 
+/** The twelve slates in the order of their kinds: three by three two made of gems, and the one combined from them. */
+export const SLATES = [
+  { name: 'Hold', color: '#ffd24a', voice: 7, about: 'Stops a creature that steps on it, and the towers around it turn on that one.' },
+  { name: 'Air', color: '#b983ff', voice: 0, about: 'Shoots at fliers.' },
+  { name: 'Ancient', color: '#fff1cf', voice: 2, about: 'Stops what passes for long, also in the air, and breaks its armour. More of them break more.' },
+  { name: 'Opal Vein', color: '#ff9fe0', voice: 4, about: 'Hits what walks over it, and makes the gems around it attack faster.' },
+  { name: 'Slow', color: '#7ab8ff', voice: 6, about: 'Whatever it hits stays slower for good, bosses too.' },
+  { name: 'Wraith', color: '#ff5470', voice: 5, about: 'What it hits blows up if it dies soon after. Also makes the gems far around it attack faster.' },
+  { name: 'Spell', color: '#45e3e0', voice: 1, about: 'Casts one of three spells now and then.' },
+  { name: 'Poison', color: '#5fe36a', voice: 3, about: 'A long poison that slows.' },
+  { name: 'Elder', color: '#5a8bff', voice: 2, about: 'Casts one of four strong spells now and then.' },
+  { name: 'Damage', color: '#ff9a45', voice: 2, about: 'One heavy hit after another, stronger with each kill. The gems beside it hit harder.' },
+  { name: 'Range', color: '#ff6a55', voice: 5, about: 'Hits everything in its range, on the ground and in the air.' },
+  { name: 'Viper', color: '#c4f04a', voice: 3, about: 'Hits everything in its range and burns what is near. The gems around it hit harder.' },
+] as const
+
 export interface KindLook {
   name: string
   about: string
   color: string
-  /** Gem type 0 to 7, or 8 and up for specials: what it is shaped like. */
+  /** Gem type 0 to 7, 8 to 20 for specials, 21 and up for slates: what it is shaped like. */
   shape: number
-  /** Quality of a basic gem, upgrades of a special. */
+  /** Quality of a basic gem, upgrades of a special, 1 for a combined slate. */
   step: number
   special: boolean
+  slate: boolean
   /** The gem type it sounds like. */
   voice: number
 }
@@ -101,10 +118,13 @@ export const KIND_LOOKS: readonly KindLook[] = [
     const shape = Math.floor(kind / QUALITIES)
     const step = kind % QUALITIES
     const { name, color, about } = TYPES[shape]!
-    return { name: `${QUALITY_NAMES[step]} ${name}`, about: (step === 5 && GREAT[shape]) || about, color, shape, step, special: false, voice: shape }
+    return { name: `${QUALITY_NAMES[step]} ${name}`, about: (step === 5 && GREAT[shape]) || about, color, shape, step, special: false, slate: false, voice: shape }
   }),
-  ...SPECIALS.flatMap(({ color, voice, forms }, i) => forms.map(([name, about], step) => ({ name, about, color, shape: TYPES.length + i, step, special: true, voice }))),
+  ...SPECIALS.flatMap(({ color, voice, forms }, i) => forms.map(([name, about], step) => ({ name, about, color, shape: TYPES.length + i, step, special: true, slate: false, voice }))),
+  ...SLATES.map(({ name, color, about, voice }, i) => ({ name: `${name} Slate`, about, color, shape: TYPES.length + SPECIALS.length + i, step: Number(i % 3 === 2), special: false, slate: true, voice })),
 ]
+/** What it sounds like when it attacks: its shape, or for slates that of a gem. */
+export const fireVoice = (kind: number): number => (KIND_LOOKS[kind]!.slate ? KIND_LOOKS[kind]!.voice : KIND_LOOKS[kind]!.shape)
 export const kindName = (kind: number): string => KIND_LOOKS[kind]!.name
 
 /** How the hits of each shape look, in the order of `KindLook.shape`. `shot` is a look in effects.ts, `lob` how high it is thrown. */
@@ -123,6 +143,8 @@ export const ATTACKS: readonly Attack[] = [
   // Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone, Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Tourmaline
   VENOM, { ...FROST, lob: 0.5 }, FIRE, { ...DROP, hit: 'venom', size: 0.24 }, NEEDLE, FIRE, { ...ORB, size: 0.42 }, { ...VENOM, size: 0.36 },
   { ...NEEDLE, size: 0.42 }, { ...GLINT, size: 0.46 }, SHOCK, { ...ORB, hit: 'frost', size: 0.42, lob: 0.6 }, { ...NEEDLE, hit: 'splash', size: 0.36, trail: 1.2 },
+  // Hold, Air, Ancient, Opal Vein, Slow, Wraith, Spell, Poison, Elder, Damage, Range, Viper
+  GLINT, NEEDLE, GLINT, ORB, FROST, { ...NEEDLE, hit: 'splash' }, DROP, VENOM, ORB, GLINT, { ...NEEDLE, hit: 'splash' }, VENOM,
 ]
 
 /** Damage types and armour colours share these. The last is armour of no colour. */
@@ -185,7 +207,7 @@ export function refusal(code: number): string {
     case 1: return "You can't do that right now"
     case 2: return "That's off the board"
     case 3: return 'Nothing can be built there'
-    case 4: return "There's no room for a gem there"
+    case 4: return "There's no room there"
     case 5: {
       const leg = code >> 8
       return `That would cut off ${STOP_NAMES[leg]} from ${STOP_NAMES[leg + 1]}`
@@ -202,6 +224,8 @@ export function refusal(code: number): string {
     case 15: return "The selected gems can't hit that"
     case 16: return 'A hand only holds Chipped to Perfect gems'
     case 17: return "Those gems don't make that together"
+    case 18: return 'Too near a slate of the same family'
+    case 19: return "It can't be moved again"
     default: return "That didn't work"
   }
 }

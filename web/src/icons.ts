@@ -1,13 +1,13 @@
-// Small pictures of every gem for the page, all in one image. They are drawn once at the start from the models on the
+// Small pictures of every gem and slate for the page, all in one image. They are drawn once at the start from the models on the
 // board, seen from the same angle, so that the two can't differ.
 import * as THREE from 'three/webgpu'
 import { renderOutput, texture, uv, vec4 } from 'three/tsl'
 import { Batch } from './batch'
 import { KIND_LOOKS, kindName } from './content'
 import type { Spill } from './light'
-import { gemMaterial } from './materials'
-import { KIND_MODELS, type Models } from './models'
-import { QUALITIES } from './sim'
+import { gemMaterial, stoneMaterial } from './materials'
+import { KIND_MODELS, SLATE_MODELS, type Models } from './models'
+import { FIRST_SLATE, QUALITIES } from './sim'
 import { kindColors } from './towers'
 
 const COLUMNS = 10
@@ -36,9 +36,10 @@ export async function paintIcons(renderer: THREE.WebGPURenderer, models: Models,
   const up = new THREE.Vector3(0, Math.cos(tilt), -Math.sin(tilt))
   const scene = new THREE.Scene()
   const material = gemMaterial(spill, true)
+  const stone = stoneMaterial(spill)
   const at = new THREE.Vector3()
-  KIND_LOOKS.forEach(({ special, step }, kind) => {
-    const model = models(KIND_MODELS[kind]!)
+  KIND_LOOKS.forEach(({ special, slate, step }, kind) => {
+    const model = models(KIND_MODELS[kind] ?? SLATE_MODELS[kind - FIRST_SLATE]!)
     // Its middle and size as seen from there.
     const seen = new THREE.Box2()
     const points = model.getAttribute('position')
@@ -48,14 +49,15 @@ export async function paintIcons(renderer: THREE.WebGPURenderer, models: Models,
     }
     const { x: wide, y: high } = seen.getSize(new THREE.Vector2())
     const middle = seen.getCenter(new THREE.Vector2())
-    const size = MARGIN * (special ? 1 / Math.max(wide, high) : LARGER[step % QUALITIES]! / GREAT)
+    const size = MARGIN * (special || slate ? 1 / Math.max(wide, high) : LARGER[step % QUALITIES]! / GREAT)
     at.set(0, 0, 0)
       .addScaledVector(right, (kind % COLUMNS) - (COLUMNS - 1) / 2 - middle.x * size)
       .addScaledVector(up, (ROWS - 1) / 2 - Math.floor(kind / COLUMNS) - middle.y * size)
-    const batch = new Batch(model, material, 1)
+    const batch = new Batch(model, slate ? stone : material, 1)
     const c = kindColors[kind]!
     batch.begin()
-    batch.put(at.x, at.y, at.z, 0, size, size, 0, 0, c.r, c.g, c.b, LIGHT, 0, 0, 0, kind)
+    if (slate) batch.put(at.x, at.y, at.z, 0, size, size, 0, 0, c.r, c.g, c.b, 0.4, 0.2, 0.2, 0.23, 0)
+    else batch.put(at.x, at.y, at.z, 0, size, size, 0, 0, c.r, c.g, c.b, LIGHT, 0, 0, 0, kind)
     batch.end()
     scene.add(batch.mesh)
   })
@@ -92,4 +94,5 @@ export async function paintIcons(renderer: THREE.WebGPURenderer, models: Models,
   pixels.dispose()
   flat.dispose()
   material.dispose()
+  stone.dispose()
 }

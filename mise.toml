@@ -45,8 +45,9 @@ depends = ["sim:build"]
 usage = """
 arg "[runs]" help="How many seeds" default="30"
 arg "[difficulty]" help="0 to 5, Easy to Absurd" default="1"
+arg "[extras]" help="slates: runs with slates, which the bot then makes and lays" default=""
 """
-run = "node scripts/balance.mjs ${usage_runs} ${usage_difficulty}"
+run = "node scripts/balance.mjs ${usage_runs} ${usage_difficulty} ${usage_extras}"
 
 [tasks.scenarios]
 description = "Play up to the situations that the dev mode offers and write them to web/src/scenarios.json"

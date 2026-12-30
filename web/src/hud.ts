@@ -1,17 +1,17 @@
 // The header and the left column.
 import { play } from './audio'
-import { canRaise, likelyFor, mainAction, offerOf } from './actions'
+import { canRaise, likelyFor, mainAction, slates, specials } from './actions'
 import { EFFECT_MARKS } from './creatures'
 import { dev } from './dev'
 import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { brushing, building, command, ended, ERASER, game, NO_BRUSH, on, setRemoving, sim, view } from './game'
+import { brushing, building, command, ended, ERASER, game, isSlateKind, NO_BRUSH, on, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { pointsTo } from './preview'
 import { showOffer } from './recipes'
 import { Dev, ROCK } from './save'
 import { isAdding, onSelect, select, selection, toggle } from './selection'
-import { Command, NONE, Phase, QUALITIES } from './sim'
+import { Command, Effect, Phase, QUALITIES } from './sim'
 
 const shown = new Map<string, number>()
 /** Writes a number in the header if it changed, with a nudge. */
@@ -35,6 +35,7 @@ export function drawStats(): void {
   stat('route', Math.round(state.length / 10))
   $('level').toggleAttribute('disabled', !canRaise())
   $('dev-run').hidden = !state.dev
+  $('slate-run').hidden = !withSlates()
   const score = $('score')
   score.hidden = !finale || state.phase !== Phase.Wave
   if (!score.hidden) score.textContent = `Score ${number(state.score)}`
@@ -74,7 +75,7 @@ function drawHand(): void {
   view.spotlight = -1
   if (hand.hidden) return
   // With a gem of the dev mode's palette in hand, a click here swaps it in.
-  const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK
+  const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK && !isSlateKind(game.brush)
   hand.replaceChildren(...state.hand.map((kind, i) => {
     const { color, about, name } = KIND_LOOKS[kind]!
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
@@ -88,16 +89,15 @@ function drawHand(): void {
       return swap ? swapping(card, i) : card
     }
     const cell = game.drafted[i]!
-    const { combine, recipes } = sim.options(cell)
-    const best = recipes.length > 0 ? sim.recipes[recipes[0]!]!.result : combine
-    if (best !== NONE) {
+    const best = likelyFor(cell)
+    if (best && best.command !== Command.Keep) {
       card.classList.add('better')
-      card.append(make('em', '', `→ ${named(best)}`))
+      card.append(make('em', '', `→ ${named(best.result)}`))
     }
     card.classList.add('pick')
     card.classList.toggle('chosen', selection().includes(cell))
     card.onclick = (event) => (event.shiftKey || isAdding() ? toggle(cell) : select([cell]))
-    pointsTo(card, likelyFor(cell))
+    pointsTo(card, best)
     return swap ? swapping(card, i) : card
   }))
 }
@@ -107,7 +107,7 @@ const HINTS: Record<number, string> = {
   [Phase.Choose]: 'Click a gem to see what it can become. Shift-click or drag to choose exactly which gems go together. X or a right-click removes rocks.',
   [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several.',
 }
-const MARKS = EFFECT_MARKS.map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
+const marks = (): string => EFFECT_MARKS.filter(({ bit }) => bit !== Effect.Marked || withSlates()).map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
 
 export function drawMain(): void {
   const main = $<HTMLButtonElement>('main')
@@ -126,10 +126,12 @@ function drawTools(): void {
   tool.hidden = !building()
   tool.classList.toggle('on', game.removing)
   tool.innerHTML = game.removing ? 'Done removing <kbd>Esc</kbd>' : 'Remove rocks <kbd>X</kbd>'
-  $('banner').hidden = !game.removing
+  $('banner').hidden = !game.removing && game.moving < 0
+  $('banner').textContent = game.removing ? 'Removing rocks: click or drag over them' : 'Moving a slate: click its new place'
   $('hint').innerHTML = game.removing ? 'Click a rock or drag over several. They come away for free.'
+    : game.moving >= 0 ? 'Click where the slate should lie. It can lie on the way, on waystones and over other kinds of slates, but not under gems or rocks. A right-click or <b>Esc</b> leaves it where it is.'
     : brushing() ? 'The dev mode has a tool in hand: a click on the board uses it. <b>Esc</b> puts it down.'
-    : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.${$('ready').hidden ? '' : ' Specials that are ready can be made now.'}<br>${MARKS}` : HINTS[state.phase] ?? ''
+    : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.${$('ready').hidden ? '' : ' What is ready can be made now.'}<br>${marks()}` : HINTS[state.phase] ?? ''
 
   const { quality, levels, price } = sim.chances(state.level)
   const level = $('level')
@@ -141,15 +143,12 @@ function drawTools(): void {
 const CLEAR = 2 * QUALITIES
 const odds = (quality: number[]): string => quality.map((share, i) => (share ? `${QUALITY_NAMES[i]} ${share}%` : '')).filter(Boolean).join(', ')
 
-/** Specials that can be made now, as buttons that go to a gem that can become one. */
+/** Specials and slates that can be made now, as buttons that go to the gems for it. */
 function drawReady(): void {
   const ready = $('ready')
-  const bits = ended() ? [] : sim.recipeState()
-  const numbers = bits.flatMap((have, number) => (have & 128 ? [number] : []))
-  ready.hidden = numbers.length === 0
-  ready.replaceChildren(...numbers.map((number) => {
-    const { result } = sim.recipes[number]!
-    const offer = offerOf(number)
+  const able = ended() ? [] : [...specials().filter(({ have }) => !have.includes(false)), ...(withSlates() ? slates().filter(({ offer }) => offer) : [])]
+  ready.hidden = able.length === 0
+  ready.replaceChildren(...able.map(({ result, offer }) => {
     const chip = button(`${named(result)} ${offer ? 'is ready' : 'after placing'}`, () => { if (offer) showOffer(offer) }, 'chip')
     chip.disabled = !offer
     if (offer) chip.title = 'Select its gems, to make it now'

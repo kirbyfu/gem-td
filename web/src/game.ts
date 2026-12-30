@@ -4,7 +4,7 @@ import { refusal } from './content'
 import { $, toast } from './dom'
 import { loadModels } from './models'
 import { Dev } from './save'
-import { Command, NONE, Phase, Sim, What, whatOf, type State } from './sim'
+import { Command, FIRST_SLATE, kindOf, KINDS, NONE, Option, Phase, Sim, What, whatOf, type State } from './sim'
 import { View } from './view'
 
 const [loaded, models] = await Promise.all([Sim.load(), loadModels()])
@@ -19,6 +19,8 @@ export const game = {
   seed: 0,
   mode: 0,
   difficulty: 1,
+  /** Bits of `Option` that the run began with. */
+  options: 0,
   /** What the simulation said after the last command or tick. */
   state: sim.state() as State,
   cells: sim.cells(),
@@ -30,6 +32,8 @@ export const game = {
   auto: false,
   /** Whether the tool for removing rocks is on. */
   removing: false,
+  /** The anchor of the slate that is being moved, or -1. */
+  moving: -1,
   /** What the dev mode's tool puts on the board: a kind, `ROCK`, `ERASER` or `NO_BRUSH`. */
   brush: NO_BRUSH,
   /** Whether the route shows how much damage it gets. */
@@ -48,7 +52,14 @@ export const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[
 export const building = (): boolean => game.state.phase < Phase.Wave
 export const ended = (): boolean => game.state.phase >= Phase.Over
 export const at = (cell: number): number => (cell >= 0 ? game.cells[cell]! : 0)
-export const isTower = (cell: number): boolean => whatOf(at(cell)) === What.Tower
+/** Whether slates are part of this run. */
+export const withSlates = (): boolean => (game.options & Option.Slates) !== 0
+export const isSlate = (anchor: number): boolean => view.slates.all.has(anchor)
+export const isSlateKind = (kind: number): boolean => kind >= FIRST_SLATE && kind < KINDS
+/** The kind of the gem or slate at an anchor. */
+export const kindAt = (anchor: number): number => view.slates.all.get(anchor)?.kind ?? kindOf(at(anchor))
+/** A gem that stays, or a slate. */
+export const isTower = (cell: number): boolean => whatOf(at(cell)) === What.Tower || isSlate(cell)
 export const isDrafted = (cell: number): boolean => whatOf(at(cell)) === What.Drafted
 export const isGem = (cell: number): boolean => isTower(cell) || isDrafted(cell)
 export const isRock = (cell: number): boolean => whatOf(at(cell)) === What.Rock
@@ -59,9 +70,9 @@ export const brushing = (): boolean => game.brush !== NO_BRUSH && building()
 export const brushCommand = (): number => (game.brush === ERASER ? Dev.Erase : Dev.Put)
 
 /** Begins a run. `fill` may put something in it before it shows. */
-export function startRun(seed: number, difficulty: number, mode = 0, fill?: () => void): void {
-  Object.assign(game, { seed, mode, difficulty, removing: false })
-  sim.start(seed, mode, difficulty)
+export function startRun(seed: number, difficulty: number, mode = 0, options = 0, fill?: () => void): void {
+  Object.assign(game, { seed, mode, difficulty, options, removing: false, moving: -1 })
+  sim.start(seed, mode, difficulty, options)
   fill?.()
   // What was built just now is not news.
   sim.takeEvents()
@@ -78,6 +89,8 @@ export function refresh(): void {
   sim.readTowers()
   sim.readMoving()
   if (!building()) game.removing = false
+  view.slates.read(sim)
+  if ((view.slates.all.get(game.moving)?.moves ?? 0) === 0 || ended()) game.moving = -1
   view.waving = !building() && !ended()
   view.setCells(game.cells)
   view.setLives(game.state.lives / game.state.fullLives)
@@ -148,7 +161,7 @@ export function setRemoving(on: boolean): void {
   const value = on && building()
   if (value === game.removing) return
   game.removing = value
-  if (value) game.brush = NO_BRUSH
+  if (value) [game.brush, game.moving] = [NO_BRUSH, -1]
   play.click()
   tell('refresh')
 }
@@ -157,7 +170,16 @@ export function setRemoving(on: boolean): void {
 export function setBrush(brush: number): void {
   if (brush === game.brush) return
   game.brush = brush
-  if (brush !== NO_BRUSH) game.removing = false
+  if (brush !== NO_BRUSH) [game.removing, game.moving] = [false, -1]
+  play.click()
+  tell('refresh')
+}
+/** Takes up a slate to lay it elsewhere, or with -1 leaves it where it is. */
+export function setMoving(anchor: number): void {
+  const value = (view.slates.all.get(anchor)?.moves ?? 0) > 0 ? anchor : -1
+  if (value === game.moving) return
+  game.moving = value
+  if (value >= 0) [game.brush, game.removing] = [NO_BRUSH, false]
   play.click()
   tell('refresh')
 }

@@ -14,6 +14,7 @@ import { Plates } from './plates'
 import { Post } from './post'
 import { Ribbon } from './ribbon'
 import { Shots } from './shots'
+import { Slates } from './slates'
 import { anchorOf, CELLS, COLUMNS, CREATURE, HEIGHT, kindOf, LEGS, middle, ROWS, TOWER, WIDTH, What, whatOf, type Sim } from './sim'
 import { kindColors, Towers } from './towers'
 
@@ -78,6 +79,10 @@ export class View {
   /** While the dev mode's tools are in use: one replaces whatever stands under the pointer, the other takes it away. */
   replacing = false
   erasing = false
+  /** Whether the pointer is on a slate, whose anchor is then the target. */
+  onSlate = false
+  /** While something is laid that goes where the pointer is, whatever stands there. */
+  laying = false
   /** Pixels at the right that a docked panel takes. Call `resize` after a change. */
   dock = 0
   showFlight = false
@@ -91,6 +96,7 @@ export class View {
   /** Share of a full jolt that is shown; the setting for shaking. */
   shaking = 1
   readonly towers: Towers
+  readonly slates: Slates
   readonly creatures: Creatures
   readonly board: Board
   readonly post: Post
@@ -133,7 +139,7 @@ export class View {
     this.models = models
     this.stops = sim.stops
     this.terrain = sim.terrain()
-    this.burns = sim.kinds.map((kind) => (kind.burn > 0 ? kind.range : 0))
+    this.burns = sim.kinds.map((kind) => (kind.burn > 0 ? kind.burnReach || kind.range : 0))
 
     // Only the ground takes shadows. The rest is lit by hand in materials.ts, from the same side.
     this.moon = new THREE.DirectionalLight('#cfe0ff', 2.3)
@@ -148,14 +154,17 @@ export class View {
     const stone = stoneMaterial(this.spill)
     this.board = new Board(models, stone, this.spill, this.terrain, sim.stops)
     this.towers = new Towers(models, gemMaterial(this.spill, false), gemMaterial(this.spill, true), stone, this.spill)
+    this.slates = new Slates(models, this.spill)
     this.creatures = new Creatures(models, creatureMaterial(this.spill), this.spill)
     this.effects = new Effects(models('chunk'))
     // What hides other things comes first, so that nothing is shaded that won't be seen. The board itself is last.
     for (const mesh of this.towers.meshes) mesh.renderOrder = -3
     for (const mesh of this.creatures.meshes) mesh.renderOrder ||= -2
+    // Before the floor, like the plates.
+    for (const mesh of this.slates.meshes) mesh.renderOrder = -1
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
-      this.board.group, ...this.towers.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh,
+      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh,
       this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
@@ -164,7 +173,7 @@ export class View {
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
     const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
-    const hidden = [...this.towers.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
+    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -187,6 +196,7 @@ export class View {
   /** Forgets the last run. */
   reset(): void {
     this.towers.reset()
+    this.slates.reset()
     this.creatures.reset()
     this.effects.clear()
     this.held = this.shake = 0
@@ -310,6 +320,7 @@ export class View {
   /** Points at a place on the screen: sets `hover` and `target`. */
   pointAt(clientX: number, clientY: number): void {
     this.hover = this.target = -1
+    this.onSlate = false
     const ray = this.spot.set((clientX / innerWidth) * 2 - 1, 1 - (clientY / innerHeight) * 2, 0.5).unproject(this.camera).sub(this.camera.position)
     const t = -this.camera.position.y / ray.y
     if (t <= 0) return
@@ -320,7 +331,11 @@ export class View {
     this.hover = Math.floor(y) * WIDTH + Math.floor(x)
     // The two by two cells whose middle is nearest the pointer.
     const snap = (at: number, size: number): number => Math.max(0, Math.min(size - 2, Math.round(at) - 1))
-    this.target = whatOf(this.cells[this.hover]!) === What.Empty ? snap(y, HEIGHT) * WIDTH + snap(x, WIDTH) : anchorOf(this.cells, this.hover)
+    this.target = snap(y, HEIGHT) * WIDTH + snap(x, WIDTH)
+    if (this.laying) return
+    const slate = this.slates.find(x / 2 - 0.5, y / 2 - 0.5)
+    if (whatOf(this.cells[this.hover]!) !== What.Empty) this.target = anchorOf(this.cells, this.hover)
+    else if (slate >= 0) [this.target, this.onSlate] = [slate, true]
   }
 
   /** Where a place on the board, given in tiles, is on the screen. */
@@ -377,6 +392,7 @@ export class View {
     // In a wave the creatures come first.
     this.plates.strength.value += ((this.waving ? 0.25 : 1) - this.plates.strength.value) * Math.min(1, dt * 5)
     this.towers.draw(sim, step, this.effects)
+    this.slates.draw(step, this.waving)
     this.drawSigns()
     this.drawDrafted()
     this.creatures.draw(sim, alpha, step, this.caught ** 2, this.effects)
@@ -414,14 +430,23 @@ export class View {
         const c = kindColors[kind]!
         this.spill.add(x, z, burn, c.r * 0.35, c.g * 0.35, c.b * 0.35)
       }
-      if (ready && !this.links.covers(anchor)) {
-        this.marks.circle(x, z, 0.72 + Math.sin(now * 5) * 0.04, READY, 0.95, 0.11, 6, 0.6)
-        this.marks.sign(x, 1.6 + Math.sin(now * 4) * 0.08, z, 0.34, Sign.Ready, READY)
-      }
-      if (this.highlight.has(kind)) {
-        this.marks.circle(x, z, 0.9 + Math.sin(now * 7) * 0.1, WHITE, 1, 0.14)
-        this.marks.circle(x, z, 1.25 + Math.sin(now * 7) * 0.14, WHITE, 0.4, 0.07)
-      }
+      this.signs(anchor, x, z, kind, ready, 1.6)
+    }
+    for (const { anchor, x, z, kind, ready } of this.slates.all.values()) {
+      const burn = this.burns[kind]!
+      if (burn > 0) this.marks.fire(x, z, burn, kindColors[kind]!, 1 + Math.sin(now * 5 + anchor) * 0.12)
+      this.signs(anchor, x, z, kind, ready, 0.9)
+    }
+  }
+  private signs(anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void {
+    const now = clock.value
+    if (ready && !this.links.covers(anchor)) {
+      this.marks.circle(x, z, 0.72 + Math.sin(now * 5) * 0.04, READY, 0.95, 0.11, 6, 0.6)
+      this.marks.sign(x, high + Math.sin(now * 4) * 0.08, z, 0.34, Sign.Ready, READY)
+    }
+    if (this.highlight.has(kind)) {
+      this.marks.circle(x, z, 0.9 + Math.sin(now * 7) * 0.1, WHITE, 1, 0.14)
+      this.marks.circle(x, z, 1.25 + Math.sin(now * 7) * 0.14, WHITE, 0.4, 0.07)
     }
   }
 
@@ -469,7 +494,7 @@ export class View {
 
   /** The cursor, the selection and the range circles. */
   private drawPointers(): void {
-    const over = this.target >= 0 ? whatOf(this.cells[this.target]!) : What.Empty
+    const over = this.onSlate ? What.Tower : this.target >= 0 ? whatOf(this.cells[this.target]!) : What.Empty
     const removing = this.erasing || this.rockTool
     const doomed = this.erasing ? over !== What.Empty : this.rockTool && over === What.Rock
     const lit = this.board.focus.value
@@ -512,11 +537,11 @@ export class View {
 
   /** Which of the four cells of a new gem are taken, as bits. What it replaces doesn't count. */
   private takenAt(anchor: number): number {
-    const own = (this.replacing || whatOf(this.cells[anchor]!) === What.Rock) && anchorOf(this.cells, anchor) === anchor
+    const own = !this.laying && (this.replacing || whatOf(this.cells[anchor]!) === What.Rock) && anchorOf(this.cells, anchor) === anchor
     let bits = 0
     ;[0, 1, WIDTH, WIDTH + 1].forEach((part, i) => {
       const cell = anchor + part
-      if (this.terrain[cell] !== 0 || (!own && whatOf(this.cells[cell]!) !== What.Empty)) bits |= 1 << i
+      if ((this.terrain[cell] !== 0 && !this.laying) || (!own && whatOf(this.cells[cell]!) !== What.Empty)) bits |= 1 << i
     })
     return bits
   }

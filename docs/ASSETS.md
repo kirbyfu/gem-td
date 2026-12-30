@@ -7,8 +7,8 @@ Tools and tasks are in `.config/mise/conf.d/assets.toml`.
 
 ```sh
 mise trust && mise install          # once: Blender 5.3.1 (1.3 GB), gltfpack, uv
-mise run art:build                  # every model: build/art/{gems,specials,creatures,props}.glb (3 s)
-mise run art:sheet build/art/gems.glb   # a PNG with all its models beside the GLB; without a name for all four
+mise run art:build                  # every model: build/art/{gems,specials,slates,creatures,props}.glb (3 s)
+mise run art:sheet build/art/gems.glb   # a PNG with all its models beside the GLB; without a name for all five
 mise run audio:build                # build/audio, only when tools/audio changed; fails on clipping or silence
 mise run audio:look combine-chord   # spectrogram and WAV of a sound, in build/audio/look
 mise run web:sound                  # measures the game's sound in a browser
@@ -18,7 +18,7 @@ mise run web:sound                  # measures the game's sound in a browser
 are unchanged.
 
 - `tools/art/kit.py`: hulls, lathes, hoops, limbs, and `Model`, which paints and bakes shade (AO) into vertices.
-- `tools/art/gems.py`, `specials.py`, `creatures.py`, `props.py`: the models, one function or table row for each.
+- `tools/art/gems.py`, `specials.py`, `slates.py`, `creatures.py`, `props.py`: the models, one function or table row for each.
 - `tools/art/build.py`: builds all of them in one Blender run and enforces the triangle budgets.
 - `tools/art/sheet.py`: the contact sheet. `common.py`: scene reset and GLB export.
 - `tools/audio/effects.py` and `instruments.py`: one function per sound, listed at the end of each. `dsp.py` has the
@@ -37,11 +37,13 @@ are unchanged.
 - **Tiers:** the six outlines are in `TIERS` in `gems.py`, one function each, for all types. An outline lies in the plane
   that faces the camera (`FACING`). What a type may have of its own is in `FACETS`, inside the outline. Keep metal,
   hoops, stars and rings for specials.
-- **Triangles:** gem 600, special 1500, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
+- **Slates:** square plates with full relief, which the game presses flat (`web/src/slates.ts`), so that the route and
+  creatures go over them. A sign is a few strokes in `SIGNS`, broad enough to read at 25 pixels. A gold rim means combined.
+- **Triangles:** gem 600, special 1500, slate 700, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
 - **Shading:** flat facets, no textures. Colours come from the game, so one model serves every armour colour.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
 
-Icons for the page are not files: `web/src/icons.ts` draws all 79 kinds into one image at the start, from these models
+Icons for the page are not files: `web/src/icons.ts` draws all 91 kinds into one image at the start, from these models
 with the game's own material and angle.
 
 ### What the vertices carry

@@ -9,7 +9,7 @@ import { Band, Look } from './effects'
 import { sim, view } from './game'
 import { STILL } from './marks'
 import { clock } from './materials'
-import { CELLS, Event, EVENT, middle } from './sim'
+import { CELLS, Event, EVENT, FIRST_SLATE, middle, Shape } from './sim'
 import { kindColors } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
@@ -43,6 +43,7 @@ export function begin(all: Float32Array, count: number, share: number): void {
   for (let i = 0; i < count; i++) {
     const at = i * EVENT
     const made = all[at]
+    if (made === Event.SlateMade) beginSlate(all, count, all[at + 1]!, all[at + 6]!)
     if (made !== Event.Combined && made !== Event.SpecialMade) continue
     const special = made === Event.SpecialMade
     wait = special ? SPECIAL_FLASH : COMBINE_FLASH
@@ -58,6 +59,24 @@ export function begin(all: Float32Array, count: number, share: number): void {
       parts.push(all[j * EVENT + 7]!)
     }
   }
+}
+
+/** The same for a slate, whose recipe leaves a choice. One made of slates that lie on the board has no gems to draw in. */
+function beginSlate(all: Float32Array, count: number, kind: number, from: number): void {
+  if (!view.towers.stands(from)) return
+  const slotsOf = (slate: number): number[][] => {
+    const { gem, beside, parts: two } = sim.slates[slate - FIRST_SLATE]!
+    return two.length > 0 ? two.flatMap(slotsOf) : [[gem], beside]
+  }
+  const slots = slotsOf(kind)
+  wait = KIND_LOOKS[kind]!.step === 1 ? SPECIAL_FLASH : COMBINE_FLASH
+  const fill = (gem: number): boolean => {
+    const slot = slots.findIndex((able) => able.includes(gem))
+    if (slot >= 0) slots.splice(slot, 1)
+    return slot >= 0
+  }
+  fill(view.towers.kindAt(from))
+  for (let j = 0; j < count; j++) if (all[j * EVENT] === Event.Rocked && fill(all[j * EVENT + 1]!)) parts.push(all[j * EVENT + 7]!)
 }
 
 /** So many a second of a sort may start, and a few at once. A crowd under fire has to stay readable. */
@@ -163,6 +182,34 @@ export function upgraded(kind: number, x: number, y: number, anchor: number): vo
   }
 }
 
+/** A slate comes out of the floor: at `anchor`, made of what was at `from`. */
+export function slateMade(kind: number, x: number, y: number, from: number, anchor: number): void {
+  const own = kindColors[kind]!
+  const big = KIND_LOOKS[kind]!.step === 1
+  const { effects, slates, towers } = view
+  const gems = towers.stands(from)
+  const old = slates.all.get(from)
+  const flash = gems ? (big ? SPECIAL_FLASH : COMBINE_FLASH) : 0
+  if (gems) towers.fuse(from, parts, flash)
+  if (old) slates.sink(from, old.kind)
+  slates.lay(anchor, flash)
+  effects.ring(x, y, 0.2, big ? 3 : 1.9, 0.7, own, Band.Shock, 0.6, 1.1, flash)
+  effects.ring(x, y, 0.3, big ? 2.2 : 1.5, 0.9, own, Band.Rune, 0.7, 1.1, flash + 0.05)
+  effects.burst(x, y, 0.1, DUST, 12, 2.6, 0.4, Look.Smoke, 1, flash)
+  effects.burst(x, y, 0.15, big ? GOLD : own, big ? 34 : 18, big ? 5 : 3.4, 0.09, Look.Streak, 2, flash)
+  setTimeout(() => view.jolt(big ? 0.13 : 0.07), flash * 1000)
+}
+export const slateTaken = (kind: number, anchor: number): void => view.slates.sink(anchor, kind)
+
+export function slateMoved(kind: number, x: number, y: number, from: number, anchor: number): void {
+  const own = kindColors[kind]!
+  view.slates.sink(from, kind)
+  view.slates.lay(anchor)
+  view.effects.ring(x, y, 1.8, 0.4, 0.35, own, Band.Shock, 0.4, 1.4)
+  view.effects.burst(x, y, 0.1, DUST, 9, 2.4, 0.36, Look.Smoke, 1, 0.1)
+  view.effects.ring(x, y, 0.3, 1.5, 0.5, own, Band.Rune, 0.5, 1, 0.15)
+}
+
 export function rocked(x: number, y: number, anchor: number): void {
   view.towers.drop(anchor, wait)
   // One that goes into the fusion is drawn on its way there.
@@ -207,10 +254,11 @@ export function spawned(look: number): void {
 
 export function fired(kind: number, x: number, y: number, anchor: number): void {
   const own = kindColors[kind]!
-  view.towers.recoil(anchor)
+  if (KIND_LOOKS[kind]!.slate) view.slates.light(anchor)
+  else view.towers.recoil(anchor)
   const { targets, range } = sim.kinds[kind]!
   if (targets < 1000) {
-    if (flashes.take()) view.effects.particle(worldX(x), 0.85, worldZ(y), 0, 0, 0, own, 1.1, 0.42 + KIND_LOOKS[kind]!.step * 0.04, 0.12)
+    if (flashes.take()) view.effects.particle(worldX(x), KIND_LOOKS[kind]!.slate ? 0.15 : 0.85, worldZ(y), 0, 0, 0, own, 1.1, 0.42 + KIND_LOOKS[kind]!.step * 0.04, 0.12)
     return
   }
   if (clock.value - pulsedAt[anchor]! < 0.6 || !pulses.take()) return
@@ -301,6 +349,41 @@ export function storm(kind: number, x: number, y: number): void {
   for (let i = 0; i < 3; i++) view.effects.arc(wx + (Math.random() - 0.5) * 2, 5, wz - 1 - Math.random(), wx, air(), wz, own, 0.13, 0.7, 0.3 + i * 0.06)
   view.effects.ring(x, y, 1.5, 0.2, 0.5, own, Band.Soft, 0.5, 1)
   view.effects.burst(x, y, 0.9, own, some(12), 3.4, 0.09, Look.Streak, 2)
+}
+
+/** A spell of a slate at x, y, towards the creature at x2, y2. */
+export function cast(kind: number, number: number, x: number, y: number, x2: number, y2: number, anchor: number): void {
+  const { shape, reach, width, slow } = sim.spells[number]!
+  const own = kindColors[kind]!
+  const { effects, slates } = view
+  slates.light(anchor)
+  if (!pulses.take()) return
+  const angle = Math.atan2(y2 - y, x2 - x)
+  switch (shape) {
+    case Shape.Around:
+      effects.ring(x, y, 0.4, reach, 0.5, slow > 0 ? DUST : own, slow > 0 ? Band.Frost : Band.Shock, 0.8, 0.8)
+      effects.burst(x, y, 0.3, own, some(18), 7, 0.1, Look.Streak, 2)
+      break
+    case Shape.Line:
+      // A wave that rolls along it.
+      for (let far = 0.8; far < reach; far += 0.9) effects.ring(x + Math.cos(angle) * far, y + Math.sin(angle) * far, 0.1, width / 2, 0.3, own, Band.Soft, 0.4, 1.1, far * 0.05)
+      break
+    case Shape.Cone:
+      for (const off of [-0.6, -0.2, 0.2, 0.6]) effects.arc(worldX(x), 0.2, worldZ(y), worldX(x + Math.cos(angle + off) * reach), air(), worldZ(y + Math.sin(angle + off) * reach), own, 0.09, 0.6, 0.28)
+      break
+    default:
+      effects.ring(x2, y2, 1, 0.2, 0.5, own, Band.Rune, 0.4, 1.3)
+      effects.burst(x2, y2, air(), own, some(8), 1.6, 0.13, Look.Star, 1.6)
+  }
+}
+
+/** A creature that a slate had marked blows up. */
+export function blast(kind: number, x: number, y: number, outer: number): void {
+  if (!waves.take()) return
+  view.effects.particle(worldX(x), 0.5, worldZ(y), 0, 0, 0, EMBER, 1.8, 2.2, 0.25)
+  view.effects.ring(x, y, 0.2, outer / 3, 0.25, EMBER, Band.Shock, 0.6, 1)
+  view.effects.ring(x, y, 0.4, outer, 0.5, kindColors[kind]!, Band.Shock, 0.6, 0.4)
+  view.effects.burst(x, y, 0.4, EMBER, some(14), 6, 0.11, Look.Streak, 2.2)
 }
 
 export function goldFound(x: number, y: number): void { view.effects.burst(x, y, 0.9, GOLD, 16, 3, 0.12, Look.Star, 1.6) }

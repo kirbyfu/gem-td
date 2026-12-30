@@ -2,12 +2,12 @@
 import { play } from './audio'
 import { runKey } from './actions'
 import { $, toast } from './dom'
-import { at, brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, setBrush, setRemoving, sim, view } from './game'
+import { brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, setBrush, setMoving, setRemoving, sim, view } from './game'
 import { dev, useBrush } from './dev'
 import { toggleDev } from './dev-panel'
-import { hoverChanged, pointAt, pointAway } from './hover'
+import { hoverChanged, pointAt, pointAway, standing } from './hover'
 import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
-import { clearFocus, focusOn, upgradeSelected } from './panel'
+import { clearFocus, focusOn, moveSelected, upgradeSelected } from './panel'
 import { closeBook, toggleBook } from './recipes'
 import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
@@ -15,7 +15,7 @@ import { Dev } from './save'
 import { cancel, waiting } from './screens'
 import { previewed } from './preview'
 import { add, gemsIn, isAdding, only, onSelect, recallGroup, sameKindOnScreen, select, selectedGems, selectedTowers, setAdding, setGroup, toggle } from './selection'
-import { Command, Phase, What, whatOf } from './sim'
+import { Command, Phase, What } from './sim'
 
 const canvas = $<HTMLCanvasElement>('view')
 /** Pixels a press may move and still be a click. */
@@ -59,13 +59,14 @@ function click(event: PointerEvent): void {
   const cell = view.target
   const stop = view.stopAt(view.hover)
   const more = event.shiftKey || isAdding()
+  if (game.moving >= 0) return void (cell === game.moving ? setMoving(-1) : cell >= 0 && command(Command.Move, game.moving, cell))
   if (cell < 0) {
     if (more) return
     unpin()
     return select([])
   }
-  const what = whatOf(at(view.hover))
-  if (touch && game.state.phase === Phase.Wave && what !== What.Tower && !more && selectedTowers().length > 0) {
+  const what = standing()
+  if (touch && game.state.phase === Phase.Wave && (what !== What.Tower || view.onSlate) && !more && selectedTowers().length > 0) {
     const id = view.creatureAt(sim, event.clientX, event.clientY, REACH)
     if (id > 0) return void focus(id)
   }
@@ -108,7 +109,8 @@ canvas.addEventListener('pointerdown', (event) => {
   if (press) return
   canvas.setPointerCapture(id)
   pointAt(x, y)
-  const start = { id, x, y, lastX: x, lastY: y, target: view.target, start: whatOf(at(view.hover)) === What.Empty ? -1 : view.target, touch, phase: game.state.phase }
+  if (button === 2 && game.moving >= 0) return setMoving(-1)
+  const start = { id, x, y, lastX: x, lastY: y, target: view.target, start: standing() === What.Empty ? -1 : view.target, touch, phase: game.state.phase }
   if (button === 1) {
     event.preventDefault()
     press = { ...start, doing: 'pan' }
@@ -117,7 +119,7 @@ canvas.addEventListener('pointerdown', (event) => {
     if (creature > 0 && selectedTowers().length === 0) toast('Select the gems that should attack it first')
     else if (creature > 0) focus(creature)
   } else if (button === 2 && brushing()) {
-    if (at(view.hover) !== 0) dev(Dev.Erase, view.target)
+    if (standing() !== What.Empty) dev(Dev.Erase, view.target)
   } else if (button === 2 || (button === 0 && game.removing)) {
     press = { ...start, doing: 'remove' }
     sweep(x, y)
@@ -141,7 +143,7 @@ canvas.addEventListener('pointermove', (event) => {
     pointAt(x, y)
     // In the draft a finger moves the gem about before letting go, and a mouse that slips within a tile still clicks.
     const drafting = game.state.phase === Phase.Draft
-    const still = brushing() || (drafting && !isAdding() && (press.touch || view.target === press.target))
+    const still = brushing() || game.moving >= 0 || (drafting && !isAdding() && (press.touch || view.target === press.target))
     if (press.doing === 'click' && !still && Math.hypot(x - press.x, y - press.y) > STEADY) press.doing = 'box'
     if (press.doing === 'box') drawBox(x, y)
   }
@@ -181,7 +183,7 @@ canvas.addEventListener('pointercancel', (event) => {
 })
 canvas.addEventListener('pointerleave', () => { if (!press) pointAway() })
 canvas.addEventListener('dblclick', (event) => {
-  if (game.removing || brushing()) return
+  if (game.removing || brushing() || game.moving >= 0) return
   // After a tap nothing is pointed at any more, but the gem is selected.
   const cell = view.hover >= 0 ? view.target : only()
   if (!isGem(cell)) return
@@ -232,6 +234,7 @@ const KEYS: Record<string, () => void> = {
   x: () => setRemoving(!game.removing),
   delete: () => { if (isRock(only())) removeRock(only()) },
   e: upgradeSelected,
+  m: moveSelected,
   s: clearFocus,
   t: toggleRoute,
   a: () => setAuto(!game.auto),
@@ -239,11 +242,12 @@ const KEYS: Record<string, () => void> = {
   c: () => void runKey('C'),
   d: () => void runKey('D'),
   f: () => void runKey('F'),
+  l: () => void runKey('L'),
   ',': () => changeSpeed(-1),
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (only() >= 0 || selectedGems().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
+  escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (only() >= 0 || selectedGems().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
 }
 
 /** Whether a field takes this key as text. */

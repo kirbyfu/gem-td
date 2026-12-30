@@ -4,12 +4,12 @@ import './dev.css'
 import { current, dev, forget, open, openSlot, openText, restartWave, saveAs, SCENARIOS, slots } from './dev'
 import { CREATURES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, plain, recall, remember, toast } from './dom'
-import { building, ERASER, game, NO_BRUSH, on, setBrush, sim, view } from './game'
+import { building, ERASER, game, isSlateKind, NO_BRUSH, on, setBrush, sim, view, withSlates } from './game'
 import { iconOf } from './icons'
 import { closeBook } from './recipes'
 import { Dev, ROCK } from './save'
 import { onSelect, select } from './selection'
-import { BASIC, KINDS, Phase, QUALITIES } from './sim'
+import { BASIC, FIRST_SLATE, KINDS, Phase, QUALITIES } from './sim'
 
 const panel = $('dev')
 const isOpen = (): boolean => !panel.hidden
@@ -207,6 +207,14 @@ function brushButton(brush: number, html: string): HTMLElement {
 
 const tools = make('div', 'pair')
 tools.append(brushButton(ROCK, 'Rock'), brushButton(ERASER, 'Eraser'))
+const slatePart = make('div', '', '<h3>Slates</h3>')
+slatePart.id = 'dev-slates'
+slatePart.append(...Array.from({ length: KINDS - FIRST_SLATE }, (_, i) => {
+  const one = brushButton(FIRST_SLATE + i, `${iconOf(FIRST_SLATE + i)}${kindName(FIRST_SLATE + i)}`)
+  // Two made of gems, then the one combined from them.
+  one.className = i % 3 === 2 ? 'special' : 'special first'
+  return one
+}))
 $('dev-kinds').append(
   tools,
   ...TYPES.map(({ name }, type) => {
@@ -214,11 +222,12 @@ $('dev-kinds').append(
     row.append(...Array.from({ length: QUALITIES }, (_, tier) => brushButton(type * QUALITIES + tier, iconOf(type * QUALITIES + tier))))
     return row
   }),
-  ...Array.from({ length: KINDS - BASIC }, (_, i) => {
+  ...Array.from({ length: FIRST_SLATE - BASIC }, (_, i) => {
     const one = brushButton(BASIC + i, `${iconOf(BASIC + i)}${kindName(BASIC + i)}`)
     one.className = KIND_LOOKS[BASIC + i]!.step === 0 ? 'special first' : 'special'
     return one
   }),
+  slatePart,
 )
 
 /** Says what the tool does, or what the one under the pointer is called. */
@@ -226,6 +235,7 @@ function drawTool(over = game.brush): void {
   const what = !building() ? 'The board can change before and after a wave, not during it.'
     : over === NO_BRUSH ? 'Pick a gem, then click the board.'
     : over === ERASER ? 'Click a gem or rock to take it away. A right-click does that with any tool.'
+    : isSlateKind(over) ? 'Click the floor. A slate can lie on the way, but not under gems or rocks.'
     : over === ROCK ? 'Click the board, or a gem to replace it.' : 'Click the board, a gem to replace it, or a gem in the hand to swap it.'
   $('dev-tool').innerHTML = over === NO_BRUSH ? what : `<b>${over < KINDS && over >= 0 ? iconOf(over) : ''}${brushName(over)}</b><br>${what}`
   for (const [brush, element] of brushes) element.classList.toggle('on', brush === game.brush)
@@ -238,6 +248,7 @@ function draw(): void {
   drawButtons()
   drawRun()
   drawTool()
+  slatePart.hidden = !withSlates()
   $('dev-when').hidden = building()
 }
 
@@ -254,6 +265,7 @@ $('dev-close').onclick = () => {
   toggleDev(false)
 }
 on('refresh', draw)
+on('start', () => { if (isSlateKind(game.brush) && !withSlates()) setBrush(NO_BRUSH) })
 on('events', () => { if (isOpen()) drawFields() })
 // A gem of its own needs the place of the pages, and the tool would act on it.
 onSelect(() => { if (view.selected.length > 0) setBrush(NO_BRUSH) })

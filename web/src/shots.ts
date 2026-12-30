@@ -11,6 +11,8 @@ import { kindColors } from './towers'
 const MOST = 2048
 /** Height at which a shot leaves its gem. */
 const MUZZLE = 0.85
+/** The same for a slate. */
+const FLOOR = 0.1
 
 const key = (x: number, y: number): number => Math.round(x * 512) * 131072 + Math.round(y * 512)
 
@@ -61,18 +63,19 @@ export class Shots {
       const kind = s[at]!
       const look = KIND_LOOKS[kind]!
       const attack = ATTACKS[look.shape]!
+      const muzzle = look.slate ? FLOOR : MUZZLE
       const dx = s[at + 3]! - s[at + 1]!
       const dy = s[at + 4]! - s[at + 2]!
       const x = s[at + 1]! + dx * alpha
       const y = s[at + 2]! + dy * alpha
       const gone = Math.hypot(x - this.starts[i * 3]!, y - this.starts[i * 3 + 1]!)
       const whole = this.starts[i * 3 + 2]!
-      let height = target + (MUZZLE - target) * Math.max(0, 1 - gone / 2)
+      let height = target + (muzzle - target) * Math.max(0, 1 - gone / 2)
       let climb = 0
       if (whole > 0.5) {
         const share = Math.min(1, gone / whole)
         const top = attack.lob * Math.min(2, whole * 0.35)
-        height = MUZZLE + (target - MUZZLE) * share + 4 * top * share * (1 - share)
+        height = muzzle + (target - muzzle) * share + 4 * top * share * (1 - share)
         climb = (4 * top * (1 - 2 * share)) / whole
       }
       const speed = Math.hypot(dx, dy) || 1

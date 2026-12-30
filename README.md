@@ -6,14 +6,14 @@ combine gems into special towers. The code, art and sound are ours or CC0. Simul
 
 ```sh
 mise trust && mise install   # once
-mise run dev                 # play on http://localhost:5173 (add ?seed=7&difficulty=1 to skip the start screen)
+mise run dev                 # play on http://localhost:5173 (add ?seed=7&difficulty=1 to skip the start screen, &slates for slates)
 ```
 
 | Task | What it does |
 |---|---|
 | `mise run sim:test`, `sim:check` | Blood tests, types and lint |
 | `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs |
-| `mise run balance` | plays a simple bot over many seeds |
+| `mise run balance` | plays a simple bot over many seeds; `balance 300 1 slates` on Normal with slates |
 | `mise run scenarios` | writes the dev mode's scenarios again; run it when rules or kinds change |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
 | `mise run web:play` | with `dev` running: plays every feature with real input in headless Chromium, screenshots in `build/shots`; takes names of scenarios |
@@ -26,7 +26,8 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 |---|---|
 | click | places a gem in the draft, otherwise selects |
 | Space | what the big button says: combine, keep, start the wave. The board marks the gems it would take |
-| K, C, D, F, E | keep, combine, downgrade, make the special, upgrade |
+| K, C, D, F, L, E | keep, combine, downgrade, make the special, make the slate, upgrade |
+| M | takes up the selected slate; a click lays it down, right-click or Esc leaves it |
 | X, or right-click and right-drag | remove rocks, before a wave |
 | drag, double-click | select a box, all of that kind |
 | Shift with a click, drag or double-click | add gems to the selection, take a selected one out |
@@ -44,6 +45,13 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 
 On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems, one
 on a stop pins its leg. "Add" under the board makes taps and boxes add to the selection.
+
+## Slates
+
+A switch on the start screen adds slates, which the StarCraft II map doesn't have but the Warcraft III one does: plates in
+the floor that strike what walks over them. A normal gem and the right flawed one from the same draft make a slate instead of
+a gem to keep; two slates can be combined. Each can be moved once. The recipe book lists them, and best scores with and
+without them are kept apart.
 
 ## Dev mode
 

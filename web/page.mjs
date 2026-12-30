@@ -14,11 +14,16 @@ export const launch = (...args) => chromium.launch({
 export const sim = await load()
 
 /** A run in Node that writes down everything done to it, as [command, cell, arg] or [0, ticks]. */
-export function recorded(seed, difficulty) {
-  const run = sim.start(seed, { difficulty })
+export function recorded(seed, difficulty, extras = 0) {
+  const run = sim.start(seed, { difficulty, extras })
   const log = []
   return {
-    ...run, log, seed, difficulty,
+    ...run, log, seed, difficulty, extras,
+    make: (kind, cells, arg = 0) => {
+      const code = run.make(kind, cells, arg)
+      if (code === 0) log.push([kind, cells, arg])
+      return code
+    },
     command: (kind, cell = 0, arg = 0) => {
       const code = run.command(kind, cell, arg)
       if (code === 0) log.push([kind, cell, arg])
@@ -44,17 +49,17 @@ export async function openPage(browser, { size = [1600, 900], touch = false, que
     page, ask, problems,
     state: () => ask(() => window.gemtd.state()),
     /** Does what a recorded run did, up to entry `until`. */
-    replay: ({ seed, difficulty, log }, until = log.length) => ask(({ seed, difficulty, log }) => {
+    replay: ({ seed, difficulty, extras, log }, until = log.length) => ask(({ seed, difficulty, extras, log }) => {
       const { sim, game, begin, refresh } = window.gemtd
-      begin(seed, difficulty)
+      begin(seed, difficulty, extras)
       for (const [command, cell, arg] of log) {
         if (command === 0) sim.tick(cell)
-        else if (sim.command(command, cell, arg) !== 0) throw new Error(`the replay was refused: ${command} at ${cell}`)
+        else if ((Array.isArray(cell) ? sim.make(command, cell, arg) : sim.command(command, cell, arg)) !== 0) throw new Error(`the replay was refused: ${command} at ${cell}`)
         sim.takeEvents()
       }
       game.drafted = []
       refresh()
-    }, { seed, difficulty, log: log.slice(0, until) }),
+    }, { seed, difficulty, extras, log: log.slice(0, until) }),
     /** Opens a scenario of the dev mode, and skips its draft if asked to. */
     open: (id, skip = false) => ask(([id, skip, settle]) => {
       if (!window.gemtd.dev.openScenario(id)) throw new Error(`no scenario ${id}`)

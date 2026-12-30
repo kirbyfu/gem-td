@@ -52,7 +52,8 @@ answers a common SC2 complaint about hidden recipes.
 - **Armour colours:** each wave is weak to one damage type.
 - **Waves:** 50. Every 4th flies. SC2, WEB and WC3 creatures differ by health, speed, armour and colour. The
   special abilities people remember (evasion, magic immunity, blink) are from the Dota 2 version.
-- **Slates:** SC2 left them out and players asked for them often. We add them later, from the WC3 version.
+- **Slates:** SC2 left them out and players asked for them often. Ours follow the WC3 version and are an option of a run, off
+  unless it is chosen; a run without them is exactly the SC2 game. Best scores are kept apart. See CONTENT.md.
 
 ## Map
 
@@ -185,7 +186,7 @@ The user decided the first three and accepted the rest on 2026-12-30.
 
 | Question | Decision |
 |---|---|
-| Slates | Yes, later. Not in milestone 2, but nothing may rule them out |
+| Slates | Yes, as a switch on the start screen, off by default |
 | Modes | Damage, Swarm and Time, each with SC2's six difficulties |
 | Lives | 10 for now, one per leak |
 | Boss waves at 30 and 50 | Yes. One player's word is the only source, so check in the map |

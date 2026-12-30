@@ -3,9 +3,10 @@
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { NONE } from '../scripts/sim.mjs'
+import { FIRST_SLATE, NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { choosing } from './play-choosing.mjs'
+import { slating } from './play-slates.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -49,6 +50,7 @@ async function keep(game, anchor) {
 
 const scenarios = {
   ...choosing({ cellOf, placeHand, SMALL }),
+  ...slating({ cellOf, placeHand, SMALL }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })
@@ -280,7 +282,7 @@ const scenarios = {
     await page.keyboard.press('1')
     const records = () => game.ask(() => {
       const { sim } = window.gemtd
-      return Array.from({ length: sim.towerCount }, (_, i) => ({ priority: sim.towers[i * 10 + 8], focus: sim.towers[i * 10 + 9] }))
+      return Array.from({ length: sim.towerCount }, (_, i) => ({ priority: sim.towers[i * 12 + 8], focus: sim.towers[i * 12 + 9] }))
     })
     await page.click('#panel button:has-text("Strongest")')
     assert.ok((await records()).some(({ priority }) => priority === 1))
@@ -910,8 +912,10 @@ const scenarios = {
       assert.equal(await page.locator('.dialog:visible').count(), 0, 'a dialog is in the way')
       assert.equal(await page.locator('#dev-run').isVisible(), true)
       const { wave, gold, lives, level, phase, placed, hand, dev } = await game.state()
-      assert.deepEqual([wave + 1, gold, lives, level, phase, placed, hand, dev], [save.wave, save.gold, save.lives, save.chances, PHASE.DRAFT, 0, save.hand, true])
-      assert.deepEqual([(await game.anchors(3)).length, (await game.anchors(1)).length], [save.towers.length, save.rocks.length])
+      const from = save.ready ? PHASE.READY : PHASE.DRAFT
+      assert.deepEqual([wave + 1, gold, lives, level, phase, placed, hand, dev], [save.wave, save.gold, save.lives, save.chances, from, 0, save.hand, true])
+      const slates = save.towers.filter(([, kind]) => kind >= FIRST_SLATE).length
+      assert.deepEqual([(await game.anchors(3)).length, (await game.anchors(1)).length, await game.ask(() => window.gemtd.view.slates.all.size)], [save.towers.length - slates, save.rocks.length, slates])
       const [right, edge] = await game.ask(() => {
         const { view } = window.gemtd
         return [Math.max(view.projectTile(39.5, 0).x, view.projectTile(39.5, 31.5).x), document.getElementById('dev').getBoundingClientRect().left]
@@ -927,7 +931,7 @@ const scenarios = {
       }
       const [low, chip] = await game.ask(() => [document.getElementById('main').getBoundingClientRect().bottom, document.querySelector('#ready .chip')?.offsetHeight ?? 24])
       assert.ok(low < SMALL[1] && chip >= 20, `the left column doesn't fit: ${low}, ${chip}`)
-      await page.click('#dev-next')
+      if (!save.ready) await page.click('#dev-next')
       assert.equal((await game.state()).phase, PHASE.READY)
       await page.keyboard.press(' ')
       await game.advance(60)
@@ -937,7 +941,7 @@ const scenarios = {
       if (id === 'boss') await game.shot('dev-wave-720')
       await page.click('#dev-again')
       const again = await game.state()
-      assert.deepEqual([again.phase, again.wave + 1, again.gold, again.hand], [PHASE.DRAFT, save.wave, save.gold, save.hand])
+      assert.deepEqual([again.phase, again.wave + 1, again.gold, again.hand], [from, save.wave, save.gold, save.hand])
     }
     await game.open('early', true)
     await page.keyboard.press(' ')

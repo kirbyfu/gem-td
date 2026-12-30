@@ -3,10 +3,9 @@ import './select.css'
 import { play } from './audio'
 import { kindName } from './content'
 import { $, button, make } from './dom'
-import { ended, game, on } from './game'
+import { ended, kindAt, on } from './game'
 import { iconOf } from './icons'
 import { freeGroup, groupList, isAdding, onSelect, recallGroup, removeGroup, selectedGems, setAdding, setGroup } from './selection'
-import { kindOf } from './sim'
 
 let editing = false
 /** Whether fingers are in use. They have no Shift key. */
@@ -16,7 +15,7 @@ let fingers = matchMedia('(pointer: coarse)').matches
 function mainKind(group: readonly number[]): number {
   const counts = new Map<number, number>()
   for (const anchor of group) {
-    const kind = kindOf(game.cells[anchor]!)
+    const kind = kindAt(anchor)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   return [...counts].sort(([a, many], [b, more]) => more - many || b - a)[0]![0]

@@ -1,6 +1,7 @@
 // A simple player. It builds rings round two waystones, which every creature has to walk into and out of again,
-// keeps the gem that adds most, makes specials when they are worth their gems, and spends its gold.
-import { COMMAND, PHASE, WIDTH, CELLS, NONE } from './sim.mjs'
+// keeps the gem that adds most, makes specials when they are worth their gems, and spends its gold. In a run with slates
+// it makes those it can and lays them where the most gems reach.
+import { COMMAND, FIRST_SLATE, OPTION, PHASE, WIDTH, CELLS, NONE } from './sim.mjs'
 
 /** Tiles of the waystones that get rings, the first one first. */
 const CENTRES = [[31, 16], [15, 16]]
@@ -73,6 +74,42 @@ function promise({ worths, recipes }, state, kind) {
   return best
 }
 
+/** Slates of a kind that are worth the gem that could be kept instead. */
+const MOST_ALIKE = 2
+const withSlates = (run) => (run.state().extras & OPTION.SLATES) !== 0
+
+/** Makes a slate of drafted gems if there is one worth it, and says so. */
+function makeSlate(run, drafted) {
+  const have = run.towers().map((tower) => tower.kind)
+  const offer = drafted.flatMap((cell) => run.offers([cell])).find(({ command, result }) => command === COMMAND.SLATE && have.filter((kind) => kind === result).length < MOST_ALIKE)
+  if (!offer) return false
+  if (run.make(COMMAND.SLATE, offer.used, offer.arg) !== 0) throw new Error("the bot's slate was refused")
+  return true
+}
+
+/** Combines slates that lie on the board, then lays those that can still move on the part of the route that most gems reach. */
+function laySlates(run) {
+  for (let again = true; again;) {
+    again = false
+    for (const { cell } of run.towers().filter((tower) => tower.kind >= FIRST_SLATE && tower.ready)) {
+      const offer = run.offers([cell]).find((one) => one.command === COMMAND.SLATE)
+      if (!offer) continue
+      run.make(COMMAND.SLATE, offer.used, offer.arg)
+      again = true
+      break
+    }
+  }
+  for (const { cell, kind } of run.towers().filter((tower) => tower.kind >= FIRST_SLATE && tower.moves > 0)) {
+    const laid = run.towers().filter((tower) => tower.kind >= FIRST_SLATE).map((tower) => tower.cell)
+    const { points } = run.route()
+    const coverage = run.coverage().slice()
+    const apart = (a, b) => Math.max(Math.abs((a % WIDTH) - (b % WIDTH)), Math.abs(Math.floor(a / WIDTH) - Math.floor(b / WIDTH)))
+    const best = points.map((point, i) => [point, coverage[i]]).filter(([point, reach]) => point < CELLS && reach > 0).sort((a, b) => b[1] - a[1])
+      .find(([point]) => laid.every((other) => apart(other, point) >= 2) && run.lay(kind, point, cell) === 0)
+    if (best) run.command(COMMAND.MOVE, cell, best[0])
+  }
+}
+
 /** Kinds on the board that count as towers. */
 const stock = (run) => new Set(run.towers().map((tower) => tower.kind))
 
@@ -134,7 +171,10 @@ export function playRound(run, sim, plan = PLAN) {
   spend(run)
   const drafted = []
   while (run.state().phase === PHASE.DRAFT) drafted.push(placeNext(run, plan))
-  choose(run, sim, drafted)
+  const slates = withSlates(run)
+  // Not before there are a few gems for the creatures to be held up in front of.
+  if (!(slates && run.towers().length >= 4 && makeSlate(run, drafted))) choose(run, sim, drafted)
+  if (slates) laySlates(run)
   craft(run, sim)
   spend(run)
   run.command(COMMAND.START)

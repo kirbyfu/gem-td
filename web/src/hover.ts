@@ -2,16 +2,20 @@
 import { play } from './audio'
 import { aimAura } from './auras'
 import { $, signed } from './dom'
-import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isTower, sim, view } from './game'
+import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isSlateKind, isTower, kindAt, sim, view, withSlates } from './game'
 import { hoverRoute } from './route'
 import { isAdding, only, selectedGems } from './selection'
-import { Command, KINDS, kindOf, Phase, What, whatOf } from './sim'
+import { Command, KINDS, NONE, Phase, What, whatOf } from './sim'
 import { armourColors } from './creatures'
 import { kindColors } from './towers'
 import type { Range } from './view'
 
 const pointer = { x: 0, y: 0, over: false }
 const AURA = armourColors[7]!
+/** The answer that two slates of a family would lie too close together. */
+const TOO_NEAR = 18
+/** Pixels at the right in which the words by the pointer go to its left. */
+const EDGE = 260
 
 function tag(text: string, bad = false): void {
   const element = $('tag')
@@ -24,7 +28,7 @@ function tag(text: string, bad = false): void {
 function circles(anchor: number, kind: number, auras: boolean): Range[] {
   const k = sim.kinds[kind]!
   const all: Range[] = [{ anchor, radius: k.range, color: kindColors[kind]! }]
-  const aura = Math.max(k.hasteRadius, k.mightRadius, k.armourRadius)
+  const aura = Math.max(k.hasteRadius, k.mightRadius, k.armourRadius, k.taunt)
   if (auras && aura > 0 && aura !== k.range) all.push({ anchor, radius: aura, color: AURA })
   return all
 }
@@ -37,23 +41,50 @@ function refused(code: number): number {
   return blocks ? code >> 8 : -1
 }
 
+/** What stands or lies under the pointer. A slate counts as a tower, as it does in the simulation. */
+export const standing = (): number => (view.onSlate ? What.Tower : view.laying ? What.Empty : whatOf(at(view.hover)))
+
+/** Shows a slate where it would be laid, and whether it may. */
+function hoverLaying(cell: number): Range[] {
+  const from = game.moving
+  const kind = from >= 0 ? kindAt(from) : game.brush
+  if (cell === from) {
+    tag('Leave it here')
+    return circles(cell, kind, true)
+  }
+  const code = sim.lay(kind, cell, from >= 0 ? from : NONE)
+  const bad = code !== 0
+  view.hoverBad = bad
+  view.slates.ghost = { anchor: cell, kind, bad }
+  const reaches = aimAura(bad ? -1 : cell, bad ? -1 : kind)
+  tag(bad ? (code === TOO_NEAR ? 'Too near one like it' : 'No room here') : `${from >= 0 ? 'Move it here' : 'Lay it here'}${reaches}`, bad)
+  return circles(cell, kind, true)
+}
+
 export function hoverChanged(): void {
   const { state } = game
+  const laying = game.moving >= 0 || (brushing() && isSlateKind(game.brush))
+  if (laying !== view.laying || withSlates()) {
+    view.laying = laying
+    // What is under the pointer is another thing now, or another slate lies there.
+    if (pointer.over) view.pointAt(pointer.x, pointer.y)
+  }
+  view.slates.ghost = undefined
   const cell = pointer.over ? view.target : -1
-  const under = pointer.over ? whatOf(at(view.hover)) : What.Empty
+  const under = pointer.over ? standing() : What.Empty
   const onGem = under === What.Drafted || under === What.Tower
   const removing = game.removing && building()
-  const tool = brushing()
-  const drafting = state.phase === Phase.Draft && !removing && !tool && !isAdding()
+  const tool = brushing() && !laying
+  const drafting = state.phase === Phase.Draft && !removing && !tool && !laying && !isAdding()
   view.rockTool = removing
-  view.building = (drafting && !onGem) || (tool && game.brush !== ERASER)
+  view.building = laying || (drafting && !onGem) || (tool && game.brush !== ERASER)
   view.replacing = tool
   view.erasing = tool && game.brush === ERASER
   view.hoverBad = false
   let blocks = -1
   /** Where a gem would go, and its kind. */
   let next: [anchor: number, kind: number] | undefined
-  const stop = pointer.over ? view.stopAt(view.hover) : -1
+  const stop = pointer.over && !laying ? view.stopAt(view.hover) : -1
   $('view').classList.toggle('removing', removing || view.erasing)
   tag('')
   let trial: ReturnType<typeof sim.route> | undefined
@@ -61,6 +92,11 @@ export function hoverChanged(): void {
   if (stop >= 0) {
     // Nothing can be built on a stop; it shows its leg instead.
     view.building = false
+  } else if (cell >= 0 && laying) {
+    ranges = hoverLaying(cell)
+    if (!view.hoverBad && cell !== game.moving) next = [cell, game.moving >= 0 ? kindAt(game.moving) : game.brush]
+  } else if (view.onSlate && view.erasing) {
+    tag('Take it away')
   } else if (cell >= 0 && tool) {
     trial = under === What.Empty && view.erasing ? undefined : sim.route(brushCommand(), cell)
     if (trial && trial.code !== 0) blocks = refused(trial.code)
@@ -94,9 +130,9 @@ export function hoverChanged(): void {
   if (!ranges) {
     const one = only()
     const gems = selectedGems()
-    if (onGem && !gems.includes(cell)) ranges = circles(cell, kindOf(at(cell)), true)
-    else if (isDrafted(one) || isTower(one)) ranges = circles(one, kindOf(at(one)), true)
-    else ranges = gems.flatMap((anchor) => circles(anchor, kindOf(at(anchor)), false))
+    if (onGem && !gems.includes(cell)) ranges = circles(cell, kindAt(cell), true)
+    else if (isDrafted(one) || isTower(one)) ranges = circles(one, kindAt(one), true)
+    else ranges = gems.flatMap((anchor) => circles(anchor, kindAt(anchor), false))
   }
   view.ranges = ranges
 }
@@ -104,11 +140,11 @@ export function hoverChanged(): void {
 /** The pointer moved, or a finger did. */
 export function pointAt(x: number, y: number): void {
   Object.assign(pointer, { x, y, over: true })
-  $('tag').style.transform = `translate(${x + 18}px, ${y - 34}px)`
+  $('tag').style.transform = x < innerWidth - EDGE ? `translate(${x + 18}px, ${y - 34}px)` : `translate(${x - 18}px, ${y - 34}px) translate(-100%, 0)`
   const { target, hover } = view
   view.pointAt(x, y)
   if (view.target === target && view.hover === hover) return
-  if (view.target !== target && view.target >= 0 && (game.state.phase === Phase.Draft || brushing() || (game.removing && isRock(view.target)))) play.hover()
+  if (view.target !== target && view.target >= 0 && (game.state.phase === Phase.Draft || brushing() || game.moving >= 0 || (game.removing && isRock(view.target)))) play.hover()
   hoverChanged()
 }
 

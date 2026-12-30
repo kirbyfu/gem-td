@@ -20,6 +20,7 @@ export const EFFECT_MARKS = [
   { bit: Effect.Burn, name: 'burning', color: '#ff8a2e' },
   { bit: Effect.Stun, name: 'stunned', color: '#ffe14d' },
   { bit: Effect.ArmourDown, name: 'armour down', color: '#d08bff' },
+  { bit: Effect.Marked, name: 'will blow up', color: '#ff4f6e' },
 ] as const
 const POISON = color('#59e06a')
 const FIRE = color('#ff7a26')

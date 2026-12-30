@@ -12,7 +12,7 @@ export const SCENARIOS: readonly Scenario[] = scenarios
 
 // ---------- Where the run was ----------
 
-/** The run as it was last between waves, and at the start of that round's draft. */
+/** The run as it was last between waves, and at the start of that round's draft or as it was opened in the middle of it. */
 let latest: Save | undefined
 let drafting: Save | undefined
 const now = (): Save => capture(game.seed, game.state, game.cells, sim.towers, sim.towerCount)
@@ -21,7 +21,7 @@ on('start', () => (latest = drafting = undefined))
 on('refresh', () => {
   if (!building()) return
   latest = now()
-  if (game.state.phase === Phase.Draft && game.state.placed === 0) drafting = latest
+  if (!drafting || (game.state.phase === Phase.Draft && game.state.placed === 0)) drafting = latest
 })
 
 /** What a save keeps now. During a wave that is the state from before it. */
@@ -57,7 +57,7 @@ export function open(save: Save, name = ''): void {
   // A switch of the person who tests, not part of the situation.
   const { endless } = game.state
   let lost: string[] = []
-  startRun(save.seed, save.difficulty, save.mode, () => {
+  startRun(save.seed, save.difficulty, save.mode, save.options, () => {
     lost = restore(sim, save)
     if (endless) sim.dev(Dev.Endless, 0, 1)
   })

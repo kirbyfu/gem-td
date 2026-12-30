@@ -17,7 +17,7 @@ import { placeLeg } from './route'
 import { begin, showStart, waiting } from './screens'
 import { select, selection } from './selection'
 import { watchFrames } from './settings'
-import { Command, Phase, TICK } from './sim'
+import { Command, Option, Phase, TICK } from './sim'
 
 // ---------- Sound button ----------
 
@@ -53,7 +53,7 @@ let ready = 0
 
 /** Starts the wave when auto-start is on, but not while the player is busy with the board. */
 function autoStart(dt: number): void {
-  const busy = game.removing || !$('book').hidden || game.speed === 0
+  const busy = game.removing || game.moving >= 0 || !$('book').hidden || game.speed === 0
   if (!game.auto || game.state.phase !== Phase.Ready || busy) ready = 0
   else if ((ready += dt) > AUTO_DELAY) {
     ready = 0
@@ -93,10 +93,10 @@ addEventListener('resize', () => view.resize())
 view.resize()
 refresh()
 
-// `?seed=7&difficulty=1` goes straight into that run; a seed alone is filled in on the start screen.
+// `?seed=7&difficulty=1` goes straight into that run, with `&slates` one with slates; a seed alone is filled in on the start screen.
 const params = new URLSearchParams(location.search)
 const seed = params.get('seed')
-if (seed !== null && params.has('difficulty')) begin(Number(seed) >>> 0, Math.min(5, Number(params.get('difficulty')) | 0))
+if (seed !== null && params.has('difficulty')) begin(Number(seed) >>> 0, Math.min(5, Number(params.get('difficulty')) | 0), params.has('slates') ? Option.Slates : 0)
 else showStart(seed ?? '')
 // `?dev` opens the dev mode, `?dev=spiral` that scenario too.
 if (params.has('dev')) {

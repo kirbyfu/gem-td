@@ -1,13 +1,13 @@
 // The panel on the right: the selected gem, rock or group.
-import { actionButton, actions, type Action } from './actions'
+import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
 import { DAMAGE, reachWords, SPEED } from './auras'
 import { KIND_LOOKS, PRIORITIES } from './content'
 import { $, button, make, number } from './dom'
-import { building, command, commandAll, ended, game, isDrafted, isRock, isTower, on, removeRock, sim } from './game'
+import { building, command, commandAll, ended, game, isDrafted, isRock, isSlate, isTower, kindAt, on, removeRock, setMoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
 import { add, only, onSelect, select, selectedGems, selectedTowers } from './selection'
-import { BASIC, Command, kindOf, NONE, Phase, TOWER, type Offer } from './sim'
+import { BASIC, Command, NONE, Phase, TOWER, type Offer } from './sim'
 import { buffsOf, statsOf } from './stats'
 
 const table = (rows: Iterable<[string, string]>): string => `<table>${[...rows].map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join('')}</table>`
@@ -20,7 +20,7 @@ function recordOf(anchor: number): number {
 
 /** Whether a tower picks its targets: burning ones and those that hit all in range don't. */
 const aims = (anchor: number): boolean => {
-  const k = sim.kinds[kindOf(game.cells[anchor]!)]!
+  const k = sim.kinds[kindAt(anchor)]!
   return k.cooldown > 0 && k.targets < 1000
 }
 
@@ -59,7 +59,7 @@ export function upgradeSelected(): void {
 function upgradePart(anchor: number): HTMLElement[] {
   const { upgrade, price } = sim.options(anchor)
   if (upgrade === NONE) return []
-  const [now, then] = [statsOf(sim.kinds[kindOf(game.cells[anchor]!)]!), statsOf(sim.kinds[upgrade]!)]
+  const [now, then] = [statsOf(sim.kinds[kindAt(anchor)]!), statsOf(sim.kinds[upgrade]!)]
   const changes = [...then].filter(([name, value]) => now.get(name) !== value)
   const compared = make('table', 'compare', changes.map(([name, value]) => `<tr><td>${name}</td><td><s>${now.get(name) ?? 'none'}</s> ${value}</td></tr>`).join(''))
   const buy = button(`Upgrade · ${price} gold <kbd>E</kbd>`, upgradeSelected, 'go')
@@ -68,17 +68,18 @@ function upgradePart(anchor: number): HTMLElement[] {
   return [make('h3', '', `Next: ${named(upgrade)}`), compared, buy]
 }
 
-/** The specials that a kind is part of, and which of the other gems are there. */
+/** The specials and slates that a kind is part of, and which of the other gems are there. */
 function becomes(kind: number): HTMLElement[] {
-  const bits = sim.recipeState()
-  const rows = sim.recipes.flatMap(({ result, from }, number) => (from.includes(kind)
-    ? [`<li>${iconOf(result)}<b>${KIND_LOOKS[result]!.name}</b> ${ingredients(from, bits[number]!)}</li>`] : []))
+  const rows = [...specials(), ...(withSlates() ? slates() : [])].filter(({ slots }) => slots.some((able) => able.includes(kind)))
+    .map((recipe) => `<li>${iconOf(recipe.result)}<b>${KIND_LOOKS[recipe.result]!.name}</b> ${ingredients(recipe)}</li>`)
   return rows.length === 0 ? [] : [make('h3', '', 'Part of'), make('ul', 'becomes', rows.join(''))]
 }
 
 /** The gems of a recipe, with those that are missing dimmed. */
-export const ingredients = (from: number[], bits: number): string =>
-  `<small>${from.map((kind, i) => `<span class="${bits & (1 << i) ? 'have' : ''}">${named(kind)}</span>`).join(' ')}</small>`
+export const ingredients = ({ slots, have }: Recipe): string =>
+  `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : ''}">${eitherOf(able)}</span>`).join(' ')}</small>`
+/** Kinds of which one will do. */
+const eitherOf = (kinds: readonly number[]): string => kinds.map(named).join(' <i class="or">or</i> ')
 
 export function drawPanel(): void {
   const panel = $('panel')
@@ -99,15 +100,16 @@ export function drawPanel(): void {
   markShown()
 }
 
-const kindAt = (anchor: number): number => kindOf(game.cells[anchor]!)
 const turn = (count: number): string => (count === 0 ? '' : `The other ${count === 1 ? 'gem of this draft turns' : `${count} of this draft turn`} to rock.`)
 
 /** Says which gems an offer takes, by picture and name. */
-function goes({ command, used, rest }: Offer): string {
+function goes({ command, used, rest, place }: Offer): string {
   const [stays, ...others] = used
   const lines: string[] = []
   if (command === Command.Combine) lines.push(`<span class="named">${used.map((anchor) => iconOf(kindAt(anchor))).join('')}</span> Takes ${used.length} ${KIND_LOOKS[kindAt(stays!)]!.name}.`)
   else if (others.length > 0) lines.push(`Takes ${others.map((anchor) => named(kindAt(anchor))).join(' ')} too.`)
+  if (command === Command.Slate && isDrafted(stays!)) lines.push('It lies in the floor, so its tile opens.')
+  if (place !== stays) lines.push('It has to keep off another of its family, so it comes to lie where the board shows.')
   return [...lines, turn(rest.length)].filter(Boolean).join(' ')
 }
 
@@ -142,11 +144,23 @@ function valuesOf(anchor: number): string {
   return `${table(statsOf(sim.kinds[kindAt(anchor)]!, now))}${buffs.startsWith('<ul') ? `<h3>${heading}</h3>` : ''}${buffs}${reach ? `<p class="reach">${reach}</p>` : ''}`
 }
 
+/** What a slate can do that gems can't: lie somewhere else. */
+function movePart(anchor: number): HTMLElement[] {
+  const moves = view.slates.all.get(anchor)?.moves ?? 0
+  if (game.moving === anchor) return [make('div', 'part', 'Click the place where it should lie.'), button('Leave it here <kbd>Esc</kbd>', () => setMoving(-1))]
+  if (moves === 0) return [make('div', 'part', 'It has been moved and stays here now.')]
+  const move = button('Move it <kbd>M</kbd>', () => setMoving(anchor))
+  move.id = 'move'
+  return [move, make('small', 'goes', moves === 1 ? 'Only once, at any time, to anywhere.' : `${moves} times, at any time, to anywhere.`)]
+}
+export const moveSelected = (): void => { if (isSlate(only())) setMoving(only()) }
+
 function drawOne(panel: HTMLElement, anchor: number): void {
   const kind = kindAt(anchor)
   const { color, name, about } = KIND_LOOKS[kind]!
   panel.style.setProperty('--tint', color)
   const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${name}</span>`), make('p', '', about), ...actionRows(actions())]
+  if (isSlate(anchor) && !ended()) parts.push(...movePart(anchor))
   const values = make('div')
   values.dataset.live = 'values'
   parts.push(values)
@@ -166,20 +180,21 @@ function placeRow({ used }: Offer, gems: readonly number[]): HTMLElement[] {
     return tile
   }))
   const extra = gems.length - used.length
-  return [make('h3', '', 'Click a gem to put the result there'), row, ...(extra > 0 ? [make('p', '', `${extra} more selected ${extra === 1 ? "isn't" : "aren't"} needed for this.`)] : [])]
+  return [make('h3', '', 'Click one to put the result there'), row, ...(extra > 0 ? [make('p', '', `${extra} more selected ${extra === 1 ? "isn't" : "aren't"} needed for this.`)] : [])]
 }
 
 /** What the selected gems are part of, and what would complete it. */
 function partRows(gems: readonly number[]): HTMLElement[] {
   return sim.fits(gems).flatMap(({ number, chosen, gems: found }) => {
-    const { result, from } = sim.recipes[number]!
-    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, kind: from[i]! }]))
+    const result = resultOf(number)
+    const slots = slotsOf(number)
+    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, name: anchor === NONE ? eitherOf(slots[i]!) : named(kindAt(anchor)) }]))
     // With all chosen it is one of the actions, or will be.
     if (others.length === 0) return game.state.phase === Phase.Draft ? [make('div', 'part', `These make ${named(result)} once all five gems are placed.`)] : []
     const there = others.filter(({ anchor }) => anchor !== NONE)
     const absent = others.filter(({ anchor }) => anchor === NONE)
-    const row = make('div', 'part', `Part of ${named(result)}.${absent.length > 0 ? ` You don't have ${absent.map(({ kind }) => named(kind)).join(' ')} yet.` : ''}`)
-    if (there.length > 0) row.append(button(`Add ${there.map(({ kind }) => named(kind)).join(' ')}`, () => add(there.map(({ anchor }) => anchor))))
+    const row = make('div', 'part', `Part of ${named(result)}.${absent.length > 0 ? ` You don't have ${absent.map(({ name }) => name).join(' ')} yet.` : ''}`)
+    if (there.length > 0) row.append(button(`Add ${there.map(({ name }) => name).join(' ')}`, () => add(there.map(({ anchor }) => anchor))))
     return [row]
   })
 }
@@ -203,7 +218,7 @@ function drawMany(panel: HTMLElement, gems: number[]): void {
   }
   const all = actions()
   const towers = gems.filter(isTower)
-  const parts = [make('h2', '', `${gems.length} gems`), ...actionRows(all)]
+  const parts = [make('h2', '', gems.some(isSlate) ? `${gems.length} selected` : `${gems.length} gems`), ...actionRows(all)]
   if (all.length > 0) parts.push(...placeRow(all[0]!.offer, gems))
   else parts.push(...(ended() ? [] : [...alikeNote(gems), ...partRows(gems)]))
   // Unless the gems were just shown one by one.

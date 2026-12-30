@@ -1,19 +1,21 @@
 // What the simulation says has happened, as sound and motion.
 import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
 import { hearFrom, pan } from './audio-mood'
-import { KIND_LOOKS } from './content'
+import { fireVoice, KIND_LOOKS } from './content'
 import { named } from './icons'
 import { $, make, retrigger, toast } from './dom'
 import * as feel from './feel'
 import { game, on, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
-import { Event, EVENT } from './sim'
-
+import { moved } from './selection'
+import { Event, EVENT, Shape } from './sim'
 
 /** More events than this at once, as at high speed, get fewer sparks. */
 const CROWD = 250
 const BOSS = 6
+/** The gem type whose hits sound like a burst: the ruby. */
+const BURST = 5
 
 let streak = 0
 let streakUntil = 0
@@ -67,6 +69,42 @@ function handleEvents(): void {
         feel.specialMade(a, x, y, b)
         toast(`${named(a)} is made`)
         break
+      case Event.SlateTaken:
+        report.usedUp(b)
+        feel.slateTaken(a, b)
+        break
+      case Event.SlateMade: {
+        const combined = KIND_LOOKS[a]!.step === 1
+        if (combined) play.special()
+        else play.combine(2)
+        settle = combined ? SPECIAL_FLASH : COMBINE_FLASH
+        moved(value, b)
+        report.moved(value, b)
+        report.specialMade(b)
+        feel.slateMade(a, x, y, value, b)
+        toast(`${named(a)} is made`)
+        break
+      }
+      case Event.Moved: {
+        const [toX, toY] = [e[at + 4]!, e[at + 5]!]
+        play.place(3, KIND_LOOKS[a]!.voice, pan(toX))
+        moved(value, b)
+        report.moved(value, b)
+        feel.slateMoved(a, toX, toY, value, b)
+        break
+      }
+      case Event.Cast: {
+        const { shape } = sim.spells[value]!
+        if (shape === Shape.One) play.stun(pan(x))
+        else if (shape === Shape.Around) play.hit(BURST, pan(x))
+        else play.storm(BURST, pan(x))
+        feel.cast(a, value, x, y, e[at + 4]!, e[at + 5]!, b)
+        break
+      }
+      case Event.Blast:
+        play.hit(BURST, pan(x))
+        feel.blast(a, x, y, value)
+        break
       case Event.Upgraded:
         play.upgrade()
         feel.upgraded(a, x, y, b)
@@ -94,14 +132,13 @@ function handleEvents(): void {
         feel.spawned(a)
         break
       case Event.Fired: {
-        const { shape, step } = KIND_LOOKS[a]!
-        play.fire(shape, step, pan(x))
+        play.fire(fireVoice(a), KIND_LOOKS[a]!.step, pan(x))
         feel.fired(a, x, y, b)
         break
       }
       case Event.Hit: {
         const splash = sim.kinds[a]!.splash
-        play.hit(splash > 0 ? 5 : KIND_LOOKS[a]!.voice, pan(x))
+        play.hit(splash > 0 ? BURST : KIND_LOOKS[a]!.voice, pan(x))
         feel.hit(a, x, y, splash, b)
         break
       }

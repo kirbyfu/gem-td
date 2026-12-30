@@ -1,7 +1,7 @@
 // What can be made of the selected gems, in words, and what Space does. The simulation says what is possible and which
 // gems go for it; an action then uses exactly those.
 import { button } from './dom'
-import { command, game, isDrafted, makeFrom, on, sim } from './game'
+import { command, game, isDrafted, kindAt, makeFrom, on, sim, view } from './game'
 import { named } from './icons'
 import { onSelect, select, selectedGems, setAdding } from './selection'
 import { Command, HAND, Phase, TOWER, type Offer } from './sim'
@@ -11,7 +11,7 @@ export interface Action {
   /** Markup, as in `Main`. */
   text: string
   key: string
-  /** Combining and specials: what a player would rather do than keep the gem as it is. */
+  /** Combining, specials and slates: what a player would rather do than keep the gem as it is. */
   better: boolean
   run(): void
 }
@@ -19,16 +19,17 @@ export interface Action {
 /** How each command is offered. `better` and `key` as in `Action`; only the first of a sort has the key. */
 const SORTS: Record<number, { verb: string; key: string; better: boolean }> = {
   [Command.Special]: { verb: 'Make', key: 'F', better: true },
+  [Command.Slate]: { verb: 'Make', key: 'L', better: true },
   [Command.Combine]: { verb: 'Combine into', key: 'C', better: true },
   [Command.Keep]: { verb: 'Keep', key: 'K', better: false },
   [Command.Downgrade]: { verb: 'Downgrade to', key: 'D', better: false },
 }
 
-function run({ command: kind, arg, used }: Offer): void {
-  const chosen = kind === Command.Combine || kind === Command.Special
+function run({ command: kind, arg, used, place }: Offer): void {
+  const chosen = kind === Command.Combine || kind === Command.Special || kind === Command.Slate
   if (!(chosen ? makeFrom(kind, used, arg) : command(kind, used[0]))) return
   setAdding(false)
-  select(kind === Command.Special ? [used[0]!] : [])
+  select(kind === Command.Special || kind === Command.Slate ? [place] : [])
 }
 
 function actionsFor(gems: readonly number[]): Action[] {
@@ -63,10 +64,49 @@ export function runKey(key: string): boolean {
 export const actionButton = (action: Action): HTMLButtonElement =>
   button(`${action.text}${action.key ? ` <kbd>${action.key}</kbd>` : ''}`, action.run, action.better ? 'go' : '')
 
-// ---------- Specials ----------
+// ---------- Specials and slates ----------
+
+/** Something the recipe book tells about. Slates are numbered on from the specials, as in `sim.fits`. */
+export interface Recipe {
+  number: number
+  result: number
+  /** For each ingredient the kinds that will do. */
+  slots: number[][]
+  /** Which of them are there. The gems of a slate have to be in this draft. */
+  have: boolean[]
+  /** What it would take, if it can be made now. */
+  offer: Offer | undefined
+}
+
+/** For each ingredient of recipe `number` the kinds that will do. */
+export function slotsOf(number: number): number[][] {
+  const special = sim.recipes[number]
+  if (special) return special.from.map((kind) => [kind])
+  const { gem, beside, parts } = sim.slates[number - sim.recipes.length]!
+  return parts.length > 0 ? parts.map((kind) => [kind]) : [[gem], beside]
+}
+export const resultOf = (number: number): number => (sim.recipes[number] ?? sim.slates[number - sim.recipes.length]!).result
+
+export function specials(): Recipe[] {
+  const bits = sim.recipeState()
+  return sim.recipes.map(({ result, from }, number) => ({
+    number, result, slots: slotsOf(number), have: from.map((_, i) => (bits[number]! & (1 << i)) !== 0), offer: bits[number]! & 128 ? offerOf(number) : undefined,
+  }))
+}
+
+export function slates(): Recipe[] {
+  const drafted = game.drafted.filter(isDrafted)
+  const laid = [...view.slates.all.keys()]
+  const kinds = new Set([...drafted, ...laid].map(kindAt))
+  const offers = [...laid, ...drafted].flatMap((anchor) => sim.offers([anchor])).filter((offer) => offer.command === Command.Slate)
+  return sim.slates.map(({ result }, row) => {
+    const slots = slotsOf(sim.recipes.length + row)
+    return { number: sim.recipes.length + row, result, slots, have: slots.map((able) => able.some((kind) => kinds.has(kind))), offer: offers.find((offer) => offer.arg === row) }
+  })
+}
 
 /** A gem on the board that can become recipe `number` now, drafted ones first, or -1. */
-export function makerOf(number: number): number {
+function makerOf(number: number): number {
   const { from } = sim.recipes[number]!
   const able = (anchor: number): boolean => sim.options(anchor).recipes.includes(number)
   const drafted = game.drafted.find((anchor) => isDrafted(anchor) && able(anchor))
@@ -78,7 +118,7 @@ export function makerOf(number: number): number {
 }
 
 /** Which gems recipe `number` would take, if it can be made now. */
-export function offerOf(number: number): Offer | undefined {
+function offerOf(number: number): Offer | undefined {
   const maker = makerOf(number)
   return maker < 0 ? undefined : sim.offers([maker]).find((offer) => offer.command === Command.Special && offer.arg === number)
 }

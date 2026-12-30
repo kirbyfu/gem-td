@@ -1,4 +1,4 @@
-"""Builds every model of the game in one run: build/art/{gems,specials,creatures,props}.glb.
+"""Builds every model of the game in one run: build/art/{gems,specials,slates,creatures,props}.glb.
 
     mise run art:build
 """
@@ -15,9 +15,10 @@ import common  # noqa: E402
 import creatures  # noqa: E402
 import gems  # noqa: E402
 import props  # noqa: E402
+import slates  # noqa: E402
 import specials  # noqa: E402
 
-DEFAULT = {gems: gems.MAX_TRIANGLES, specials: specials.MAX_TRIANGLES, creatures: 800, props: 500}
+DEFAULT = {gems: gems.MAX_TRIANGLES, specials: specials.MAX_TRIANGLES, slates: slates.MAX_TRIANGLES, creatures: 800, props: 500}
 
 only = common.script_args()
 for family, budget in DEFAULT.items():

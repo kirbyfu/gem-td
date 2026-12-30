@@ -1,8 +1,8 @@
 // Which gems are selected, and the control groups.
 import { play } from './audio'
 import { toast } from './dom'
-import { game, isDrafted, isGem, isTower, on, sim, view } from './game'
-import { kindOf, middle, TOWER, What, whatOf } from './sim'
+import { game, isDrafted, isGem, isRock, isTower, kindAt, on, sim, view } from './game'
+import { middle, TOWER } from './sim'
 
 /** Anchors of the selected gems, drafted ones and towers, or of one rock. What is made of them stands at the first. */
 let selected: readonly number[] = []
@@ -49,14 +49,14 @@ export function setAdding(on: boolean): void {
 export function gemsIn(left: number, top: number, right: number, bottom: number, kind = -1): number[] {
   const towers = Array.from({ length: sim.towerCount }, (_, i) => sim.towers[i * TOWER]!)
   return [...game.drafted.filter(isDrafted), ...towers].filter((anchor) => {
-    if (kind >= 0 && kindOf(game.cells[anchor]!) !== kind) return false
+    if (kind >= 0 && kindAt(anchor) !== kind) return false
     const { x, y } = view.projectTile(...middle(anchor), 0.3)
     return x >= left && x <= right && y >= top && y <= bottom
   })
 }
 
 /** The gem itself comes first. */
-export const sameKindOnScreen = (anchor: number): number[] => [...new Set([anchor, ...gemsIn(0, 0, innerWidth, innerHeight, kindOf(game.cells[anchor]!))])]
+export const sameKindOnScreen = (anchor: number): number[] => [...new Set([anchor, ...gemsIn(0, 0, innerWidth, innerHeight, kindAt(anchor))])]
 
 // ---------- Control groups ----------
 
@@ -95,6 +95,14 @@ export function recallGroup(number: number): void {
 /** The lowest number without a group, or 9. */
 export const freeGroup = (): number => [1, 2, 3, 4, 5, 6, 7, 8].find((number) => !groups.has(number)) ?? 9
 
+/** A slate has another place now: it stays selected and in its groups. Call before the board is read again. */
+export function moved(from: number, to: number): void {
+  if (from === to) return
+  const follow = (anchors: readonly number[]): number[] => anchors.map((anchor) => (anchor === from ? to : anchor))
+  for (const [number, group] of groups) groups.set(number, follow(group))
+  if (selected.includes(from)) selected = view.selected = follow(selected)
+}
+
 on('start', () => {
   adding = false
   groups.clear()
@@ -107,6 +115,6 @@ on('refresh', () => {
     if (left.length === 0) groups.delete(number)
     else groups.set(number, left)
   }
-  const left = selected.length > 1 ? selected.filter(isGem) : selected.filter((anchor) => whatOf(game.cells[anchor]!) !== What.Empty)
+  const left = selected.length > 1 ? selected.filter(isGem) : selected.filter((anchor) => isRock(anchor) || isGem(anchor))
   if (left.length !== selected.length) set(left)
 })

@@ -39,6 +39,13 @@ export function usedUp(anchor: number): void {
   carried += before.get(anchor) ?? 0
   before.delete(anchor)
 }
+/** A slate went somewhere else, or what became one did. */
+export function moved(from: number, to: number): void {
+  const damage = before.get(from)
+  if (from === to || damage === undefined) return
+  before.delete(from)
+  before.set(to, damage)
+}
 export function specialMade(anchor: number): void {
   before.set(anchor, (before.get(anchor) ?? 0) + carried)
   carried = 0
@@ -65,7 +72,7 @@ export function show(wave: number): void {
   report.append(...([['Best this wave', best(true)], ['Best this run', best(false)]] as const).flatMap(([title, one]) => {
     if (!one) return []
     const row = button(`<span>${title}</span>${named(one.kind)}<b>${number(one.damage)}</b>`, () => { if (isTower(one.anchor)) select([one.anchor]) })
-    row.title = 'Show this gem'
+    row.title = 'Show it on the board'
     return [row]
   }))
   const close = button('×', dismiss, 'close')

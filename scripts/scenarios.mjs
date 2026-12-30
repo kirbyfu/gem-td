@@ -1,7 +1,7 @@
 // Writes web/src/scenarios.json, the situations that the dev mode offers. The bot plays up to most of them, so that their
 // boards are like those of real runs. Run it again when the rules or the kinds change: mise run scenarios
 import { writeFileSync } from 'node:fs'
-import { load, PHASE } from './sim.mjs'
+import { FIRST_SLATE, load, OPTION, PHASE } from './sim.mjs'
 import { PLAN, playGame } from './bot.mjs'
 import { SPIRAL } from './spiral.mjs'
 import { capture, Dev, restore, ROCK } from '../web/src/save.ts'
@@ -11,8 +11,9 @@ const sim = await load()
 const tile = (x, y) => y * 160 + x * 2
 
 const save = (run, seed) => {
-  const towers = run.towers().flatMap(({ cell, kind, damage, kills, priority }) => [cell, kind, 0, 0, 0, damage, kills, 0, priority, 0])
-  return capture(seed, run.state(), run.cells(), towers, towers.length / 10)
+  const towers = run.towers().flatMap(({ cell, kind, damage, kills, priority, moves }) => [cell, kind, 0, 0, 0, damage, kills, 0, priority, 0, moves, 0])
+  const state = run.state()
+  return capture(seed, { ...state, options: state.extras }, run.cells(), towers, towers.length / 12)
 }
 
 /** The drafts of these waves in the bot's first run on Normal that `fits`. Without `endless` it can lose. */
@@ -78,6 +79,29 @@ const showroom = made({
   ],
 })
 
+// The mid game with one of every slate along the way through the maze, and tough walkers ready to start. Those that hit
+// all in range come last, or nothing would get past them to the others.
+const SLATE_ORDER = [4, 7, 3, 6, 0, 9, 5, 2, 8, 10, 11, 1]
+const slates = (() => {
+  const run = sim.start(middle.seed, { difficulty: NORMAL, extras: OPTION.SLATES })
+  restore(run, { ...middle, wave: 26, placed: [], ready: true })
+  const { points } = run.route()
+  const coverage = run.coverage()
+  const terrain = run.terrain().slice()
+  const places = points.filter((point, i) => coverage[i] > 0 && [0, 1, 80, 81].every((part) => terrain[point + part] === 0))
+  const laid = []
+  SLATE_ORDER.forEach((which, i) => {
+    const kind = FIRST_SLATE + which
+    const far = (cell) => laid.every((other) => Math.hypot(cell % 80 - other % 80, Math.floor(cell / 80) - Math.floor(other / 80)) >= 3)
+    const cell = places.slice(Math.floor((i * places.length) / SLATE_ORDER.length)).find((cell) => far(cell) && run.lay(kind, cell) === 0)
+    if (cell === undefined || run.dev(Dev.Put, cell, kind) !== 0) throw new Error(`no place for slate ${kind}`)
+    laid.push(cell)
+  })
+  const made = save(run, middle.seed)
+  run.free()
+  return made
+})()
+
 const scenarios = [
   ['early', 'Early maze', 'A few gems and the first rings', early],
   ['mid', 'Mid game', 'The maze takes shape', middle],
@@ -87,16 +111,17 @@ const scenarios = [
   ['spiral', 'Late spiral', 'Narrow corridors that most legs share', spiral],
   ['boss2', 'Last boss', 'A tougher Colossus', late],
   ['finale', 'Finale', 'The Endless One', finale],
+  ['slates', 'Slates', 'One of every slate in the maze', slates],
   ['showroom', 'Showroom', 'Every tier and every special', showroom],
 ].map(([id, name, about, save]) => ({ id, name, about, save }))
 
 for (const { id, save } of scenarios) {
-  const run = sim.start(save.seed, { difficulty: save.difficulty })
+  const run = sim.start(save.seed, { difficulty: save.difficulty, extras: save.options })
   const started = performance.now()
   const lost = restore(run, save)
   if (lost.length > 0) throw new Error(`${id} lost ${lost.join(', ')}`)
   const took = performance.now() - started
-  console.log(`${id}: wave ${save.wave}, lives ${save.lives}, gold ${save.gold}, chances ${save.chances}, ${save.towers.length} gems (${save.towers.filter(([, kind]) => kind >= 48).length} special), ${save.rocks.length} rocks, route ${run.state().length / 10}, loads in ${took.toFixed(0)} ms`)
+  console.log(`${id}: wave ${save.wave}, lives ${save.lives}, gold ${save.gold}, chances ${save.chances}, ${save.towers.length} gems (${save.towers.filter(([, kind]) => kind >= 48 && kind < FIRST_SLATE).length} special, ${save.towers.filter(([, kind]) => kind >= FIRST_SLATE).length} slates), ${save.rocks.length} rocks, route ${run.state().length / 10}, loads in ${took.toFixed(0)} ms`)
   run.free()
 }
 const file = new URL('../web/src/scenarios.json', import.meta.url)

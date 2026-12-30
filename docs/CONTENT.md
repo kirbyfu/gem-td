@@ -250,30 +250,57 @@ SC2 has Easy, Normal, Hard, Extreme, Insane and Absurd for every mode. Its numbe
 
 ## Slates (WC3, not in SC2)
 
-SC2 left them out on purpose. Kept here in case the user wants them as an option. A slate lies flat, creatures
-walk over it, and it doesn't block. A base slate needs both gems from the same draft; a combined slate takes two
-base slates.
+SC2 left them out on purpose, so they are an option of a run, off unless it is chosen. A slate lies flat, creatures walk
+over it, and it doesn't block. Numbers are those of Gem TD+ 1.6.15, read from its public map file and
+[source](https://github.com/nvs/gem), with 128 of its units to a tile. Where WEB
+([season 2](https://www.gemtowerdefense.com/season-2-details/)) differs, WC3 goes first.
 
-| Slate | Normal gem | and one flawed | Does |
-|---|---|---|---|
-| Hold | topaz | amethyst, sapphire | stops ground creatures |
-| Air | amethyst | emerald, opal, ruby | long-range anti-air |
-| Opal Vein | opal | ruby, topaz | attack speed aura |
-| Slow | sapphire | aquamarine, diamond, emerald | slows |
-| Spell | aquamarine | amethyst, diamond | casts area spells |
-| Poison | emerald | aquamarine, opal, topaz | poison and slow |
-| Damage | diamond | opal, sapphire | gains damage by kills |
-| Range | ruby | amethyst, ruby, topaz | long-range, many targets |
+| Slate | Made of a normal | and a flawed | Hits | Damage, every | Range | What else |
+|---|---|---|---|---|---|---|
+| Hold | topaz | amethyst, sapphire | ground, yellow | 160 + 20 a kill, 3.5 s | melee | stops it for 1.5 s; only takes what isn't stopped; towers within 4.7 turn on it |
+| Air | amethyst | emerald, opal, ruby | air, violet | 40, 0.5 s | 6.6 | |
+| Opal Vein | opal | ruby, topaz | ground, water | 80, 0.5 s | melee | cooldowns 10% shorter within 5.5 |
+| Slow | sapphire | aquamarine, diamond, emerald | ground, white | 100, 0.5 s | melee | 15% slower for good, once, bosses too; other slows count on top |
+| Spell | aquamarine | amethyst, diamond | both, water | 30–40, 0.5 s | melee | 25%: a line of 125, 80 to all within 3.9, or 85 to 9 in a fork of 4.7 |
+| Poison | emerald | aquamarine, opal, topaz | both, green | 20, 1.25 s | melee | 10 a second and 25% slow for 20.1 s; 10% a level |
+| Damage | diamond | opal, sapphire | ground, white | 256 + 10 a kill, 1 s | melee | +10% damage within 1.95 |
+| Range | ruby | amethyst, ruby, topaz | both, red | 15, 0.5 s | 4.7 | all in range |
 
-| Combined slate | From | Does |
+| Combined | From | Hits | Damage, every | Range | What else |
+|---|---|---|---|---|---|
+| Ancient | Hold + Air | both, white | 640 + 20 a kill, 5 s | melee | stops it for 3 to 7 s and turns towers on it like Hold; armour −6 (fliers −3) meanwhile, −3 (−1) more for each other Ancient |
+| Wraith | Opal Vein + Slow | ground, red | 200, 0.3 s | melee | cooldowns 10% shorter within 7.8; what dies within 5 s of a hit blows up: 500 within 1.95, 250 within 5.9 |
+| Elder | Spell + Poison | both, blue | 100, 0.33 s | melee | 35%: 150 within 3.9; 150 and half speed for 5 s to ground within 2.7; armour −7 for 25 s; or 200 to 9 in a fork of 4.7. 10% a level |
+| Viper | Damage + Range | both, red | 30, 0.5 s | 5.9 | all in range; burns 50 a second within 3.1; +10% damage within 3.1, 3% more a level up to 40%. 10% a level |
+
+**Rules**
+
+| Rule | Ours | Source |
 |---|---|---|
-| Ancient | Hold + Air | stun, armour loss |
-| Wraith | Opal Vein + Slow | speed aura, marked creatures explode |
-| Elder | Spell + Poison | spells, armour loss |
-| Viper | Damage + Range | many targets, burn, damage aura |
+| Base slate | both gems from the same draft; it is the round's keep, and the other gems become rocks | WC3, WEB |
+| Combined slate | two that lie on the board, or its four gems from one draft | WC3, WEB |
+| When | combining at any time | WC3; WEB only between waves |
+| Place | where the chosen gem or slate was, whose tile opens | WC3 |
+| Moving | once each, at any time, free; a combined one can move again (`SLATE_MOVES`) | WC3. WEB: 3 times, between waves, the 2nd and 3rd for gold |
+| Same family | not within 1.72 of the same slate or of what it goes into (`SLATE_APART`) | WC3 |
+| Different kinds | may overlap (`SLATES_OVERLAP`) | WC3 |
+| Auras | slates' speed and damage auras don't add to each other, but do to Opal's and Black Opal's | WC3 |
+| How many | no limit | WC3, WEB |
 
-Limits: a slate can't overlap another of its own kind or its combined form. Moving is limited: once in WC3 7.9,
-up to three times in WEB. Recipes are from WEB; the slates come from WC3.
+**Ours, for want of a number or because the engines differ (?)**
+
+- Melee is 1.4. The line of the Spell slate is 6.2 long and 1.6 wide; a fork opens 45° to each side.
+- Their mana isn't modelled. The waits of Hold and Poison stand in for it.
+- What levels add to radius and duration is left out. Slates that don't grow in WC3 (Air, Opal Vein, Slow, Wraith, Spell,
+  Range) level like our gems, 5% each 10 kills.
+- After a stop a creature can't be stopped again for 2 s, as with our other stuns.
+- An explosion only hurts ground creatures.
+- A result that would lie too near its family goes to the nearest place that is allowed. In WC3 it lands at random.
+- Nothing can be built over a slate, and none goes under a gem or rock. Waystones are fine.
+
+**Balance.** The bot over 300 seeds on Normal finishes 29% of its runs without slates. In runs with them it finishes 18% if
+it makes every slate it can, up to two of a kind (8 at the end), and 23% with one of a kind. Each slate costs a keep, and with it gems for specials: 5 or 6 at
+the end instead of 9. So slates are no easy way out; whether they pay depends on where they lie. `mise run balance 300 1 slates`.
 
 ## RMK extras (later, if at all)
 

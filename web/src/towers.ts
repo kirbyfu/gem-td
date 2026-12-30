@@ -59,6 +59,7 @@ export class Towers {
     this.spill = spill
     const all = COLUMNS * ROWS
     // The shadows of basic gems would fall on their own plates, which show none. The shade under them is enough.
+    // Slates have batches of their own (slates.ts).
     this.gems = KIND_MODELS.map((name, kind) => (KIND_LOOKS[kind]!.special ? new Batch(models(name), special, 400, true) : new Batch(models(name), gem, 400)))
     this.sockets = ['socket', 'socket_special_0', 'socket_special_1', 'socket_special_2'].map((name) => new Batch(models(name), stone, all, true))
     this.rocks = ROCK.map((_, i) => new Batch(models(`rock_${i}`), stone, all, true))
@@ -111,7 +112,8 @@ export class Towers {
     this.bornAt[anchor] = clock.value + seconds
   }
 
-  /** The kind standing at an anchor before the board is read again. */
+  /** Whether a gem or rock stood there before the board is read again, and its kind. */
+  stands(anchor: number): boolean { return whatOf(this.cells[anchor]!) !== What.Empty }
   kindAt(anchor: number): number { return kindOf(this.cells[anchor]!) }
 
   /** How dark the board is for a gem that is about to be born, 0 to 1. */

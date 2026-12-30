@@ -65,7 +65,7 @@ export class Links {
     this.lines.end()
   }
 
-  private drawPlan({ used, rest }: Offer, marks: Marks): void {
+  private drawPlan({ used, rest, place }: Offer, marks: Marks): void {
     const beat = Math.sin(clock.value * 5) * 0.03
     const [stays, ...others] = used
     for (const anchor of rest) ring(marks, anchor, 0.76, ROCK, 0.8, 0.08, 7)
@@ -74,6 +74,12 @@ export class Links {
       this.line(anchor, stays!, GOLD, 1, 0.15, 1.7)
     }
     if (stays === undefined) return
+    // A slate that has to lie a little further off.
+    if (place !== stays) {
+      ring(marks, stays, 0.8 + beat, GOLD, 1, 0.13)
+      ring(marks, place, 0.72, STAYS, 1, 0.1)
+      return this.line(stays, place, STAYS, 1, 0.15, 1.7)
+    }
     ring(marks, stays, 0.72, STAYS, 1, 0.1)
     ring(marks, stays, 0.96 + beat, others.length > 0 ? GOLD : STAYS, others.length > 0 ? 1 : 0.5, others.length > 0 ? 0.15 : 0.06)
   }

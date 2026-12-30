@@ -48,3 +48,14 @@
   #panel .action button { padding: 5px 7px; font-size: 13px; }
   .buffs { font-size: 12.5px; }
 }
+
+/* Slates. */
+#slates { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; width: 100%; margin-top: 12px; padding: 9px 12px; text-align: left; }
+#slates span { font-size: 12.5px; line-height: 1.35; font-weight: 400; color: var(--dim); }
+#slates em { min-width: 40px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-style: normal; text-align: center; color: var(--dim); border: 1px solid var(--edge); }
+#slates.on em { color: #10231b; background: var(--good); border-color: transparent; }
+#slate-run { padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #59606f; color: #eef2ff; }
+#book-slates { display: grid; gap: 5px; margin-top: 12px; }
+.or { font-style: normal; opacity: 0.7; }
+#move { width: 100%; padding: 6px 8px; }
+#panel .goes + div { margin-top: 6px; }

@@ -1,8 +1,8 @@
 // Plays the bot over many seeds in several threads and prints how the runs end.
-// Usage: node scripts/balance.mjs [runs] [difficulty]
+// Usage: node scripts/balance.mjs [runs] [difficulty] [slates]
 import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { load, DIFFICULTY, PHASE } from './sim.mjs'
+import { load, DIFFICULTY, FIRST_SLATE, OPTION, PHASE } from './sim.mjs'
 import { playGame } from './bot.mjs'
 
 const MOST_THREADS = 6
@@ -10,28 +10,30 @@ const MOST_THREADS = 6
 if (isMainThread) {
   const runs = Number(process.argv[2] ?? 30)
   const difficulty = Number(process.argv[3] ?? 1)
-  if (!(runs >= 1) || !DIFFICULTY[difficulty]) throw new Error('usage: balance.mjs [runs] [difficulty 0 to 5]')
+  const extras = process.argv[4] === 'slates' ? OPTION.SLATES : 0
+  if (!(runs >= 1) || !DIFFICULTY[difficulty]) throw new Error('usage: balance.mjs [runs] [difficulty 0 to 5] [slates]')
   const threads = Math.min(MOST_THREADS, availableParallelism(), runs)
   const started = performance.now()
   const parts = await Promise.all(Array.from({ length: threads }, (_, first) => new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(import.meta.url), { workerData: { first, threads, runs, difficulty } })
+    const worker = new Worker(new URL(import.meta.url), { workerData: { first, threads, runs, difficulty, extras } })
     worker.once('message', resolve)
     worker.once('error', reject)
   })))
+  if (extras) console.log('with slates')
   print(parts.flat(), difficulty, (performance.now() - started) / 1000)
 } else {
-  const { first, threads, runs, difficulty } = workerData
+  const { first, threads, runs, difficulty, extras } = workerData
   const sim = await load()
   const ends = []
   for (let seed = first + 1; seed <= runs; seed += threads) {
-    const run = sim.start(seed, { difficulty })
+    const run = sim.start(seed, { difficulty, extras })
     let before = run.state().lives
     const lost = []
     const end = playGame(run, sim, (state) => {
       lost[state.wave] = before - state.lives
       before = state.lives
     })
-    ends.push({ ...end, lost, towers: run.towers().length, specials: run.towers().filter((tower) => tower.kind >= 48).length })
+    ends.push({ ...end, lost, towers: run.towers().length, specials: run.towers().filter((tower) => tower.kind >= 48 && tower.kind < FIRST_SLATE).length, slates: run.towers().filter((tower) => tower.kind >= FIRST_SLATE).length })
     run.free()
   }
   parentPort.postMessage(ends)
@@ -54,6 +56,6 @@ function print(ends, difficulty, seconds) {
   console.log(`lives lost per run by wave: ${leaks.map((n, i) => [i + 1, n]).filter(([, n]) => n >= 0.05).map(([wave, n]) => `${wave}: ${n.toFixed(1)}`).join(', ') || 'none'}`)
   console.log(`lives left when finished: ${spread(won.map((end) => end.lives))}`)
   console.log(`gold left: ${spread(ends.map((end) => end.gold))}`)
-  console.log(`towers at the end: ${spread(ends.map((end) => end.towers))}; specials: ${spread(ends.map((end) => end.specials))}`)
+  console.log(`towers at the end: ${spread(ends.map((end) => end.towers))}; specials: ${spread(ends.map((end) => end.specials))}; slates: ${spread(ends.map((end) => end.slates))}`)
   console.log(`finale scores: ${spread(won.map((end) => end.score))}`)
 }
