@@ -166,7 +166,7 @@ async function round() {
     const { game } = window.gemtd
     const real = game.state
     const at = (change) => { game.state = { ...real, ...change }; return mood() }
-    const all = [at({ wave: 30 }), at({ wave: 51 }), at({ phase: 4 }), at({ phase: 5 }), at({ lives: 2 })]
+    const all = [at({ wave: 31 }), at({ wave: 52 }), at({ phase: 4 }), at({ phase: 5 }), at({ lives: 2 })]
     game.state = real
     return all.slice(0, 4).map(({ theme }) => theme).join() + (all[4].danger > 0 && mood().danger === 0)
   })()`)
