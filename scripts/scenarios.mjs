@@ -1,13 +1,14 @@
 // Writes web/src/scenarios.json, the situations that the dev mode offers. The bot plays up to most of them in the
 // spiral maze, so that their boards are like those of real runs. Run it again when the rules or the kinds change: mise run scenarios
 import { writeFileSync } from 'node:fs'
-import { COMMAND, FIRST_SLATE, load, OPTION, PHASE } from './sim.mjs'
+import { COMMAND, FIRST_SLATE, load, OPTION, PHASE, roundName } from './sim.mjs'
 import { placeNext, playGame, playRound } from './bot.mjs'
 import { SPIRAL, WIDE_SPIRAL } from './spiral.mjs'
 import { capture, Dev, restore, ROCK } from '../web/src/save.ts'
 
 const NORMAL = 1
 const HARD = 2
+const EXTREME = 3
 const sim = await load()
 const tile = (x, y) => y * 160 + x * 2
 
@@ -60,7 +61,7 @@ function played(waves, fits, { from = 1, difficulty = NORMAL, endless = false, p
 }
 
 /** A board written out by hand. */
-function made({ wave, gold, chances, lives = 10, hand, towers, rocks = [] }) {
+function made({ wave, gold, chances, lives = 15, hand, towers, rocks = [] }) {
   const run = sim.start(1, { difficulty: NORMAL })
   const code = (answer) => { if (answer !== 0) throw new Error(`refused: ${answer}`) }
   code(run.dev(Dev.Draft, 0, wave))
@@ -76,21 +77,26 @@ function made({ wave, gold, chances, lives = 10, hand, towers, rocks = [] }) {
 }
 
 const specials = ({ towers }) => towers.filter(([, kind]) => kind >= 48).length
-/** A boss that takes no life but gets most of the way, which the full spiral seldom allows. */
+/** Nobody gets through, but not by much. */
 const tense = ([save]) => { const { far, lives } = fight(save); return far > 0.6 && lives === save.lives }
 
-// One run from its first pieces to the finale.
-const [early, middle, spiral, finale] = played([5, 15, 38, 51], ([, , late, last], end) => end.phase === PHASE.OVER && specials(late) >= 9 && specials(last) >= 12, { from: 43 })
-const [boss] = played([30], tense, { from: 1295, endless: true })
-const [boss2] = played([50], (saves) => specials(saves[0]) >= 7 && tense(saves), { from: 1200, difficulty: HARD, endless: true })
+// One run from its first pieces to the finale. These are rounds: the boss is the 31st, and later waves come one after their number.
+const [early, middle, spiral, finale] = played([5, 15, 39, 52], ([, , late, last], end) => end.phase === PHASE.OVER && specials(late) >= 6 && specials(last) >= 11, { from: 4 })
+// It gets past a few waystones, each of which costs a life, but not to the end.
+const [boss] = played([31], ([save]) => { const { lives, killed } = fight(save); return killed === 1 && save.lives - lives >= 2 && save.lives - lives <= 4 }, { from: 37 })
+
+const [last] = played([51], (saves) => specials(saves[0]) >= 7 && tense(saves), { from: 4, difficulty: HARD, endless: true })
+// Twenty instead of ten, of which some get through.
+
+const [horde] = played([42], ([save]) => { const { lives } = fight(save); return specials(save) >= 6 && save.lives > lives && save.lives - lives <= 8 }, { from: 37, difficulty: EXTREME, endless: true })
 // The draft of the wave in which a run with one life left was lost. Another choice wins it, but doing nothing doesn't.
 const lost = (() => {
-  for (let seed = 1537; ; seed++) {
+  for (let seed = 630; ; seed++) {
     const run = sim.start(seed, { difficulty: NORMAL })
     let last
     const end = playGame(run, sim, (state) => { if (state.phase === PHASE.DRAFT) last = save(run, seed) }, Infinity, SPIRAL)
     run.free()
-    if (end.phase !== PHASE.LOST || last.lives > 1 || last.wave <= 30 || !fight(last, skip).lost) continue
+    if (end.phase !== PHASE.LOST || last.lives > 1 || last.wave <= 15 || !fight(last, skip).lost) continue
     const lost = last.hand.filter((_, slot) => fight(last, keep(slot)).lost).length
     if (lost > 0 && lost < 5) return last
   }
@@ -99,7 +105,7 @@ const lost = (() => {
 // The hand has two alike to combine or downgrade and a whole Silver; the board a Jade to make and specials to upgrade.
 const craft = made({
   wave: 12, gold: 600, chances: 3, hand: [31, 31, 42, 12, 36],
-  towers: [[tile(12, 6), 20], [tile(14, 6), 26], [tile(17, 6), 37], [tile(12, 2), 51], [tile(17, 2), 48], [tile(17, 9), 57], [tile(13, 9), 33]],
+  towers: [[tile(12, 6), 21], [tile(14, 6), 26], [tile(17, 6), 37], [tile(12, 2), 51], [tile(17, 2), 48], [tile(17, 9), 57], [tile(13, 9), 33]],
   rocks: [8, 9, 10, 11, 12, 13].map((y) => tile(10, y)),
 })
 
@@ -155,10 +161,11 @@ const scenarios = [
   ['early', 'Early maze', 'A few gems and the middle of a spiral', early],
   ['mid', 'Mid game', 'Half a spiral and the first specials', middle],
   ['craft', 'Crafting', 'Combine, downgrade, special and upgrade', craft],
-  ['lives', 'Few lives', 'Fliers, and one life to lose', lost],
-  ['boss', 'First boss', 'A Colossus that gets far', boss],
+  ['lives', 'Few lives', 'One life to lose, and a choice that saves it', lost],
+  ['boss', 'The boss', 'A Colossus that costs a life at every waystone', boss],
   ['spiral', 'Late game', 'The whole spiral, which most legs go through', spiral],
-  ['boss2', 'Last boss', 'A tougher Colossus, on Hard', boss2],
+  ['horde', 'A horde', 'Twenty at once, on Extreme', horde],
+  ['last', 'Last wave', 'The toughest wave, on Hard', last],
   ['finale', 'Finale', 'The Endless One', finale],
   ['slates', 'Slates', 'One of every slate in the corridors', slates],
   ['showroom', 'Showroom', 'Every tier and every special', showroom],
@@ -170,11 +177,11 @@ for (const { id, save } of scenarios) {
   const lost = restore(run, save)
   if (lost.length > 0) throw new Error(`${id} lost ${lost.join(', ')}`)
   const took = performance.now() - started
-  console.log(`${id}: wave ${save.wave}, lives ${save.lives}, gold ${save.gold}, chances ${save.chances}, ${save.towers.length} gems (${save.towers.filter(([, kind]) => kind >= 48 && kind < FIRST_SLATE).length} special, ${save.towers.filter(([, kind]) => kind >= FIRST_SLATE).length} slates), ${save.rocks.length} rocks, route ${run.state().length / 10}, loads in ${took.toFixed(0)} ms`)
+  console.log(`${id}: ${roundName(save.wave)}, seed ${save.seed}, lives ${save.lives}, gold ${save.gold}, chances ${save.chances}, ${save.towers.length} gems (${save.towers.filter(([, kind]) => kind >= 48 && kind < FIRST_SLATE).length} special, ${save.towers.filter(([, kind]) => kind >= FIRST_SLATE).length} slates), ${save.rocks.length} rocks, route ${run.state().length / 10}, loads in ${took.toFixed(0)} ms`)
   run.free()
   if (id === 'craft' || id === 'showroom') continue
   for (const [who, end] of [['the bot', fight(save)], ['a skipped draft', fight(save, skip)]]) {
-    console.log(`  ${who}: ${end.lost ? 'lost' : `${end.lives} lives left`}, ${end.killed} killed, the first got ${(end.far * 100).toFixed(0)}% of the way${save.wave > 50 ? `, score ${end.score}` : ''}`)
+    console.log(`  ${who}: ${end.lost ? 'lost' : `${end.lives} lives left`}, ${end.killed} killed, the first got ${(end.far * 100).toFixed(0)}% of the way${save.wave > 51 ? `, score ${end.score}` : ''}`)
   }
 }
 const file = new URL('../web/src/scenarios.json', import.meta.url)
