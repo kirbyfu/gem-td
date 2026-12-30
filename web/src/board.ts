@@ -216,7 +216,7 @@ export class Board {
     // The light of a gem shines on the polish between it and the viewer.
     const shine = this.spill.at(positionWorld.sub(vec3(normal.x.mul(1.4), 0, float(0.55).add(normal.z.mul(1.4)))) as unknown as Vec3).rgb
     const lit = this.focus.z.mul(smoothstep(7, 0.5, positionWorld.xz.sub(this.focus.xy).length()))
-    const grid = groove.oneMinus().mul(0.16).add(half.mul(0.055)).mul(lit)
+    const grid = groove.oneMinus().mul(0.16).add(half.mul(0.17)).mul(lit)
     material.emissiveNode = spilt.rgb.mul(color.mul(4.5).add(0.02)).mul(lines).mul(dark.mul(0.6).add(0.4))
       .add(vec3(0.5, 0.62, 0.95).mul(sheen).mul(0.035).mul(groove).mul(dark))
       .add(shine.mul(0.035).mul(groove))

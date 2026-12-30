@@ -159,7 +159,7 @@ export class Towers {
       const charge = this.charge[anchor]! ** 3
       const [ax, az] = [this.aimX[anchor]!, this.aimZ[anchor]!]
       const phase = anchor * 1.7
-      const lift = (drafted ? 0.66 + Math.sin(now * 2.6 + phase) * 0.07 : 0.56 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.04 : 0)
+      const lift = (drafted ? 0.52 + Math.sin(now * 2.6 + phase) * 0.07 : 0.44 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.04 : 0)
       const wide = 1 + wobble * 0.3 + kick * 0.1
       const tall = 1 - wobble * 0.3 + kick * 0.06
       const lean = 0.16 * charge - 0.3 * kick
@@ -223,18 +223,19 @@ export class Towers {
       const which = (Math.imul(anchor, 2654435761) >>> 13) % ROCK.length
       const body = this.tool ? (anchor === this.doomed ? DOOMED : ROCK_TOOL) : ROCK[which]!
       const dim = 0.85 + ((anchor * 37) % 11) * 0.03
-      // Quarter turns keep a rock within its tile.
-      this.rocks[which]!.put(x, 0, z, (((anchor * 13) % 4) * Math.PI) / 2, 0.98 + wobble, (0.35 + 0.65 * rise) * (0.92 + ((anchor * 29) % 7) * 0.035) - wobble, 0, 0, 0, 0, 0, 0, body.r * dim, body.g * dim, body.b * dim, 0)
+      // Quarter turns keep a rock within its tile. Low and a little small, it hides neither its rim nor the gap behind it.
+      this.rocks[which]!.put(x, 0, z, (((anchor * 13) % 4) * Math.PI) / 2, 0.88 + wobble, (0.35 + 0.65 * rise) * (0.6 + ((anchor * 29) % 7) * 0.035) - wobble, 0, 0, 0, 0, 0, 0, body.r * dim, body.g * dim, body.b * dim, 0)
     }
     this.spill.still.end()
     for (const batch of this.rocks) batch.end()
   }
 
-  /** The rocks look different under the tool. */
-  setTool(tool: boolean, doomed: number): void {
-    if (this.tool === tool && this.doomed === doomed) return
+  /** The rocks look different under the tool. Answers whether anything changed. */
+  setTool(tool: boolean, doomed: number): boolean {
+    if (this.tool === tool && this.doomed === doomed) return false
     this.tool = tool
     this.doomed = doomed
     this.stale = true
+    return true
   }
 }

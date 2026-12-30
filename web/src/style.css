@@ -145,6 +145,8 @@ small .have { color: var(--good); }
 #legend i.wide { width: 120px; }
 #tag { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 7px; background: var(--glass); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--good); }
 #tag.bad { color: var(--bad); }
+#leg { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 7px; background: rgb(10 14 26 / 88%); border: 1px solid var(--tint); color: var(--tint); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#leg.pinned { border-width: 2px; background: var(--tint); color: #0a0e1a; }
 #toast { max-width: 520px; text-align: center; background: var(--glass); opacity: 0; transform: translateY(-8px); transition: opacity 0.18s, transform 0.18s; }
 #toast.show { opacity: 1; transform: none; }
 #toast.bad { color: var(--bad); }

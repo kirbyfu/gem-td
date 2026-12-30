@@ -1,6 +1,6 @@
 // What is drawn on the board to tell things: circles, ranges, the cursor, burning ground, signs over gems and prey.
 import * as THREE from 'three/webgpu'
-import { abs, cameraProjectionMatrix, cameraViewMatrix, float, fract, max, mix, positionGeometry, select, sin, smoothstep, uniform, uv, varying, vec3, vec4 } from 'three/tsl'
+import { abs, cameraProjectionMatrix, cameraViewMatrix, float, floor, fract, max, mix, mod, positionGeometry, select, sin, smoothstep, uniform, uv, varying, vec3, vec4 } from 'three/tsl'
 import { Batch, copy } from './batch'
 import { TILE } from './board'
 import { clock } from './materials'
@@ -75,6 +75,8 @@ export class Marks {
   private readonly cursor: THREE.Mesh
   private readonly cursorColor = uniform(new THREE.Color())
   private readonly cursorPower = uniform(0.5)
+  private readonly placing = uniform(0)
+  private readonly taken = uniform(0)
 
   constructor() {
     const fill = flat()
@@ -85,14 +87,25 @@ export class Marks {
     const cursor = flat()
     const p = abs(uv().sub(0.5)).mul(2)
     const out = max(p.x, p.y)
-    // Brackets at the corners and a thin fill.
+    // Brackets at the corners, and where a gem would go its four cells: free ones pale, taken ones red with a cross.
+    const cell = select(uv().x.greaterThan(0.5), 1, 0).add(select(uv().y.lessThan(0.5), 2, 0))
+    const taken = mod(floor(this.taken.div(float(2).pow(cell))), 2)
+    const q = abs(fract(uv().mul(2)).sub(0.5))
+    const inside = smoothstep(0.45, 0.42, max(q.x, q.y))
+    const cross = smoothstep(0.1, 0.06, abs(q.x.sub(q.y))).mul(smoothstep(0.36, 0.32, max(q.x, q.y)))
+    const fill4 = inside.mul(mix(float(0.3), cross.mul(0.4).add(0.6), taken)).mul(this.placing)
     const line = smoothstep(1, 0.97, out).mul(smoothstep(0.86, 0.89, out))
     const corner = smoothstep(0.42, 0.5, p.x).mul(smoothstep(0.42, 0.5, p.y))
-    cursor.colorNode = mix(this.cursorColor, vec3(1), line.mul(0.25))
-    cursor.opacityNode = max(line.mul(corner).mul(1.7), smoothstep(1, 0.97, out).mul(0.24)).mul(this.cursorPower).clamp(0, 1)
+    // Where some cells are taken the others stay pale: they are not what is wrong.
+    const free = mix(this.cursorColor, vec3(0.62, 0.75, 1), this.taken.greaterThan(0).select(1, 0))
+    cursor.colorNode = mix(mix(this.cursorColor, vec3(1), line.mul(0.25)), mix(free, mix(vec3(0.9, 0.05, 0.03), vec3(1, 0.75, 0.7), cross), taken), inside.mul(this.placing))
+    cursor.opacityNode = max(line.mul(corner).mul(1.7), mix(smoothstep(1, 0.97, out).mul(0.12), fill4, this.placing)).mul(this.cursorPower).clamp(0, 1)
+    // Over what stands there, or a taken cell would be hidden by the rock that takes it.
+    cursor.depthTest = false
     this.cursor = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).rotateX(-Math.PI / 2), cursor)
     this.fill.renderOrder = 2
-    this.fires.mesh.renderOrder = this.circles.mesh.renderOrder = this.cursor.renderOrder = 3
+    this.fires.mesh.renderOrder = this.circles.mesh.renderOrder = 3
+    this.cursor.renderOrder = 11
     this.signs.mesh.renderOrder = 13
     this.meshes = [this.fires.mesh, this.circles.mesh, this.signs.mesh, this.fill, this.cursor]
   }
@@ -125,7 +138,10 @@ export class Marks {
     this.fill.scale.setScalar(radius)
     this.fillColor.value.copy(color)
   }
-  point(x: number, z: number, color: THREE.Color, power: number): void {
+  /** The tile under the pointer; `taken` has a bit for each of its cells that a new gem can't have. */
+  point(x: number, z: number, color: THREE.Color, power: number, taken?: number): void {
+    this.placing.value = taken === undefined ? 0 : 1
+    this.taken.value = taken ?? 0
     this.cursor.visible = true
     this.cursor.position.set(x, TILE + 0.03, z)
     this.cursorColor.value.copy(color)

@@ -106,8 +106,9 @@ slow heavy towers off targets that are already dying.
 
 ## Path display
 
-- An animated ribbon always shows the real route, coloured by leg and numbered at each waystone. Fliers get
-  their own dashed line.
+- A thin line shows the real route, coloured by leg, neutral where legs share the way; T hides it. The maze comes
+  first: the squares that gems and rocks block are lit plates with a bright rim. Fliers get their own dashed line.
+- Pointing at a waystone shows the leg that leaves it in full with its length, and the rest faint. A click pins it.
 - While placing, preview the *new* route and the change in length ("+14") before the click.
 - **Coverage view** (hold Alt): tint the route by expected damage per second, so holes are obvious.
 - **Leak report** after each wave: markers where leaked units took their last damage, plus health remaining.

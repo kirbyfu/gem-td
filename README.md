@@ -30,11 +30,14 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | drag, Shift, double-click | select a box, add, all of that kind |
 | Ctrl+1..9, Shift+1..9, 1..9 | set a group, add to it, select it (twice: go there) |
 | right-click a creature, S | selected gems focus on it, forget it |
+| point at a stop, click it | shows the leg that leaves it and its length, pins it; again, Esc or empty ground lets go |
+| T | shows or hides the route |
 | hold Alt, R, U, A | coverage, recipes, better chances, auto-start |
 | P, comma and full stop | pause, slower and faster |
 | arrows or middle drag, wheel, Home | move, zoom, whole board |
 
-On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems.
+On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems, one
+on a stop pins its leg.
 
 Design in [docs/DESIGN.md](docs/DESIGN.md), gems, recipes and waves in [docs/CONTENT.md](docs/CONTENT.md), state of
 the work in [docs/PROGRESS.md](docs/PROGRESS.md).

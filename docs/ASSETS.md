@@ -29,6 +29,7 @@ are unchanged.
 - **One mesh for each model**, so that the game draws all copies with one call. The game finds a model by its node
   name (`web/src/models.ts`), so renaming breaks it.
 - **Units:** 1 unit is one tile (two by two cells). A gem with its socket stays within 0.9 units across.
+  Sockets are square, like the cells they block.
 - **Axes:** build Z up in Blender. The exporter converts to Y up. Creatures face -y in Blender, which is +z in the game.
 - **Origin:** the centre of the base on the ground. Gems and specials are different: the middle of the stone, since
   they float, turn and lean round it.

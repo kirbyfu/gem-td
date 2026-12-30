@@ -8,10 +8,11 @@ import { MOON, Spill } from './light'
 import { Marks, Sign } from './marks'
 import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
+import { Plates } from './plates'
 import { Post } from './post'
 import { Ribbon } from './ribbon'
 import { Shots } from './shots'
-import { anchorOf, CELLS, COLUMNS, CREATURE, HEIGHT, LEGS, middle, ROWS, TOWER, WIDTH, What, whatOf, type Sim } from './sim'
+import { anchorOf, CELLS, COLUMNS, CREATURE, HEIGHT, kindOf, LEGS, middle, ROWS, TOWER, WIDTH, What, whatOf, type Sim } from './sim'
 import { kindColors, Towers } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
@@ -42,10 +43,15 @@ export interface Range { anchor: number; radius: number; color: THREE.Color }
 
 export class View {
   readonly renderer: THREE.WebGPURenderer
-  readonly route = new Ribbon(TILE + 0.03)
-  readonly trial = new Ribbon(TILE + 0.04)
+  readonly route = new Ribbon({ half: 0.11, line: 0.3, apart: 3, speed: 0, border: 0.35 }, 2)
+  /** Legs in the course that a placement would give them. */
+  readonly trial = new Ribbon({ half: 0.12, line: 0.38, apart: 2, speed: 1, border: 0.5 }, 2)
   /** The route tinted by the damage it gets. */
-  readonly coverage = new Ribbon(TILE + 0.05, 0.36, 0.62)
+  readonly coverage = new Ribbon({ half: 0.2, line: 0.5, apart: 1.5, speed: 1, border: 0, band: true }, 2)
+  /** The leg in focus. */
+  readonly lit = new Ribbon({ half: 0.19, line: 0.34, apart: 1.1, speed: 1.6, border: 0.7 }, 3)
+  /** The stop whose leg is pinned, or -1. */
+  pinned = -1
   readonly effects: Effects
   /** The cell under the pointer, or -1. */
   hover = -1
@@ -65,6 +71,9 @@ export class View {
   airborne = false
   /** Whether gems can be placed: the grid lights up round the pointer. */
   building = false
+  /** Whether a wave is on. */
+  waving = false
+  private doomed = -1
   /** Share of a full jolt that is shown; the setting for shaking. */
   shaking = 1
   readonly towers: Towers
@@ -88,6 +97,8 @@ export class View {
   private lastTick = -1
   private cells: Uint32Array = new Uint32Array(CELLS)
   private readonly spill = new Spill()
+  private readonly plates = new Plates(this.spill)
+  private readonly terrain: Uint8Array
   private readonly marks = new Marks()
   private readonly shots = new Shots()
   private readonly moon: THREE.DirectionalLight
@@ -105,6 +116,7 @@ export class View {
     this.scene.background = new THREE.Color('#04060c')
     this.scene.fog = new THREE.Fog('#04060c', 50, 100)
     this.stops = sim.stops
+    this.terrain = sim.terrain()
     this.burns = sim.kinds.map((kind) => (kind.burn > 0 ? kind.range : 0))
 
     // Only the ground takes shadows. The rest is lit by hand in materials.ts, from the same side.
@@ -118,22 +130,22 @@ export class View {
     this.scene.add(this.moon, new THREE.HemisphereLight('#7f9ce0', '#20283c', 1.1))
 
     const stone = stoneMaterial(this.spill)
-    this.board = new Board(models, stone, this.spill, sim.terrain(), sim.stops)
+    this.board = new Board(models, stone, this.spill, this.terrain, sim.stops)
     this.towers = new Towers(models, gemMaterial(this.spill), stone, this.spill)
     this.creatures = new Creatures(models, creatureMaterial(this.spill), this.spill)
     this.effects = new Effects(models('chunk'))
-    this.trial.strength.value = this.coverage.strength.value = 0
-    this.coverage.mesh.visible = false
+    this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
       this.board.group, ...this.towers.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes,
-      this.route.mesh, this.trial.mesh, this.coverage.mesh,
+      this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
   }
 
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
-    const hidden = [...this.towers.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.coverage.mesh].filter((mesh) => !mesh.visible)
+    const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
+    const hidden = [...this.towers.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -144,7 +156,7 @@ export class View {
     this.spill.begin()
     this.spill.draw(this.renderer)
     this.post.render()
-    this.coverage.mesh.visible = false
+    for (const mesh of hidden) if (ribbons.includes(mesh as THREE.Mesh)) mesh.visible = false
     this.marks.begin()
     this.marks.end()
     this.render(sim, 0, 0)
@@ -162,6 +174,31 @@ export class View {
   setCells(cells: Uint32Array): void {
     this.cells = cells
     this.towers.setCells(cells)
+    this.layPlates()
+  }
+
+  private layPlates(): void {
+    this.plates.set(this.cells, (anchor, out) => {
+      const cell = this.cells[anchor]!
+      if (whatOf(cell) !== What.Rock) return out.lerp(kindColors[kindOf(cell)]!, 0.6)
+      return this.rockTool ? out.lerp(DOOMED, anchor === this.doomed ? 0.9 : 0.25) : undefined
+    })
+  }
+
+  /** Where a point of the route is, in tiles, and its height: over the waystones, but close to the ground elsewhere. */
+  readonly where = (point: number): [number, number, number] => {
+    const at = point >= CELLS ? this.stops[point - CELLS]! : point
+    const [x, y] = middle(at)
+    const high = this.terrain[at] === 0 ? 0.03 : TILE + 0.03
+    return point >= CELLS ? [x, y, high] : [x - 0.25, y - 0.25, high]
+  }
+
+  /** The number of the stop on a cell, or -1. */
+  stopAt(cell: number): number {
+    if (cell < 0 || this.terrain[cell] === 0) return -1
+    const [x, y] = middle(cell)
+    const far = this.stops.map((stop) => Math.hypot(middle(stop)[0] - x + 0.25, middle(stop)[1] - y + 0.25))
+    return far.indexOf(Math.min(...far))
   }
 
   /** Share of the lives left. */
@@ -310,7 +347,13 @@ export class View {
 
     this.spill.begin()
     this.marks.begin()
-    this.towers.setTool(this.rockTool, this.rockTool ? this.target : -1)
+    const doomed = this.rockTool ? this.target : -1
+    if (this.towers.setTool(this.rockTool, doomed)) {
+      this.doomed = doomed
+      this.layPlates()
+    }
+    // In a wave the creatures come first.
+    this.plates.strength.value += ((this.waving ? 0.25 : 1) - this.plates.strength.value) * Math.min(1, dt * 5)
     this.towers.draw(sim, step, this.effects)
     this.drawSigns()
     this.creatures.draw(sim, alpha, step, this.caught ** 2, this.effects)
@@ -387,9 +430,15 @@ export class View {
     const overRock = this.target >= 0 && whatOf(this.cells[this.target]!) === What.Rock
     const lit = this.board.focus.value
     let power = 0
-    if (this.target >= 0) {
+    const stop = this.stopAt(this.hover)
+    for (const one of [stop, this.pinned]) {
+      if (one < 0) continue
+      const [x, y] = middle(this.stops[one]!)
+      this.marks.circle(worldX(x), worldZ(y), 0.62, WHITE, 1, one === this.pinned ? 0.14 : 0.07)
+    }
+    if (this.target >= 0 && stop < 0) {
       const [x, y] = middle(this.target)
-      this.marks.point(worldX(x), worldZ(y), this.hoverBad ? REFUSED : this.rockTool && overRock ? DOOMED : CURSOR, this.rockTool && !overRock ? 0.35 : 1)
+      this.marks.point(worldX(x), worldZ(y), this.hoverBad ? REFUSED : this.rockTool && overRock ? DOOMED : CURSOR, this.rockTool && !overRock ? 0.35 : 1, this.building ? this.takenAt(this.target) : undefined)
       if (this.building) {
         lit.x = worldX(x)
         lit.y = worldZ(y)
@@ -414,6 +463,17 @@ export class View {
       const [x, y] = middle(only.anchor)
       this.marks.area(worldX(x), worldZ(y), only.radius, only.color)
     }
+  }
+
+  /** Which of the four cells of a new gem are taken, as bits. A rock that it replaces doesn't count. */
+  private takenAt(anchor: number): number {
+    const own = whatOf(this.cells[anchor]!) === What.Rock && anchorOf(this.cells, anchor) === anchor
+    let bits = 0
+    ;[0, 1, WIDTH, WIDTH + 1].forEach((part, i) => {
+      const cell = anchor + part
+      if (this.terrain[cell] !== 0 || (!own && whatOf(this.cells[cell]!) !== What.Empty)) bits |= 1 << i
+    })
+    return bits
   }
 
   /** The way of fliers, as lights that run along it. */

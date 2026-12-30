@@ -1,7 +1,8 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
 import { play } from './audio'
 import { $, signed } from './dom'
-import { at, building, game, isDrafted, isRock, isTower, sim, view, where } from './game'
+import { at, building, game, isDrafted, isRock, isTower, sim, view } from './game'
+import { hoverRoute } from './route'
 import { only, selectedTowers } from './selection'
 import { Command, kindOf, Phase, What, whatOf } from './sim'
 import { armourColors } from './creatures'
@@ -37,12 +38,16 @@ export function hoverChanged(): void {
   view.rockTool = removing
   view.building = drafting
   view.hoverBad = false
-  view.route.blockedLeg.value = -1
+  let blocks = -1
+  const stop = pointer.over ? view.stopAt(view.hover) : -1
   $('view').classList.toggle('removing', removing)
   tag('')
   let trial: ReturnType<typeof sim.route> | undefined
   let ranges: Range[] | undefined
-  if (cell >= 0 && drafting && !onGem) {
+  if (stop >= 0) {
+    // Nothing can be built on a stop; it shows its leg instead.
+    view.building = false
+  } else if (cell >= 0 && drafting && !onGem) {
     trial = sim.route(Command.Place, cell)
     if (trial.code === 0) {
       const change = Math.round((trial.length - state.length) / 10)
@@ -51,9 +56,9 @@ export function hoverChanged(): void {
     } else {
       view.hoverBad = true
       if ((trial.code & 255) === 5) {
-        view.route.blockedLeg.value = trial.code >> 8
+        blocks = trial.code >> 8
         tag('Blocks the way', true)
-      }
+      } else tag('No room here', true)
     }
   } else if (under === What.Rock && building()) {
     trial = sim.route(Command.Clear, cell)
@@ -61,12 +66,7 @@ export function hoverChanged(): void {
     if (removing || change !== 0) tag(`Remove the rock: ${signed(change)}`, change < 0)
     if (change === 0) trial = undefined
   }
-  const shown = trial?.code === 0
-  if (shown) view.trial.set(trial!, where)
-  view.trial.strength.value = shown ? 1 : 0
-  // Fainter in a wave, so that creatures stand out from it.
-  view.route.strength.value = game.coverage ? 0 : shown ? 0.22 : building() ? 1 : 0.5
-  view.coverage.strength.value = shown ? 0.35 : 1
+  hoverRoute(stop, trial?.code === 0 ? trial : undefined, blocks)
   if (!ranges) {
     const one = only()
     const towers = selectedTowers()

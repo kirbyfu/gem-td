@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
+import { SPIRAL } from '../scripts/spiral.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -29,10 +30,10 @@ function bot(seed, last, difficulty = EASY) {
   return run
 }
 /** Places the rest of the hand with the mouse along the bot's plan. Answers the anchors. */
-async function placeHand(game) {
+async function placeHand(game, plan = PLAN) {
   const placed = []
   while ((await game.state()).phase === PHASE.DRAFT) {
-    const cell = await game.ask((plan) => plan.find((cell) => window.gemtd.game.cells[cell] === 0 && window.gemtd.sim.route(1, cell).code === 0), PLAN)
+    const cell = await game.ask((plan) => plan.find((cell) => window.gemtd.game.cells[cell] === 0 && window.gemtd.sim.route(1, cell).code === 0), plan)
     await game.click(cell)
     placed.push(cell)
     assert.ok(placed.length <= 5, 'clicks on the board place no gems')
@@ -444,6 +445,16 @@ const scenarios = {
     await game.shot('touch-720')
     await page.tap('#rocks')
 
+    // A tap on a stop pins its leg, a second one lets go.
+    const stop = await game.ask(() => window.gemtd.view.project(window.gemtd.sim.stops[5]))
+    await page.touchscreen.tap(stop.x, stop.y)
+    assert.match(await game.text('#leg'), /^5 → 6/)
+    await page.waitForTimeout(300)
+    await game.shot('touch-pinned-720')
+    await page.touchscreen.tap(stop.x, stop.y)
+    assert.ok(!(await page.locator('#leg').isVisible()))
+    assert.equal((await game.state()).placed, before + 1, 'a tap on a stop places nothing')
+
     const distance = () => game.ask(() => window.gemtd.view.distance)
     const far = await distance()
     await finger('touchStart', { x: 600, y: 400 }, { x: 700, y: 400 })
@@ -451,6 +462,149 @@ const scenarios = {
     await finger('touchEnd')
     assert.ok((await distance()) < far, 'spreading two fingers zooms in')
     assert.equal((await game.state()).placed, before + 1, 'two fingers place nothing')
+  },
+
+  /** A late maze whose corridors are half a tile wide: which cells are taken, and where one leg of the route goes. */
+  async maze(open) {
+    const run = recorded(1, EASY)
+    playGame(run, sim, () => {}, 38, SPIRAL)
+    const game = await open()
+    const { page } = game
+    const both = async (name) => {
+      for (const [size, end] of [[SMALL, '-720'], [[1600, 900], '']]) {
+        await page.setViewportSize({ width: size[0], height: size[1] })
+        await page.waitForTimeout(450)
+        await game.shot(`maze-${name}${end}`)
+      }
+    }
+    /** Points at a place given in cells, in both sizes. */
+    const point = async (x, y, name) => {
+      for (const [size, end] of [[SMALL, '-720'], [[1600, 900], '']]) {
+        await page.setViewportSize({ width: size[0], height: size[1] })
+        await page.waitForTimeout(150)
+        const at = await game.ask(([x, y]) => window.gemtd.view.projectTile(x / 2 - 0.5, y / 2 - 0.5), [x, y])
+        await page.mouse.move(at.x, at.y)
+        await page.waitForTimeout(400)
+        await game.shot(`maze-${name}${end}`)
+      }
+    }
+    await game.replay(run)
+    await both('still')
+    // On free ground at a half-tile offset, then in a corridor, where the walls take some of the four cells.
+    await point(32, 21, 'free')
+    await point(36.5, 26.5, 'refused')
+    await page.keyboard.press('x')
+    await point(38, 33, 'rock-tool')
+    await page.keyboard.press('Escape')
+
+    /** The place of a stop on the screen, its number counted from the start. */
+    const stopAt = (stop) => game.ask((stop) => window.gemtd.view.project(window.gemtd.sim.stops[stop]), stop)
+    const label = async () => ((await page.locator('#leg').isVisible()) ? game.text('#leg') : '')
+    const toStop = async (stop) => {
+      const { x, y } = await stopAt(stop)
+      await page.mouse.move(x, y)
+      await page.waitForTimeout(60)
+    }
+    const away = async () => {
+      const { x, y } = await game.at(cellOf(4, 27))
+      await page.mouse.move(x, y)
+      await page.waitForTimeout(60)
+    }
+    const pinned = () => game.ask(() => window.gemtd.view.pinned)
+    // Every stop tells the leg that leaves it, and together they are the route.
+    let sum = 0
+    for (let stop = 0; stop < 8; stop++) {
+      await toStop(stop)
+      const [, from, to, long] = /^(\S+) → (\S+): (\d+)$/.exec(await label())
+      assert.deepEqual([from, to], [stop === 0 ? 'Start' : String(stop), stop === 7 ? 'End' : String(stop + 1)])
+      sum += Number(long)
+    }
+    const { length } = await game.state()
+    assert.ok(Math.abs(sum - length / 10) <= 4, `the legs are ${sum} long and the route ${length / 10}`)
+    await toStop(8)
+    assert.match(await label(), /^7 → End/)
+    for (const [size, end] of [[SMALL, '-720'], [[1600, 900], '']]) {
+      await page.setViewportSize({ width: size[0], height: size[1] })
+      await page.waitForTimeout(150)
+      await toStop(5)
+      await page.waitForTimeout(300)
+      await game.shot(`maze-focus${end}`)
+    }
+    // A click on a stop pins its leg and places nothing; the same stop or Esc lets go of it.
+    const click = async (stop) => {
+      const { x, y } = await stopAt(stop)
+      await page.mouse.click(x, y)
+    }
+    await click(5)
+    assert.equal(await pinned(), 5)
+    await away()
+    assert.match(await label(), /^5 → 6/)
+    await both('pinned')
+    await toStop(2)
+    assert.match(await label(), /^2 → 3/, 'another stop shows its own leg meanwhile')
+    await click(5)
+    assert.equal(await pinned(), -1)
+    await click(3)
+    await page.keyboard.press('Escape')
+    assert.equal(await pinned(), -1)
+    await click(4)
+    await page.keyboard.press('x')
+    await toStop(6)
+    assert.match(await label(), /^6 → 7/, 'stops answer under the rock tool too')
+    const free = await game.at(cellOf(4, 27))
+    await page.mouse.click(free.x, free.y)
+    assert.equal(await pinned(), -1, 'a click on empty ground lets go')
+    await page.keyboard.press('x')
+    assert.equal((await game.state()).placed, 0, 'a click on a stop placed a gem')
+
+    // Without the route only the leg that is asked for shows.
+    const drawn = () => game.ask(() => window.gemtd.view.route.strength.value > 0)
+    await away()
+    assert.ok(await drawn())
+    await page.keyboard.press('t')
+    assert.ok(!(await drawn()))
+    await both('hidden')
+    await toStop(5)
+    assert.match(await label(), /^5 → 6/)
+    assert.ok(!(await drawn()))
+    assert.equal(await game.ask(() => localStorage.length > 0 && document.getElementById('route-toggle').getAttribute('aria-pressed')), 'false')
+    await page.click('#route-toggle')
+    await away()
+    assert.ok(await drawn())
+
+    // A place that makes the route longer, and one that would close it.
+    const spots = await game.ask(() => {
+      const { sim, state } = window.gemtd
+      const { length } = state()
+      const found = {}
+      for (let cell = 0; cell < 5120 && !(found.longer && found.blocks); cell++) {
+        const route = sim.route(1, cell)
+        if (route.code === 0 && route.length > length + 60) found.longer ??= cell
+        if ((route.code & 255) === 5) found.blocks ??= cell
+      }
+      return found
+    })
+    for (const [name, cell] of Object.entries(spots)) {
+      await point(cell % 80 + 1, Math.floor(cell / 80) + 1, name)
+      const [trial, alarm] = await game.ask(() => [window.gemtd.view.trial.strength.value > 0, window.gemtd.view.lit.alarm.value > 0])
+      assert.deepEqual([trial, alarm], [name === 'longer', name === 'blocks'])
+    }
+    assert.equal(Object.keys(spots).length, 2)
+    await page.click('#cover')
+    await away()
+    await both('coverage')
+    await page.click('#cover')
+    await placeHand(game, [0, 1, 2, 3, 4].map((i) => cellOf(4 + i * 2, 27) + i % 2))
+    await point(4, 60, 'drafted')
+    await keep(game, (await game.anchors(2))[0])
+    await page.keyboard.press(' ')
+    await game.ask(() => { for (let i = 0; i < 24; i++) window.gemtd.advance(20) })
+    await both('wave')
+
+    await page.keyboard.press('t')
+    await page.reload()
+    await page.waitForFunction(() => window.gemtd)
+    assert.equal(await page.getAttribute('#route-toggle', 'aria-pressed'), 'false', 'the page forgot that the route is hidden')
   },
 
   /** Every gem, special and creature on a board made up for the picture. */

@@ -8,6 +8,7 @@ import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
 import { clearFocus, focusOn, upgradeSelected } from './panel'
 import { closeBook, toggleBook } from './recipes'
 import { dismiss } from './report'
+import { pin, toggleRoute, unpin } from './route'
 import { cancel, waiting } from './screens'
 import { only, recallGroup, sameKindOnScreen, select, selectedTowers, setGroup, toggle, towersIn } from './selection'
 import { Command, Phase, What, whatOf } from './sim'
@@ -19,7 +20,7 @@ const STEADY = 8
 const REACH = 30
 
 /** What a pressed pointer is doing. */
-interface Press { id: number; doing: 'click' | 'box' | 'remove' | 'pan'; x: number; y: number; lastX: number; lastY: number; target: number; touch: boolean; phase: number }
+interface Press { id: number; doing: 'click' | 'box' | 'remove' | 'pan'; x: number; y: number; lastX: number; lastY: number; target: number; start: number; touch: boolean; phase: number }
 let press: Press | undefined
 const fingers = new Map<number, { x: number; y: number }>()
 
@@ -52,18 +53,26 @@ function click(event: PointerEvent): void {
   if (touch) pointAt(event.clientX, event.clientY)
   else pointAt(press!.x, press!.y)
   const cell = view.target
-  if (cell < 0) return select([])
+  const stop = view.stopAt(view.hover)
+  if (cell < 0) {
+    unpin()
+    return select([])
+  }
   const what = whatOf(at(view.hover))
   if (touch && game.state.phase === Phase.Wave && what !== What.Tower && selectedTowers().length > 0) {
     const id = view.creatureAt(sim, event.clientX, event.clientY, REACH)
     if (id > 0) return void focus(id)
   }
+  if (stop >= 0) return pin(stop)
   if (game.state.phase === Phase.Draft && what !== What.Tower && what !== What.Drafted) {
     // A press from before the wave ended wasn't meant to place a gem.
     if (press!.phase === Phase.Draft) command(Command.Place, cell)
   }
   else if (what === What.Tower && event.shiftKey) toggle(cell)
-  else if (!event.shiftKey) select(what === What.Empty ? [] : [cell])
+  else if (!event.shiftKey) {
+    if (what === What.Empty) unpin()
+    select(what === What.Empty ? [] : [cell])
+  }
 }
 
 function focus(id: number): void {
@@ -82,7 +91,7 @@ canvas.addEventListener('pointerdown', (event) => {
   if (press) return
   canvas.setPointerCapture(id)
   pointAt(x, y)
-  const start = { id, x, y, lastX: x, lastY: y, target: view.target, touch, phase: game.state.phase }
+  const start = { id, x, y, lastX: x, lastY: y, target: view.target, start: whatOf(at(view.hover)) === What.Empty ? -1 : view.target, touch, phase: game.state.phase }
   if (button === 1) {
     event.preventDefault()
     press = { ...start, doing: 'pan' }
@@ -126,7 +135,16 @@ canvas.addEventListener('pointerup', (event) => {
   if (press?.id === event.pointerId && !pinched) {
     const { doing, x, y } = press
     // Browsers keep back the first few pixels of a finger's way, so the end of it can come as a surprise.
-    if (doing === 'remove') sweep(event.clientX, event.clientY)
+    if (doing === 'remove') {
+      const { clientX, clientY } = event
+      sweep(clientX, clientY)
+      // The tool has no use for a stop or for empty ground, so a click there is about the route.
+      if (event.button === 0 && press.start < 0 && Math.hypot(clientX - x, clientY - y) <= STEADY) {
+        const stop = view.stopAt(view.hover)
+        if (stop >= 0) pin(stop)
+        else unpin()
+      }
+    }
     else if (doing === 'click') click(event)
     else if (doing === 'box') {
       const { clientX, clientY } = event
@@ -193,6 +211,7 @@ const KEYS: Record<string, () => void> = {
   delete: () => { if (isRock(only())) removeRock(only()) },
   e: upgradeSelected,
   s: clearFocus,
+  t: toggleRoute,
   a: () => setAuto(!game.auto),
   k: () => void runKey('K'),
   c: () => void runKey('C'),
@@ -202,7 +221,7 @@ const KEYS: Record<string, () => void> = {
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || dismiss()),
+  escape: () => void (closeBook() || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
 }
 
 addEventListener('keydown', (event) => {

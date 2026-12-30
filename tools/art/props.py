@@ -40,19 +40,23 @@ def chunk():
 
 def socket():
     m = Model("socket")
-    m.add(lathe([(0.47, 0), (0.47, 0.07), (0.42, 0.11), (0.3, 0.12), (0.27, 0.19), (0.2, 0.2), (0.16, 0.14), (0, 0.14)], 8, 0.5), shade=0.75, vary=0.1)
-    m.around(4, limb([(0.34, 0, 0.09), (0.36, 0, 0.2), (0.27, 0, 0.32)], [0.045, 0.036, 0.018], 4), phase=0.5, metal=SILVER, shade=0.8)
+    # A square foot, as the tile it blocks, a little within its rim.
+    m.add(lathe([(0.55, 0), (0.55, 0.05), (0.5, 0.08), (0, 0.08)], 4, 0.5), shade=0.75, vary=0.1)
+    m.add(lathe([(0.32, 0.08), (0.27, 0.15), (0.2, 0.16), (0.16, 0.12), (0, 0.12)], 8, 0.5), shade=0.75, vary=0.1)
+    m.around(4, limb([(0.34, 0, 0.06), (0.36, 0, 0.15), (0.27, 0, 0.24)], [0.045, 0.036, 0.018], 4), phase=0.5, metal=SILVER, shade=0.8)
     # Light from the stone gathers in the cup.
-    m.add(lathe([(0.17, 0.15), (0, 0.16)], 8, 0.5), tint=1, glow=0.7)
+    m.add(lathe([(0.17, 0.13), (0, 0.14)], 8, 0.5), tint=1, glow=0.7)
     return m
 
 
 def special_socket(step):
     m = Model(f"socket_special_{step}")
-    m.add(lathe([(0.52, 0), (0.52, 0.08), (0.46, 0.13), (0.34, 0.14), (0.29, 0.2), (0.2, 0.21), (0.16, 0.16), (0, 0.16)], 12, 0.5), shade=0.6, vary=0.1)
-    m.add(hoop(0.5, 0.045, 0.05, 24), move(0, 0, 0.085), metal=GOLD)
-    m.add(lathe([(0.18, 0.17), (0, 0.18)], 12, 0.5), tint=1, glow=1.0)
-    m.around(4, limb([(0.4, 0, 0.1), (0.41, 0, 0.24), (0.3, 0, 0.36)], [0.05, 0.04, 0.018], 4), phase=0.5, metal=GOLD)
+    m.add(lathe([(0.57, 0), (0.57, 0.06), (0.5, 0.1), (0, 0.1)], 4, 0.5), shade=0.6, vary=0.1)
+    m.add(lathe([(0.36, 0.1), (0.29, 0.17), (0.2, 0.18), (0.16, 0.14), (0, 0.14)], 12, 0.5), shade=0.6, vary=0.1)
+    # A square frame of gold on it.
+    m.add(hoop(0.56, 0.05, 0.04, 4), turn(45), move(0, 0, 0.07), metal=GOLD)
+    m.add(lathe([(0.18, 0.15), (0, 0.16)], 12, 0.5), tint=1, glow=1.0)
+    m.around(4, limb([(0.4, 0, 0.08), (0.41, 0, 0.18), (0.3, 0, 0.28)], [0.05, 0.04, 0.018], 4), phase=0.5, metal=GOLD)
     if step > 0:
         m.around(8, hull([Vector((0, 0.05, 0)), Vector((0, -0.05, 0)), Vector((0.07, 0, 0)), Vector((-0.03, 0, 0.0)), Vector((0.05, 0, 0.16))]), move(0.46, 0, 0.1), metal=GOLD)
         m.add(hoop(0.41, 0.03, 0.03, 24), move(0, 0, 0.145), tint=1, glow=0.9)

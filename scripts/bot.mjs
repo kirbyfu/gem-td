@@ -31,10 +31,11 @@ export const PLAN = CENTRES.flatMap((centre) => RADII.flatMap((radius, i) => rin
 const toCentre = (cell) => Math.hypot((cell % WIDTH) / 2 - CENTRES[0][0], Math.floor(cell / WIDTH) / 2 - CENTRES[0][1])
 
 /** Places the next gem at the first free place of the plan, then on rocks from the middle outwards. Answers the anchor. */
-function placeNext(run) {
+function placeNext(run, plan) {
   const cells = run.cells().slice()
-  const free = PLAN.filter((cell) => (cells[cell] & 15) === 0)
-  const rocks = PLAN.filter((cell) => (cells[cell] & 15) === 1).sort((a, b) => toCentre(a) - toCentre(b))
+  const free = plan.filter((cell) => (cells[cell] & 15) === 0)
+  const rocks = plan.filter((cell) => (cells[cell] & 63) === 1)
+  if (plan === PLAN) rocks.sort((a, b) => toCentre(a) - toCentre(b))
   for (const cell of [...free, ...rocks]) if (run.command(COMMAND.PLACE, cell) === 0) return cell
   for (let cell = 0; cell < CELLS; cell++) if (run.command(COMMAND.PLACE, cell) === 0) return cell
   throw new Error('no room for a gem')
@@ -128,10 +129,11 @@ function spend(run) {
   }
 }
 
-export function playRound(run, sim) {
+/** Another `plan` than the bot's own lists anchors from the middle outwards. */
+export function playRound(run, sim, plan = PLAN) {
   spend(run)
   const drafted = []
-  while (run.state().phase === PHASE.DRAFT) drafted.push(placeNext(run))
+  while (run.state().phase === PHASE.DRAFT) drafted.push(placeNext(run, plan))
   choose(run, sim, drafted)
   craft(run, sim)
   spend(run)
@@ -139,9 +141,9 @@ export function playRound(run, sim) {
 }
 
 /** Plays until the run is over or wave `last` is. `log` gets the state after every wave. */
-export function playGame(run, sim, log = () => {}, last = Infinity) {
+export function playGame(run, sim, log = () => {}, last = Infinity, plan = PLAN) {
   for (;;) {
-    playRound(run, sim)
+    playRound(run, sim, plan)
     let state = run.state()
     while (state.phase === PHASE.WAVE) {
       run.tick(30)

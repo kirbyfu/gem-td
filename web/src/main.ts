@@ -9,6 +9,7 @@ import { drawStats, runMain } from './hud'
 import { drawLive } from './panel'
 import { panFromKeys } from './input'
 import { placeMarks } from './report'
+import { placeLeg } from './route'
 import { begin, showStart, waiting } from './screens'
 import { select, selection } from './selection'
 import { watchFrames } from './settings'
@@ -78,6 +79,7 @@ function frame(now: number): void {
     autoStart(dt)
   }
   placeMarks()
+  placeLeg()
   view.render(sim, owed / TICK, dt)
   watchFrames(now)
 }

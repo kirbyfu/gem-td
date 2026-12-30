@@ -28,11 +28,13 @@ export const game = {
   removing: false,
   /** Whether the route shows how much damage it gets. */
   coverage: false,
+  /** The leg that a refused command would have blocked, for a moment, or -1. */
+  blocked: -1,
 }
 
 type Listener = () => void
-const listeners: Record<'start' | 'events' | 'refresh', Listener[]> = { start: [], events: [], refresh: [] }
-/** `start`: a new run. `events`: the simulation did something. `refresh`: the board or the phase may have changed. */
+const listeners: Record<'start' | 'events' | 'refresh' | 'blocked', Listener[]> = { start: [], events: [], refresh: [], blocked: [] }
+/** `start`: a new run. `events`: the simulation did something. `refresh`: the board or the phase may have changed. `blocked`: `game.blocked` changed. */
 export function on(what: keyof typeof listeners, listener: Listener): void { listeners[what].push(listener) }
 const tell = (what: keyof typeof listeners): void => { for (const listener of listeners[what]) listener() }
 
@@ -43,8 +45,6 @@ export const at = (cell: number): number => (cell >= 0 ? game.cells[cell]! : 0)
 export const isTower = (cell: number): boolean => whatOf(at(cell)) === What.Tower
 export const isDrafted = (cell: number): boolean => whatOf(at(cell)) === What.Drafted
 export const isRock = (cell: number): boolean => whatOf(at(cell)) === What.Rock
-/** Where a point of the route is, in tiles. */
-export const where = (point: number): [number, number] => sim.point(point)
 
 export function startRun(seed: number, difficulty: number, mode = 0): void {
   Object.assign(game, { seed, mode, difficulty, drafted: [], removing: false })
@@ -61,8 +61,8 @@ export function refresh(): void {
   sim.readTowers()
   sim.readMoving()
   if (!building()) game.removing = false
+  view.waving = !building() && !ended()
   view.setCells(game.cells)
-  view.route.set(sim.route(), where)
   view.setLives(game.state.lives / game.state.fullLives)
   tell('refresh')
 }
@@ -112,10 +112,14 @@ function refuse(code: number): void {
   play.refuse()
   toast(refusal(code), true)
   if ((code & 255) !== 5) return
-  view.route.blockedLeg.value = code >> 8
+  const set = (leg: number): void => {
+    game.blocked = leg
+    tell('blocked')
+  }
+  set(code >> 8)
   view.jolt(0.06)
   clearTimeout(flash)
-  flash = window.setTimeout(() => (view.route.blockedLeg.value = -1), 900)
+  flash = window.setTimeout(set, 900, -1)
 }
 
 export function setRemoving(on: boolean): void {
