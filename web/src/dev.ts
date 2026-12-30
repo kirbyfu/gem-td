@@ -45,13 +45,13 @@ const unplaced = ({ stats = [] }: Save, before: Save): number[] =>
 /** Lets a change count for the restart too, whenever in the round it was made. */
 function follow(kind: number): void {
   if (!drafting || !latest) return
-  const { gold, lives, level: chances, hand } = game.state
+  const { gold, lives, level: chances, luck, hand } = game.state
   if (kind === Dev.Gold) drafting = { ...drafting, gold }
   if (kind === Dev.Lives) drafting = { ...drafting, lives }
-  if (kind === Dev.Chances) drafting = { ...drafting, chances }
+  if (kind === Dev.Chances || kind === Dev.Luck) drafting = { ...drafting, chances, luck }
   if (kind === Dev.Hand) drafting = { ...drafting, hand }
-  // The board as it is now, without the gems that aren't settled.
-  if (kind === Dev.Put || kind === Dev.Erase) drafting = { ...latest, placed: [], ready: false, stats: unplaced(latest, drafting) }
+  // The board as it is now, without the gems that aren't settled and what luck did to them.
+  if (kind === Dev.Put || kind === Dev.Erase) drafting = { ...latest, placed: [], ready: false, hand: drafting.hand, wish: drafting.wish, stats: unplaced(latest, drafting) }
 }
 
 /** Uses the tool on the tile anchored at a cell. */

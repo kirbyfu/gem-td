@@ -152,7 +152,7 @@ function gold(stats: Stats): HTMLElement[] {
   const line = (what: string, amount: number): string => `<div><dt>${what}</dt><dd>${number(amount)}</dd></div>`
   const box = make('div', 'ledger', `
     <dl><div class="sum"><dt>Earned</dt><dd>${number(earned)}</dd></div>${line('Kills', stats.killGold)}${line('Found by gems', stats.foundGold)}</dl>
-    <dl><div class="sum"><dt>Spent</dt><dd>${number(spent)}</dd></div>${line('Better chances', stats.onChances)}${line('Upgrades', stats.onUpgrades)}</dl>
+    <dl><div class="sum"><dt>Spent</dt><dd>${number(spent)}</dd></div>${line(state.luck > 0 ? 'Chances and luck' : 'Better chances', stats.onChances)}${line('Upgrades', stats.onUpgrades)}</dl>
     <p>${stats.since > 1 ? 'Opened' : 'Began'} with ${number(stats.start)}${other === 0 ? '' : `, ${other > 0 ? 'got' : 'lost'} ${number(Math.abs(other))} in the dev mode`}, <b>${number(state.gold)} left</b></p>`)
   return [make('h3', '', 'Gold'), box, ...(state.wave > stats.since ? [chart(stats)] : [])]
 }

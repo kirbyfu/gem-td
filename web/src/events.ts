@@ -7,6 +7,7 @@ import { named } from './icons'
 import { $, make, number, retrigger, toast } from './dom'
 import * as crits from './crits'
 import * as feel from './feel'
+import { cheer, luckOf, luckyNews, wishedKind } from './luck'
 import { game, on, RoundName, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
@@ -42,6 +43,8 @@ function handleEvents(): void {
     const b = e[at + 7]!
     switch (event) {
       case Event.Placed:
+        // Of one that came true the next event tells all.
+        if (i + 1 < count && e[at + EVENT] === Event.Lucky) break
         play.place(KIND_LOOKS[a]!.step, KIND_LOOKS[a]!.voice, pan(x))
         feel.placed(a, x, y, b)
         break
@@ -132,6 +135,20 @@ function handleEvents(): void {
       case Event.ChancesRaised:
         play.chances()
         toast(`Better chances from the next hand on: level ${a}`)
+        break
+      case Event.LuckRaised:
+        play.chances()
+        toast(value > 0 ? `Better luck: ${luckOf(a)} for each gem when you pick a lucky one` : 'The best chances, and Lucky Chance with them: pick a lucky gem before a draft')
+        break
+      case Event.Wished:
+        play.place(KIND_LOOKS[wishedKind(a)]!.step, a, 0)
+        toast(`${luckOf(game.state.luck)} for each gem to be ${named(wishedKind(a))}`)
+        break
+      case Event.Lucky:
+        play.lucky(KIND_LOOKS[a]!.voice, pan(x))
+        feel.lucky(a, value, x, y, b)
+        cheer(a, x, y, SPECIAL_FLASH)
+        toast(luckyNews(a, value))
         break
       case Event.WaveStarted:
         report.waveStarted()

@@ -159,6 +159,7 @@ const FIELDS = [
   { id: 'dev-gold', command: Dev.Gold, least: 0, most: 1e6, read: () => game.state.gold },
   { id: 'dev-lives', command: Dev.Lives, least: 1, most: 1e6, read: () => game.state.lives },
   { id: 'dev-chances', command: Dev.Chances, least: 0, most: sim.chances(0).levels - 1, read: () => game.state.level },
+  { id: 'dev-luck', command: Dev.Luck, least: 1, most: sim.luck(0).levels - 1, read: () => game.state.luck },
 ].map((field) => ({ ...field, element: $<HTMLInputElement>(field.id) }))
 for (const { element, command, least, most } of FIELDS) {
   element.max = String(most)
@@ -183,6 +184,7 @@ function drawRun(): void {
   waveField.value = String(building() ? wave + 1 : wave)
   $('dev-endless').innerHTML = `Endless lives <b>${endless ? 'On' : 'Off'}</b>`
   $('dev-endless').classList.toggle('on', endless)
+  $('dev-luck').toggleAttribute('disabled', game.state.luck === 0)
   drawFields()
 }
 

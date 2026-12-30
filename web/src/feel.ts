@@ -7,7 +7,7 @@ import { plateColors } from './creatures'
 import { $, retrigger } from './dom'
 import { Band, Look } from './effects'
 import { sim, view } from './game'
-import { clock } from './materials'
+import { clock, STILL } from './materials'
 import { CELLS, Event, EVENT, FIRST_SLATE, middle, QUALITIES, Shape } from './sim'
 import { kindColors } from './towers'
 
@@ -117,6 +117,30 @@ export function placed(kind: number, x: number, y: number, anchor: number): void
   // It lands after a tenth of a second; what the landing raises waits for it.
   effects.burst(x, y, 0.1, DUST, 9, 2.6, 0.34, Look.Smoke, 1, 0.1)
   effects.burst(x, y, 0.15, own, 6 + step * 4, 2.6 + step * 0.3, 0.07, Look.Streak, 2, 0.1)
+}
+
+/** The dealt gem lifts off, spins, and flashes up as the one wished for. */
+export function lucky(kind: number, dealt: number, x: number, y: number, anchor: number): void {
+  const own = kindColors[kind]!
+  const { effects } = view
+  const [wx, wz] = [worldX(x), worldZ(y)]
+  const flash = STILL ? 0 : SPECIAL_FLASH
+  if (STILL) view.towers.drop(anchor)
+  else view.towers.fuse(anchor, [], flash, dealt)
+  effects.ring(x, y, 2.2, 0.2, flash || 0.4, own, Band.Soft, 0.5, 0.8)
+  effects.particle(wx, 0.8, wz, 0, 0, 0, own, 2.4, 3.2, 0.5, Look.Glow, 0, 0, 1, flash)
+  effects.ring(x, y, 0.3, 4.6, 0.8, own, Band.Shock, 0.8, 1.2, flash)
+  effects.ring(x, y, 0.2, 2.6, 1.1, GOLD, Band.Rune, 0.8, 1.1, flash + 0.06)
+  if (STILL) return
+  effects.particle(wx, 0.8, wz, 0, 0, 0, CRIT, 2.2, 2.4, 0.35, Look.Star, 0, 0, 1, flash)
+  effects.burst(x, y, 0.8, own, 40, 5.5, 0.12, Look.Streak, 2.4, flash)
+  effects.burst(x, y, 0.8, GOLD, 26, 4.4, 0.15, Look.Star, 1.9, flash + 0.05)
+  // Sparks go on rising from it for a while.
+  for (let i = 0; i < 34; i++) effects.particle(wx + (Math.random() - 0.5) * 0.9, 0.3, wz + (Math.random() - 0.5) * 0.9, 0, 2.5 + Math.random() * 4.5, 0, i % 3 ? own : GOLD, 1.7, 0.11, 1, Look.Streak, 0, 1, 0.6, flash + Math.random() * 0.9)
+  setTimeout(() => {
+    view.jolt(0.16)
+    view.post.flash.value = 0.2
+  }, flash * 1000)
 }
 
 export function kept(kind: number, x: number, y: number, anchor: number): void {

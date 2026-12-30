@@ -25,6 +25,7 @@ export const HAND = 5
 export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 } as const
 export const Command = {
   Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11, Slate: 12, Move: 13,
+  RaiseLuck: 14, Wish: 15,
 } as const
 /** What a run can be begun with, as bits. */
 export const Option = { Slates: 1 } as const
@@ -33,7 +34,7 @@ export const Event = {
   Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
   WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
   Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Nova: 25,
-  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32,
+  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32, LuckRaised: 33, Wished: 34, Lucky: 35,
 } as const
 /** Bits of a creature's effects. */
 export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, Weakened: 16, Marked: 32, Lifted: 64 } as const
@@ -55,6 +56,10 @@ export interface State {
   dev: boolean; endless: boolean
   /** Anchors of this round's gems in the order they were placed, `NONE` for those that aren't. */
   drafted: number[]
+  /** Level of Lucky Chance, 0 without it, and the price of the next, 0 at the top. */
+  luck: number; luckPrice: number
+  /** The type wished for in this draft, or `NONE`; whether a gem has become it; and the answer code to a wish now. */
+  wish: number; lucky: boolean; wishAnswer: number
 }
 /** What was counted in a run, in the places that sim/stats.blood lists. */
 export interface Stats {
@@ -108,6 +113,8 @@ export interface Spell { shape: number; damage: number; reach: number; width: nu
 /** One round. `number` is the wave's own; `boss` is set for the boss and the finale, which have none. `toll` is lives lost at each waystone, `taken` what the difficulty multiplies damage by. */
 export interface Wave { look: number; count: number; health: number; speed: number; number: number; colour: number; flies: boolean; boss: boolean; gap: number; toll: number; taken: number }
 export interface Chances { levels: number; quality: number[]; price: number }
+/** Lucky Chance at a level: `rolls` of `of` succeed. `price` is of the next level; a wish brings a gem of `quality`. */
+export interface Luck { levels: number; rolls: number; of: number; price: number; wishPrice: number; quality: number }
 /** The columns of a kind, as listed at `sim_kind` in sim/exports.blood. */
 export interface Kind {
   low: number; high: number; cooldown: number; range: number; hits: number; damageType: number; shotSpeed: number; targets: number
@@ -193,6 +200,7 @@ interface Exports {
   sim_coverage(run: bigint, out: number, length: number): number
   sim_kind(kind: number, out: number, length: number): void
   sim_chances(level: number, out: number, length: number): number
+  sim_luck(level: number, out: number, length: number): number
   sim_wave(run: bigint, wave: number, out: number, length: number): void
   sim_stress(run: bigint, towers: number, creatures: number, shots: number): void
 }
@@ -315,6 +323,7 @@ export class Sim {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
       mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!, number: s[29]!, numbers: s[30]!,
+      luck: s[31]!, luckPrice: s[32]!, wish: s[33]!, lucky: s[34] === 1, wishAnswer: s[35]!,
     }
   }
 
@@ -447,6 +456,12 @@ export class Sim {
     const levels = this.wasm.sim_chances(level, this.u32.at, this.u32.length)
     const out = this.u32.view
     return { levels, quality: Array.from(out.subarray(0, 5)), price: out[5]! }
+  }
+
+  luck(level: number): Luck {
+    const levels = this.wasm.sim_luck(level, this.u32.at, this.u32.length)
+    const out = this.u32.view
+    return { levels, rolls: out[0]!, of: out[1]!, price: out[2]!, wishPrice: out[3]!, quality: out[4]! }
   }
 
   wave(wave: number): Wave {

@@ -170,6 +170,14 @@ export function effects(mix: Mix) {
       if (ready('clear', 0.05)) mix.play(`crumble-${variant('crumble', 3)}` as Clip, { db: -4, rate: loose(60) })
     },
     chances(): void { moment('chances', 1) },
+    /** A lucky gem: gathered as a special, then its own ring runs up the scale into the four glasses. */
+    lucky(type: number, pan: number): void {
+      if (!ready('lucky', 0.1)) return
+      duck('special')
+      mix.play('special-gather', { db: -2 })
+      ;[5, 7, 8, 10].forEach((step, i) => mix.play(`ring-${type}-1` as Clip, { db: -1 + i, rate: shift(pitch(step) - pitch(9)), pan, delay: SPECIAL_FLASH + i * 0.075 }))
+      mix.play('chances', { db: 2, delay: SPECIAL_FLASH + 0.3 })
+    },
     wave(): void { moment('wave', 1, 0.2) },
     boss(): void {
       if (moment('boss', 3, 0.5)) duck('boss')

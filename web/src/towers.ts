@@ -124,15 +124,15 @@ export class Towers {
     return this.crowns[kind]!
   }
 
-  /** Draws gems into the one at `anchor`, which only shows after `seconds`. Call before the board changes. */
-  fuse(anchor: number, from: number[], seconds: number): void {
+  /** Draws gems into the one at `anchor`, which only shows after `seconds`. Until then it is of kind `own`. Call before the board changes. */
+  fuse(anchor: number, from: number[], seconds: number, own = kindOf(this.cells[anchor]!)): void {
     const at = (cell: number): [number, number] => {
       const [x, y] = middle(cell)
       return [worldX(x), worldZ(y)]
     }
     const [x, z] = at(anchor)
     this.fusions.push({
-      anchor, x, z, own: kindOf(this.cells[anchor]!), since: clock.value, until: clock.value + seconds,
+      anchor, x, z, own, since: clock.value, until: clock.value + seconds,
       from: from.map((cell) => ({ x: at(cell)[0], z: at(cell)[1], kind: kindOf(this.cells[cell]!) })),
     })
     this.bornAt[anchor] = clock.value + seconds

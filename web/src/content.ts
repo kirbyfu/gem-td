@@ -245,6 +245,9 @@ export function refusal(code: number): string {
     case 17: return "Those gems don't make that together"
     case 18: return 'Too near a slate of the same family'
     case 19: return "It can't be moved again"
+    case 20: return 'Lucky Chance comes with the best chances'
+    case 21: return 'One lucky gem a round'
+    case 22: return 'Only before the first gem is placed'
     default: return "That didn't work"
   }
 }

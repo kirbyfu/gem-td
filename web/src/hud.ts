@@ -7,6 +7,7 @@ import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from '
 import { $, button, dot, make, number, retrigger } from './dom'
 import { brushing, building, command, ended, ERASER, game, isSlateKind, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
+import { luckOf } from './luck'
 import { pointsTo } from './preview'
 import { showOffer } from './recipes'
 import { Dev, ROCK } from './save'
@@ -138,9 +139,15 @@ function drawTools(): void {
 
   const { quality, levels, price } = sim.chances(state.level)
   const level = $('level')
-  level.innerHTML = price === 0 ? 'Best chances' : `Better chances · ${price} gold <kbd>U</kbd>`
-  level.title = price === 0 ? '' : `Then ${odds(sim.chances(state.level + 1).quality)}`
-  $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>`
+  const { luck, luckPrice } = state
+  if (price > 0) {
+    level.innerHTML = `Better chances · ${price} gold <kbd>U</kbd>`
+    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Lucky Chance comes with it: pay to pick a type before a draft, and one of its gems may become a Perfect of it' : ''}`
+  } else {
+    level.innerHTML = luckPrice > 0 ? `Better luck · ${luckPrice} gold <kbd>U</kbd>` : 'Best chances and luck'
+    level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} for each gem instead of ${luckOf(luck)}, when you pick a lucky one` : ''
+  }
+  $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>${luck > 0 ? `<p>Luck ${luck} of ${sim.luck(luck).levels - 1}: ${luckOf(luck)} for each gem</p>` : ''}`
 }
 /** Shows the shapes of the tiers: the diamond, which has the least colour. */
 const CLEAR = 2 * QUALITIES
@@ -182,7 +189,8 @@ export function setAuto(value: boolean): void {
   $('auto').setAttribute('aria-pressed', String(value))
 }
 
-export const raiseChances = (): void => void command(Command.RaiseChances)
+/** Buys the next level of the chances, and after the last of luck. */
+export const raiseChances = (): void => void command(game.state.levelPrice > 0 ? Command.RaiseChances : Command.RaiseLuck)
 /** Does what the big button says. */
 export const runMain = (): void => mainAction().run?.()
 

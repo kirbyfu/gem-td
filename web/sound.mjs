@@ -354,7 +354,7 @@ async function effects() {
     const specials = Array.from({ length: 14 }, (_, i) => 8 + i)
     /** Sounds of moments that matter; those of every shot, which have to stay well below them; and the rest. */
     const important = [
-      ...types.map((type) => ['place', type % 6, type, 0]), ['keep', 0], ['combine', 1], ['combine', 5], ['downgrade'], ['special'], ['divine'], ['upgrade'], ['chances'],
+      ...types.map((type) => ['place', type % 6, type, 0]), ['keep', 0], ['combine', 1], ['combine', 5], ['downgrade'], ['special'], ['divine'], ['upgrade'], ['chances'], ['lucky', 2, 0], ['lucky', 5, 0],
       ['refuse'], ['wave'], ['boss'], ['finale'], ['leak'], ['scored'], ['lost'], ['death', 1, 0, 0],
     ]
     const frequent = [...types.map((type) => ['fire', type, 0, 0]), ...specials.map((shape) => ['fire', shape, 0, 0]), ...types.map((type) => ['hit', type, 0])]
@@ -364,7 +364,7 @@ async function effects() {
     ]
     const faint = [['hover']]
     /** Sounds with notes, which have to be the key's. */
-    const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'divine', 'upgrade', 'chances', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level', 'crit']
+    const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'divine', 'upgrade', 'chances', 'lucky', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level', 'crit']
     const rows = []
     const random = Math.random
     for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {

@@ -152,4 +152,6 @@ export function mainAction(): Main {
   return { text: 'Choose a gem to keep', note: '' }
 }
 
-export const canRaise = (): boolean => game.state.levelPrice > 0 && game.state.gold >= game.state.levelPrice && game.state.phase < Phase.Over
+/** What better chances cost now, or once those are the best, better luck. 0 when both are. */
+export const raisePrice = (): number => game.state.levelPrice || game.state.luckPrice
+export const canRaise = (): boolean => raisePrice() > 0 && game.state.gold >= raisePrice() && game.state.phase < Phase.Over

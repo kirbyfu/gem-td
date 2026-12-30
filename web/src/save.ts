@@ -5,7 +5,7 @@ import type { State } from './sim'
 /** The commands of `sim_dev`, listed in docs/INTERFACE.md. */
 export const Dev = {
   Draft: 101, Gold: 102, Lives: 103, Chances: 104, Put: 105, Erase: 106, Hand: 107, Settle: 108, Win: 109, Endless: 110,
-  Kills: 111, TowerKills: 112, TowerDamage: 113, Moves: 114, Stat: 115,
+  Kills: 111, TowerKills: 112, TowerDamage: 113, Moves: 114, Stat: 115, Luck: 116, Wish: 117,
 } as const
 /** What `Dev.Put` takes for a rock. */
 export const ROCK = 0xffffffff
@@ -30,6 +30,10 @@ export interface Save {
   lives: number
   /** Chance level. */
   chances: number
+  /** Level of Lucky Chance. Without it the one that the chances bring. */
+  luck?: number
+  /** The type wished for in this draft, and 1 if a gem of the hand has become it. */
+  wish?: number[] | undefined
   kills: number
   hand: number[]
   /** Anchors of the gems of the hand that are on the board, in order. */
@@ -48,6 +52,8 @@ const TOWER = 12
 const FIRST_SLATE = 80
 const PLACE = 1
 const PRIORITY = 10
+/** No type is wished for. */
+const NONE = 0xffffffff
 /** What the kinds of slates were counted from up to version 4, before the Stone of God came in front of them. */
 const SLATES_BEFORE = 79
 /** The places of kinds in `sim_stats`. */
@@ -62,7 +68,7 @@ export function capture(seed: number, state: State, cells: Uint32Array, towers: 
   const anchors = (what: number): number[] => [...cells].flatMap((cell, at) => ((cell & 63) === what ? [at] : []))
   return {
     v: VERSION, seed, mode: state.mode, difficulty: state.difficulty, options: state.options, wave: state.wave + 1, gold: state.gold, lives: state.lives,
-    chances: state.level, kills: state.kills, hand: [...state.hand], placed: state.drafted.filter((anchor) => (cells[anchor]! & 63) === 2),
+    chances: state.level, ...(state.luck > 0 && { luck: state.luck }), ...(state.wish !== NONE && { wish: [state.wish, Number(state.lucky)] }), kills: state.kills, hand: [...state.hand], placed: state.drafted.filter((anchor) => (cells[anchor]! & 63) === 2),
     ready: state.phase === READY, rocks: anchors(1),
     towers: Array.from({ length: towerCount }, (_, i) => {
       const at = i * TOWER
@@ -89,6 +95,7 @@ export function restore(run: Run, save: Save): string[] {
   }
   attempt('the wave', run.dev(Dev.Draft, 0, save.wave))
   attempt('the chance level', run.dev(Dev.Chances, 0, save.chances))
+  if (save.luck) attempt('the luck', run.dev(Dev.Luck, 0, save.luck))
   attempt('the gold', run.dev(Dev.Gold, 0, save.gold))
   attempt('the lives', run.dev(Dev.Lives, 0, save.lives))
   run.dev(Dev.Kills, 0, save.kills)
@@ -102,6 +109,8 @@ export function restore(run: Run, save: Save): string[] {
   }
   save.hand.forEach((kind, slot) => attempt('gems of the hand', run.dev(Dev.Hand, slot, kind)))
   for (const cell of save.placed) attempt('gems of the hand', run.command(PLACE, cell))
+  // After its gems, which would be rolled for again. The places left have the rolls they had.
+  if (save.wish) attempt('the lucky gem', run.dev(Dev.Wish, save.wish[1] ?? 0, save.wish[0]))
   if (save.ready) run.dev(Dev.Settle)
   // Last, because everything above was counted too. Without a history it begins here.
   const stats = save.stats ?? [save.wave, save.gold]
@@ -128,15 +137,15 @@ export function check(raw: unknown): Save | string {
   const list = (value: unknown): value is number[] => Array.isArray(value) && value.length <= 5120 && value.every(whole)
   const numbers = [save.options, save.seed, save.mode, save.difficulty, save.wave, save.gold, save.lives, save.chances, save.kills]
   const towers = save.towers
-  const { stats } = save
-  const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2) && (stats === undefined || list(stats))
+  const { stats, luck, wish } = save
+  const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2) && (stats === undefined || list(stats)) && (luck === undefined || whole(luck)) && (wish === undefined || (list(wish) && wish.length > 0))
   // The simulation has no answer for these two, it stops.
   if (!fine || (save.mode as number) > 0 || (save.difficulty as number) > 5 || (save.options as number) > 1) return 'That saved state is damaged'
   // One kind more before the slates.
   const now = (kind: number): number => (save.v as number) < 5 && kind >= SLATES_BEFORE ? kind + 1 : kind
   return {
     v: VERSION, seed: save.seed as number, mode: save.mode as number, difficulty: save.difficulty as number, options: save.options as number, wave: save.wave as number, gold: save.gold as number,
-    lives: save.lives as number, chances: save.chances as number, kills: save.kills as number, hand: save.hand as number[], placed: save.placed as number[],
+    lives: save.lives as number, chances: save.chances as number, ...(luck !== undefined && { luck: luck as number }), ...(wish !== undefined && { wish: wish as number[] }), kills: save.kills as number, hand: save.hand as number[], placed: save.placed as number[],
     ready: save.ready === true, rocks: save.rocks as number[], towers: (towers as SavedTower[]).map(([cell, kind, ...rest]) => [cell!, now(kind!), ...rest]),
     ...(stats !== undefined && { stats: (stats as number[]).map((value, at) => (STATS_KINDS.includes(at) ? now(value) : value)) }),
   }
