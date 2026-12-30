@@ -175,8 +175,8 @@ an event, with a slanted number with a mark, crossing cuts, shards that fly on w
 breath of standstill. A blow that kills gets more of everything. Close hits on one creature add up in one number, at most
 nine numbers show, two of them huge, and none covers another. The setting "Damage numbers" turns them off.
 
-**New gems:** until one is kept, circles in the colour of each new gem close in on it, one every fifth of a second, faster
-and faster, and vanish at its edge. They have a light core and dark sides, so that they show on any ground, and lie over
+**New gems:** until one is kept, circles in the colour of each new gem close in on it, one after another in 0.4 s, faster
+and faster, and vanish at its edge. They are thin and half see-through, a hint and not a sign, and lie over
 floor and rocks but under every gem: nothing bright is ever drawn over one. Everything else steps back meanwhile: older
 gems, rocks, plates, slates, ready signs and burning ground are darker and duller, but still tell what they are. Gems that
 are pointed at, selected or part of a plan keep their colour. The new gem that is pointed at, on the board or by its card,

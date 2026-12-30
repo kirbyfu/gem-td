@@ -8,16 +8,18 @@ import { clock } from './materials'
 
 /** Seconds that a circle takes to close in, and how many are on their way to a gem at a time. */
 const CLOSING = 0.42
-const AT_ONCE = 2
+const AT_ONCE = 1
 /** Where one starts and ends, in tiles from the middle of the gem: a poor gem is smaller than a perfect one. */
-const START = 1.75
+const START = 1.4
 const END = [0.44, 0.48, 0.52, 0.57, 0.62, 0.68]
 /** Half the width of the line, and of the dark edge at both sides of it. */
-const HALF = 0.075
-const EDGE = 0.05
+const HALF = 0.03
+const EDGE = 0.014
 /** For the gem that is pointed out, and for the others meanwhile. */
-const PICKED = { start: 2.1, half: 0.12, power: 1 }
-const OTHERS = 0.3
+const PICKED = { start: 1.6, half: 0.035, power: 0.75 }
+/** How much of a circle is seen: a hint, not a sign that hides the maze. */
+const POWER = 0.55
+const OTHERS = 0.18
 /** Where circles end that would run through the rings of a selection or an action. */
 const OUTSIDE = 1.1
 /** Where the circle stands still for who asked for less motion: outside those of the selection and of what is ready. */
@@ -47,7 +49,7 @@ function material(): THREE.Material {
     const line = within(half)
     // Light in the middle and dark at the sides, so that it shows on the floor, on rocks and among bright gems.
     const core = smoothstep(half.mul(0.75), 0, off)
-    const tone = mix(own.rgb, vec3(1), core.mul(0.55)).mul(0.95)
+    const tone = mix(own.rgb, vec3(1), core.mul(0.3)).mul(0.95)
     const cover = max(line, within(half.add(EDGE)).mul(0.75))
     return vec4(mix(vec3(0.005, 0.006, 0.012), tone, line), cover.mul(own.a))
   })()
@@ -65,9 +67,9 @@ export class Closing {
     this.batch.begin()
     gems.forEach((gem, i) => {
       const chosen = gem === picked
-      const power = chosen ? PICKED.power : calm || picked ? OTHERS : 1
+      const power = chosen ? PICKED.power : calm || picked ? OTHERS : POWER
       const half = chosen ? PICKED.half : HALF
-      if (STILL) return this.put(gem, RESTING, half, power)
+      if (STILL) return this.put(gem, RESTING, half, Math.min(1, power * 1.5))
       const start = chosen ? PICKED.start : START
       const end = chosen && calm ? OUTSIDE : END[gem.step]!
       for (let one = 0; one < AT_ONCE; one++) {
@@ -75,7 +77,7 @@ export class Closing {
         const way = (clock.value / CLOSING + one / AT_ONCE + i * GOLDEN) % 1
         // Slowly at first, then faster and faster.
         const radius = start - (start - end) * way ** 1.8
-        this.put(gem, radius, half, power * Math.min(1, way * 6))
+        this.put(gem, radius, half, power * Math.min(1, way * 5))
       }
     })
     this.batch.end()

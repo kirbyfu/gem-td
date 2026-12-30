@@ -537,7 +537,7 @@ const scenarios = {
       for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
       return { circles: view.closing.mesh.geometry.instanceCount, aside: Math.round(view.aside * 100) / 100, picked: view.picked }
     })
-    assert.deepEqual(await marking(), { circles: 10, aside: 1, picked: -1 })
+    assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
     // A second of it, a twentieth at a time.
     await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
     await page.waitForTimeout(400)
