@@ -17,10 +17,10 @@ In `sim/`:
 | `tick.blood` | spawning, walking, leaks, end of a wave, score |
 | `stress.blood` | a full board, only for `mise run bench` |
 
-- Numbers marked `// ?` in the two tables are our own. [CONTENT.md](CONTENT.md) lists what is simplified.
-- `mise run balance [runs] [difficulty]`, 60 runs: the bot finishes 65% on Easy, 33% on Normal, 7% on Hard and 2% on
-  Extreme. Fliers and the two bosses take most lives. It ends with about 2,000 gold that it can't use.
-- `mise run bench`: with 150 towers, 500 creatures and 1000 shots a tick takes 0.08 ms (p99 0.5 ms); working out
+- The numbers and rules are the original map's, read from the user's copy. [CONTENT.md](CONTENT.md) lists where ours differs.
+- `mise run balance`, 60 runs in the spiral maze: the bot finishes 23% on Easy and 8% on Normal, and nothing in its own
+  maze. Untuned on purpose; the user judges by playing.
+- `mise run bench`: with 150 towers, 500 creatures and 1000 shots a tick takes 0.08 ms (p99 0.9 ms); working out
   the route takes 0.6 ms (p99 0.7 ms).
 
 In `web/src/`:
@@ -54,7 +54,7 @@ and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `act
 `groups.ts`).
 
 **Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
-`web/src/slates.ts`). The simple bot does worse with them (18 to 23% finished instead of 29%).
+`web/src/slates.ts`). Balance not measured since the original's numbers came in.
 
 **Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
 
@@ -64,9 +64,9 @@ over the gem that dealt it, which the Crit event names.
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
 
-**Next, milestone 4:** Swarm and Time modes.
+**Next, milestone 4:** Swarm and Time modes, whose exact rules are in CONTENT.md. Waits for the user's "go".
 
-**Later:** replays from seed and commands, SC2's real numbers.
+**Later:** replays from seed and commands.
 
 **Open:** the coverage view only knows ground creatures. Shots carry no origin, so the page guesses it and lobbed shots
 fly flat at 8x. The recipe book and the panel for several gems cover the board's right edge. Nobody but the user can
