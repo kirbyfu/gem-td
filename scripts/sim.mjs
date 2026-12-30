@@ -8,7 +8,7 @@ export const COMMAND = {
 /** Bits of the options that a run starts with. */
 export const OPTION = { SLATES: 1 }
 /** Kinds from here on are slates. */
-export const FIRST_SLATE = 79
+export const FIRST_SLATE = 80
 export const DIFFICULTY = ['Easy', 'Normal', 'Hard', 'Extreme', 'Insane', 'Absurd']
 /** In cells, which are half a tile. */
 export const WIDTH = 80
@@ -38,7 +38,7 @@ export async function load() {
   const cells = buffer(Uint32Array, CELLS)
   const terrain = buffer(Uint8Array, CELLS)
   const options = buffer(Uint32Array, 32)
-  const recipes = buffer(Uint32Array, 32 * 5)
+  const recipes = buffer(Uint32Array, 32 * 8)
   const slates = buffer(Uint32Array, 32 * 7)
   const recipeState = buffer(Uint32Array, 32)
   const route = buffer(Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
@@ -52,7 +52,7 @@ export async function load() {
   const stats = buffer(Uint32Array, STATS)
   const score = buffer(Float64Array, 2)
   const dealt = buffer(Float64Array, 2560 * 5)
-  const offers = buffer(Uint32Array, 64 * 13)
+  const offers = buffer(Uint32Array, 64 * 14)
 
   /** Splits the first `count` records of a buffer into objects with these names. */
   const records = (view, count, names) => Array.from({ length: count }, (_, i) =>
@@ -64,7 +64,11 @@ export async function load() {
     recipes() {
       const count = sim.sim_recipes(...recipes.args) >>> 0
       const view = recipes.read()
-      return Array.from({ length: count }, (_, i) => ({ result: view[i * 5], from: [...view.slice(i * 5 + 1, i * 5 + 5)].filter((kind) => kind !== NONE) }))
+      return Array.from({ length: count }, (_, i) => ({
+        result: view[i * 8], from: [...view.slice(i * 8 + 1, i * 8 + 6)].filter((kind) => kind !== NONE),
+        // For one that takes any gems of a quality, each of another type, how many and which quality.
+        types: view[i * 8 + 6], quality: view[i * 8 + 7],
+      }))
     },
     /** Each slate's gem with the flawed ones that go with it, or the two slates it is combined from. */
     slates() {
@@ -75,7 +79,7 @@ export async function load() {
     /** The columns, in the order listed at `sim_kind` in sim/exports.blood. */
     kind(kind) {
       sim.sim_kind(kind, ...row.args)
-      return [...row.read().slice(0, 74)]
+      return [...row.read().slice(0, 75)]
     },
     start(seed, { mode = 0, difficulty = 1, extras = 0 } = {}) {
       const handle = sim.sim_new(seed, mode, difficulty, extras)
@@ -139,8 +143,8 @@ export async function load() {
           chosen.read().set(cells)
           const count = sim.sim_offers(handle, chosen.args[0], cells.length, ...offers.args) >>> 0
           const real = (list) => [...list].filter((cell) => cell !== NONE)
-          return Array.from({ length: count }, (_, i) => offers.read().slice(i * 13, i * 13 + 13))
-            .map((o) => ({ command: o[0], arg: o[1], result: o[2], used: real(o.slice(3, 7)), rest: real(o.slice(7, 12)), place: o[12] }))
+          return Array.from({ length: count }, (_, i) => offers.read().slice(i * 14, i * 14 + 14))
+            .map((o) => ({ command: o[0], arg: o[1], result: o[2], used: real(o.slice(3, 8)), rest: real(o.slice(8, 13)), place: o[13] }))
         },
         recipeState() {
           const count = sim.sim_recipe_state(handle, ...recipeState.args) >>> 0

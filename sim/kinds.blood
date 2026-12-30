@@ -6,9 +6,9 @@ pub const QUALITIES: u64 = 6
 pub const TYPES: u64 = 8
 pub const BASIC_KINDS: u64 = 48
 /// `craft.Stock` has this size written out, so change it with this.
-pub const KIND_COUNT: u64 = 91
+pub const KIND_COUNT: u64 = 92
 /// Kinds from here on are slates: they lie on the ground, creatures walk over them, and `slates.blood` has their rules.
-pub const FIRST_SLATE: u64 = 79
+pub const FIRST_SLATE: u64 = 80
 
 /// As a number of targets: everything in range, all struck at once.
 pub const ALL: u64 = 1000
@@ -29,6 +29,9 @@ pub const WEAKEN_SORTS: u64 = 3
 /// Attack speed auras: opals, the Great Aquamarine, slates.
 pub const HASTE: u64 = 0
 pub const RUSH: u64 = 1
+/// Damage auras: Black Opals, the Stone of God, slates.
+pub const STRENGTH: u64 = 0
+pub const BLESSING: u64 = 1
 
 /// Everything a tower does. A column left out does nothing.
 pub struct Kind {
@@ -108,6 +111,7 @@ pub struct Kind {
     /// Share added to the damage of towers in the radius, itself included.
     pub might: f32 = 0.0
     pub might_radius: f32 = 0.0
+    pub might_family: u64 = STRENGTH
     /// Pays at most once a wave for each tower.
     pub gold_chance: u32 = 0
     /// The kind it can be upgraded to, and the gold for it.
@@ -146,7 +150,7 @@ pub struct Kind {
 }
 
 // From SC2, with distances halved: two of its units are a tile. Only the shot speeds are ours (?).
-pub const KINDS: [Kind; 91] = [
+pub const KINDS: [Kind; 92] = [
     // Amethyst, 0
     Kind { low: 10.0, high: 15.0, cooldown: 0.8, range: 5.5 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weak: 1.0 },
     Kind { low: 19.0, high: 27.0, cooldown: 1.0, range: 6.0 + EDGE, damage_type: VIOLET, shot_speed: 20.0, ground: false, weak: 0.75 },
@@ -247,20 +251,22 @@ pub const KINDS: [Kind; 91] = [
     // Paraiba Tourmaline, Paraiba Tourmaline Facet, 77
     Kind { low: 10.0, high: 400.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, chain_chance: 10000, links_from: 9, links: 1, nova_radius: 2.0, weaken_radius: 4.5, aura_family: 3, aura_air: false, nova_chance: 2000, nova: 250.0, weaken_aura: 0.2, next: 78, price: 275 },
     Kind { low: 160.0, high: 550.0, cooldown: 0.75, range: 4.5 + EDGE, damage_type: WATER, chain_chance: 10000, links_from: 9, links: 1, nova_radius: 2.0, weaken_radius: 4.5, aura_family: 3, aura_air: false, nova_chance: 2500, nova: 400.0, weaken_aura: 0.3 },
+    // Stone of God, 79
+    Kind { low: 1000.0, high: 1500.0, cooldown: 0.5, range: 7.5 + EDGE, damage_type: NO_TYPE, weak: 1.0, shot_speed: 24.0, might: 0.5, might_radius: 7.5, might_family: BLESSING },
     // Slates, from here on; none of this is from SC2. A range of 1.4 is WC3's touching distance, from edge to edge there. (?)
-    // Hold, Air, Ancient, 79
+    // Hold, Air, Ancient, 80
     Kind { low: 160.0, high: 160.0, cooldown: 3.5, range: 1.4, air: false, damage_type: YELLOW, grabs: true, stun_chance: 10000, stun_seconds: 1.5, kill_damage: 20.0, levels: 0, taunt: 4.7 },
     Kind { low: 40.0, high: 40.0, cooldown: 0.5, range: 6.6, ground: false, damage_type: VIOLET, shot_speed: 20.0, level_bonus: 0.05 },
     Kind { low: 640.0, high: 640.0, cooldown: 5.0, range: 1.4, damage_type: WHITE, grabs: true, stun_chance: 10000, stun_seconds: 3.0, stun_most: 7.0, weaken_hit: 0.3, weaken_sort: 2, weaken_hit_air: 0.15, weaken_more: 0.15, weaken_more_air: 0.05, kill_damage: 20.0, levels: 0, taunt: 4.7 },
-    // Opal Vein, Slow, Wraith, 82
+    // Opal Vein, Slow, Wraith, 83
     Kind { low: 80.0, high: 80.0, cooldown: 0.5, range: 1.4, air: false, damage_type: OPAL, haste: 0.11, haste_radius: 5.5, level_bonus: 0.05 },
     Kind { low: 100.0, high: 100.0, cooldown: 0.5, range: 1.4, air: false, damage_type: WHITE, drag: 0.15, spreads: true, level_bonus: 0.05 },
     Kind { low: 200.0, high: 200.0, cooldown: 0.3, range: 1.4, air: false, damage_type: RED, haste: 0.11, haste_radius: 7.8, blast: 500.0, blast_radius: 1.95, blast_outer: 5.9, level_bonus: 0.05 },
-    // Spell, Poison, Elder, 85
+    // Spell, Poison, Elder, 86
     Kind { low: 30.0, high: 40.0, cooldown: 0.5, range: 1.4, damage_type: WATER, cast_chance: 2500, spell: 0, casts: 3, level_bonus: 0.05 },
     Kind { low: 20.0, high: 20.0, cooldown: 1.25, range: 1.4, damage_type: GREEN, slow: 0.25, slow_seconds: 20.1, slow_family: SLATE, poison: 10.0, poison_seconds: 20.1, spreads: true, level_bonus: 0.1, levels: 10 },
     Kind { low: 100.0, high: 100.0, cooldown: 0.33, range: 1.4, damage_type: BLUE, cast_chance: 3500, spell: 3, casts: 4, level_bonus: 0.1, levels: 10 },
-    // Damage, Range, Viper, 88
+    // Damage, Range, Viper, 89
     Kind { low: 256.0, high: 256.0, cooldown: 1.0, range: 1.4, air: false, damage_type: WHITE, might: 0.1, might_radius: 1.95, kill_damage: 10.0, levels: 0 },
     Kind { low: 15.0, high: 15.0, cooldown: 0.5, range: 4.7, damage_type: RED, targets: ALL, level_bonus: 0.05 },
     Kind { low: 30.0, high: 30.0, cooldown: 0.5, range: 5.9, damage_type: RED, targets: ALL, burn: 50.0, burn_radius: 3.1, might: 0.1, might_radius: 3.1, might_level: 0.03, level_bonus: 0.1, levels: 10 },
@@ -345,40 +351,51 @@ pub const SPELLS: [Spell; 7] = [
     Spell { shape: CONE, damage: 200.0, reach: 4.7, most: 9 },
 ]
 
-/// Up to four gems that make a special; `NONE` pads. The same kind twice needs two gems.
+/// The most gems a recipe takes. The lists of gems in `craft` and `choice` have this size written out.
+pub const MOST_GEMS: u64 = 5
+
+/// The gems that make a special, `NONE` pads: either those of `from`, where the same kind twice needs two gems, or `types`
+/// gems of a quality, each of another type.
 @derive(Copy)
 pub struct Recipe {
     pub result: u64
-    pub from: [u64; 4]
+    pub from: [u64; 5] = [NONE; 5]
+    pub types: u64 = 0
+    pub quality: u64 = NONE
 }
 
-pub const RECIPES: [Recipe; 13] = [
+/// What four Perfect gems alike of one draft combine into, or `NONE` for a Great as two do.
+pub const FOUR_PERFECTS: u64 = 79
+
+pub const RECIPES: [Recipe; 14] = [
     // Malachite: chipped emerald, chipped aquamarine, chipped opal
-    Recipe { result: 48, from: [18, 6, 24, NONE] },
+    Recipe { result: 48, from: [18, 6, 24, NONE, NONE] },
     // Silver: chipped topaz, chipped diamond, chipped sapphire
-    Recipe { result: 51, from: [42, 12, 36, NONE] },
+    Recipe { result: 51, from: [42, 12, 36, NONE, NONE] },
     // Star Ruby: flawed ruby, chipped ruby, chipped amethyst
-    Recipe { result: 54, from: [31, 30, 0, NONE] },
+    Recipe { result: 54, from: [31, 30, 0, NONE, NONE] },
     // Jade: flawless emerald, normal opal, flawed sapphire
-    Recipe { result: 57, from: [21, 26, 37, NONE] },
+    Recipe { result: 57, from: [21, 26, 37, NONE, NONE] },
     // Red Crystal: normal ruby, normal emerald, flawed amethyst
-    Recipe { result: 60, from: [32, 20, 1, NONE] },
+    Recipe { result: 60, from: [32, 20, 1, NONE, NONE] },
     // Blood Stone: perfect ruby, flawless aquamarine, normal amethyst
-    Recipe { result: 63, from: [34, 9, 2, NONE] },
+    Recipe { result: 63, from: [34, 9, 2, NONE, NONE] },
     // Black Opal: perfect opal, flawless diamond, normal aquamarine
-    Recipe { result: 65, from: [28, 15, 8, NONE] },
+    Recipe { result: 65, from: [28, 15, 8, NONE, NONE] },
     // Dark Emerald: perfect emerald, flawless sapphire, flawed topaz
-    Recipe { result: 67, from: [22, 39, 43, NONE] },
+    Recipe { result: 67, from: [22, 39, 43, NONE, NONE] },
     // Gold: perfect amethyst, flawless amethyst, flawed diamond
-    Recipe { result: 69, from: [4, 3, 13, NONE] },
+    Recipe { result: 69, from: [4, 3, 13, NONE, NONE] },
     // Pink Diamond: perfect diamond, normal diamond, normal topaz
-    Recipe { result: 71, from: [16, 14, 44, NONE] },
+    Recipe { result: 71, from: [16, 14, 44, NONE, NONE] },
     // Uranium 238: perfect topaz, normal sapphire, flawed opal
-    Recipe { result: 73, from: [46, 38, 25, NONE] },
+    Recipe { result: 73, from: [46, 38, 25, NONE, NONE] },
     // Yellow Sapphire: perfect sapphire, flawless topaz, flawless ruby
-    Recipe { result: 75, from: [40, 45, 33, NONE] },
+    Recipe { result: 75, from: [40, 45, 33, NONE, NONE] },
     // Paraiba Tourmaline: perfect aquamarine, flawless opal, flawed emerald, flawed aquamarine
-    Recipe { result: 77, from: [10, 27, 19, 7] },
+    Recipe { result: 77, from: [10, 27, 19, 7, NONE] },
+    // Stone of God: five Perfect gems of five types. Ours; SC2 only has the four alike.
+    Recipe { result: 79, types: 5, quality: 4 },
 ]
 
 /// How often a slate can be moved. Combining gives the new one all its moves again.
@@ -401,27 +418,27 @@ pub struct SlateRecipe {
 /// By result, from `FIRST_SLATE` on.
 pub const SLATES: [SlateRecipe; 12] = [
     // Hold: normal topaz and flawed amethyst or sapphire
-    SlateRecipe { result: 79, gem: 44, with: [1, 37, NONE] },
+    SlateRecipe { result: 80, gem: 44, with: [1, 37, NONE] },
     // Air: normal amethyst and flawed emerald, opal or ruby
-    SlateRecipe { result: 80, gem: 2, with: [19, 25, 31] },
+    SlateRecipe { result: 81, gem: 2, with: [19, 25, 31] },
     // Ancient: Hold and Air
-    SlateRecipe { result: 81, parts: [79, 80] },
+    SlateRecipe { result: 82, parts: [80, 81] },
     // Opal Vein: normal opal and flawed ruby or topaz
-    SlateRecipe { result: 82, gem: 26, with: [31, 43, NONE] },
+    SlateRecipe { result: 83, gem: 26, with: [31, 43, NONE] },
     // Slow: normal sapphire and flawed aquamarine, diamond or emerald
-    SlateRecipe { result: 83, gem: 38, with: [7, 13, 19] },
+    SlateRecipe { result: 84, gem: 38, with: [7, 13, 19] },
     // Wraith: Opal Vein and Slow
-    SlateRecipe { result: 84, parts: [82, 83] },
+    SlateRecipe { result: 85, parts: [83, 84] },
     // Spell: normal aquamarine and flawed amethyst or diamond
-    SlateRecipe { result: 85, gem: 8, with: [1, 13, NONE] },
+    SlateRecipe { result: 86, gem: 8, with: [1, 13, NONE] },
     // Poison: normal emerald and flawed aquamarine, opal or topaz
-    SlateRecipe { result: 86, gem: 20, with: [7, 25, 43] },
+    SlateRecipe { result: 87, gem: 20, with: [7, 25, 43] },
     // Elder: Spell and Poison
-    SlateRecipe { result: 87, parts: [85, 86] },
+    SlateRecipe { result: 88, parts: [86, 87] },
     // Damage: normal diamond and flawed opal or sapphire
-    SlateRecipe { result: 88, gem: 14, with: [25, 37, NONE] },
+    SlateRecipe { result: 89, gem: 14, with: [25, 37, NONE] },
     // Range: normal ruby and flawed amethyst, ruby or topaz
-    SlateRecipe { result: 89, gem: 32, with: [1, 31, 43] },
+    SlateRecipe { result: 90, gem: 32, with: [1, 31, 43] },
     // Viper: Damage and Range
-    SlateRecipe { result: 90, parts: [88, 89] },
+    SlateRecipe { result: 91, parts: [89, 90] },
 ]

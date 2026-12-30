@@ -66,6 +66,8 @@ test "damage counts 1.75 times against its own colour, half against its opposite
             assert factor(row[0] - 1, colour) == (if colour == row[2] { 0.75 } else { wanted })
         }
     }
+    // The Stone of God has no type.
+    for colour in 0u64..10 { assert factor(79, colour) == (if colour == sim.content.HEROIC { 0.75 } else { 1.0 }) }
     // Specials: gold and red crystal are violet, jade and paraiba water, malachite opal, blood stone red, silver blue, uranium yellow.
     let specials: [[u64; 2]; 8] = [[69, 0], [60, 0], [57, 1], [77, 1], [48, 7], [63, 4], [51, 5], [73, 6]]
     for one in specials { assert factor(one[0], one[1]) == 1.75 }

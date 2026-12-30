@@ -46,8 +46,8 @@ pub fn level_of(kind: u64, credit: f32) -> u32 { std.num.min(level_for(credit), 
 pub fn kills_of(g: sim.game.Game, index: u64) -> f32 { std.f32.floor(g.towers[index].credit + 0.001) }
 
 /// The strongest aura of each sort at a place, and the anchors of the towers they come from (`NONE` without one).
-/// `rush` is the Great Aquamarine's speed, which counts besides an opal's, and those of slates count besides both.
-@derive(Copy)
+/// `rush` is the Great Aquamarine's speed, which counts besides an opal's, `blessing` the Stone of God's damage, which counts
+/// besides a Black Opal's, and those of slates count besides all.
 pub struct Auras {
     pub haste: f32 = 0.0
     pub haste_from: u64 = NONE
@@ -55,6 +55,8 @@ pub struct Auras {
     pub rush_from: u64 = NONE
     pub might: f32 = 0.0
     pub might_from: u64 = NONE
+    pub blessing: f32 = 0.0
+    pub blessing_from: u64 = NONE
     pub slate_haste: f32 = 0.0
     pub slate_haste_from: u64 = NONE
     pub slate_might: f32 = 0.0
@@ -94,7 +96,12 @@ pub fn auras_at(g: sim.game.Game, x: f32, y: f32, without: u64) -> Auras {
             best.haste = haste
             best.haste_from = cell
         }
-        if might > best.might && near(g.towers[source].x, g.towers[source].y, x, y, sim.content.KINDS[kind].might_radius) {
+        if sim.content.KINDS[kind].might_family == sim.content.BLESSING {
+            if might > best.blessing && near(g.towers[source].x, g.towers[source].y, x, y, sim.content.KINDS[kind].might_radius) {
+                best.blessing = might
+                best.blessing_from = cell
+            }
+        } else if might > best.might && near(g.towers[source].x, g.towers[source].y, x, y, sim.content.KINDS[kind].might_radius) {
             best.might = might
             best.might_from = cell
         }
@@ -111,7 +118,7 @@ pub fn near(x: f32, y: f32, gem_x: f32, gem_y: f32, radius: f32) -> bool {
 
 /// What a level and damage auras multiply everything by that a tower of a kind deals. Their shares add up.
 pub fn power_of(kind: u64, level: u32, auras: Auras) -> f32 {
-    1.0 + auras.might + auras.slate_might + level.to_f32() * sim.content.KINDS[kind].level_bonus
+    1.0 + auras.might + auras.blessing + auras.slate_might + level.to_f32() * sim.content.KINDS[kind].level_bonus
 }
 
 /// How many times as fast speed auras make a tower. They multiply.
@@ -134,7 +141,7 @@ pub fn refresh(mut g: sim.game.Game) {
 pub fn factor(kind: u64, colour: u64) -> f32 {
     let its = sim.content.KINDS[kind].damage_type
     if colour == its { return sim.content.STRONG }
-    if colour == sim.content.WEAK_AGAINST[its] { return sim.content.KINDS[kind].weak }
+    if its != sim.content.NO_TYPE && colour == sim.content.WEAK_AGAINST[its] { return sim.content.KINDS[kind].weak }
     if colour == sim.content.HEROIC { sim.content.AGAINST_HEROIC } else { 1.0 }
 }
 

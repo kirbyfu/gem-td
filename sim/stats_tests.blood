@@ -57,11 +57,11 @@ test "what the towers did to the finale adds up to the damage behind the score, 
     let kinds: [u64; 12] = [35, 22, 71, 75, 50, 41, 65, 67, 73, 12, 36, 42]
     for i in 0..12 { stand(mut g, tile(3 + i, 2), kinds[i]) }
     // Slates on the route itself: one of damage and one of range, which make a Viper, one that casts and one that blows up.
-    stand(mut g, tile(5, 4), 88)
-    stand(mut g, tile(8, 4), 89)
-    stand(mut g, tile(11, 4), 85)
-    stand(mut g, tile(13, 4), 84)
-    stand(mut g, tile(15, 4), 86)
+    stand(mut g, tile(5, 4), 89)
+    stand(mut g, tile(8, 4), 90)
+    stand(mut g, tile(11, 4), 86)
+    stand(mut g, tile(13, 4), 85)
+    stand(mut g, tile(15, 4), 87)
     sim.combat.refresh(mut g)
     assert sim.game.start_wave(mut g) == .Ok
     for _ in 0..200 { sim.tick.tick(mut g) }
@@ -162,7 +162,7 @@ test "upgrades and saved numbers" {
     assert g.stats.of[UPGRADED] == 1 && g.stats.of[ON_UPGRADES] == sim.content.KINDS[48].price
     check(g)
     assert set(mut g, SINCE, 26) == .Ok && g.stats.of[SINCE] == 26
-    assert set(mut g, COUNT, 1) == .Unknown && set(mut g, CRIT_KIND, 91) == .Unknown
+    assert set(mut g, COUNT, 1) == .Unknown && set(mut g, CRIT_KIND, 92) == .Unknown
     assert set(mut g, TICKS, 4_000_000_000) == .Ok && g.stats.of[TICKS] == MOST
 }
 

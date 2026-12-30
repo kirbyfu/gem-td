@@ -28,7 +28,7 @@ test "there are 8 types of 6 qualities, then the specials" {
 
 test "every kind can do something, and its columns make sense" {
     for i in 0..KINDS.len() {
-        assert KINDS[i].damage_type < WEAK_AGAINST.len()
+        assert KINDS[i].damage_type < WEAK_AGAINST.len() || KINDS[i].damage_type == NO_TYPE
         assert KINDS[i].range > 0.0 && (KINDS[i].ground || KINDS[i].air)
         assert KINDS[i].cooldown > 0.0
         assert KINDS[i].low <= KINDS[i].high
@@ -53,7 +53,7 @@ test "every kind can do something, and its columns make sense" {
 }
 
 test "upgrades cost gold, lead to a special and end, and every special is made or upgraded to" {
-    let reached: [bool; 91] = [false; 91]
+    let reached: [bool; 92] = [false; 92]
     for recipe in RECIPES {
         let kind = recipe.result
         let steps: u64 = 0
@@ -77,7 +77,7 @@ test "recipes use basic gems below Great" {
             assert kind < BASIC_KINDS && kind % QUALITIES < QUALITIES - 1
             count += 1
         }
-        assert count >= 3
+        assert if recipe.types == 0 { count >= 3 } else { count == 0 && recipe.types <= MOST_GEMS && recipe.quality < QUALITIES - 1 }
     }
 }
 

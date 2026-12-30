@@ -12,7 +12,7 @@ pub struct Offer {
     /// The kind it makes.
     pub result: u64
     /// Anchors of the gems it uses. The first becomes the result; `NONE` pads.
-    pub used: [u64; 4]
+    pub used: [u64; 5]
     /// Where the result will stand. Only a slate can come to lie elsewhere than the first gem.
     pub place: u64
 }
@@ -24,7 +24,7 @@ pub struct Fit {
     /// A bit for each ingredient that was chosen.
     pub chosen: u32
     /// A gem for each ingredient, in the recipe's order: the chosen one, else one there is, else `NONE`.
-    pub gems: [u64; 4]
+    pub gems: [u64; 5]
 }
 
 /// Specials first, then slates, combining, keeping and downgrading. One gem takes the others it needs from all there are, as the
@@ -53,7 +53,7 @@ pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
         let hand: [u32; 5] = [cells[0]; 5]
         for i in 0..sim.content.HAND { hand[i] = g.drafted[i].to_u32() }
         push_combine(g, mut all, cell, hand)
-        let only: [u64; 4] = [cell, NONE, NONE, NONE]
+        let only: [u64; 5] = [cell, NONE, NONE, NONE, NONE]
         all.push(Offer { command: sim.COMMAND_KEEP, result: kind, used: only, place: cell })
         let lower = sim.craft.downgraded(g, cell)
         if lower != NONE { all.push(Offer { command: sim.COMMAND_DOWNGRADE, result: lower, used: only, place: cell }) }
@@ -83,14 +83,14 @@ priv fn push_slates(g: sim.game.Game, mut all: Vec<Offer>, cells: [u32]) {
             if used[0] == NONE { continue }
             let place = sim.slates.place_of(g, number, used)
             if place == NONE { continue }
-            all.push(Offer { command: sim.COMMAND_SLATE, arg: number.to_u32(), result: sim.content.SLATES[number].result, used, place })
+            all.push(Offer { command: sim.COMMAND_SLATE, arg: number.to_u32(), result: sim.content.SLATES[number].result, used: [used[0], used[1], used[2], used[3], NONE], place })
         }
     }
 }
 
 /// Adds the combination of the drafted gem at `cell` with those like it among `cells`: four if there are, else two.
 priv fn push_combine(g: sim.game.Game, mut all: Vec<Offer>, cell: u64, cells: [u32]) {
-    let used: [u64; 4] = [cell, NONE, NONE, NONE]
+    let used: [u64; 5] = [cell, NONE, NONE, NONE, NONE]
     let count: u64 = 1
     for one in cells {
         let other = one.to_u64()
@@ -110,7 +110,7 @@ priv fn push_combine(g: sim.game.Game, mut all: Vec<Offer>, cell: u64, cells: [u
 pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
     let all: Vec<Fit> = []
     // No recipe takes more.
-    if cells.len() == 0 || cells.len() > 4 { return all }
+    if cells.len() == 0 || cells.len() > sim.content.MOST_GEMS { return all }
     for one in cells {
         if !sim.craft.is_piece(g, one.to_u64()) { return all }
     }
@@ -118,7 +118,7 @@ pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
         let used = place(g, cells, number)
         let chosen: u32 = 0
         let count: u64 = 0
-        for i in 0..4 {
+        for i in 0..sim.content.MOST_GEMS {
             if used[i] == NONE { continue }
             chosen |= 1u32 << i.to_u32()
             count += 1
@@ -133,7 +133,7 @@ pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
 
 /// Adds a slate that these belong to: its gem and a flawed one from the draft, or its two slates.
 priv fn push_slate_fit(g: sim.game.Game, mut all: Vec<Fit>, cells: [u32], number: u64) {
-    let gems: [u64; 4] = [NONE; 4]
+    let gems: [u64; 5] = [NONE; 5]
     let chosen: u32 = 0
     for one in cells {
         let slot = slate_slot(g, one.to_u64(), number)
@@ -159,7 +159,7 @@ priv fn slate_slot(g: sim.game.Game, cell: u64, number: u64) -> u64 {
 }
 
 /// The drafted gems that turn to rock without being used. None do if no gem of the draft is used: it goes on then.
-pub fn rest(g: sim.game.Game, used: [u64; 4]) -> [u64; 5] {
+pub fn rest(g: sim.game.Game, used: [u64; 5]) -> [u64; 5] {
     let left: [u64; 5] = [NONE; 5]
     let settles = false
     for cell in used {
@@ -176,8 +176,8 @@ pub fn rest(g: sim.game.Game, used: [u64; 4]) -> [u64; 5] {
 }
 
 /// Puts gems in the places of a recipe, the earlier ones first. Those without a place are left out.
-priv fn place(g: sim.game.Game, cells: [u32], number: u64) -> [u64; 4] {
-    let used: [u64; 4] = [NONE; 4]
+priv fn place(g: sim.game.Game, cells: [u32], number: u64) -> [u64; 5] {
+    let used: [u64; 5] = [NONE; 5]
     for one in cells {
         let slot = sim.craft.slot_for(g, one.to_u64(), number, used)
         if slot != NONE { used[slot] = one.to_u64() }
@@ -186,7 +186,7 @@ priv fn place(g: sim.game.Game, cells: [u32], number: u64) -> [u64; 4] {
 }
 
 /// The first of `cells` that is used.
-priv fn first_of(cells: [u32], used: [u64; 4]) -> u64 {
+priv fn first_of(cells: [u32], used: [u64; 5]) -> u64 {
     for one in cells {
         if sim.craft.among(used, one.to_u64()) { return one.to_u64() }
     }
@@ -194,8 +194,8 @@ priv fn first_of(cells: [u32], used: [u64; 4]) -> u64 {
 }
 
 /// The same gems with `first` in front and `NONE` at the end.
-priv fn in_front(used: [u64; 4], first: u64) -> [u64; 4] {
-    let ordered: [u64; 4] = [first, NONE, NONE, NONE]
+priv fn in_front(used: [u64; 5], first: u64) -> [u64; 5] {
+    let ordered: [u64; 5] = [first, NONE, NONE, NONE, NONE]
     let count: u64 = 1
     for cell in used {
         if cell == NONE || cell == first { continue }

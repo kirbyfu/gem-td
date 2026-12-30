@@ -36,10 +36,17 @@ priv fn check_board(g: sim.game.Game) {
 priv fn tower_kind(g: sim.game.Game, cell: u64) -> u64 { g.towers[sim.game.tower_at(g, cell)].kind }
 
 const OTHER: u64 = 17
+const STONE: u64 = 79
+/// The recipe of five Perfects.
+const FIVE: u64 = 13
+/// The Perfect gem of a type.
+priv fn perfect(type: u64) -> u64 { type * sim.content.QUALITIES + 4 }
 
 test "every recipe can be made from towers at each of its gems, which uses all of them" {
     for number in 0..sim.content.RECIPES.len() {
         let recipe = sim.content.RECIPES[number]
+        // Five Perfects have a test of their own.
+        if recipe.types > 0 { continue }
         for at in 0..4 {
             if recipe.from[at] == NONE { continue }
             let g = sim.game.Game.new(1, 0, 1, 0)
@@ -66,7 +73,7 @@ test "a recipe with a gem missing changes nothing" {
     let g = drafted([18, 6, 25, 0, 0])
     assert special(mut g, spot(0), 0) == .MissingGems
     assert special(mut g, spot(3), 0) == .MissingGems
-    assert special(mut g, spot(0), 13) == .Unknown
+    assert special(mut g, spot(0), 14) == .Unknown
     assert special(mut g, 0, 0) == .NoTower
     assert g.phase == .Choose && g.towers.len() == 0
     check_board(g)
@@ -142,11 +149,11 @@ test "no gem counts twice" {
     // No recipe needs a kind twice yet, so look at how gems are found.
     let g = drafted([6, 6, 0, 0, 0])
     build(mut g, tile(3, 28), 6, 0.0)
-    let used: [u64; 4] = [spot(0), NONE, NONE, NONE]
+    let used: [u64; 5] = [spot(0), NONE, NONE, NONE, NONE]
     used[1] = spare(g, 6, used)
     used[2] = spare(g, 6, used)
     used[3] = spare(g, 6, used)
-    assert used == [spot(0), spot(1), tile(3, 28), NONE]
+    assert used == [spot(0), spot(1), tile(3, 28), NONE, NONE]
 }
 
 test "shots and poison of a tower that was used up count for the special" {
@@ -180,7 +187,7 @@ test "two alike combine one quality higher, four two higher, and never past Grea
             }
             let gain: u64 = if alike >= 4 { 2 } else { 1 }
             assert answer == .Ok && g.phase == .Ready
-            assert tower_kind(g, spot(0)) == 12 + std.num.min(quality + gain, 5)
+            assert tower_kind(g, spot(0)) == if quality == 4 && alike >= 4 { STONE } else { 12 + std.num.min(quality + gain, 5) }
             for i in 1..5 { assert g.what[spot(i)] == sim.game.ROCK }
             check_board(g)
         }
@@ -224,4 +231,58 @@ test "an upgrade costs its price and keeps credit, level, priority and focus" {
     assert upgrade(mut g, cell) == .NoUpgrade
     g.phase = .Lost
     assert upgrade(mut g, cell) == .WrongPhase
+}
+
+test "five Perfect gems of any five types make the Stone of God where the chosen one stands, with all their kills" {
+    for skip in 0..4 {
+        let g = drafted([0, perfect(7), 0, 0, 0])
+        let at: u64 = 0
+        for type in 0..7 {
+            if type == skip || type == skip + 3 { continue }
+            build(mut g, tile(3 + 2 * at, 28), perfect(type), 2.0)
+            at += 1
+        }
+        assert at == 5 && ingredients(stock(g), FIVE) & 255 == 31 | 128
+        assert special(mut g, tile(5, 28), FIVE) == .Ok
+        let index = sim.game.tower_at(g, tile(5, 28))
+        assert g.towers[index].kind == STONE && g.phase == .Ready || g.phase == .Choose
+        check_board(g)
+        // The drafted one has no kills yet, so it goes before one that has.
+        assert g.towers.len() == 2 && g.towers[index].credit == 8.0 && g.phase == .Ready
+    }
+}
+
+test "four types aren't enough, however many gems there are, and neither Great gems nor specials count" {
+    let g = drafted([perfect(0), perfect(0), perfect(1), perfect(2), perfect(3)])
+    build(mut g, tile(3, 28), perfect(1), 0.0)
+    build(mut g, tile(5, 28), perfect(4) + 1, 0.0)
+    build(mut g, tile(7, 28), perfect(5) - 1, 0.0)
+    build(mut g, tile(9, 28), 48 + 4, 0.0)
+    let there = ingredients(stock(g), FIVE)
+    assert there & 255 == 15 && there >> 8 == 15
+    assert special(mut g, spot(0), FIVE) == .MissingGems
+    build(mut g, tile(11, 28), perfect(6), 0.0)
+    assert ingredients(stock(g), FIVE) >> 8 == 15 | 64
+    assert !makes(stock(g), FIVE, perfect(4) + 1) && !makes(stock(g), FIVE, 52) && makes(stock(g), FIVE, perfect(3))
+    assert special(mut g, tile(5, 28), FIVE) == .MissingGems && special(mut g, spot(0), FIVE) == .Ok
+}
+
+test "without a choice the stone takes types that there are more of, then the fewest kills" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.phase = .Ready
+    for type in 0..7 { build(mut g, tile(3 + 2 * type, 28), perfect(type), 10.0 + type.to_f32()) }
+    build(mut g, tile(3, 30), perfect(6), 90.0)
+    build(mut g, tile(5, 30), perfect(6), 50.0)
+    let used = gather(g, tile(11, 28), FIVE)
+    // The chosen one, the topmost of the sixes with the fewest kills, then the first types.
+    assert used == [tile(11, 28), tile(15, 28), tile(3, 28), tile(5, 28), tile(7, 28)]
+    assert gather(g, tile(3, 30), FIVE)[0] == tile(3, 30) && gather(g, tile(3, 30), FIVE)[1] == tile(3, 28)
+}
+
+test "four Perfects alike in one draft make the Stone of God, two a Great" {
+    let g = drafted([16, 16, 16, 0, 16])
+    assert combined(g, spot(1)) == STONE && combine(mut g, spot(1)) == .Ok
+    assert tower_kind(g, spot(1)) == STONE && g.phase == .Ready
+    let two = drafted([16, 16, 16, 0, 1])
+    assert combine(mut two, spot(1)) == .Ok && tower_kind(two, spot(1)) == 17
 }

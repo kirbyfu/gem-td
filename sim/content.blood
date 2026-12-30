@@ -72,6 +72,8 @@ pub const OPAL: u64 = 7
 /// Colours only creatures have: every damage type counts in full, and every one counts a quarter less.
 pub const PLAIN: u64 = 8
 pub const HEROIC: u64 = 9
+/// A damage type that is strong and weak against nothing.
+pub const NO_TYPE: u64 = 10
 
 /// What damage of a type is multiplied by against its own colour.
 pub const STRONG: f32 = 1.75

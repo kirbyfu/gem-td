@@ -5,11 +5,11 @@ pub const NONE: u64 = sim.content.NONE
 
 /// How many gems of each kind can be used: drafted ones and towers. As long as `KINDS`.
 pub struct Stock {
-    pub of: [u32; 91]
+    pub of: [u32; 92]
 }
 
 pub fn stock(g: sim.game.Game) -> Stock {
-    let all = Stock { of: [0; 91] }
+    let all = Stock { of: [0; 92] }
     for cell in g.drafted {
         if is_drafted(g, cell) { all.of[g.kinds[cell]] += 1 }
     }
@@ -29,12 +29,25 @@ pub fn is_gem(g: sim.game.Game, cell: u64) -> bool {
 /// Whether a gem or a slate is anchored at `cell`.
 pub fn is_piece(g: sim.game.Game, cell: u64) -> bool { is_gem(g, cell) || sim.game.tower_at(g, cell) != NONE }
 
-/// A bit for each ingredient there is, and bit 7 when all are. The same kind twice needs two gems.
+/// A bit for each ingredient there is, and bit 7 when all are. The same kind twice needs two gems. Of a recipe that asks for
+/// types the first bits are set, as many as there are types, and from bit 8 on one for each type there is.
 pub fn ingredients(all: Stock, number: u64) -> u32 {
+    let wanted_types = sim.content.RECIPES[number].types
+    if wanted_types > 0 {
+        let bits: u32 = 0
+        let there: u64 = 0
+        for type in 0..sim.content.TYPES {
+            if all.of[type * sim.content.QUALITIES + sim.content.RECIPES[number].quality] == 0 { continue }
+            bits |= 256u32 << type.to_u32()
+            if there < wanted_types { bits |= 1u32 << there.to_u32() }
+            there += 1
+        }
+        return if there >= wanted_types { bits | 128 } else { bits }
+    }
     let from = sim.content.RECIPES[number].from
     let found: u32 = 0
     let complete = true
-    for i in 0..4 {
+    for i in 0..sim.content.MOST_GEMS {
         if from[i] == NONE { continue }
         let wanted: u32 = 1
         for j in 0..i {
@@ -52,14 +65,18 @@ pub fn can_craft(g: sim.game.Game) -> bool {
 
 /// Whether a gem of this kind can become recipe `number` with what there is.
 pub fn makes(all: Stock, number: u64, kind: u64) -> bool {
-    let wanted = false
-    for ingredient in sim.content.RECIPES[number].from {
-        if ingredient == kind { wanted = true }
-    }
-    wanted && ingredients(all, number) >= 128
+    belongs(kind, number) && ingredients(all, number) & 128 != 0
 }
 
-/// The kind that combining gives a drafted gem: a pair is one quality higher, four alike two. `NONE` without a pair.
+/// Whether a kind is one of those that recipe `number` takes.
+pub fn belongs(kind: u64, number: u64) -> bool {
+    if sim.content.RECIPES[number].types > 0 {
+        return kind < sim.content.BASIC_KINDS && kind % sim.content.QUALITIES == sim.content.RECIPES[number].quality
+    }
+    kind != NONE && among(sim.content.RECIPES[number].from, kind)
+}
+
+/// The kind that combining gives a drafted gem: a pair is one quality higher, four alike two, or something of its own. `NONE` without a pair.
 pub fn combined(g: sim.game.Game, cell: u64) -> u64 {
     if !is_drafted(g, cell) { return NONE }
     let kind = g.kinds[cell]
@@ -75,6 +92,7 @@ pub fn combined(g: sim.game.Game, cell: u64) -> u64 {
 pub fn grown(kind: u64, alike: u64) -> u64 {
     if alike != 2 && alike != 4 { return NONE }
     let left = sim.content.QUALITIES - 1 - kind % sim.content.QUALITIES
+    if alike == 4 && left == 1 && sim.content.FOUR_PERFECTS != NONE { return sim.content.FOUR_PERFECTS }
     kind + std.num.min(alike / 2, left)
 }
 
@@ -184,7 +202,7 @@ pub fn special(mut g: sim.game.Game, cell: u64, number: u64) -> sim.game.Answer 
 pub fn special_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game.Answer {
     if !can_craft(g) { return .WrongPhase }
     if number >= sim.content.RECIPES.len() { return .Unknown }
-    let used: [u64; 4] = [NONE; 4]
+    let used: [u64; 5] = [NONE; 5]
     for one in cells {
         let cell = one.to_u64()
         if cell >= sim.content.CELLS { return .OffBoard }
@@ -199,8 +217,8 @@ pub fn special_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game
 
 /// The gems for recipe `number` in its order, with the one at `cell` among them. What there isn't is `NONE`, and so
 /// is everything if that gem is no ingredient.
-pub fn gather(g: sim.game.Game, cell: u64, number: u64) -> [u64; 4] {
-    let used: [u64; 4] = [NONE; 4]
+pub fn gather(g: sim.game.Game, cell: u64, number: u64) -> [u64; 5] {
+    let used: [u64; 5] = [NONE; 5]
     let slot = slot_for(g, cell, number, used)
     if slot == NONE { return used }
     used[slot] = cell
@@ -208,19 +226,59 @@ pub fn gather(g: sim.game.Game, cell: u64, number: u64) -> [u64; 4] {
 }
 
 /// Finds gems for the places of a recipe that are still empty.
-pub fn complete(g: sim.game.Game, number: u64, chosen: [u64; 4]) -> [u64; 4] {
+pub fn complete(g: sim.game.Game, number: u64, chosen: [u64; 5]) -> [u64; 5] {
     let used = chosen
-    for i in 0..4 {
+    for i in 0..sim.content.RECIPES[number].types {
+        if used[i] == NONE { used[i] = dearest_last(g, number, used) }
+    }
+    for i in 0..sim.content.MOST_GEMS {
         let kind = sim.content.RECIPES[number].from[i]
         if kind != NONE && used[i] == NONE { used[i] = spare(g, kind, used) }
     }
     used
 }
 
+/// For a recipe that asks for types, the gem to give up next, of a type not in `used`: one of which there are more, else the
+/// one with the fewest kills. Drafted gems have none, and the lowest anchor decides between equals.
+priv fn dearest_last(g: sim.game.Game, number: u64, used: [u64]) -> u64 {
+    let all = stock(g)
+    let best = NONE
+    let best_single = true
+    let least: f32 = 0.0
+    for i in 0..g.towers.len() + sim.content.HAND {
+        let tower = i < g.towers.len()
+        let cell = if tower { g.towers[i].cell } else { g.drafted[i - g.towers.len()] }
+        if !tower && !is_drafted(g, cell) { continue }
+        if slot_for(g, cell, number, used) == NONE { continue }
+        let single = all.of[sim.game.kind_at(g, cell)] == 1
+        let credit = if tower { g.towers[i].credit } else { 0.0 }
+        if best != NONE {
+            if single != best_single {
+                if single { continue }
+            } else if credit > least || (credit == least && cell > best) { continue }
+        }
+        best = cell
+        best_single = single
+        least = credit
+    }
+    best
+}
+
 /// The empty place of recipe `number` that the gem at `cell` can take, or `NONE`, as when it already has one.
 pub fn slot_for(g: sim.game.Game, cell: u64, number: u64, used: [u64]) -> u64 {
     if among(used, cell) { return NONE }
-    for i in 0..4 {
+    if sim.content.RECIPES[number].types > 0 {
+        let kind = sim.game.kind_at(g, cell)
+        if !belongs(kind, number) { return NONE }
+        let free = NONE
+        for i in 0..sim.content.RECIPES[number].types {
+            if used[i] == NONE {
+                if free == NONE { free = i }
+            } else if sim.game.kind_at(g, used[i]) == kind { return NONE }
+        }
+        return free
+    }
+    for i in 0..sim.content.MOST_GEMS {
         if used[i] == NONE && sim.content.RECIPES[number].from[i] == sim.game.kind_at(g, cell) { return i }
     }
     NONE
@@ -228,14 +286,14 @@ pub fn slot_for(g: sim.game.Game, cell: u64, number: u64, used: [u64]) -> u64 {
 
 /// Whether every ingredient of recipe `number` has its gem.
 pub fn filled(number: u64, used: [u64]) -> bool {
-    for i in 0..4 {
-        if sim.content.RECIPES[number].from[i] != NONE && used[i] == NONE { return false }
+    for i in 0..sim.content.MOST_GEMS {
+        if (i < sim.content.RECIPES[number].types || sim.content.RECIPES[number].from[i] != NONE) && used[i] == NONE { return false }
     }
     true
 }
 
 /// Turns the gem at `cell` into the special of recipe `number` and the others in `used` into rocks.
-priv fn make(mut g: sim.game.Game, cell: u64, number: u64, used: [u64; 4]) -> sim.game.Answer {
+priv fn make(mut g: sim.game.Game, cell: u64, number: u64, used: [u64; 5]) -> sim.game.Answer {
     let recipe = sim.content.RECIPES[number]
     let keeps = false
     for other in used {

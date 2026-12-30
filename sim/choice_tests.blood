@@ -144,7 +144,7 @@ test "a special is refused with gems missing, too many, twice, wrong, no gem, or
     let off: [u32; 3] = [spot(0), spot(2), 5120]
     refused(mut g, 8, off, 0, .OffBoard)
     let right: [u32; 3] = [spot(0), spot(2), old(0)]
-    refused(mut g, 8, right, 13, .Unknown)
+    refused(mut g, 8, right, 14, .Unknown)
     for phase in [sim.game.Phase.Draft, .Over, .Lost] {
         g.phase = phase
         refused(mut g, 8, right, 0, .WrongPhase)
@@ -197,7 +197,7 @@ test "a selection is offered what it holds, from its own gems only" {
     let two: [u32; 2] = [spot(3), spot(1)]
     let pair = offers(g, two)
     assert pair.len() == 1 && pair[0].command == 3 && pair[0].result == 14
-    assert pair[0].used == [spot(3).to_u64(), spot(1).to_u64(), NONE, NONE]
+    assert pair[0].used == [spot(3).to_u64(), spot(1).to_u64(), NONE, NONE, NONE]
     assert rest(g, pair[0].used) == [spot(0).to_u64(), spot(2).to_u64(), spot(4).to_u64(), NONE, NONE]
     let three: [u32; 3] = [spot(3), spot(1), spot(0)]
     let held = offers(g, three)
@@ -221,11 +221,44 @@ test "a part of a recipe is told with what is there for the rest" {
     let two: [u32; 2] = [spot(1), spot(0)]
     let short = fits(g, two)
     assert short.len() == 1 && short[0].number == 0 && short[0].chosen == 3
-    assert short[0].gems == [spot(1).to_u64(), spot(0).to_u64(), NONE, NONE]
+    assert short[0].gems == [spot(1).to_u64(), spot(0).to_u64(), NONE, NONE, NONE]
     build(mut g, old(0), 24, 0.0)
     assert fits(g, two)[0].gems[2] == old(0).to_u64()
     let odd: [u32; 3] = [spot(1), spot(0), spot(2)]
     assert fits(g, odd).len() == 0
     let twice: [u32; 2] = [spot(1), spot(1)]
     assert fits(g, twice).len() == 0
+}
+
+/// Perfect amethyst, aquamarine, diamond, emerald, opal.
+const FIVE_PERFECTS: [u64; 5] = [4, 10, 16, 22, 28]
+
+test "the Stone of God takes exactly the five chosen, each of another type" {
+    let g = drafted([0, 0, 0, 0, 0])
+    for i in 0..5 { build(mut g, old(i), FIVE_PERFECTS[i], i.to_f32()) }
+    build(mut g, old(5), 34, 0.0)
+    build(mut g, old(6), 34, 0.0)
+    let two_rubies: [u32; 5] = [old(5), old(6), old(0), old(1), old(2)]
+    refused(mut g, 8, two_rubies, 13, .WrongGems)
+    let four: [u32; 4] = [old(5), old(0), old(1), old(2)]
+    refused(mut g, 8, four, 13, .MissingGems)
+    let chosen: [u32; 5] = [old(3), old(0), old(1), old(2), old(4)]
+    let all = offers(g, chosen)
+    assert all.len() == 1 && all[0].result == 79 && all[0].used == [old(3).to_u64(), old(0).to_u64(), old(1).to_u64(), old(2).to_u64(), old(4).to_u64()]
+    assert sim.run_make(mut g, 8, chosen, 13) == .Ok
+    assert kind_at(g, old(3)) == 79 && is_rock(g, old(4)) && !is_rock(g, old(5)) && g.phase == .Choose
+}
+
+test "a part of the five is told with what is there for the rest, and comes after the other recipes" {
+    let g = drafted([15, 8, 0, 0, 0])
+    for i in 0..4 { build(mut g, old(i), FIVE_PERFECTS[i + 1], 0.0) }
+    let two: [u32; 2] = [old(1), old(0)]
+    let all = fits(g, two)
+    assert all.len() == 1 && all[0].number == 13 && all[0].chosen == 3
+    assert all[0].gems == [old(1).to_u64(), old(0).to_u64(), old(2).to_u64(), old(3).to_u64(), NONE]
+    // An opal makes a Black Opal here, and with a fifth type the stone too, but that isn't the first thing to say.
+    build(mut g, old(4), 34, 0.0)
+    let opal: [u32; 1] = [old(3)]
+    let both = offers(g, opal)
+    assert both.len() == 2 && both[0].result == 65 && both[1].result == 79
 }

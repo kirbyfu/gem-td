@@ -301,29 +301,29 @@ pub fn read_options(handle: u64, cell: u32, mut out: [u32]) {
 }
 
 /// What the gems at these anchors can become. One gem takes what else it needs from the board; several make do with
-/// each other. Records of 13: command, `arg`, resulting kind, the gems it uses x4 with the one that becomes the result
+/// each other. Records of 14: command, `arg`, resulting kind, the gems it uses x5 with the one that becomes the result
 /// first, the drafted gems that only turn to rock x5, and where the result will stand. `NONE` pads both lists. Answers how many.
 @export("sim_offers")
 pub fn read_offers(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
         let all = choice.offers(g, cells)
         for i in 0..all.len() {
-            let at = i * 13
+            let at = i * 14
             let used = all[i].used
             out[at] = all[i].command
             out[at + 1] = all[i].arg
             out[at + 2] = all[i].result.to_u32()
-            for j in 0..4 { out[at + 3 + j] = used[j].to_u32() }
+            for j in 0..5 { out[at + 3 + j] = used[j].to_u32() }
             let rest = choice.rest(g, used)
-            for j in 0..content.HAND { out[at + 7 + j] = rest[j].to_u32() }
-            out[at + 12] = all[i].place.to_u32()
+            for j in 0..content.HAND { out[at + 8 + j] = rest[j].to_u32() }
+            out[at + 13] = all[i].place.to_u32()
         }
         all.len().to_u32()
     }
 }
 
-/// The recipes that all the gems at these anchors belong to, in any phase. Records of 6: recipe, a bit for each
-/// ingredient that is one of these gems, then for each ingredient x4 its gem: that one, else one that is on the board,
+/// The recipes that all the gems at these anchors belong to, in any phase. Records of 7: recipe, a bit for each
+/// ingredient that is one of these gems, then for each ingredient x5 its gem: that one, else one that is on the board,
 /// or `NONE`. Slates follow the recipes: number `sim_recipes` + n is slate n, whose ingredients are its gem and one flawed
 /// gem of the draft, or its two slates. Answers how many.
 @export("sim_fits")
@@ -331,10 +331,10 @@ pub fn read_fits(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
         let all = choice.fits(g, cells)
         for i in 0..all.len() {
-            let at = i * 6
+            let at = i * 7
             out[at] = all[i].number.to_u32()
             out[at + 1] = all[i].chosen
-            for j in 0..4 { out[at + 2 + j] = all[i].gems[j].to_u32() }
+            for j in 0..5 { out[at + 2 + j] = all[i].gems[j].to_u32() }
         }
         all.len().to_u32()
     }
@@ -346,7 +346,8 @@ pub fn read_fits(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
 /// 7 share added to all it deals, 8 share added to its attack speed by an aura, 9 the anchor that comes from (-1 for
 /// none), 10 share added to its damage by an aura, 11 the anchor that comes from, 12 level, 13 share added by that,
 /// 14 to 17 as 8 to 11 for the auras of slates, which count besides, 18 damage added for its kills (in 2 and 3 too),
-/// 19 venom per second of one dose, 20 and 21 as 8 and 9 for the Great Aquamarine's aura, which counts besides an opal's
+/// 19 venom per second of one dose, 20 and 21 as 8 and 9 for the Great Aquamarine's aura, which counts besides an opal's,
+/// 22 and 23 as 10 and 11 for the Stone of God's aura, which counts besides a Black Opal's
 @export("sim_buffs")
 pub fn read_buffs(handle: u64, cell: u32, mut out: [f32]) -> u32 {
     std.hot.with_box_mut<game.Game, u32>(handle) { g =>
@@ -378,6 +379,8 @@ pub fn read_buffs(handle: u64, cell: u32, mut out: [f32]) -> u32 {
         out[19] = content.KINDS[k].venom * now.power
         out[20] = now.auras.rush
         out[21] = if now.auras.rush_from == content.NONE { -1.0 } else { now.auras.rush_from.to_f32() }
+        out[22] = now.auras.blessing
+        out[23] = if now.auras.blessing_from == content.NONE { -1.0 } else { now.auras.blessing_from.to_f32() }
         1
     }
 }
@@ -399,12 +402,17 @@ pub fn read_reach(handle: u64, cell: u32, kind: u32, mut out: [u32]) -> u32 {
     }
 }
 
+/// The specials. Records of 8: resulting kind, its gems x5 padded with `NONE`, then for one that takes any gems of a quality
+/// as long as each is of another type: how many, and the quality. Else 0 and `NONE`. Answers how many.
 @export("sim_recipes")
 pub fn read_recipes(mut out: [u32]) -> u32 {
     for number in 0..content.RECIPES.len() {
         let recipe = content.RECIPES[number]
-        out[number * 5] = recipe.result.to_u32()
-        for i in 0..4 { out[number * 5 + 1 + i] = recipe.from[i].to_u32() }
+        let at = number * 8
+        out[at] = recipe.result.to_u32()
+        for i in 0..5 { out[at + 1 + i] = recipe.from[i].to_u32() }
+        out[at + 6] = recipe.types.to_u32()
+        out[at + 7] = recipe.quality.to_u32()
     }
     content.RECIPES.len().to_u32()
 }
@@ -448,6 +456,8 @@ pub fn read_spell(number: u32, mut out: [f32]) {
     out[9] = content.SPELLS[i].weaken_seconds
 }
 
+/// For each special a bit for each ingredient there is, and 128 when it can be made of what there is. For one that asks for types
+/// as many of the first bits as there are of them, and from 256 on a bit for each type there is.
 @export("sim_recipe_state")
 pub fn read_recipe_state(handle: u64, mut out: [u32]) -> u32 {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
@@ -639,7 +649,8 @@ pub fn read_chances(level: u32, mut out: [u32]) -> u32 {
 /// 51 radius out to which half the splash is left, 52 1 if its attacks are a burn, 53 venom per second of a dose, 54 venom
 /// time, 55 most doses, 56 how long 22 lasts, 57 chain chance, 58 1 if the chain starts on its target, 59 number of links,
 /// 60 radius of the last link, 61 and on least and most damage of each link x4, 69 1 if the aura of 23 is for fliers too,
-/// 70 1 if it lifts creatures, 71 chance of that each second, 72 its radius, 73 how long
+/// 70 1 if it lifts creatures, 71 chance of that each second, 72 its radius, 73 how long,
+/// 74 how far round its target it looks for a creature without its effect to attack instead (0 doesn't)
 @export("sim_kind")
 pub fn read_kind(kind: u32, mut out: [f32]) {
     let k = kind.to_u64()
@@ -716,6 +727,7 @@ pub fn read_kind(kind: u32, mut out: [f32]) {
     out[71] = content.LIFT_CHANCE.to_f32() / 10000.0
     out[72] = content.LIFT_RADIUS
     out[73] = content.LIFT_SECONDS
+    out[74] = content.KINDS[k].passes_on
 }
 
 /// Look, count, health (0 can't die), speed, number, colour, flies, 1 for a boss or the finale, seconds between two, lives it

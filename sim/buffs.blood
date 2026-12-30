@@ -31,7 +31,12 @@ requires sim.craft.is_piece(g, cell)
             auras.haste = haste
             auras.haste_from = cell
         }
-        if might > auras.might {
+        if sim.content.KINDS[kind].might_family == sim.content.BLESSING {
+            if might > auras.blessing {
+                auras.blessing = might
+                auras.blessing_from = cell
+            }
+        } else if might > auras.might {
             auras.might = might
             auras.might_from = cell
         }
@@ -71,10 +76,10 @@ pub fn reach(g: sim.game.Game, cell: u64, kind: u64, index: u64) -> u32 {
     let strengthens = might > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].might_radius)
     if !hastens && !strengthens { return 0 }
     let others = sim.combat.auras_at(g, x, y, cell)
-    // Slates only make up for slates, and an opal for an opal.
+    // Only an aura of the same sort makes up for one.
     let slate = sim.slates.is_slate(kind)
     let other_haste = if slate { others.slate_haste } else if sim.content.KINDS[kind].haste_family == sim.content.RUSH { others.rush } else { others.haste }
-    let other_might = if slate { others.slate_might } else { others.might }
+    let other_might = if slate { others.slate_might } else if sim.content.KINDS[kind].might_family == sim.content.BLESSING { others.blessing } else { others.might }
     let bits: u32 = 0
     if hastens { bits |= 1 }
     if strengthens { bits |= 2 }

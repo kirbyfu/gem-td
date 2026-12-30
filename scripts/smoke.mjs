@@ -4,15 +4,15 @@ import assert from 'node:assert/strict'
 import { load, COMMAND, FIRST_SLATE, NONE, PHASE, ROUNDS, roundName } from './sim.mjs'
 import { playGame } from './bot.mjs'
 
-const KINDS = 91
+const KINDS = 92
 /** The dev command for lives that aren't lost. */
 const ENDLESS = 110
 const sim = await load()
 const seed = Number(process.argv[2] ?? 1)
 
 const recipes = sim.recipes()
-assert.equal(recipes.length, 13)
-for (const { result, from } of recipes) assert.ok(result >= 48 && result < FIRST_SLATE && from.length >= 3)
+assert.equal(recipes.length, 14)
+for (const { result, from, types } of recipes) assert.ok(result >= 48 && result < FIRST_SLATE && from.length + types >= 3)
 const slates = sim.slates()
 assert.deepEqual(slates.map(({ result }) => result), Array.from({ length: 12 }, (_, i) => FIRST_SLATE + i))
 for (let kind = 0; kind < KINDS; kind++) assert.ok(sim.kind(kind).every(Number.isFinite))

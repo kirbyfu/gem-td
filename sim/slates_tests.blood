@@ -1,17 +1,17 @@
 namespace sim.slates
 
-const HOLD: u64 = 79
-const AIR: u64 = 80
-const ANCIENT: u64 = 81
-const OPAL_VEIN: u64 = 82
-const SLOW: u64 = 83
-const WRAITH: u64 = 84
-const SPELL: u64 = 85
-const POISON: u64 = 86
-const ELDER: u64 = 87
-const DAMAGE: u64 = 88
-const RANGE: u64 = 89
-const VIPER: u64 = 90
+const HOLD: u64 = 80
+const AIR: u64 = 81
+const ANCIENT: u64 = 82
+const OPAL_VEIN: u64 = 83
+const SLOW: u64 = 84
+const WRAITH: u64 = 85
+const SPELL: u64 = 86
+const POISON: u64 = 87
+const ELDER: u64 = 88
+const DAMAGE: u64 = 89
+const RANGE: u64 = 90
+const VIPER: u64 = 91
 const WALKERS: u64 = 0
 const FLIERS: u64 = 3
 
@@ -167,7 +167,7 @@ test "four gems of one draft make a combined slate at once" {
 test "one gem is offered every slate it can go into, with the others that takes" {
     let g = drafted([44, 1, 2, 31, 17])
     let one: [u32; 1] = [spot(1).to_u32()]
-    let kinds: [bool; 91] = [false; 91]
+    let kinds: [bool; 92] = [false; 92]
     for offer in sim.choice.offers(g, one) {
         if offer.command != 12 { continue }
         kinds[offer.result] = true

@@ -136,7 +136,7 @@ test "putting is refused on stops, off the board, half on something and where it
     let g = sim.game.Game.new(1, 0, 1, 0)
     assert put(mut g, sim.content.STOPS[2], 3) == .Unbuildable
     assert put(mut g, sim.content.CELLS - 1, 3) == .OffBoard && put(mut g, NONE, 3) == .OffBoard
-    assert put(mut g, tile(5, 28), 79) == .Unknown
+    assert put(mut g, tile(5, 28), 80) == .Unknown
     let beside: [u64; 7] = [
         tile(15, 14), tile(14, 15), tile(16, 15), tile(14, 16), tile(17, 16), tile(14, 17), tile(16, 17),
     ]

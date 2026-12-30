@@ -71,3 +71,12 @@ test "an aura reaches as far as its radius, not as the gem's attack" {
     assert reach(g, at(7), MYSTIC, 0) == 2
     assert reach(g, at(8), MYSTIC, 0) == 0
 }
+
+test "the Stone of God's aura adds to a Black Opal's and is told apart" {
+    let g = with([AQUAMARINE, MYSTIC, 79, 79])
+    let now = on(g, at(0))
+    assert now.auras.might == 0.5 && now.auras.might_from == at(1) && now.auras.blessing == 0.5 && now.auras.blessing_from == at(2)
+    assert close(now.power, 2.0) && now.power == g.towers[0].power
+    // A second one adds nothing, a Black Opal beside a stone does.
+    assert reach(g, at(3), 79, 0) == 2 | 4 && reach(g, at(1), MYSTIC, 0) == 2
+}

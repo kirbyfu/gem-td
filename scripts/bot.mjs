@@ -10,6 +10,9 @@ const RADII = [2, 4, 6]
 /** Chance levels to buy before expensive upgrades. */
 const LEVELS_FIRST = 4
 const CHEAP_UPGRADE = 50
+/** Kinds below are `type * QUALITIES + quality`. */
+const QUALITIES = 6
+const FIRST_SPECIAL = 48
 
 const anchorAt = (x, y) => y * 2 * WIDTH + x * 2
 
@@ -61,14 +64,21 @@ export function worth(k) {
 const tables = new WeakMap()
 /** Worth by kind, and the recipes. */
 function tablesOf(sim) {
-  if (!tables.has(sim)) tables.set(sim, { worths: Array.from({ length: 79 }, (_, kind) => worth(sim.kind(kind))), recipes: sim.recipes() })
+  if (!tables.has(sim)) tables.set(sim, { worths: Array.from({ length: FIRST_SLATE }, (_, kind) => worth(sim.kind(kind))), recipes: sim.recipes() })
   return tables.get(sim)
 }
 
 /** What a gem adds to recipes whose other gems are partly there. */
 function promise({ worths, recipes }, state, kind) {
   let best = 0
-  recipes.forEach(({ result, from }, number) => {
+  recipes.forEach(({ result, from, types, quality }, number) => {
+    if (types > 0) {
+      const type = Math.floor(kind / QUALITIES)
+      if (kind >= FIRST_SPECIAL || kind % QUALITIES !== quality || state[number] & (256 << type)) return
+      const have = 1 + [...Array(8).keys()].filter((i) => state[number] & (256 << i)).length
+      if (have <= types) best = Math.max(best, worths[result] * 0.3 * (have / types) ** 2)
+      return
+    }
     const at = from.indexOf(kind)
     if (at < 0 || state[number] & (1 << at)) return
     let have = 1
@@ -124,7 +134,9 @@ function choose(run, sim, drafted) {
   const early = run.state().wave < 2
   const have = stock(run)
   // Recipe bits count drafted gems too, but of those only one stays.
-  const kept = t.recipes.map(({ from }) => from.reduce((bits, kind, i) => bits | (have.has(kind) ? 1 << i : 0), 0))
+  const kept = t.recipes.map(({ from, types, quality }) => types > 0
+    ? [...Array(8).keys()].reduce((bits, type) => bits | (have.has(type * QUALITIES + quality) ? 256 << type : 0), 0)
+    : from.reduce((bits, kind, i) => bits | (have.has(kind) ? 1 << i : 0), 0))
   let best = { score: -1 }
   const consider = (score, ...command) => { if (score > best.score) best = { score, command } }
   for (const cell of drafted) {
@@ -141,7 +153,12 @@ function choose(run, sim, drafted) {
 }
 
 /** What a special is worth beyond the gems it uses up. Drafted ones would have been lost anyway, so this is careful. */
-const gain = ({ worths, recipes }, number) => worths[recipes[number].result] - recipes[number].from.reduce((sum, kind) => sum + worths[kind], 0) * 0.4
+const gain = ({ worths, recipes }, number) => {
+  const { result, from, types, quality } = recipes[number]
+  // Of any types, the average one.
+  const some = types / 8 * [...Array(8).keys()].reduce((sum, type) => sum + (types > 0 ? worths[type * QUALITIES + quality] : 0), 0)
+  return worths[result] - (from.reduce((sum, kind) => sum + worths[kind], 0) + some) * 0.4
+}
 
 /** Makes the specials that towers alone allow, each at the gem nearest to the middle. */
 function craft(run, sim, plan) {
