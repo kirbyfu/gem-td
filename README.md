@@ -13,7 +13,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 |---|---|
 | `mise run sim:test`, `sim:check` | Blood tests, types and lint |
 | `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs |
-| `mise run balance` | plays a simple bot over many seeds; `balance 300 1 slates` on Normal with slates |
+| `mise run balance` | plays a simple bot over many seeds; `balance 300 1 slates` on Normal with slates, `balance 60 1 spiral` in the scenarios' maze |
 | `mise run scenarios` | writes the dev mode's scenarios again; run it when rules or kinds change |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
 | `mise run web:play` | with `dev` running: plays every feature with real input in headless Chromium, screenshots in `build/shots`; takes names of scenarios |

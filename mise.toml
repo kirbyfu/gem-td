@@ -45,7 +45,7 @@ depends = ["sim:build"]
 usage = """
 arg "[runs]" help="How many seeds" default="30"
 arg "[difficulty]" help="0 to 5, Easy to Absurd" default="1"
-arg "[extras]" help="slates: runs with slates, which the bot then makes and lays" default=""
+arg "[extras]" help="slates: runs with slates, which the bot then makes and lays; spiral: in the maze of the scenarios" default=""
 """
 run = "node scripts/balance.mjs ${usage_runs} ${usage_difficulty} ${usage_extras}"
 

@@ -40,7 +40,7 @@ are unchanged.
 - **Slates:** square plates with full relief, which the game presses flat (`web/src/slates.ts`), so that the route and
   creatures go over them. A sign is a few strokes in `SIGNS`, broad enough to read at 25 pixels. A gold rim means combined.
 - **Triangles:** gem 600, special 1500, slate 700, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
-- **Shading:** flat facets, no textures. Colours come from the game, so one model serves every armour colour.
+- **Shading:** flat facets, no textures. Colours come from the game, so one model serves every colour of creature.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
 
 Icons for the page are not files: `web/src/icons.ts` draws all 91 kinds into one image at the start, from these models
@@ -50,7 +50,7 @@ with the game's own material and angle.
 
 | Attribute | Holds |
 | --- | --- |
-| `COLOR_0.r` | how much of the copy's own colour (gem, armour, glow) it takes, against stone or flesh |
+| `COLOR_0.r` | how much of the copy's own colour (gem, plates, glow) it takes, against stone or flesh |
 | `COLOR_0.g` | metal: 0 none, 0.5 silver, 1 gold |
 | `COLOR_0.b` | glow |
 | `COLOR_0.a` | shade: baked AO times a brightness for each facet |

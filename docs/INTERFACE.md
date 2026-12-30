@@ -27,13 +27,18 @@ and descriptions belong to the host (`web/src/content.ts`), by the same numbers.
 **Slates** are an option of a run. They are towers in every buffer that lists towers, but take no room: `sim_cells` doesn't
 show them and the route goes over them. They are named by an anchor like gems, and nothing else has that anchor.
 
-**Colours.** Damage types and armour colours share numbers: 0 violet, 1 water, 2 white, 3 green, 4 red, 5 blue,
-6 yellow. Armour can also be 7, no colour, which every type hurts in full; only the finale has it.
+**Colours.** Damage types and the colours of creatures share numbers: 0 violet, 1 water, 2 white, 3 green, 4 red, 5 blue,
+6 yellow, 7 pink. Creatures can also have 8, which every type hurts in full (the boss), and 9, which takes three quarters of all
+(the finale).
 
 **Looks.** What to show a creature as: 0 walker, 1 runner, 2 heavy, 3 small, 4 flier, 5 great flier, 6 boss,
 7 finale. No rule depends on it.
 
-**Waves.** The finale is wave `waves` + 1 (51). It has a draft before it like any other wave, and phase 4 follows it.
+**Rounds.** A round is a draft and what comes after it: 1 to 30 are the waves, 31 the boss, 32 to 51 waves 31 to 50, 52 the finale,
+and phase 4 follows that. Everything named wave here counts rounds; the number for the player is in `sim_wave` and `sim_state`
+(the boss has 31 like the wave after it, the finale 51). `roundName` in `web/src/game.ts` and `scripts/sim.mjs` puts it in words.
+
+**Time.** Seconds are game seconds of 30 ticks. The page runs 1.4 of them in a real one at 1x (`PACE` in `web/src/sim.ts`).
 
 All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 
@@ -43,9 +48,9 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
 | `sim_dev(handle, command, cell, arg)` | answer code; the dev mode's commands, below |
-| `sim_state(handle, u32[29])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options |
-| `sim_stats(handle, u32[174])` | what was counted in the run, for its end. Below |
-| `sim_score(handle, f64[3])` | the damage to creatures that can't die, what the difficulty multiplies it by, and the score, which `sim_state` cuts to a whole number |
+| `sim_state(handle, u32[31])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options, the number of the wave, the highest number |
+| `sim_stats(handle, u32[177])` | what was counted in the run, for its end. Below |
+| `sim_score(handle, f64[2])` | the damage to creatures that can't die, and the score, which `sim_state` cuts to a whole number |
 | `sim_dealt(handle, f64[n * 5])` | count; for each tower in the order of `sim_towers`: anchor, kind, level, damage in the whole run, damage to creatures that can't die. Those of the last sort add up to that of `sim_score`. Damage by poison, burns, storms, spells and explosions is with the tower that caused it, and that of gems used up with what they became |
 | `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end, 2 waystone; 1 and 2 are walkable but not buildable |
 | `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
@@ -54,22 +59,22 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_make(handle, command, u32[n], arg)` | answer code. Combines (3) or makes special `arg` (8) or slate `arg` (12) out of exactly the gems at these anchors, below |
 | `sim_offers(handle, u32[n], u32[m * 13])` | count; what the gems at these anchors can become now, below: command, `arg`, resulting kind, the gems it uses x4, the drafted gems that only turn to rock x5, the anchor where the result will stand. `NONE` pads both lists |
 | `sim_fits(handle, u32[n], u32[m * 6])` | count; the recipes that all these gems belong to, in any phase: recipe, a bit for each ingredient that is one of them, then for each ingredient x4 a gem: that one, else one on the board, or `NONE`. Slate n is recipe `sim_recipes` + n, with its normal and its flawed gem or its two slates as ingredients |
-| `sim_buffs(handle, cell, f32[19])` | 0 if no gem is there. What it does with its buffs, and where those come from; listed in `sim/exports.blood`. A drafted gem is told as if it were kept |
+| `sim_buffs(handle, cell, f32[22])` | 0 if no gem is there. What it does with its buffs, and where those come from; listed in `sim/exports.blood`. A drafted gem is told as if it were kept |
 | `sim_reach(handle, cell, kind, u32[n * 2])` | count; the towers that the auras of a kind reach from `cell`, whether it stands there or not, without itself: anchor, then bits: 1 speed, 2 damage, 4 others already give it as much |
 | `sim_recipes(u32[n * 5])` | count; result kind, then 4 ingredient kinds (`NONE` pads) |
 | `sim_slates(u32[n * 7])` | count, in the order of their kinds: result kind, its normal gem, the flawed gems of which it takes one x3, the two slates it is combined from (`NONE` pads) |
-| `sim_spell(number, f32[10])` | a spell that slates cast: shape (0 around, 1 line, 2 cone, 3 the target only), damage, reach, width, most targets, 1 if it hits air, slow, its seconds, armour taken, its seconds |
+| `sim_spell(number, f32[10])` | a spell that slates cast: shape (0 around, 1 line, 2 cone, 3 the target only), damage, reach, width, most targets, 1 if it hits air, slow, its seconds, share added to the damage taken, its seconds |
 | `sim_lay(handle, kind, cell, without)` | answer code: whether a slate of that kind may lie at `cell`, with the one at `without` (or `NONE`) gone |
 | `sim_recipe_state(handle, u32[n])` | count; per recipe, a bit for each ingredient on the board (drafted or tower), bit 7 when all are |
 | `sim_towers(handle, f32[n * 12])` | anchor, kind, cooldown 0..1, target x, y (-1 for none), damage, kills (its shares of kills added up, rounded down), level, priority, focused creature's id (0 for none), moves left (slates), 1 if this slate can be combined now |
-| `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 armour down, 32 will explode), armour colour, path left |
+| `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 takes more damage, 32 will explode, 64 lifted into the air), colour, path left |
 | `sim_shots(handle, f32[n * 5])` | kind, last x, y, x, y |
 | `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
 | `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place, clear, dev put or dev erase previews it. Not for slates, which change nothing |
-| `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before armour and splash; answers the number of points |
-| `sim_kind(kind, f32[51])` | the row of a kind; the columns are listed in `sim/exports.blood` |
+| `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before colours, difficulty and splash; answers the number of points |
+| `sim_kind(kind, f32[74])` | the row of a kind; the columns are listed in `sim/exports.blood` |
 | `sim_chances(level, u32[6])` | the number of chance levels; writes the chances in a hundred, Chipped to Perfect, and the price of the next level |
-| `sim_wave(handle, wave, f32[8])` | look, count, health, speed in tiles/s, armour, armour colour, flies, boss, for this run's difficulty. Waves 1 to 51; health 0 means it can't die |
+| `sim_wave(handle, round, f32[11])` | look, count, health, speed in tiles/s, number, colour, flies, 1 for the boss and the finale, seconds between two, lives taken at each waystone, what the difficulty multiplies damage to it by. Rounds 1 to 52; health 0 means it can't die |
 | `sim_stress(handle, towers, creatures, shots)` | only for `mise run bench`: fills the board up to these numbers |
 
 Buffers sized for the most the sim holds: 1024 creatures, 2048 shots, 4096 events, 2560 towers (gems and slates).
@@ -96,7 +101,7 @@ Interpolate between the last and current position with the time since the tick.
 | 13 move | not over | lays the slate at `cell` at the anchor `arg` |
 
 **Statistics** (`sim/stats.blood`) are only written by the rules, never read. Places of `sim_stats`: 0 the wave that counting began
-with, 1 the gold then; gold earned by 2 kills, 3 ends of waves, 4 gems that find it; gold spent on 5 chances, 6 upgrades; 7 gems
+with, 1 the gold then; gold earned by 2 kills, 3 ends of waves (always 0), 4 gems that find it; gold spent on 5 chances, 6 upgrades; 7 gems
 placed, 8 combines, 9 specials made, 10 slates made, 11 upgrades; 12 ticks of waves; 13 the longest route that a wave began with, in
 tenths, 14 its wave; 15 the biggest hit that wasn't critical, 16 its kind, 17 its wave; 18 to 20 the same of critical hits. From 21 on
 three for each wave from the first: gold earned, lives lost, creatures that got through. Unless the dev mode changed the gold,
@@ -122,7 +127,7 @@ them is not affected. "Before a wave" is draft, choose or ready.
 
 | Command | When | Does |
 |---|---|---|
-| 101 draft | any time | goes to the draft before wave `arg`, 1 to 51, with the hand that this seed deals there. The board stays; gems of an unfinished draft go, and so does a wave that is on, unpaid. Without lives there are 10 again |
+| 101 draft | any time | goes to the draft before round `arg`, 1 to 52, with the hand that this seed deals there. The board stays; gems of an unfinished draft go, and so does a wave that is on, unpaid. Without lives there are 15 again |
 | 102 gold, 103 lives, 104 chance level | not over | sets it to `arg`. Gold and lives stop at a million, and there is at least one life |
 | 105 put | before a wave | puts kind `arg`, or with `NONE` a rock, on the anchor `cell`: where a gem could be placed, or in place of what is anchored there. A drafted gem changes like 107. A slate, in runs with them, goes where `sim_lay` allows |
 | 106 erase | before a wave | removes the gem, rock or slate. A drafted one goes back to the hand as the next to place |
@@ -139,8 +144,8 @@ them is not affected. "Before a wave" is draft, choose or ready.
 is the draft of), `gold`, `lives`, `chances`, `kills`, `hand` (kinds), `placed` (anchors of its gems on the board), `ready`
 (the draft is over), `rocks` (anchors) and `towers`, each `[anchor, kind, kills, damage, priority, moves]` without the zeros at the
 end; `moves` is for slates. `stats` are the numbers of `sim_stats` without the zeros at the end;
-when they are missing, counting begins with that wave and its gold. Version 1 had no options and no moves, version 2 no `stats`, and both
-still open. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
+when they are missing, counting begins with that round and its gold. Saves from before version 4 had other gems, waves and prices, and
+are refused with a message. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
 cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next
 attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
 `window.gemtd.dev.openText(text)` in the page.

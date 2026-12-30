@@ -16,8 +16,8 @@ that the user supplies. Being old doesn't put a
 custom map in the public domain. Rules and systems are the safe part to copy; original art, audio and text are
 not. Have the name checked before any public or commercial release.
 
-The numbers and their sources are in [CONTENT.md](CONTENT.md). Below, **SC2**, **WEB** and **WC3** say which
-version a rule comes from, and **?** marks what we couldn't confirm and propose ourselves.
+The numbers are in [CONTENT.md](CONTENT.md). They and the rules come from the data and script of the SC2 map; what ours does differently is listed
+there under "Where ours differs". Below, **SC2** and **WC3** say which version a rule comes from, **ours** that it is our own.
 
 ## Round loop
 
@@ -27,16 +27,16 @@ version a rule comes from, and **?** marks what we couldn't confirm and propose 
 | Keep | Keep one of the five. The other four become rocks | SC2 |
 | Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great | SC2 |
 | One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
-| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood | SC2; position WEB |
-| Left behind | The other ingredients turn into rocks | WEB implies it; SC2 ? |
-| Downgrade | Lower this round's gem one quality before keeping it | WEB, WC3; SC2 ? |
-| Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | WEB, WC3 |
+| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood | SC2; when, ours |
+| Left behind | The other ingredients turn into rocks | SC2 |
+| Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
+| Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
 | Wave | Comes when the draft is settled. There is no draft timer | SC2 |
-| Building in a wave | No drafting. Specials, upgrades and better chances are allowed | WEB; SC2 ? |
-| Blocking | A placement that fully closes a leg is refused | WEB |
+| Building in a wave | No drafting and no rocks removed. Specials, upgrades and better chances are allowed | SC2 |
+| Blocking | A placement that fully closes a leg is refused | ours |
 
 Gold buys better **chances** (8 levels) and **upgrades** of special gems. Upgraded chances reach 10% Perfect.
-Towers also gain levels from kills.
+Towers also gain levels from kills. A special starts with the kills of all its ingredients.
 
 Ours on top: the blocked leg flashes, a new gem can replace a rock directly, and the player starts the wave or
 turns on auto-start. Ready recipes are marked on the board, and every gem lists what it can still become. That
@@ -45,12 +45,12 @@ answers a common SC2 complaint about hidden recipes.
 ## Content at a glance
 
 - **8 gems:** Amethyst (air only), Aquamarine (fast), Diamond (ground only, crits), Emerald (poison), Opal (speed
-  aura), Ruby (splash), Sapphire (slow), Topaz (several targets).
+  aura), Ruby (splash), Sapphire (slow), Topaz (all in range).
 - **6 qualities:** Chipped, Flawed, Normal, Flawless, Perfect, Great.
 - **13 specials** with one or two paid upgrades: Malachite, Silver, Star Ruby, Jade, Red Crystal, Blood Stone,
   Black Opal, Dark Emerald, Gold, Pink Diamond, Uranium, Yellow Sapphire, Paraiba Tourmaline.
-- **Armour colours:** each wave is weak to one damage type.
-- **Waves:** 50. Every 4th flies. SC2, WEB and WC3 creatures differ by health, speed, armour and colour. The
+- **Eight damage types:** each wave has the colour of the one that hurts it most, and each type has one that it is poor against. There is no armour.
+- **Waves:** 50, a boss after the 30th, and the finale. Every 4th flies. Creatures differ by health, speed and colour. The
   special abilities people remember (evasion, magic immunity, blink) are from the Dota 2 version.
 - **Slates:** SC2 left them out and players asked for them often. Ours follow the WC3 version and are an option of a run, off
   unless it is chosen; a run without them is exactly the SC2 game. Best scores are kept apart. See CONTENT.md.
@@ -60,7 +60,7 @@ answers a common SC2 complaint about hidden recipes.
 - 40x32 tiles, no obstacles. The grid is split in 4, so 80x64 cells. A gem or rock covers 2x2 cells (one tile)
   and may sit at half-tile offsets. A T waystone covers 16 cells.
 - Seven T waystones, visited in order. The stem points at the next stop. The straight route is 101 tiles, from the
-  top left to the bottom right. SC2 players describe six checkpoints; we follow the user's reference picture.
+  top left to the bottom right. They lie as in the map; only the last leg is shorter, 6 tiles instead of about 21.
 - Creatures fit through a gap of half a tile. The maze in the user's reference picture has corridors that narrow:
   its spiral has no route if they need a whole tile. Gems that touch at a corner close the gap between them.
 - Fliers go straight from waystone to waystone in order and ignore the maze (SC2). One tactic is therefore to put
@@ -71,21 +71,21 @@ answers a common SC2 complaint about hidden recipes.
 
 A mode is data: wave table, modifiers, finale, scoring. Never branch on mode in the simulation.
 
-- **Damage:** 50 waves, then a boss with unlimited health that walks the maze once. The score is the damage dealt
-  before it reaches the end. 
-- **Swarm (later):** many more units per wave, ending in a flood of small ones. The score is total killed. SC2 has
-  a Swarm mode, but its scoring is unknown.
-- **Time (later):** seeded drafts, waves can be called early and overlap, split timer. The
-  shortest time wins.
+- **Damage:** 50 waves with a boss after the 30th, then one that can't die and walks the maze once. The score is the damage dealt
+  to it.
+- **Swarm (later):** squads of five from wave 9 on, captains, and ten huge creatures at the end. The score is the damage to those.
+- **Time (later):** the 50 waves alone; the shortest time from the start to the last kill wins, drafts included.
 
-SC2 offers six difficulties for each mode. The same seed plus the same command log reproduces a run, which gives
+Their exact rules are in CONTENT.md under "Not built yet".
+
+SC2 offers six difficulties for each mode. They change how much damage creatures take, and how many come late.
+**Pace:** rules run in SC2's game seconds, 1.4 of them in a real one at 1x, as the map is played. The same seed plus the same command log reproduces a run, which gives
 replays, verified scores and tests.
 
 ## Targeting
 
-Automatic targeting is good enough to win on Normal. Manual control earns higher scores. SC2's own rules aren't
-documented; the browser version shoots the first creature to come into range. One SC2 player complained that
-automatic targeting on emerald and sapphire couldn't be turned off.
+Automatic targeting should do well by itself, and manual control earns more. The order is ours; SC2 attacks what is nearest, and its Emerald,
+Sapphire and Gold look for creatures without their effect.
 
 1. **Default: First, sticky.** Acquire the target in range with the least *path distance left to the end*.
    That one is closest to leaking. Keep it until it dies, leaves range or is doomed (below).
@@ -93,7 +93,7 @@ automatic targeting on emerald and sapphire couldn't be turned off.
    doubles back; always chasing lowest health spreads shots and lets tanks through.
 2. **Overkill avoidance.** Each creature tracks damage already in flight. If that kills it, it is doomed and
    towers skip it, unless nothing else is in range. Applies to projectiles, not instant hits.
-3. **Effect awareness.** Slow, poison and armour-reducing towers prefer targets without their effect, then rule 1.
+3. **Effect awareness.** Emerald, Sapphire and Gold prefer targets without their effect, then rule 1.
 4. **Per-tower priority:** First, Strongest, Weakest, Nearest, Spread.
 5. **Manual focus.** Order selected towers onto a creature. They hold it while in range, then go back to auto.
    Towers not in range yet remember the order for as long as the target lives.
@@ -105,7 +105,7 @@ phase. Shift+1..9 puts the selection in a control group and makes it if needed, 
 for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
 board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: G puts the next gem of
 the draft on the next of them, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.
-Skill comes from focusing the armoured unit while its armour is down, burst timing on the boss, and holding
+Skill comes from focusing what takes more damage at the moment, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
 
 ## Choosing gems
@@ -121,7 +121,7 @@ aura gem shows whom it reaches, also before it is placed. Speed is told as what 
 
 ## The end of a run
 
-The score comes first, with the damage and the difficulty it is made of; a lost run has the wave and what got through instead. Then
+The score comes first, which is the damage to the finale; a lost run has the wave and what got through instead. Then
 who did it: every gem and slate by its damage to the finale, or on a switch in the whole run, one row each because a row is one gem
 on the board: choosing it goes there. Gems used up count with what they became. Beside it the gold by source and use, and a few records.
 The whole numbers shown add up to the whole total. A run opened from a save without its history says from which wave it counts.
@@ -147,7 +147,7 @@ Esc or "Look at the board" hides the screen, Space or the big button brings it b
 | No restart without dying, progress lost | restart at any time, runs saved as seed and commands |
 | Can't see what a gem can become | recipe view per gem, ready recipes marked |
 | Too much luck | the recipe view helps planning ahead; paid rerolls are a decision below |
-| Too little gold late | tune with `mise run balance` so the last upgrades are affordable |
+| Too little gold late | the map's own prices and gold for now; the user judges after playing |
 
 ## Feel
 
@@ -166,7 +166,7 @@ a dull lump split in two, a Normal one round and the first that is properly cut,
 a large brilliant-cut diamond between two blades, and a Great one a crown with loose shards round it. Each covers at
 least a quarter more of the screen than the one before. Glow and clarity rise with the tier too. Each special has a silhouette of its own; stars, suns, rings
 and gold are theirs alone. Wherever a gem is named, its icon shows that shape. Rocks are dull and quiet. Creatures
-are simple, readable shapes that show their armour colour. Physically based gems with real refraction or a
+are simple, readable shapes that show the colour they are weak to. Physically based gems with real refraction or a
 convincing fake, bloom, soft shadows, coloured light spilling from gems onto the ground, colour grading. All
 models are ours. Readability beats spectacle: creature silhouettes and the route stay legible with 100 towers
 firing.
@@ -208,21 +208,22 @@ The user decided the first three and accepted the rest on 2026-12-30.
 |---|---|
 | Slates | Yes, as a switch on the start screen, off by default |
 | Modes | Damage, Swarm and Time, each with SC2's six difficulties |
-| Lives | 10 for now, one per leak |
-| Boss waves at 30 and 50 | Yes. One player's word is the only source, so check in the map |
-| Creature abilities from the Dota 2 version | No. Armour colours and fliers are the SC2 system |
+| Lives | 15, one per leak, as in SC2 |
+| Bosses | As in the map: one after wave 30, no other before the finale |
+| Numbers | The map's, untouched. Nothing is tuned until the user has played them |
+| Best scores | Start again with these numbers. Those from before stay in the browser's storage, and nothing compares with them |
+| Creature abilities from the Dota 2 version | No. Colours and fliers are the SC2 system |
 | MVP awards (Dota 2 only) | No bonus damage. Show the best tower per wave and per run as statistics |
 | Kills level towers; SC2 players say weak towers steal them | Give each tower credit for its share of the damage |
-| Paid reroll, "Lucky Chance" | Not in the first version |
+| "Lucky Chance" | Not in the first version. Its rules are in CONTENT.md |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
 | Removing rocks during a wave | No |
 
-The foundation comes first. Numbers are provisional and live in tables, to be replaced when we have SC2's.
-
-Several unknowns could be settled by playing the SC2 map for one evening and noting tower stats, wave health,
-lives and what a special leaves behind.
+Open for the user: SC2's Stone of God, made of four equal Perfect gems in one hand (CONTENT.md, "Where ours differs").
 
 ## Sources
+
+The rules and numbers are from the data of the map itself, which the user supplied. The pages below are background, and for slates the source.
 
 - SC2: [arcade page of the original](https://sc2arcade.com/map/1/136921/) (how to play, patch notes, reviews),
   [European copy](https://sc2arcade.com/map/2/95563/) (reviews with strategy),
