@@ -16,11 +16,19 @@ const WALLS = [
 const BELOW = CY + 4 * PITCH
 WALLS.push([[CX - 3 * PITCH, BELOW], [66, BELOW], [66, 12], [58, 12], [58, 0]], [[CX - 4 * PITCH, 16], [26, 16], [26, 0]])
 
+/** The same with corridors a whole tile wide, which slates fit in, and a winding less. */
+const WIDE = 4
+const WIDE_WALLS = [
+  [[0, 0], [0, 1], [2, 1], [2, -2], [-2, -2], [-2, 1]],
+  [[1, 0], [1, -1], [-1, -1], [-1, 2], [3, 2]],
+].map((wall) => wall.map(([x, y]) => [CX + x * WIDE, CY + y * WIDE]))
+WIDE_WALLS.push([[CX + 3 * WIDE, CY + 2 * WIDE], [66, CY + 2 * WIDE], [66, 12], [58, 12], [58, 0]], [[CX - 2 * WIDE, CY - 2 * WIDE], [26, CY - 2 * WIDE], [26, 0]])
+
 /** Loose ends and corners that the route doesn't need: gems that touch at a corner close the gap between them. */
 const SPARE = [[34, 16], [34, 28], [66, 12], [58, 12], [26, 16]].map(([x, y]) => y * WIDTH + x)
 
-/** Anchors of the gems for these walls, the middle first. The first 145 do it, which is all there is by wave 30. */
-export const SPIRAL = (() => {
+/** Anchors of the gems for some walls, in their order. */
+function along(walls) {
   const anchors = []
   const taken = new Set()
   const put = (x, y) => {
@@ -29,7 +37,7 @@ export const SPIRAL = (() => {
     for (const cell of cells) taken.add(cell)
     anchors.push(cells[0])
   }
-  for (const wall of WALLS) {
+  for (const wall of walls) {
     put(...wall[0])
     for (let i = 1; i < wall.length; i++) {
       const [[x, y], [toX, toY]] = [wall[i - 1], wall[i]]
@@ -39,5 +47,10 @@ export const SPIRAL = (() => {
       for (let at = 2; at <= far; at += 2) put(x + dx * at, y + dy * at)
     }
   }
-  return [...anchors.filter((cell) => !SPARE.includes(cell)), ...SPARE]
-})()
+  return anchors
+}
+
+/** Where gems go, the middle first. The first 145 do it, which is all there is by wave 30. */
+export const SPIRAL = [...along(WALLS).filter((cell) => !SPARE.includes(cell)), ...SPARE]
+/** The same for the wide one. */
+export const WIDE_SPIRAL = along(WIDE_WALLS)

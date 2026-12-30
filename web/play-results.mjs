@@ -55,9 +55,11 @@ export const results = ({ SMALL }) => ({
     await page.keyboard.press(' ')
     await game.finishWave()
     await page.waitForTimeout(250)
+    // Before the screenshot, which can take longer than the counting.
+    const counted = whole(await game.text('#end .big'))
     await game.shot('results-arriving')
     const score = run.state().score
-    assert.ok(whole(await game.text('#end .big')) < score, 'the score counts up')
+    assert.ok(counted < score, 'the score counts up')
     // A key shows it all, and starts nothing.
     await page.keyboard.press(' ')
     assert.equal(whole(await game.text('#end .big')), score)

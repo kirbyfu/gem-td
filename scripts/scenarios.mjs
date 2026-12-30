@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { COMMAND, FIRST_SLATE, load, OPTION, PHASE } from './sim.mjs'
 import { placeNext, playGame, playRound } from './bot.mjs'
-import { SPIRAL } from './spiral.mjs'
+import { SPIRAL, WIDE_SPIRAL } from './spiral.mjs'
 import { capture, Dev, restore, ROCK } from '../web/src/save.ts'
 
 const NORMAL = 1
@@ -11,10 +11,11 @@ const HARD = 2
 const sim = await load()
 const tile = (x, y) => y * 160 + x * 2
 
-const save = (run, seed) => {
+/** With the history of the run if it was really played. Without one the results count from the scene's wave. */
+const save = (run, seed, history = run.stats()) => {
   const towers = run.towers().flatMap(({ cell, kind, damage, kills, priority, moves }) => [cell, kind, 0, 0, 0, damage, kills, 0, priority, 0, moves, 0])
   const state = run.state()
-  return capture(seed, { ...state, options: state.extras }, run.cells(), towers, towers.length / 12, run.stats())
+  return capture(seed, { ...state, options: state.extras }, run.cells(), towers, towers.length / 12, history)
 }
 
 /** Opens a save, lets the bot settle its draft or nobody, and plays the wave. `far` is the share of the route that the first creature got along. */
@@ -30,8 +31,9 @@ function fight(save, settle = (run) => playRound(run, sim, SPIRAL)) {
     run.tick(10)
   }
   const { phase, lives, kills, score } = run.state()
+  const towers = run.towers()
   run.free()
-  return { lost: phase === PHASE.LOST, lives, killed: kills - save.kills, far: 1 - left / length, score }
+  return { lost: phase === PHASE.LOST, lives, killed: kills - save.kills, far: 1 - left / length, score, towers }
 }
 const skip = (run) => run.dev(Dev.Settle)
 /** Places the hand as the bot would and keeps the gem in one place of it. */
@@ -44,12 +46,12 @@ const keep = (slot) => (run) => {
  * The drafts of these waves in the first run in the spiral that `fits`. With `endless` a run goes on that lost, for boards
  * of bad luck. The search takes long, so it starts `from` the seed that it found last.
  */
-function played(waves, fits, { from = 1, difficulty = NORMAL, endless = false } = {}) {
+function played(waves, fits, { from = 1, difficulty = NORMAL, endless = false, plan = SPIRAL } = {}) {
   for (let seed = from; seed < from + 3000; seed++) {
     const run = sim.start(seed, { difficulty })
     if (endless) run.dev(Dev.Endless, 0, 1)
     const saves = []
-    playGame(run, sim, (state) => { if (state.phase === PHASE.DRAFT && waves.includes(state.wave + 1)) saves.push(save(run, seed)) }, Math.max(...waves), SPIRAL)
+    playGame(run, sim, (state) => { if (state.phase === PHASE.DRAFT && waves.includes(state.wave + 1)) saves.push(save(run, seed)) }, Math.max(...waves), plan)
     const end = run.state()
     run.free()
     if (saves.length === waves.length && fits(saves, end)) return saves
@@ -68,7 +70,7 @@ function made({ wave, gold, chances, lives = 10, hand, towers, rocks = [] }) {
   for (const [cell, kind] of towers) code(run.dev(Dev.Put, cell, kind))
   for (const cell of rocks) code(run.dev(Dev.Put, cell, ROCK))
   hand?.forEach((kind, slot) => code(run.dev(Dev.Hand, slot, kind)))
-  const made = save(run, 1)
+  const made = save(run, 1, null)
   run.free()
   return made
 }
@@ -112,28 +114,42 @@ const showroom = made({
   ],
 })
 
-// The mid game with one of every slate along the way through the maze, and tough walkers ready to start. Those that hit
-// all in range come last, or nothing would get past them to the others.
+// One of every slate in the corridors of a spiral that is wide enough for them, and tough walkers ready to start. Those
+// that hit all in range come last, or nothing would get past them to the others.
 const SLATE_ORDER = [4, 7, 3, 6, 0, 9, 5, 2, 8, 10, 11, 1]
-const slates = (() => {
-  const run = sim.start(middle.seed, { difficulty: NORMAL, extras: OPTION.SLATES })
-  restore(run, { ...middle, wave: 26, placed: [], ready: true })
-  const { points } = run.route()
-  const coverage = run.coverage()
-  const terrain = run.terrain().slice()
-  const places = points.filter((point, i) => coverage[i] > 0 && [0, 1, 80, 81].every((part) => terrain[point + part] === 0))
+/** Cells between two slates at least, so that each is clear of the others. */
+const APART = 4
+/** Every slate takes the gem of its round, and a combined one those of two: of 25 rounds that leaves nine with a gem. */
+const ROUNDS = 25
+const GEMS_FROM = ROUNDS - 8 - 4 * 2
+const withSlates = ([before, { rocks, towers, ...rest }]) => {
+  const run = sim.start(rest.seed, { difficulty: NORMAL, extras: OPTION.SLATES })
+  const gems = before.towers.map(([cell]) => cell)
+  restore(run, { ...rest, towers: before.towers, rocks: [...rocks, ...towers.map(([cell]) => cell)].filter((cell) => !gems.includes(cell)), ready: true })
+  const cells = run.cells().slice()
+  const wall = (cell) => (cells[cell] & 15) !== 0
+  // Where a slate fills a corridor from wall to wall, in the order in which creatures come by.
+  const across = (cell) => [[-1, 79, 2, 82], [-80, -79, 160, 161]].some((beside) => beside.every((step) => wall(cell + step)))
+  const places = [...new Set(run.route().points.flatMap((point) => [0, -1, -80, -81].map((step) => point + step)))].filter((cell) => across(cell) && run.lay(FIRST_SLATE, cell) === 0)
   const laid = []
   SLATE_ORDER.forEach((which, i) => {
     const kind = FIRST_SLATE + which
-    const far = (cell) => laid.every((other) => Math.hypot(cell % 80 - other % 80, Math.floor(cell / 80) - Math.floor(other / 80)) >= 3)
-    const cell = places.slice(Math.floor((i * places.length) / SLATE_ORDER.length)).find((cell) => far(cell) && run.lay(kind, cell) === 0)
+    const far = (cell) => laid.every((other) => Math.hypot(cell % 80 - other % 80, Math.floor(cell / 80) - Math.floor(other / 80)) >= APART)
+    const from = Math.floor((i * places.length) / SLATE_ORDER.length)
+    const cell = [...places.slice(from), ...places.slice(0, from)].find((cell) => far(cell) && run.lay(kind, cell) === 0)
     if (cell === undefined || run.dev(Dev.Put, cell, kind) !== 0) throw new Error(`no place for slate ${kind}`)
     laid.push(cell)
   })
-  const made = save(run, middle.seed)
+  const made = save(run, rest.seed, null)
   run.free()
   return made
-})()
+}
+/** Most slates have something to do, and nobody gets through. */
+const busy = (save) => {
+  const { lives, towers } = fight(save)
+  return lives === save.lives && towers.filter(({ kind, damage }) => kind >= FIRST_SLATE && damage > 0).length >= 11
+}
+const slates = withSlates(played([GEMS_FROM + 1, ROUNDS + 1], (saves) => busy(withSlates(saves)), { from: 22, plan: WIDE_SPIRAL }))
 
 const scenarios = [
   ['early', 'Early maze', 'A few gems and the middle of a spiral', early],
@@ -144,7 +160,7 @@ const scenarios = [
   ['spiral', 'Late game', 'The whole spiral, which most legs go through', spiral],
   ['boss2', 'Last boss', 'A tougher Colossus, on Hard', boss2],
   ['finale', 'Finale', 'The Endless One', finale],
-  ['slates', 'Slates', 'One of every slate in the maze', slates],
+  ['slates', 'Slates', 'One of every slate in the corridors', slates],
   ['showroom', 'Showroom', 'Every tier and every special', showroom],
 ].map(([id, name, about, save]) => ({ id, name, about, save }))
 
