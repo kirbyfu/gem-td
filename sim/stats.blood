@@ -14,6 +14,7 @@ pub const KILL_GOLD: u64 = 2
 /// Always 0: a wave pays nothing for being cleared.
 pub const WAVE_GOLD: u64 = 3
 pub const FOUND_GOLD: u64 = 4
+/// Chances, and Lucky Chance with what is chosen for it.
 pub const ON_CHANCES: u64 = 5
 pub const ON_UPGRADES: u64 = 6
 pub const PLACED: u64 = 7

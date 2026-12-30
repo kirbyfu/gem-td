@@ -38,6 +38,9 @@
 /// | 30 SlateTaken: a slate went into another | kind | | anchor |
 /// | 31 Lifted: a ground creature into the air | kind | seconds | id |
 /// | 32 Toll: a creature took lives at a waystone and walks on | look | lives lost | id |
+/// | 33 LuckRaised: the first level follows the ChancesRaised that it comes with | level | gold paid | |
+/// | 34 Wished: a type was chosen for this draft | type | gold paid | |
+/// | 35 Lucky: follows the Placed of a gem that became the one wished for | kind | kind that was dealt | anchor |
 namespace sim.game
 
 /// Each value crosses to the host as its position in the list.
@@ -83,6 +86,11 @@ pub enum Answer {
     /// Another slate of its kind, or one it is made with, lies too near.
     TooNear
     NoMoves
+    /// Lucky Chance only comes with the best chances.
+    NoLuck
+    /// One wish a round, and not once a gem of the hand is placed.
+    AlreadyWished
+    TooLate
     /// No such recipe, priority, kind or number.
     Unknown
 }
@@ -159,6 +167,9 @@ pub const SLATE_MADE: u32 = 29
 pub const SLATE_TAKEN: u32 = 30
 pub const LIFTED: u32 = 31
 pub const TOLL: u32 = 32
+pub const LUCK_RAISED: u32 = 33
+pub const WISHED: u32 = 34
+pub const LUCKY: u32 = 35
 /// Events the host doesn't collect are dropped past this many. No rule reads them.
 const MAX_EVENTS: u64 = 4096
 /// The most frequent ones are dropped earlier, so that they can't crowd out the rest.
@@ -373,6 +384,11 @@ pub struct Game {
     pub gold: u32
     /// Row in `CHANCES`.
     pub level: u64
+    /// Row in `LUCK`. Above 0 exactly when `level` is the last.
+    pub luck: u64
+    /// The type chosen for this draft, or `NONE`, and whether a gem has become it already.
+    pub wish: u64
+    pub lucky: bool
     pub kills: u32
     /// Damage to creatures that can't die.
     pub counted: f64
@@ -524,6 +540,9 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         lives: sim.content.START_LIVES
         gold: sim.content.START_GOLD
         level: 0
+        luck: 0
+        wish: NONE
+        lucky: false
         kills: 0
         counted: 0.0
         draft_rng: seed ^ DRAFT_STREAM
@@ -621,6 +640,7 @@ pub fn tile_cells(anchor: u64) -> [u64; 4] {
 
 const DRAFT_STREAM: u32 = 0x5bd1_e995
 const COMBAT_STREAM: u32 = 0x1b87_3593
+const LUCK_STREAM: u32 = 0xe654_6b64
 const STRIDE: u32 = 0x9e37_79b9
 
 /// Where a stream is after so many rolls.
@@ -658,6 +678,20 @@ pub fn between(mut g: Game, low: f32, high: f32) -> f32 {
     low + (high - low) * ((roll(mut g.combat_rng) >> 8).to_f32() / 16_777_216.0)
 }
 
+/// Whether the next gem of the hand becomes the one wished for. Each place of each hand has a roll of its own in a stream
+/// that nothing else uses, so asking changes nothing, and neither does it matter what was rolled or refused before.
+priv fn is_lucky(g: Game) -> bool {
+    if g.wish == NONE || g.lucky { return false }
+    let state = skip(g.seed ^ LUCK_STREAM, g.wave * sim.content.HAND.to_u32() + g.placed.to_u32())
+    roll(mut state) % sim.content.LUCK_OF < sim.content.LUCK[g.luck].rolls
+}
+
+/// A wish that hasn't come true by the end of its draft is lost.
+pub fn forget_wish(mut g: Game) {
+    g.wish = NONE
+    g.lucky = false
+}
+
 /// Rolls a new hand and opens the draft.
 pub fn deal(mut g: Game) {
     // Amethyst is the first type.
@@ -674,6 +708,7 @@ pub fn deal(mut g: Game) {
         g.drafted[i] = NONE
     }
     g.placed = 0
+    forget_wish(mut g)
     g.phase = .Draft
 }
 
@@ -778,11 +813,18 @@ pub fn place(mut g: Game, cell: u64) -> Answer {
     let answer = try_place(mut g, cell)
     if answer != .Ok { return answer }
     commit_wall(mut g, cell, 1)
+    let dealt = g.hand[g.placed]
+    let lucky = is_lucky(g)
+    if lucky {
+        g.lucky = true
+        g.hand[g.placed] = g.wish * sim.content.QUALITIES + sim.content.LUCKY_QUALITY
+    }
     set_tile(mut g, cell, DRAFTED, g.hand[g.placed])
     g.drafted[g.placed] = cell
     g.placed += 1
     sim.stats.add(mut g, sim.stats.PLACED, 1)
     emit_tile(mut g, PLACED, cell, 0.0)
+    if lucky { emit_tile(mut g, LUCKY, cell, dealt.to_f32()) }
     if g.placed == sim.content.HAND { g.phase = .Choose }
     .Ok
 }
@@ -817,6 +859,53 @@ pub fn raise_chances(mut g: Game) -> Answer {
     sim.stats.add(mut g, sim.stats.ON_CHANCES, price)
     g.level += 1
     emit(mut g, CHANCES_RAISED, g.level, 0.0, 0.0, 0.0, 0)
+    fit_luck(mut g)
+    if g.luck > 0 { emit(mut g, LUCK_RAISED, g.luck, 0.0, 0.0, 0.0, 0) }
+    .Ok
+}
+
+/// Gives the first level of luck with the best chances, and takes all of it from lower ones, which only the dev mode sets.
+pub fn fit_luck(mut g: Game) {
+    if g.level + 1 >= sim.content.CHANCES.len() {
+        g.luck = std.num.max(g.luck, 1)
+        return
+    }
+    g.luck = 0
+    forget_wish(mut g)
+}
+
+pub fn raise_luck(mut g: Game) -> Answer {
+    if ended(g) { return .WrongPhase }
+    if g.luck == 0 { return .NoLuck }
+    if g.luck + 1 >= sim.content.LUCK.len() { return .TopLevel }
+    let price = sim.content.LUCK[g.luck].price
+    if g.gold < price { return .TooPoor }
+    g.gold -= price
+    sim.stats.add(mut g, sim.stats.ON_CHANCES, price)
+    g.luck += 1
+    emit(mut g, LUCK_RAISED, g.luck, 0.0, 0.0, price.to_f32(), 0)
+    .Ok
+}
+
+/// Whether a type can be chosen for this draft now.
+pub fn try_wish(g: Game) -> Answer {
+    if g.phase != .Draft { return .WrongPhase }
+    if g.luck == 0 { return .NoLuck }
+    if g.wish != NONE { return .AlreadyWished }
+    if g.placed > 0 { return .TooLate }
+    if g.gold < sim.content.WISH_PRICE { return .TooPoor }
+    .Ok
+}
+
+/// Pays for a chance that a gem of this draft becomes a Perfect of `type` when it is placed.
+pub fn make_wish(mut g: Game, type: u64) -> Answer {
+    if type >= sim.content.TYPES { return .Unknown }
+    let answer = try_wish(g)
+    if answer != .Ok { return answer }
+    g.gold -= sim.content.WISH_PRICE
+    sim.stats.add(mut g, sim.stats.ON_CHANCES, sim.content.WISH_PRICE)
+    g.wish = type
+    emit(mut g, WISHED, type, 0.0, 0.0, sim.content.WISH_PRICE.to_f32(), 0)
     .Ok
 }
 

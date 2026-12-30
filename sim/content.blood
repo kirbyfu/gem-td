@@ -60,6 +60,26 @@ pub const CHANCES: [Chances; 9] = [
     Chances { quality: [0, 30, 30, 30, 10], price: 0 },
 ]
 
+/// Lucky Chance: how many of `LUCK_OF` equal rolls turn a gem that is placed into the one hoped for, and the gold to
+/// leave this level. The first level comes with the last of `CHANCES`, whatever is said here of its price.
+@derive(Copy)
+pub struct Luck {
+    pub rolls: u32
+    pub price: u32
+}
+
+pub const LUCK: [Luck; 4] = [
+    Luck { rolls: 0, price: 0 },
+    Luck { rolls: 6, price: 100 },
+    Luck { rolls: 11, price: 150 },
+    Luck { rolls: 16, price: 0 },
+]
+/// The map rolls from 0 to 100, both of them.
+pub const LUCK_OF: u32 = 101
+/// Gold to choose a type for one draft, and the quality that luck brings: Perfect.
+pub const WISH_PRICE: u32 = 125
+pub const LUCKY_QUALITY: u64 = 4
+
 /// Damage types, and the colours of creatures: the damage type that hurts them most.
 pub const VIOLET: u64 = 0
 pub const WATER: u64 = 1

@@ -63,7 +63,7 @@ test "every dev command marks the run, and nothing else does" {
     let g = sim.game.Game.new(1, 0, 1, 0)
     assert sim.run_command(mut g, sim.COMMAND_PLACE, 0, 0) == .Ok
     assert !g.dev
-    for command in 101u32..=115 {
+    for command in 101u32..=117 {
         let one = sim.game.Game.new(1, 0, 1, 0)
         let _ = sim.run_dev_command(mut one, command, 0, 1)
         assert one.dev

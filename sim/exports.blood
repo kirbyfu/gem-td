@@ -17,6 +17,8 @@ pub const COMMAND_PRIORITY: u32 = 10
 pub const COMMAND_FOCUS: u32 = 11
 pub const COMMAND_SLATE: u32 = 12
 pub const COMMAND_MOVE: u32 = 13
+pub const COMMAND_RAISE_LUCK: u32 = 14
+pub const COMMAND_WISH: u32 = 15
 
 /// Commands of `sim_dev`. Numbered apart, because `sim_route` takes both sorts.
 pub const DEV_DRAFT: u32 = 101
@@ -34,6 +36,8 @@ pub const DEV_TOWER_KILLS: u32 = 112
 pub const DEV_TOWER_DAMAGE: u32 = 113
 pub const DEV_MOVES: u32 = 114
 pub const DEV_STAT: u32 = 115
+pub const DEV_LUCK: u32 = 116
+pub const DEV_WISH: u32 = 117
 
 /// Traps if there is no such mode, difficulty or option.
 @export("sim_new")
@@ -67,6 +71,9 @@ priv fn answer_code(answer: game.Answer) -> u32 {
         .WrongGems => 17
         .TooNear => 18
         .NoMoves => 19
+        .NoLuck => 20
+        .AlreadyWished => 21
+        .TooLate => 22
         .Unknown => 255
     }
 }
@@ -90,6 +97,8 @@ pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.
         COMMAND_PRIORITY => targeting.set_priority(mut g, cell, arg)
         COMMAND_FOCUS => targeting.set_focus(mut g, cell, arg)
         COMMAND_MOVE => slates.move_to(mut g, cell, arg.to_u64())
+        COMMAND_RAISE_LUCK => game.raise_luck(mut g)
+        COMMAND_WISH => game.make_wish(mut g, arg.to_u64())
         _ => .Unknown
     }
 }
@@ -133,6 +142,8 @@ pub fn run_dev_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> g
         DEV_TOWER_DAMAGE => dev.set_tower_damage(mut g, cell, arg)
         DEV_MOVES => dev.set_moves(mut g, cell, arg)
         DEV_STAT => stats.set(mut g, cell, arg)
+        DEV_LUCK => dev.set_luck(mut g, arg.to_u64())
+        DEV_WISH => dev.set_wish(mut g, cell, arg.to_u64())
         _ => .Unknown
     }
 }
@@ -192,6 +203,11 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         // The number of the wave that is on, or was last, and the highest a wave has.
         out[29] = if g.wave == 0 { 0 } else { content.WAVES[game.wave_row(g, g.wave)].number }
         out[30] = content.WAVES[content.MODES[g.mode].first + content.MODES[g.mode].waves.to_u64() - 1].number
+        out[31] = g.luck.to_u32()
+        out[32] = content.LUCK[g.luck].price
+        out[33] = g.wish.to_u32()
+        out[34] = if g.lucky { 1 } else { 0 }
+        out[35] = answer_code(game.try_wish(g))
     }
 }
 
@@ -629,6 +645,19 @@ pub fn read_chances(level: u32, mut out: [u32]) -> u32 {
     for i in 0..row.quality.len() { out[i] = row.quality[i] }
     out[row.quality.len()] = row.price
     content.CHANCES.len().to_u32()
+}
+
+/// Lucky Chance at a level: so many of so many rolls succeed, then the price of the next level (0 at the top), of a wish, and
+/// the quality it brings. Answers the number of levels, with the 0 of not having it. Traps on a level there isn't.
+@export("sim_luck")
+pub fn read_luck(level: u32, mut out: [u32]) -> u32 {
+    let row = content.LUCK[level.to_u64()]
+    out[0] = row.rolls
+    out[1] = content.LUCK_OF
+    out[2] = row.price
+    out[3] = content.WISH_PRICE
+    out[4] = content.LUCKY_QUALITY.to_u32()
+    content.LUCK.len().to_u32()
 }
 
 /// The columns of a kind, in this order. Times are in seconds, distances in tiles, chances and shares from 0 to 1.

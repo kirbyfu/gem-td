@@ -171,6 +171,7 @@ pub fn close_draft(mut g: sim.game.Game) {
         let cell = g.drafted[i]
         if is_drafted(g, cell) { petrify(mut g, cell) }
     }
+    sim.game.forget_wish(mut g)
     g.phase = .Ready
 }
 

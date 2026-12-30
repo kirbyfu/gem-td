@@ -69,11 +69,36 @@ pub fn set_lives(mut g: sim.game.Game, lives: u32) -> sim.game.Answer {
     .Ok
 }
 
-/// Counts from the next hand on, as a level that was paid for does.
+/// Counts from the next hand on, as a level that was paid for does. Luck comes with the last level and goes with it.
 pub fn set_level(mut g: sim.game.Game, level: u64) -> sim.game.Answer {
     if sim.game.ended(g) { return .WrongPhase }
     if level >= sim.content.CHANCES.len() { return .Unknown }
     g.level = level
+    sim.game.fit_luck(mut g)
+    .Ok
+}
+
+/// The level of Lucky Chance, from the first, which the best chances bring.
+pub fn set_luck(mut g: sim.game.Game, luck: u64) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    if luck == 0 || luck >= sim.content.LUCK.len() { return .Unknown }
+    if g.luck == 0 { return .NoLuck }
+    g.luck = luck
+    .Ok
+}
+
+/// Chooses a type for this draft without gold and at any time in it, or takes the choice back with `NONE`. `lucky` is not 0
+/// when a gem has become it already.
+pub fn set_wish(mut g: sim.game.Game, lucky: u64, type: u64) -> sim.game.Answer {
+    if g.phase != .Draft && g.phase != .Choose { return .WrongPhase }
+    if type == NONE {
+        sim.game.forget_wish(mut g)
+        return .Ok
+    }
+    if type >= sim.content.TYPES { return .Unknown }
+    if g.luck == 0 { return .NoLuck }
+    g.wish = type
+    g.lucky = lucky != 0
     .Ok
 }
 

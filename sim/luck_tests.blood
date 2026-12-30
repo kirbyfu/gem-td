@@ -1,0 +1,259 @@
+namespace sim.game
+
+const PERFECT_RUBY: u64 = 34
+const RUBY: u64 = 5
+
+/// A run in its first draft, with the best chances, luck of a level and gold.
+priv fn blessed(seed: u32, luck: u64, gold: u32) -> Game {
+    let g = Game.new(seed, 0, 1, 0)
+    assert sim.dev.set_level(mut g, 8) == .Ok && sim.dev.set_luck(mut g, luck) == .Ok
+    g.gold = gold
+    g
+}
+
+priv fn place_hand(mut g: Game) {
+    for i in g.placed..sim.content.HAND { assert place(mut g, tile(20 + i, 28)) == .Ok }
+}
+
+/// How many events of a sort there are.
+priv fn count(g: Game, event: u32) -> u64 {
+    let found: u64 = 0
+    for i in 0..g.events.len() / EVENT_SIZE {
+        if g.events[i * EVENT_SIZE] == event.to_f32() { found += 1 }
+    }
+    found
+}
+
+/// The first seed whose first hand has luck of level 3 at this place, and not before.
+priv fn lucky_at(place_of: u64) -> u32 {
+    for seed in 1u32..500 {
+        let g = blessed(seed, 3, 125)
+        assert make_wish(mut g, RUBY) == .Ok
+        let first: u64 = NONE
+        for i in 0..sim.content.HAND {
+            assert place(mut g, tile(20 + i, 28)) == .Ok
+            if g.lucky && first == NONE { first = i }
+        }
+        if first == place_of { return seed }
+    }
+    assert false
+    0
+}
+
+test "the table of luck starts with none, gets better and ends without a price" {
+    assert sim.content.LUCK[0].rolls == 0 && sim.content.LUCK[0].price == 0
+    for i in 1..sim.content.LUCK.len() {
+        assert sim.content.LUCK[i].rolls > sim.content.LUCK[i - 1].rolls && sim.content.LUCK[i].rolls <= sim.content.LUCK_OF
+        assert (sim.content.LUCK[i].price == 0) == (i + 1 == sim.content.LUCK.len())
+    }
+    let out: [u32; 5] = [0; 5]
+    assert sim.read_luck(2, mut out) == 4
+    assert out[0] == 11 && out[1] == 101 && out[2] == 150 && out[3] == 125 && out[4] == 4
+}
+
+test "the best chances bring the first level of luck, and two more cost 100 and 150" {
+    let g = Game.new(1, 0, 1, 0)
+    g.gold = 1250
+    for _ in 1..sim.content.CHANCES.len() {
+        assert g.luck == 0 && raise_luck(mut g) == .NoLuck && count(g, LUCK_RAISED) == 0
+        assert raise_chances(mut g) == .Ok
+    }
+    assert g.luck == 1 && g.gold == 250 && count(g, LUCK_RAISED) == 1
+    g.gold = 99
+    assert raise_luck(mut g) == .TooPoor && g.luck == 1
+    g.gold = 250
+    assert raise_luck(mut g) == .Ok && g.luck == 2 && g.gold == 150
+    assert raise_luck(mut g) == .Ok && g.luck == 3 && g.gold == 0
+    assert raise_luck(mut g) == .TopLevel && count(g, LUCK_RAISED) == 3
+    assert g.stats.of[sim.stats.ON_CHANCES] == 1250
+}
+
+test "luck can be raised whenever chances can" {
+    let g = blessed(1, 1, 100)
+    place_hand(mut g)
+    assert sim.craft.keep(mut g, tile(20, 28)) == .Ok && start_wave(mut g) == .Ok
+    assert raise_luck(mut g) == .Ok
+    g.phase = .Lost
+    g.gold = 500
+    assert raise_luck(mut g) == .WrongPhase
+}
+
+test "a type is chosen once a round, for 125 gold, before the first gem is placed" {
+    let g = Game.new(1, 0, 1, 0)
+    g.gold = 1000
+    assert make_wish(mut g, RUBY) == .NoLuck
+    g = blessed(1, 1, 124)
+    assert make_wish(mut g, RUBY) == .TooPoor && g.gold == 124
+    g.gold = 1000
+    assert make_wish(mut g, sim.content.TYPES) == .Unknown && make_wish(mut g, NONE) == .Unknown && g.gold == 1000
+    assert make_wish(mut g, RUBY) == .Ok && g.gold == 875 && g.wish == RUBY && count(g, WISHED) == 1
+    assert make_wish(mut g, 2) == .AlreadyWished && make_wish(mut g, RUBY) == .AlreadyWished
+    assert g.gold == 875 && g.wish == RUBY && g.stats.of[sim.stats.ON_CHANCES] == 125
+    let late = blessed(1, 1, 1000)
+    assert place(mut late, tile(20, 28)) == .Ok
+    assert make_wish(mut late, RUBY) == .TooLate && late.gold == 1000
+    for i in 1..5 { assert place(mut late, tile(20 + i, 28)) == .Ok }
+    assert make_wish(mut late, RUBY) == .WrongPhase
+    assert sim.craft.keep(mut late, tile(20, 28)) == .Ok
+    assert make_wish(mut late, RUBY) == .WrongPhase && late.gold == 1000
+    // Any of the eight, Amethyst too though none is dealt yet.
+    for type in 0..sim.content.TYPES {
+        let one = blessed(1, 1, 125)
+        assert make_wish(mut one, type) == .Ok && one.wish == type && one.gold == 0
+    }
+}
+
+test "a gem comes true with 6, 11 or 16 of 101 rolls, at any place of the hand" {
+    for level in 1u64..4 {
+        let hits: [u32; 5] = [0; 5]
+        let tried: [u32; 5] = [0; 5]
+        let g = blessed(77, level, 0)
+        for round in 0..4000u32 {
+            g.wave = round
+            g.wish = RUBY
+            for i in 0..sim.content.HAND {
+                // As if none before had come true.
+                g.lucky = false
+                g.placed = i
+                tried[i] += 1
+                if is_lucky(g) { hits[i] += 1 }
+            }
+        }
+        for i in 0..5 {
+            let expected = tried[i].to_f32() * sim.content.LUCK[level].rolls.to_f32() / 101.0
+            // Five standard deviations at most.
+            assert (hits[i].to_f32() - expected).abs() < 5.0 * expected.sqrt()
+        }
+    }
+}
+
+test "a gem that comes true is a Perfect of the type in place of the dealt one, once a round" {
+    let g = blessed(lucky_at(1), 3, 125)
+    let dealt = g.hand
+    assert make_wish(mut g, RUBY) == .Ok
+    // Nothing tells before it is placed.
+    assert g.hand == dealt && !g.lucky
+    assert place(mut g, tile(20, 28)) == .Ok && g.hand == dealt && !g.lucky
+    // What is refused neither uses the roll up nor changes it.
+    for _ in 0..20 {
+        assert place(mut g, tile(20, 28)) == .Occupied && place(mut g, sim.content.CELLS) == .OffBoard
+        assert try_place(mut g, tile(21, 28)) == .Ok
+    }
+    assert g.hand == dealt && !g.lucky
+    assert place(mut g, tile(21, 28)) == .Ok && g.lucky
+    assert g.hand[1] == PERFECT_RUBY && g.kinds[tile(21, 28)] == PERFECT_RUBY
+    let last = g.events.len() - EVENT_SIZE
+    assert g.events[last] == LUCKY.to_f32() && g.events[last + 1] == PERFECT_RUBY.to_f32()
+    assert g.events[last + 6] == dealt[1].to_f32() && g.events[last + 7] == tile(21, 28).to_f32()
+    place_hand(mut g)
+    for i in [0u64, 2, 3, 4] { assert g.hand[i] == dealt[i] }
+    // It is a gem of the draft like any other.
+    assert sim.craft.downgraded(g, tile(21, 28)) == PERFECT_RUBY - 1
+    assert sim.craft.keep(mut g, tile(21, 28)) == .Ok && g.towers[0].kind == PERFECT_RUBY
+}
+
+test "there is never more than one lucky gem in a draft, and none without a wish" {
+    let lucky: u64 = 0
+    for seed in 1u32..200 {
+        let g = blessed(seed, 3, 125)
+        let plain = blessed(seed, 3, 125)
+        assert make_wish(mut g, 2) == .Ok
+        place_hand(mut g)
+        place_hand(mut plain)
+        assert count(g, LUCKY) <= 1 && (count(g, LUCKY) == 1) == g.lucky && count(plain, LUCKY) == 0
+        lucky += count(g, LUCKY)
+        let changed: u64 = 0
+        for i in 0..5 {
+            if g.hand[i] != plain.hand[i] { changed += 1 }
+        }
+        assert changed <= count(g, LUCKY)
+    }
+    // 1 - (85/101)^5 of them is 58%.
+    assert lucky > 90 && lucky < 140
+}
+
+test "two of a lucky gem and a dealt one like it combine" {
+    let g = blessed(lucky_at(0), 3, 125)
+    assert sim.dev.set_hand(mut g, 3, PERFECT_RUBY) == .Ok && make_wish(mut g, RUBY) == .Ok
+    place_hand(mut g)
+    assert sim.craft.combine(mut g, tile(20, 28)) == .Ok && g.towers[0].kind == PERFECT_RUBY + 1
+}
+
+test "a wish ends with its draft" {
+    let g = blessed(1, 1, 500)
+    let seen: u64 = 0
+    for seed in 1u32..60 {
+        g = blessed(seed, 1, 500)
+        assert make_wish(mut g, RUBY) == .Ok
+        place_hand(mut g)
+        assert g.wish == RUBY
+        if g.lucky { continue }
+        seen += 1
+        assert sim.craft.keep(mut g, tile(20, 28)) == .Ok
+        assert g.wish == NONE && !g.lucky && g.gold == 375
+    }
+    assert seen > 0
+    // Going to another draft takes it too, and the next one can have a wish again.
+    g = blessed(1, 1, 500)
+    assert make_wish(mut g, RUBY) == .Ok && sim.dev.draft(mut g, 5) == .Ok
+    assert g.wish == NONE && make_wish(mut g, 1) == .Ok && sim.dev.settle(mut g) == .Ok
+    assert g.wish == NONE && !g.lucky && g.luck == 1
+}
+
+test "a wish changes neither the next hands nor the fights" {
+    let g = blessed(3, 3, 1000)
+    let plain = blessed(3, 3, 1000)
+    assert make_wish(mut g, 0) == .Ok
+    place_hand(mut g)
+    place_hand(mut plain)
+    assert g.draft_rng == plain.draft_rng && g.combat_rng == plain.combat_rng
+    deal(mut g)
+    deal(mut plain)
+    assert g.hand == plain.hand
+}
+
+test "the host reads the luck, the wish and why there can't be one, but not what comes" {
+    let run = sim.new_game(lucky_at(0), 0, 1, 0)
+    let out: [u32; 36] = [0; 36]
+    sim.read_state(run, mut out)
+    assert out[31] == 0 && out[32] == 0 && out[33] == 0xffff_ffff && out[34] == 0 && out[35] == 20
+    assert sim.dev_command(run, sim.DEV_CHANCES, 0, 8) == 0 && sim.dev_command(run, sim.DEV_GOLD, 0, 124) == 0
+    sim.read_state(run, mut out)
+    assert out[31] == 1 && out[32] == 100 && out[35] == 9
+    assert sim.dev_command(run, sim.DEV_LUCK, 0, 3) == 0 && sim.dev_command(run, sim.DEV_GOLD, 0, 200) == 0
+    sim.read_state(run, mut out)
+    assert out[31] == 3 && out[32] == 0 && out[35] == 0
+    let dealt = out[13]
+    assert sim.command(run, sim.COMMAND_WISH, 0, 5) == 0
+    sim.read_state(run, mut out)
+    assert out[5] == 75 && out[13] == dealt && out[33] == 5 && out[34] == 0 && out[35] == 21
+    assert sim.command(run, sim.COMMAND_PLACE, tile(20, 28).to_u32(), 0) == 0
+    sim.read_state(run, mut out)
+    assert out[13] == 34 && out[33] == 5 && out[34] == 1
+    sim.free_game(run)
+}
+
+test "the dev mode's luck goes with the chances" {
+    let g = Game.new(1, 0, 1, 0)
+    assert sim.dev.set_luck(mut g, 2) == .NoLuck && sim.dev.set_wish(mut g, 0, RUBY) == .NoLuck
+    assert sim.dev.set_level(mut g, 8) == .Ok && g.luck == 1
+    assert sim.dev.set_luck(mut g, 0) == .Unknown && sim.dev.set_luck(mut g, 4) == .Unknown
+    assert sim.dev.set_luck(mut g, 3) == .Ok && sim.dev.set_level(mut g, 8) == .Ok && g.luck == 3
+    // At any time in the draft, for nothing.
+    assert place(mut g, tile(20, 28)) == .Ok && sim.dev.set_wish(mut g, 1, RUBY) == .Ok
+    assert g.wish == RUBY && g.lucky && g.gold == 10
+    assert sim.dev.set_wish(mut g, 0, 8) == .Unknown && sim.dev.set_wish(mut g, 0, NONE) == .Ok && g.wish == NONE && !g.lucky
+    assert sim.dev.set_wish(mut g, 0, 2) == .Ok && sim.dev.set_level(mut g, 7) == .Ok
+    assert g.luck == 0 && g.wish == NONE
+    place_hand(mut g)
+    assert sim.dev.set_level(mut g, 8) == .Ok && sim.dev.settle(mut g) == .Ok && sim.dev.set_wish(mut g, 0, 2) == .WrongPhase
+}
+
+test "a lucky gem that is erased goes back into the hand, and luck doesn't come again" {
+    let g = blessed(lucky_at(0), 3, 125)
+    assert make_wish(mut g, RUBY) == .Ok && place(mut g, tile(20, 28)) == .Ok && g.lucky
+    assert sim.dev.erase(mut g, tile(20, 28)) == .Ok
+    assert g.placed == 0 && g.hand[0] == PERFECT_RUBY && g.lucky
+    place_hand(mut g)
+    assert count(g, LUCKY) == 1
+}

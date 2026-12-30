@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, OVER: 4, LOST: 5 }
 export const COMMAND = {
   PLACE: 1, KEEP: 2, COMBINE: 3, CLEAR: 4, START: 5, RAISE_CHANCES: 6, DOWNGRADE: 7, SPECIAL: 8, UPGRADE: 9, PRIORITY: 10, FOCUS: 11, SLATE: 12, MOVE: 13,
+  RAISE_LUCK: 14, WISH: 15,
 }
 /** Bits of the options that a run starts with. */
 export const OPTION = { SLATES: 1 }
@@ -34,7 +35,7 @@ export async function load() {
     if (pointer === 0) throw new Error('blood_alloc failed')
     return { args: [pointer, length], read: () => new type(sim.memory.buffer, pointer, length) }
   }
-  const state = buffer(Uint32Array, 32)
+  const state = buffer(Uint32Array, 40)
   const cells = buffer(Uint32Array, CELLS)
   const terrain = buffer(Uint8Array, CELLS)
   const options = buffer(Uint32Array, 32)
@@ -81,6 +82,12 @@ export async function load() {
       sim.sim_kind(kind, ...row.args)
       return [...row.read().slice(0, 75)]
     },
+    /** Lucky Chance at a level: `rolls` of `of` succeed. */
+    luck(level) {
+      const levels = sim.sim_luck(level, ...options.args) >>> 0
+      const [rolls, of, price, wishPrice, quality] = options.read()
+      return { levels, rolls, of, price, wishPrice, quality }
+    },
     start(seed, { mode = 0, difficulty = 1, extras = 0 } = {}) {
       const handle = sim.sim_new(seed, mode, difficulty, extras)
       return {
@@ -99,6 +106,8 @@ export async function load() {
             mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)], extras: s[28],
             /** The number of the wave that is on or was last: there is a boss between two of them. */
             number: s[29],
+            /** Level of Lucky Chance and the price of the next, the type wished for in this draft or `NONE`, whether it came true, and the answer to a wish now. */
+            luck: s[31], luckPrice: s[32], wish: s[33], lucky: s[34] === 1, wishAnswer: s[35],
           }
         },
         /** What was counted in this run, in the places that sim/stats.blood lists. */
