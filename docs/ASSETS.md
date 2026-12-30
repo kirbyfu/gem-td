@@ -37,6 +37,8 @@ are unchanged.
 - **Tiers:** the six outlines are in `TIERS` in `gems.py`, one function each, for all types. An outline lies in the plane
   that faces the camera (`FACING`). What a type may have of its own is in `FACETS`, inside the outline. Keep metal,
   hoops, stars and rings for specials.
+- **Stone of God** (`stone_of_god`): a monolith before a halo, a bar through a circle. Five jewels travel round the halo in the
+  colours of their gem types. The vertex shader does that (`circling` in `materials.ts`), and not when less motion is asked for.
 - **Slates:** square plates with full relief, which the game presses flat (`web/src/slates.ts`), so that the route and
   creatures go over them. A sign is a few strokes in `SIGNS`, broad enough to read at 25 pixels. A gold rim means combined.
 - **Triangles:** gem 600, special 1500, slate 700, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
@@ -54,7 +56,7 @@ with the game's own material and angle.
 | `COLOR_0.g` | metal: 0 none, 0.5 silver, 1 gold |
 | `COLOR_0.b` | glow |
 | `COLOR_0.a` | shade: baked AO times a brightness for each facet |
-| `TEXCOORD_0`, gems | clarity (0 milky, 1 clear, 2 a loose shard that bobs), iridescence |
+| `TEXCOORD_0`, gems | clarity (0 milky, 1 clear, 2 a loose shard that bobs), iridescence. 3 is a jewel that travels round a halo; its second number is the gem type / 8 |
 | `TEXCOORD_0`, creatures | phase of the stride (0 to 1), swing: above 0 a leg, below 0 a wing, 2 a ring that spins |
 
 `web/src/materials.ts` reads them: one material each for gems, stone and creatures.
@@ -84,6 +86,8 @@ with the game's own material and angle.
 - **Critical hits** come in three sizes (`crit-0` to `crit-2`, `CRIT_NOTES`): a crack, a knock with weight, then glass
   that rings on D, A and G. The game plays only the biggest of a frame, and small ones less often the more there are.
   `web:sound` checks that each size is louder than the last and that a hail of them doesn't pile up.
+- **The Stone of God** (`divine-chord`, `play.divine`) comes after the gathering of a special: a bell on D, five gems one by one,
+  horns. With the gathering it lasts 2.7 s. Its shots are `cast-13`.
 - **Loops** use only frequencies that fit 4 s a whole number of times, so they have no seam.
 - **Seeds:** a sound's seed is its name. Adding one leaves the others as they are.
 - Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing them run

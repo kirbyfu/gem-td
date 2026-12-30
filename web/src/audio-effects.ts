@@ -36,6 +36,7 @@ const CRITS = [{ clips: 4, db: -11 }, { clips: 3, db: -7 }, { clips: 2, db: -3 }
 const ROOM = {
   combine: [0.16, COMBINE_FLASH + 0.5, 0.6],
   special: [0.1, SPECIAL_FLASH + 1.1, 0.9],
+  divine: [0.06, SPECIAL_FLASH + 1.6, 1.1],
   leak: [0.35, 0.35, 0.3],
   boss: [0.2, 1.8, 0.8],
   bossDeath: [0.12, 1.4, 1],
@@ -154,6 +155,13 @@ export function effects(mix: Mix) {
       duck('special')
       mix.play('special-gather', { db: -2 })
       mix.play('special-chord', { db: 4, delay: SPECIAL_FLASH })
+    },
+    /** The Stone of God: gathered as a special, then a bell, its five gems and a choir. */
+    divine(): void {
+      if (!ready('divine', 0.1)) return
+      duck('divine')
+      mix.play('special-gather', { db: -1 })
+      mix.play('divine-chord', { db: 6, delay: SPECIAL_FLASH })
     },
     upgrade(): void {
       if (moment('upgrade', 1)) duck('small')

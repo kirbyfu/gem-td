@@ -1,11 +1,15 @@
 // What things are made of. Gems, stone and metal, and creatures: one material each, drawn without the engine's lights.
 import * as THREE from 'three/webgpu'
 import {
-  abs, attribute, cameraPosition, cos, dot, Fn, float, floor, fract, max, min, mix, mod, normalGeometry, normalize, positionGeometry, reflect, refract, select, sin,
-  smoothstep, uniform, uv, varying, vec3, vec4,
+  abs, attribute, cameraPosition, cos, cross, dot, Fn, float, floor, fract, max, min, mix, mod, normalGeometry, normalize, positionGeometry, reflect, refract, select, sin,
+  smoothstep, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl'
 import { copy } from './batch'
+import { TYPES } from './content'
 import { daylight, facetAt, skyAt, type Float, type Spill, type Vec3 } from './light'
+
+/** Whether the viewer asked for less motion. */
+export const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Seconds of play, which stand still while the picture does. */
 export const clock = uniform(0)
@@ -34,6 +38,20 @@ const placed = (local: Vec3): Vec3 => {
   return vec3(p.x.add(form.z.mul(p.y)), p.y, p.z.add(form.w.mul(p.y))).add(place.xyz) as unknown as Vec3
 }
 
+/** What a halo in a special faces: the camera, as the outlines of the gems do (`FACING` in tools/art/gems.py). */
+const AHEAD = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(27))
+/** Turns a vector round that. */
+const circling = (v: Vec3, angle: Float): Vec3 => {
+  const ahead = vec3(AHEAD.x, AHEAD.y, AHEAD.z)
+  const [s, c] = [sin(angle), cos(angle)]
+  return v.mul(c).add(cross(ahead, v).mul(s)).add(ahead.mul(dot(ahead, v)).mul(c.oneMinus())) as unknown as Vec3
+}
+/** The colour of a gem type by its number. */
+const typeColor = (type: Float): Vec3 => TYPES.reduce((other, { color }, i) => {
+  const { r, g, b } = new THREE.Color(color)
+  return select(type.greaterThan(i - 0.5), vec3(r, g, b), other) as unknown as Vec3
+}, vec3(1) as unknown as Vec3)
+
 const METALS = { silver: vec3(0.72, 0.8, 0.92), gold: vec3(1.0, 0.63, 0.2) }
 
 /** Silver or gold, by what the vertices say, reflecting the sky and the light around. */
@@ -55,17 +73,23 @@ export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
   // Solid, but drawn among what is transparent, after the circles that close in on new gems (closing.ts).
   const material = new THREE.MeshBasicNodeMaterial({ fog: false, transparent: true, blending: THREE.NoBlending })
   // Loose shards bob by themselves. They have a clarity above 1.
-  const bob = select(uv().x.greaterThan(1.5), sin(clock.mul(2.2).add(positionGeometry.x.mul(7)).add(extra.w)).mul(0.045), 0)
-  const at = placed(positionGeometry.add(vec3(0, bob, 0)) as unknown as Vec3)
+  const loose = uv().x.greaterThan(1.5).and(uv().x.lessThan(2.5))
+  const bob = select(loose, sin(clock.mul(2.2).add(positionGeometry.x.mul(7)).add(extra.w)).mul(0.045), 0)
+  // The jewels of the Stone of God (stone_of_god in specials.py) have one above 2. They travel round the halo, which costs
+  // nothing for a pixel.
+  const jewel = uv().x.greaterThan(2.5)
+  const travelled = (v: Vec3): Vec3 => (metals && !STILL ? select(jewel, circling(v, clock.mul(0.3) as unknown as Float), v) as unknown as Vec3 : v)
+  const local = travelled(positionGeometry as unknown as Vec3)
+  const at = placed(local.add(vec3(0, bob, 0)) as unknown as Vec3)
   const world = varying(at)
   material.positionNode = at
-  const facing = varying(yawed(normalGeometry as unknown as Vec3, place.w as unknown as Float))
+  const facing = varying(yawed(travelled(normalGeometry as unknown as Vec3), place.w as unknown as Float))
   // From the middle of the stone, in its own size.
-  const inside = varying(yawed(positionGeometry as unknown as Vec3, place.w as unknown as Float))
-  const own = varying(tint)
+  const inside = varying(yawed(local, place.w as unknown as Float))
+  const own = varying(metals ? select(jewel, vec4(typeColor(uv().y.mul(8) as unknown as Float), tint.w), tint) : tint)
   const more = varying(extra)
   const about = varying(paint)
-  const stone = varying(uv())
+  const stone = varying(metals ? vec2(uv().x, select(jewel, 0, uv().y)) : uv())
   const yaw = varying(place.w)
 
   material.colorNode = Fn(() => {
