@@ -58,8 +58,8 @@ and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `act
 
 **Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
 
-**Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The Crit event doesn't name the
-tower, so which gem kicks is a guess.
+**Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The number stands
+over the gem that dealt it, which the Crit event names.
 
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.

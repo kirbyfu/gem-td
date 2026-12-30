@@ -25,7 +25,7 @@
 /// | 17 SpecialMade: follows a Rocked for each other ingredient | resulting kind | recipe | anchor |
 /// | 18 Upgraded | new kind | gold paid | anchor |
 /// | 19 Downgraded: the keep, one quality lower | new kind | | anchor |
-/// | 20 Crit: comes with the Hit | kind | damage | id |
+/// | 20 Crit: comes with the Hit. (x2, y2) is the tower that dealt it, where it is now, or the one it was used up for | kind it was when it attacked | damage | id |
 /// | 21 Stunned | kind | seconds | id |
 /// | 22 GoldFound: at the tower | kind | gold | anchor |
 /// | 23 LevelUp | kind | new level | anchor |

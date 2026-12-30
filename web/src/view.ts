@@ -1,6 +1,6 @@
 // Draws what the simulation reports: the camera, and one frame after another.
 import * as THREE from 'three/webgpu'
-import { Board, TILE, worldX, worldZ } from './board'
+import { Board, TILE, TILT, worldX, worldZ } from './board'
 import { KIND_LOOKS } from './content'
 import { Closing } from './closing'
 import { Creatures } from './creatures'
@@ -41,8 +41,6 @@ const HUD_TOP = 66
 /** Under the board, for the report on the last wave. */
 const HUD_BOTTOM = 30
 const MARGIN = 14
-/** The camera's angle above the floor. */
-const TILT = 1.1
 
 export interface Range { anchor: number; radius: number; color: THREE.Color }
 
@@ -102,11 +100,11 @@ export class View {
   readonly slates: Slates
   readonly creatures: Creatures
   readonly board: Board
-  readonly numbers = new Numbers(TILT)
   readonly post: Post
 
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200)
+  readonly numbers = new Numbers(this.camera, HUD_TOP)
   private readonly focus = new THREE.Vector3(0, 0, 0)
   private distance = 0
   /** The distance at which the whole board is in view. */

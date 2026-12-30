@@ -1,4 +1,5 @@
-// Critical hits: how big each is, which gem it came from, and what it does to the picture.
+// Critical hits: how big each is, and what it does to the picture. The number stands over the gem that dealt it, the blow
+// itself is at the creature.
 import * as THREE from 'three/webgpu'
 import { worldX, worldZ } from './board'
 import { Band, Look } from './effects'
@@ -6,27 +7,24 @@ import { game, on, sim, view } from './game'
 import { STILL } from './marks'
 import { clock } from './materials'
 import { Size, sizeOf } from './numbers'
-import { CELLS, Event, EVENT, middle, TOWER } from './sim'
+import { Event, EVENT, middle } from './sim'
 import { kindColors } from './towers'
 
 const WHITE = new THREE.Color('#ffffff')
 const HEAT = new THREE.Color('#ffb347')
 /** Added to the force of a blow that kills. */
 const KILL = 0.17
-const TICKS = 30
+/** How far a slate reaches up on the screen from its middle, in tiles. */
+const PLATE = 0.9
 
 /** What a hit that isn't critical deals on average of late. */
 let usual = 0
-/** The tick at which the tower at an anchor last fired. */
-const firedAt = new Float64Array(CELLS).fill(-1e6)
 
 on('start', () => {
   usual = 0
-  firedAt.fill(-1e6)
   checked.fill(0)
   nudgedAt = -10
 })
-export function fired(anchor: number): void { firedAt[anchor] = game.state.tick }
 export function hit(damage: number): void { usual = usual === 0 ? damage : usual + (damage - usual) * 0.03 }
 
 /**
@@ -51,23 +49,6 @@ export function kills(all: Float32Array, count: number, i: number): boolean {
   return false
 }
 
-/** The anchor of the gem that dealt it, or -1. Events don't say: it is the one whose shot should be arriving now. */
-function source(kind: number, x: number, y: number): number {
-  const { shotSpeed, range } = sim.kinds[kind]!
-  let best = -1
-  let nearest = Infinity
-  for (let i = 0; i < sim.towerCount; i++) {
-    const anchor = sim.towers[i * TOWER]!
-    if (sim.towers[i * TOWER + 1] !== kind) continue
-    const [column, row] = middle(anchor)
-    const far = Math.hypot(column - x, row - y)
-    if (far > range + 3) continue
-    const off = Math.abs(game.state.tick - firedAt[anchor]! - (shotSpeed > 0 ? far / shotSpeed * TICKS : 0))
-    if (off < nearest) [best, nearest] = [anchor, off]
-  }
-  return best
-}
-
 /** Room for so many a second of each size, with a few at once: a crowd has to stay readable. */
 const RATES = [9, 9, 6]
 const spent = [0, 0, 0]
@@ -82,26 +63,23 @@ function allowed(size: number): boolean {
 }
 let nudgedAt = -10
 
-/** Shows a critical hit. Answers its size, for the sound. */
-export function crit(kind: number, x: number, y: number, damage: number, id: number, kill: boolean): number {
+/** Shows a critical hit at (x, y) by the gem or slate at anchor `from`. Answers its size, for the sound. */
+export function crit(kind: number, x: number, y: number, damage: number, id: number, kill: boolean, from: number): number {
   const own = kindColors[kind]!
   const force = forceOf(kind, damage, kill)
   const size = sizeOf(force)
-  const { creatures, effects, numbers, towers } = view
+  const { creatures, effects, numbers, slates, towers } = view
   const at = creatures.where(id)
   const [wx, wz] = at ? [at.x, at.z] : [worldX(x), worldZ(y)]
   const high = view.airborne ? 1.6 : 0.5
   numbers.pace = game.speed > 2 ? 0.62 : 1
-  numbers.add(id, wx, high, wz, damage, force, kill, own)
+  const [column, row] = middle(from)
+  const plate = slates.all.get(from)
+  numbers.add(from, worldX(column), worldZ(row), plate ? PLATE : towers.crown(from), damage, force, kill, own)
 
-  const from = source(kind, x, y)
-  let [dx, dz] = [0, -1]
-  if (from >= 0) {
-    const [column, row] = middle(from)
-    const far = Math.hypot(x - column, y - row) || 1
-    ;[dx, dz] = [(x - column) / far, (y - row) / far]
-    towers.surge(from, 0.35 + force * 0.65)
-  }
+  const far = Math.hypot(x - column, y - row) || 1
+  const [dx, dz] = [(x - column) / far, (y - row) / far]
+  towers.surge(from, 0.35 + force * 0.65)
   creatures.knock(id, dx, dz, 0.3 + force * 0.7)
   if (!allowed(size)) return size
 

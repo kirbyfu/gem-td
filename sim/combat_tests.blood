@@ -225,6 +225,54 @@ test "crits, stuns and damage rolls come from the seed" {
     assert a.0 > 142.0 * 150.0 && a.0 < 142.0 * 150.0 * 2.2
 }
 
+/// Where the critical hits so far say they came from.
+priv fn dealers(g: sim.game.Game) -> Vec<f32> {
+    let from: Vec<f32> = Vec.new()
+    for i in 0..g.events.len() / sim.game.EVENT_SIZE {
+        let at = i * sim.game.EVENT_SIZE
+        if g.events[at] == sim.game.CRIT.to_f32() {
+            assert g.events[at + 5] == 10.0
+            from.push(g.events[at + 4])
+        }
+    }
+    from
+}
+
+/// Two Great Diamonds and a chipped one, at 10, 11 and 12, each with a critical shot on its way.
+priv fn volley() -> sim.game.Game {
+    let g = with([17, 17, 12])
+    let slot = stand(mut g, WALKERS, 14.0, 1_000_000.0)
+    for i in 0..3 {
+        shoot(mut g, i, slot)
+        g.shots[i].crit = true
+    }
+    g.events.clear()
+    g
+}
+
+priv fn land(mut g: sim.game.Game) {
+    for _ in 0..60 { fly(mut g) }
+    assert g.shots_used == 0
+}
+
+test "a critical hit names the tower that dealt it, also of two alike side by side" {
+    let g = volley()
+    land(mut g)
+    let from = dealers(g)
+    // The nearest lands first.
+    assert from.len() == 3 && from[0] == 12.0 && from[1] == 11.0 && from[2] == 10.0
+}
+
+test "a critical shot in flight goes by the tower that used its own up, and by one that was upgraded" {
+    let g = volley()
+    // The last tower takes the first's place in the list.
+    let heir = sim.craft.absorb(mut g, 1, 0)
+    sim.craft.turn_into(mut g, heir, 72)
+    land(mut g)
+    let from = dealers(g)
+    assert from.len() == 3 && from[0] == 12.0 && from[1] == 11.0 && from[2] == 11.0
+}
+
 test "a stun stops a creature, and then it rests from stuns" {
     let g = with([68])
     let slot = stand(mut g, WALKERS, 11.0, 10_000_000.0)

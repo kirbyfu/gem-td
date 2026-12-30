@@ -129,6 +129,8 @@ export const anchorOf = (cells: Uint32Array, cell: number): number => cell - (ce
 
 /** The middle of the tile anchored at a cell, in tiles. */
 export const middle = (anchor: number): [x: number, y: number] => [(anchor % WIDTH) / 2, Math.floor(anchor / WIDTH) / 2]
+/** The anchor of the tile with this middle. */
+export const anchorAt = (x: number, y: number): number => y * 2 * WIDTH + x * 2
 
 interface Exports {
   memory: WebAssembly.Memory

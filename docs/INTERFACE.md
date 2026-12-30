@@ -145,4 +145,7 @@ cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's
 attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
 `window.gemtd.dev.openText(text)` in the page.
 
-**Events:** listed with their fields at the top of `sim/game.blood`.
+**Events:** listed with their fields at the top of `sim/game.blood`. A Crit names the gem or slate that dealt it by its middle, (x2, y2):
+`anchorAt` in `web/src/sim.ts` turns that into the anchor. A shot outlives changes to its tower: after an upgrade or a move it is
+the same tower where it stands now, and after a tower was used up the one that took over its kills. There always is one, because
+shots are taken back when a wave ends and nothing removes a tower during one.

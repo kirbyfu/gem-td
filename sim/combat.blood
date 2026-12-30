@@ -196,7 +196,7 @@ priv fn strike(mut g: sim.game.Game, slot: u64, kind: u64, damage: f32, crit: bo
     let serial = g.creatures.serial[slot].to_u64()
     let dealt = landed(g, kind, slot, damage)
     sim.game.emit(mut g, sim.game.HIT, kind, x, y, dealt, serial)
-    if crit { sim.game.emit(mut g, sim.game.CRIT, kind, x, y, dealt, serial) }
+    if crit { sim.game.emit_line(mut g, sim.game.CRIT, kind, x, y, g.towers[tower].x, g.towers[tower].y, dealt, serial) }
     sim.stats.hit(mut g, kind, dealt, crit)
     find_gold(mut g, kind, tower)
     // First, so that a creature this kills explodes too.

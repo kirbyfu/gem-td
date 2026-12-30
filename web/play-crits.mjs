@@ -1,4 +1,5 @@
-// Critical hits, as film: a small, a middle and a huge one frame by frame, then a late maze full of Diamonds.
+// Critical hits, as film: a small, a middle and a huge one frame by frame, then a late maze full of Diamonds. Each number
+// has to stand over the gem that dealt it, also when another of its kind is next to that.
 import assert from 'node:assert/strict'
 import { Dev, PHASE } from './page.mjs'
 
@@ -12,6 +13,37 @@ const SHOTS = [
   { name: 'kill', wave: 14, gems: [17, 34, 22, 9], size: 2, kill: true },
 ]
 const GREAT_DIAMOND = 17
+
+/** Keeps in the page which gem each critical hit came from, as the simulation says, and answers where a number is wrong. */
+const watchDealers = () => {
+  const { numbers } = window.gemtd.view
+  const dealt = new Map()
+  const take = window.gemtd.sim.takeEvents.bind(window.gemtd.sim)
+  window.gemtd.sim.takeEvents = () => {
+    const count = take()
+    const e = window.gemtd.sim.events
+    for (let i = 0; i < count * 8; i += 8) if (e[i] === 20) dealt.set(e[i + 5] * 160 + e[i + 4] * 2, window.gemtd.view.numbers.clock.value)
+    return count
+  }
+  window.dealt = dealt
+  window.misplaced = () => {
+    const now = numbers.clock.value
+    const wrong = []
+    for (const one of numbers.shown) {
+      if (one.until <= now) continue
+      const [column, row] = [(one.gem % 80) / 2, Math.floor(one.gem / 80) / 2]
+      const gem = window.gemtd.view.projectTile(column, row)
+      const tile = window.gemtd.view.projectTile(column + 1, row).x - gem.x
+      const high = numbers.high(one)
+      if (!dealt.has(one.gem)) wrong.push(`${one.gem} dealt nothing`)
+      if (one.x !== column - 19.5 || one.z !== row - 15.5) wrong.push(`${one.gem}: the number is elsewhere`)
+      if (Math.abs(one.aside) > one.wide * high * 0.5) wrong.push(`${one.gem}: not over its gem`)
+      if (one.side > 0 ? one.lift - high / 2 < one.crown : one.lift + high / 2 > -0.5) wrong.push(`${one.gem}: over the gem itself`)
+      if (gem.y > 75 && gem.y - (one.lift + high / 2) * tile < 62) wrong.push(`${one.gem}: under the header`)
+    }
+    return wrong
+  }
+}
 
 export const crits = (OUT) => ({
   async crits(open) {
@@ -30,12 +62,15 @@ export const crits = (OUT) => ({
         }
         throw new Error('no room beside the route')
       })
+      // Another of the same kind right beside the first.
+      const twin = [2, -2, 160, -160].map((off) => cells[0] + off).find((cell) => !cells.includes(cell) && sim.route(put, cell).code === 0 && dev.send(put, cell, gems[0]))
+      if (twin === undefined) throw new Error('no room for a second one')
       command(window.gemtd.Command.Start)
-      return cells
+      return [cells[0], twin, ...cells.slice(1)]
     }, { wave, gems, put: Dev.Put })
 
     /** Plays on without the page's clock until such a hit lands; answers where on the screen. */
-    const wait = ({ size, kill }, close) => game.ask(({ size, kill, close }) => {
+    const wait = ({ size, kill }, close, cells) => game.ask(({ size, kill, close, cells }) => {
       const { advance, game, sim, view } = window.gemtd
       view.renderer.setAnimationLoop(null)
       const { numbers } = view
@@ -47,14 +82,18 @@ export const crits = (OUT) => ({
         const one = numbers.shown.find((one) => one.struck === view.numbers.clock.value && numbers.sizeOf(one.force) === size && (!kill || one.kill))
         for (const one of numbers.shown) if (one.struck === numbers.clock.value) forces.push(`${Math.round(one.value)}: ${one.force.toFixed(2)}`)
         if (one) {
-          if (close) view.lookAt(one.x, one.z)
+          if (close === 'edge') view.lookAt(one.x, one.z + view.distance * 0.3)
+          else if (close) view.lookAt(one.x, one.z)
           view.render(sim, 1, 0)
-          return view.projectTile(one.x + 19.5, one.z + 15.5, one.y)
+          // Placed again, for where it is seen from now.
+          if (close) (numbers.place(one, numbers.clock.value), view.render(sim, 1, 0))
+          if (!cells.slice(0, 2).includes(one.gem)) throw new Error('not one of the two')
+          return { ...view.projectTile(one.x + 19.5, one.z + 15.5), side: one.side }
         }
         view.render(sim, 1, 1 / 30)
       }
       throw new Error(`no such critical hit, only ${forces.join(', ')}`)
-    }, { size, kill, close })
+    }, { size, kill, close, cells })
 
     const film = async (name, clip) => {
       let at = 0
@@ -70,13 +109,15 @@ export const crits = (OUT) => ({
           view.render(sim, 1, 0)
         }, frames)
         at = time
+        assert.deepEqual(await game.ask(() => window.misplaced()), [])
         await page.screenshot({ path: `${OUT}crit-${name}-${String(time).padStart(3, '0')}.png`, clip })
       }
     }
+    await game.ask(watchDealers)
     // Only the board is to be judged.
     await page.addStyleTag({ content: '#hud, #toast { visibility: hidden !important }' })
     for (const shot of SHOTS) {
-      for (const [end, width, height, close] of [['-close', 1600, 900, true], ...SIZES]) {
+      for (const [end, width, height, close] of [['-close', 1600, 900, true], ...(shot.name === 'huge' ? [['-edge', 1600, 900, 'edge']] : []), ...SIZES]) {
         await page.setViewportSize({ width, height })
         const cells = await stage(shot.wave, shot.gems)
         await game.ask(({ cells, close }) => {
@@ -84,7 +125,8 @@ export const crits = (OUT) => ({
           view.home()
           if (close) (view.centre(cells.slice(0, 1)), view.zoom(0.6))
         }, { cells, close })
-        const at = await wait(shot, close)
+        const at = await wait(shot, close, cells)
+        if (close === 'edge') assert.equal(at.side, at.y < 130 ? -1 : 1, `at ${at.y} of the picture the number is on the wrong side`)
         const [w, h] = close ? [640, 480] : [400, 300]
         await film(shot.name + end, { x: Math.max(0, Math.min(width - w, at.x - w / 2)), y: Math.max(0, Math.min(height - h, at.y - h * 0.6)), width: w, height: h })
       }
@@ -102,18 +144,21 @@ export const crits = (OUT) => ({
       for (const cell of rocks) made += Number(dev.send(put, cell, [great, great - 1, 72, great - 2][made % 4]))
       return made
     }, { put: Dev.Put, great: GREAT_DIAMOND })
+    await game.ask(watchDealers)
     /** The most numbers at once, and the most that lie over each other, while the page plays for a while. */
     const watch = (frames) => game.ask(async (frames) => {
       const { numbers } = window.gemtd.view
-      const seen = { most: 0, overlaps: 0, total: 0 }
+      const seen = { most: 0, overlaps: 0, total: 0, wrong: [], gems: new Set() }
       for (let i = 0; i < frames; i++) {
         await new Promise(requestAnimationFrame)
         const now = numbers.shown.filter((one) => one.until > window.gemtd.view.numbers.clock.value + 0.1)
         seen.most = Math.max(seen.most, now.length)
         seen.total += now.length
-        for (const one of now) for (const other of now) if (one.id < other.id && numbers.covers(one, other, window.gemtd.view.numbers.clock.value)) seen.overlaps++
+        seen.wrong.push(...(window.misplaced?.() ?? []))
+        for (const one of now) seen.gems.add(one.gem)
+        for (const one of now) for (const other of now) if (one.gem < other.gem && numbers.covers(one, other, window.gemtd.view.numbers.clock.value)) seen.overlaps++
       }
-      return seen
+      return { ...seen, gems: [...seen.gems] }
     }, frames)
     const start = async (speed) => {
       assert.ok((await fill()) >= 20, 'too few Diamonds')
@@ -127,12 +172,16 @@ export const crits = (OUT) => ({
         await start(1)
         await game.ask(() => { for (let i = 0; i < 400 && window.gemtd.view.numbers.count === 0; i++) window.gemtd.advance(5); window.gemtd.advance(150) })
         await page.click(`[data-speed="${speed}"]`)
-        const seen = await watch(90)
+        // Pictures early on: at 8x the wave is soon over.
+        const parts = [await watch(20)]
         for (const part of ['a', 'b']) {
           await page.screenshot({ path: `${OUT}crit-crowd-${speed}x${part}${end}.png` })
-          await page.waitForTimeout(260)
+          parts.push(await watch(part === 'a' ? 15 : 55))
         }
-        console.log(`     ${speed}x${end}: at most ${seen.most} numbers, ${(seen.total / 90).toFixed(1)} on average, ${seen.overlaps} overlaps in 90 frames`)
+        const sum = (of) => parts.reduce((all, part) => all + of(part), 0)
+        const seen = { most: Math.max(...parts.map((part) => part.most)), total: sum((part) => part.total), overlaps: sum((part) => part.overlaps), wrong: parts.flatMap((part) => part.wrong), gems: new Set(parts.flatMap((part) => part.gems)).size }
+        console.log(`     ${speed}x${end}: at most ${seen.most} numbers, ${(seen.total / 90).toFixed(1)} on average, ${seen.overlaps} overlaps in 90 frames, of ${seen.gems} gems`)
+        assert.deepEqual(seen.wrong, [])
         assert.ok(seen.total > 0 && seen.most <= 9 && seen.overlaps === 0)
       }
     }

@@ -1,6 +1,7 @@
 // What the simulation says has happened, as sound and motion.
 import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
 import { hearFrom, pan } from './audio-mood'
+import { worldX, worldZ } from './board'
 import { fireVoice, KIND_LOOKS } from './content'
 import { named } from './icons'
 import { $, make, retrigger, toast } from './dom'
@@ -10,7 +11,7 @@ import { game, on, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
 import { moved } from './selection'
-import { Event, EVENT, Shape } from './sim'
+import { anchorAt, Event, EVENT, Shape } from './sim'
 
 /** More events than this at once, as at high speed, get fewer sparks. */
 const CROWD = 250
@@ -94,6 +95,7 @@ function handleEvents(): void {
         moved(value, b)
         report.moved(value, b)
         feel.slateMoved(a, toX, toY, value, b)
+        view.numbers.follow(value, b, worldX(toX), worldZ(toY))
         break
       }
       case Event.Cast: {
@@ -137,7 +139,6 @@ function handleEvents(): void {
       case Event.Fired: {
         play.fire(fireVoice(a), KIND_LOOKS[a]!.step, pan(x))
         feel.fired(a, x, y, b)
-        crits.fired(b)
         break
       }
       case Event.Hit: {
@@ -152,7 +153,7 @@ function handleEvents(): void {
         break
       case Event.Crit: {
         const kill = crits.kills(e, count, i)
-        const size = crits.crit(a, x, y, value, b, kill)
+        const size = crits.crit(a, x, y, value, b, kill, anchorAt(e[at + 4]!, e[at + 5]!))
         if (size > worst || (size === worst && kill)) [worst, worstAt, fatal] = [size, x, kill]
         break
       }

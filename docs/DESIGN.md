@@ -173,8 +173,11 @@ firing.
 
 **Critical hits** are the only hits with a number. A double hit of a small Diamond is a snap; from about five times on it is
 an event, with a slanted number with a mark, crossing cuts, shards that fly on where the shot was going and, seldom, a
-breath of standstill. A blow that kills gets more of everything. Close hits on one creature add up in one number, at most
-nine numbers show, two of them huge, and none covers another. The setting "Damage numbers" turns them off.
+breath of standstill. A blow that kills gets more of everything. The blow is at the creature; the number stands just above the
+gem that dealt it, so that the player sees which gem was worth its place. It never covers that gem, and goes below it where the
+header leaves no room. Quick critical hits of one gem, or one on several creatures, add up in one number that jumps again. At most
+nine numbers show, two of them huge, and none covers another: next to each other they step aside or up while still over their own
+gem, and without room the bigger one wins. The setting "Damage numbers" turns them off.
 
 **New gems:** until one is kept, circles in the colour of each new gem close in on it, one after another in 0.4 s, faster
 and faster, and vanish at its edge. They are thin and half see-through, a hint and not a sign, and lie over

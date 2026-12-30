@@ -250,6 +250,28 @@ test "a slate moves as often as it may, also in a wave, and keeps what it has ea
     assert move_to(mut h, from, to) == .NoTower
 }
 
+test "a critical shot of a slate names the place it was moved to" {
+    let g = with([SLOW])
+    let slot = sim.tick.add_creature(mut g, WALKERS)
+    g.creatures.x[slot] = 14.0
+    g.creatures.y[slot] = 10.0
+    g.creatures.health[slot] = 1_000_000.0
+    sim.combat.shoot(mut g, 0, slot)
+    // No slate has critical hits yet, and this one doesn't shoot: as if it were a Great Diamond's.
+    g.shots[0].crit = true
+    g.shots[0].kind = 17
+    assert move_to(mut g, tile(10, 10), tile(30, 10)) == .Ok
+    g.events.clear()
+    for _ in 0..200 { sim.combat.fly(mut g) }
+    let found = false
+    for i in 0..g.events.len() / sim.game.EVENT_SIZE {
+        if g.events[i * 8] != sim.game.CRIT.to_f32() { continue }
+        assert g.events[i * 8 + 2] == 14.0 && g.events[i * 8 + 4] == 30.0 && g.events[i * 8 + 5] == 10.0
+        found = true
+    }
+    assert found
+}
+
 test "slate auras add to those of gems, but not to each other" {
     // Ruby, Perfect Opal, Black Opal, Opal Vein, Wraith.
     let g = with([30, 28, 65, OPAL_VEIN, WRAITH])

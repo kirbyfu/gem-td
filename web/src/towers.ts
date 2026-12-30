@@ -1,7 +1,7 @@
 // The gems and rocks on the board: how they stand, aim, charge, kick, drop into place and melt together.
 import * as THREE from 'three/webgpu'
 import { Batch } from './batch'
-import { worldX, worldZ } from './board'
+import { TILT, worldX, worldZ } from './board'
 import { KIND_LOOKS } from './content'
 import type { Effects } from './effects'
 import type { Spill } from './light'
@@ -55,6 +55,8 @@ export class Towers {
   private readonly sockets: Batch[]
   private readonly rocks: Batch[]
   private readonly spill: Spill
+  /** By kind, once asked for. */
+  private readonly crowns: number[] = []
   /** Rocks are only written again when something about them changes. */
   private stale = true
   private settling = 0
@@ -108,6 +110,18 @@ export class Towers {
     if (clock.value - this.surgedAt[anchor]! < 0.12 && force <= this.surging[anchor]!) return
     this.surgedAt[anchor] = clock.value
     this.surging[anchor] = force
+  }
+
+  /** How far the gem at an anchor reaches up on the screen from the middle of its tile, in tiles. */
+  crown(anchor: number): number {
+    const kind = this.kindAt(anchor)
+    if (this.crowns[kind] === undefined) {
+      const at = this.gemMeshes[kind]!.geometry.getAttribute('position')
+      let top = 0
+      for (let i = 0; i < at.count; i++) top = Math.max(top, at.getY(i) * Math.cos(TILT) - at.getZ(i) * Math.sin(TILT))
+      this.crowns[kind] = top + (KIND_LOOKS[kind]!.special ? 0.5 : 0.4) * Math.cos(TILT)
+    }
+    return this.crowns[kind]!
   }
 
   /** Draws gems into the one at `anchor`, which only shows after `seconds`. Call before the board changes. */

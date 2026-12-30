@@ -12,6 +12,8 @@ import { COLUMNS, LEGS, middle, ROWS, WIDTH } from './sim'
 
 /** Height of a waystone. The route and the marks on the ground run just above it. */
 export const TILE = 0.1
+/** The camera's angle above the floor. */
+export const TILT = 1.1
 
 export const worldX = (column: number): number => column - (COLUMNS - 1) / 2
 export const worldZ = (row: number): number => row - (ROWS - 1) / 2
