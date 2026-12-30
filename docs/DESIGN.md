@@ -105,8 +105,8 @@ how Emerald, Sapphire and Gold spread their effect from there is SC2's.
 
 Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see ground units.
 
-**Controls:** click and drag-box select, double-click for all of a type on screen, Shift with any of them adds, in every
-phase. Shift+1..9 puts the selection in a control group and makes it if needed, because browsers on Windows keep Ctrl+1..8
+**Controls:** click and drag-box select, double-click for all of a type on screen, Ctrl-click (Cmd on a Mac) for all of it on
+the board with their number, Shift with any of them adds, in every phase. Shift+1..9 puts the selection in a control group and makes it if needed, because browsers on Windows keep Ctrl+1..8
 for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
 board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: G puts the next gem of
 the draft on the next of them, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.

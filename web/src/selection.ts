@@ -23,13 +23,18 @@ export function only(): number {
 export const selectedTowers = (): number[] => selected.filter(isTower)
 export function onSelect(listener: () => void): void { listeners.push(listener) }
 
+/** Whether the selection was asked for as all of a kind, so that even a single gem is worth counting. */
+let counting = false
+export const isCounting = (): boolean => counting
+
 export function select(anchors: readonly number[]): void {
   if (anchors.length === selected.length && anchors.every((anchor, i) => anchor === selected[i])) return
   if (anchors.length > 0) play.click()
   set(anchors)
 }
 
-function set(anchors: readonly number[]): void {
+function set(anchors: readonly number[], count = false): void {
+  counting = count
   selected = view.selected = anchors
   for (const listener of listeners) listener()
 }
@@ -52,10 +57,12 @@ export function setAdding(on: boolean): void {
   for (const listener of listeners) listener()
 }
 
+/** Every gem and slate on the board. */
+const allGems = (): number[] => [...game.drafted.filter(isDrafted), ...Array.from({ length: sim.towerCount }, (_, i) => sim.towers[i * TOWER]!)]
+
 /** Every gem whose foot is inside a part of the screen, optionally of one kind only. */
 export function gemsIn(left: number, top: number, right: number, bottom: number, kind = -1): number[] {
-  const towers = Array.from({ length: sim.towerCount }, (_, i) => sim.towers[i * TOWER]!)
-  return [...game.drafted.filter(isDrafted), ...towers].filter((anchor) => {
+  return allGems().filter((anchor) => {
     if (kind >= 0 && kindAt(anchor) !== kind) return false
     const { x, y } = footOf(anchor)
     return x >= left && x <= right && y >= top && y <= bottom
@@ -82,6 +89,18 @@ export function boxed(fromX: number, fromY: number, toX: number, toY: number, ad
 
 /** The gem itself comes first. */
 export const sameKindOnScreen = (anchor: number): number[] => [...new Set([anchor, ...gemsIn(0, 0, innerWidth, innerHeight, kindAt(anchor))])]
+
+/** All of that kind on the whole board, the gem itself first. */
+export function sameKind(anchor: number): number[] {
+  const kind = kindAt(anchor)
+  return [anchor, ...allGems().filter((other) => other !== anchor && kindAt(other) === kind)]
+}
+/** Selects them, to count them, or adds them to the selection. */
+export function selectKind(anchor: number, adding: boolean): void {
+  if (adding) return add(sameKind(anchor))
+  play.click()
+  set(sameKind(anchor), true)
+}
 
 // ---------- Control groups ----------
 

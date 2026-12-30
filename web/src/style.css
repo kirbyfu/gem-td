@@ -143,6 +143,7 @@ small .have { color: var(--good); }
 small .have::after { content: ' ✓'; }
 .gem-name { display: flex; align-items: center; gap: 8px; }
 .gem-name .icon { width: 44px; height: 44px; margin: -4px 0 -2px -4px; }
+.gem-name .count { font-size: 21px; font-variant-numeric: tabular-nums; }
 #book-list { display: grid; gap: 5px; }
 .recipe { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--edge); }
 .recipe:hover { border-color: var(--ink); }

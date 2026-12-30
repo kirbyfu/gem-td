@@ -7,7 +7,7 @@ import { fillings, fillNext } from './fill'
 import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, on, removeRocks, setMoving, sim, view, withSlates } from './game'
 import { iconOf, named, ROCK_ICON } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
-import { add, only, onSelect, putFirst, select, selectedGems, selectedRocks, selectedTowers } from './selection'
+import { add, isCounting, only, onSelect, putFirst, sameKind, select, selectedGems, selectedRocks, selectedTowers } from './selection'
 import { BASIC, Command, HAND, NONE, Phase, TOWER, type Offer } from './sim'
 import { buffsOf, statsOf } from './stats'
 
@@ -181,11 +181,15 @@ function movePart(anchor: number): HTMLElement[] {
 }
 export const moveSelected = (): void => { if (isSlate(only())) setMoving(only()) }
 
+const countedAs = (count: number, kind: number): string => `<b class="count">${count} ×</b> ${KIND_LOOKS[kind]!.name}`
+
 function drawOne(panel: HTMLElement, anchor: number): void {
   const kind = kindAt(anchor)
   const { color, name, about } = KIND_LOOKS[kind]!
   panel.style.setProperty('--tint', color)
-  const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${name}</span>`), make('p', '', about), ...actionRows(actions())]
+  // Asked how many there are, it answers that also for one.
+  const alone = isCounting() && sameKind(anchor).length === 1
+  const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${alone ? countedAs(1, kind) : name}</span>`), make('p', '', alone ? `The only one on the board. ${about}` : about), ...actionRows(actions())]
   if (isSlate(anchor) && !ended()) parts.push(...movePart(anchor))
   const values = make('div')
   values.dataset.live = 'values'
@@ -244,11 +248,15 @@ function drawMany(panel: HTMLElement, gems: number[]): void {
   }
   const all = actions()
   const towers = gems.filter(isTower)
-  const parts = [make('h2', '', gems.some(isSlate) ? `${gems.length} selected` : `${gems.length} gems`), ...actionRows(all)]
+  const [kind] = kinds.keys()
+  const alike = kinds.size === 1
+  if (alike) panel.style.setProperty('--tint', KIND_LOOKS[kind!]!.color)
+  const heading = alike ? make('h2', 'gem-name', `${iconOf(kind!)}<span>${countedAs(gems.length, kind!)}</span>`) : make('h2', '', gems.some(isSlate) ? `${gems.length} selected` : `${gems.length} gems`)
+  const parts = [heading, ...actionRows(all)]
   if (all.length > 0) parts.push(...placeRow(all[0]!.offer, gems))
   else parts.push(...(ended() ? [] : [...alikeNote(gems), ...partRows(gems)]))
-  // Unless the gems were just shown one by one.
-  if (all[0]?.offer.used.length !== gems.length) parts.push(list)
+  // Unless the gems were just shown one by one, or the heading says it all.
+  if (!alike && all[0]?.offer.used.length !== gems.length) parts.push(list)
   if (towers.length > 0) parts.push(make('div', '', '<table><tr><td>Damage dealt</td><td data-live="damage"></td></tr></table>'), ...(ended() ? [] : priorityRow(towers)))
   panel.replaceChildren(...parts)
 }
