@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { Board, TILE, worldX, worldZ } from './board'
 import { KIND_LOOKS } from './content'
+import { Closing } from './closing'
 import { Creatures } from './creatures'
 import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
@@ -11,13 +12,13 @@ import { Marks, Sign } from './marks'
 import { aside, clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
 import { Numbers } from './numbers'
-import { NOWHERE, Plates } from './plates'
+import { Plates } from './plates'
 import { Post } from './post'
 import { Ribbon } from './ribbon'
 import { Shots } from './shots'
 import { Slates } from './slates'
 import { anchorOf, CELLS, COLUMNS, CREATURE, HEIGHT, kindOf, LEGS, middle, ROWS, TOWER, WIDTH, What, whatOf, type Sim } from './sim'
-import { kindColors, Towers, type Piece } from './towers'
+import { kindColors, Towers } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 const WHITE = color('#ffffff')
@@ -71,6 +72,8 @@ export class View {
   ranges: Range[] = []
   /** The anchor of a drafted gem to point out, as its card is pointed at, or -1. */
   spotlight = -1
+  /** The anchor of the new gem that has the stronger circles, or -1. */
+  picked = -1
   hoverBad = false
   /** While the tool for removing rocks is on. */
   rockTool = false
@@ -119,6 +122,7 @@ export class View {
   private readonly plates = new Plates(this.spill)
   private readonly terrain: Uint8Array
   private readonly marks = new Marks()
+  private readonly closing = new Closing()
   private readonly shots = new Shots()
   private readonly moon: THREE.DirectionalLight
   private readonly models: Models
@@ -158,12 +162,15 @@ export class View {
     this.effects = new Effects(models('chunk'))
     // What hides other things comes first, so that nothing is shaded that won't be seen. The board itself is last.
     for (const mesh of this.towers.meshes) mesh.renderOrder = -3
+    // After the circles, which come after everything else that is solid.
+    for (const mesh of this.towers.gemMeshes) mesh.renderOrder = -1
+    this.closing.mesh.renderOrder = -2
     for (const mesh of this.creatures.meshes) mesh.renderOrder ||= -2
     // Before the floor, like the plates.
     for (const mesh of this.slates.meshes) mesh.renderOrder = -1
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
-      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.links.mesh, this.numbers.mesh,
+      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.closing.mesh, this.links.mesh, this.numbers.mesh,
       this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
@@ -172,7 +179,7 @@ export class View {
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
     const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
-    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.numbers.mesh, this.links.mesh, this.plates.mesh, ...ribbons].filter((mesh) => !mesh.visible)
+    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.numbers.mesh, this.links.mesh, this.plates.mesh, this.closing.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -212,7 +219,7 @@ export class View {
   private layPlates(): void {
     this.plates.set(this.cells, (anchor, out) => {
       const cell = this.cells[anchor]!
-      if (whatOf(cell) !== What.Rock) return out.lerp(kindColors[kindOf(cell)]!, whatOf(cell) === What.Drafted ? 1 : 0.6)
+      if (whatOf(cell) !== What.Rock) return out.lerp(kindColors[kindOf(cell)]!, 0.6)
       return this.rockTool ? out.lerp(DOOMED, anchor === this.doomed ? 0.9 : 0.25) : undefined
     })
   }
@@ -457,13 +464,15 @@ export class View {
   /** How far everything but the new gems has stepped back, 0 to 1. */
   get aside(): number { return aside.value }
 
-  /** Lets everything else step back while there are new gems to choose from, and points one of them out. */
+  /** Circles close in on the new gems while there are any to choose from, and everything else steps back. */
   private markDrafted(dt: number): void {
     const drafted = this.towers.pieces.filter(({ what }) => what === What.Drafted)
     aside.value += ((drafted.length > 0 ? 1 : 0) - aside.value) * Math.min(1, dt * 4)
-    const at = (anchor: number | undefined): Piece | undefined => drafted.find((piece) => piece.anchor === anchor)
+    const gems = drafted.map(({ anchor, x, z, kind }) => ({ anchor, x, z, step: KIND_LOOKS[kind]!.step, color: kindColors[kind]! }))
+    const at = (anchor: number | undefined): (typeof gems)[number] | undefined => gems.find((gem) => gem.anchor === anchor)
     const one = at(this.spotlight) ?? at(this.target) ?? (this.selected.length === 1 ? at(this.selected[0]) : undefined)
-    this.plates.picked.value.set(one?.x ?? NOWHERE, one?.z ?? NOWHERE)
+    this.picked = one?.anchor ?? -1
+    this.closing.draw(gems, one, this.selected.length > 0 || this.links.plan !== undefined)
   }
 
   /** Whether a gem keeps its full colour beside new ones, because something is told about it. */

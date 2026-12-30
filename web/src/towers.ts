@@ -38,6 +38,7 @@ export class Towers {
   tool = false
   doomed = -1
   readonly meshes: THREE.Mesh[]
+  readonly gemMeshes: THREE.Mesh[]
   private cells: Uint32Array = new Uint32Array(CELLS)
   private readonly bornAt = new Float32Array(CELLS).fill(-10)
   private readonly firedAt = new Float32Array(CELLS).fill(-10)
@@ -66,6 +67,7 @@ export class Towers {
     this.gems = KIND_MODELS.map((name, kind) => (KIND_LOOKS[kind]!.special ? new Batch(models(name), special, 400, true) : new Batch(models(name), gem, 400)))
     this.sockets = ['socket', 'socket_special_0', 'socket_special_1', 'socket_special_2'].map((name) => new Batch(models(name), stone, all, true))
     this.rocks = ROCK.map((_, i) => new Batch(models(`rock_${i}`), stone, all, true))
+    this.gemMeshes = this.gems.map(({ mesh }) => mesh)
     this.meshes = [...this.gems, ...this.sockets, ...this.rocks].map(({ mesh }) => mesh)
   }
 

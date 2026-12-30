@@ -52,7 +52,8 @@ const metal = (normal: Vec3, view: Vec3, which: Float, shade: Float, light: Vec3
  * Copy: place and yaw; width, height and lean; colour and light from within; flash, charge, steps back, seed.
  */
 export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
-  const material = new THREE.MeshBasicNodeMaterial({ fog: false })
+  // Solid, but drawn among what is transparent, after the circles that close in on new gems (closing.ts).
+  const material = new THREE.MeshBasicNodeMaterial({ fog: false, transparent: true, blending: THREE.NoBlending })
   // Loose shards bob by themselves. They have a clarity above 1.
   const bob = select(uv().x.greaterThan(1.5), sin(clock.mul(2.2).add(positionGeometry.x.mul(7)).add(extra.w)).mul(0.045), 0)
   const at = placed(positionGeometry.add(vec3(0, bob, 0)) as unknown as Vec3)
