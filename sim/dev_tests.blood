@@ -1,0 +1,251 @@
+namespace sim.dev
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+
+/// What has to be true of any run: board, towers, hand and route agree, and the towers' numbers are up to date.
+priv fn check_run(mut g: sim.game.Game) {
+    let towers: u64 = 0
+    let drafted: u64 = 0
+    for cell in 0..sim.content.CELLS {
+        let what = g.what[cell]
+        assert (g.walls[cell] == 1) == (what != sim.game.EMPTY)
+        if what == sim.game.EMPTY || g.part[cell] != 0 { continue }
+        for part in sim.game.tile_cells(cell) {
+            assert g.what[part] == what && g.kinds[part] == g.kinds[cell] && g.terrain[part] == sim.game.OPEN
+        }
+        if what == sim.game.TOWER { towers += 1 }
+        if what == sim.game.DRAFTED { drafted += 1 }
+    }
+    assert towers == g.towers.len()
+    for tower in g.towers { assert g.what[tower.cell] == sim.game.TOWER && g.kinds[tower.cell] == tower.kind }
+    if g.phase == .Draft || g.phase == .Choose {
+        assert drafted == g.placed && (g.phase == .Choose) == (g.placed == sim.content.HAND)
+        for i in 0..g.placed { assert g.kinds[g.drafted[i]] == g.hand[i] && g.what[g.drafted[i]] == sim.game.DRAFTED }
+    } else {
+        assert drafted == 0
+    }
+    // The route is the one these walls give, and refreshing changes no tower.
+    assert sim.game.try_wall(mut g, tile(39, 0), g.walls[tile(39, 0)]) == .Ok
+    assert g.trial.route == g.paths.route && g.trial.length == g.paths.length && g.trial.dist == g.paths.dist
+    let sums = powers(g)
+    sim.combat.refresh(mut g)
+    assert powers(g) == sums
+    if g.phase != .Wave {
+        assert g.creatures.alive == 0 && g.spawners.len() == 0 && g.shots_used == 0
+        for tower in g.towers { assert tower.target == NONE && tower.focus == NONE }
+    }
+    assert (g.lives == 0) == (g.phase == .Lost)
+}
+
+priv fn powers(g: sim.game.Game) -> (f32, f32) {
+    let power: f32 = 0.0
+    let wait: f32 = 0.0
+    for tower in g.towers {
+        power += tower.power
+        wait += tower.wait
+    }
+    (power, wait)
+}
+
+priv fn place_hand(mut g: sim.game.Game, row: u64) {
+    for i in g.placed..sim.content.HAND { assert sim.game.place(mut g, tile(20 + i, row)) == .Ok }
+}
+
+priv fn play_wave(mut g: sim.game.Game) {
+    for _ in 0..30_000 {
+        if g.phase != .Wave { return }
+        sim.tick.tick(mut g)
+    }
+    assert false
+}
+
+test "every dev command marks the run, and nothing else does" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert sim.run_command(mut g, sim.COMMAND_PLACE, 0, 0) == .Ok
+    assert !g.dev
+    for command in 101u32..=113 {
+        let one = sim.game.Game.new(1, 0, 1)
+        let _ = sim.run_dev_command(mut one, command, 0, 1)
+        assert one.dev
+    }
+    // For good.
+    assert sim.run_dev_command(mut g, sim.DEV_GOLD, 0, 5) == .Ok
+    place_hand(mut g, 28)
+    assert sim.craft.keep(mut g, 0) == .Ok && sim.game.start_wave(mut g) == .Ok
+    play_wave(mut g)
+    assert g.dev
+}
+
+test "a wave's draft has the hand that this seed deals there" {
+    let played = sim.game.Game.new(9, 0, 1)
+    for _ in 0..7 { sim.game.deal(mut played) }
+    let g = sim.game.Game.new(9, 0, 1)
+    assert draft(mut g, 8) == .Ok
+    assert g.wave == 7 && g.phase == .Draft && g.hand == played.hand
+    // And goes on like it.
+    sim.game.deal(mut g)
+    sim.game.deal(mut played)
+    assert g.hand == played.hand
+    assert draft(mut g, 0) == .Unknown && draft(mut g, 52) == .Unknown
+    assert draft(mut g, 51) == .Ok
+    check_run(mut g)
+}
+
+test "going to a draft takes back what was begun and ends the wave" {
+    let g = sim.game.Game.new(3, 0, 1)
+    let length = g.paths.length
+    assert sim.game.place(mut g, tile(10, 4)) == .Ok && sim.game.place(mut g, tile(20, 28)) == .Ok
+    assert g.paths.length > length
+    assert draft(mut g, 1) == .Ok
+    assert g.placed == 0 && g.paths.length == length
+    check_run(mut g)
+    assert put(mut g, tile(9, 3), 41) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    for _ in 0..600 {
+        if g.shots_used == 0 { sim.tick.tick(mut g) }
+    }
+    assert g.creatures.alive > 0 && g.shots_used > 0
+    assert draft(mut g, 20) == .Ok
+    check_run(mut g)
+    // From the end of a run it goes on with full lives.
+    g.lives = 0
+    g.phase = .Lost
+    assert set_lives(mut g, 5) == .WrongPhase && draft(mut g, 20) == .Ok
+    assert g.lives == sim.content.START_LIVES
+    check_run(mut g)
+}
+
+test "any kind and rocks go where a player could build, and replace what is there" {
+    let g = sim.game.Game.new(1, 0, 1)
+    for kind in 0..sim.content.KIND_COUNT { assert put(mut g, tile(kind % 20, 20 + 2 * (kind / 20)), kind) == .Ok }
+    check_run(mut g)
+    let count = g.towers.len()
+    let cell = tile(0, 20)
+    assert put(mut g, cell, 78) == .Ok && g.towers.len() == count && g.kinds[cell] == 78
+    assert put(mut g, cell, NONE) == .Ok && g.towers.len() == count - 1 && g.what[cell] == sim.game.ROCK
+    check_run(mut g)
+    assert put(mut g, cell, 5) == .Ok && g.towers.len() == count
+    assert erase(mut g, cell) == .Ok && g.towers.len() == count - 1
+    assert erase(mut g, cell) == .NoTower
+    check_run(mut g)
+}
+
+test "putting is refused on stops, off the board, half on something and where it seals the route" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert put(mut g, sim.content.STOPS[2], 3) == .Unbuildable
+    assert put(mut g, sim.content.CELLS - 1, 3) == .OffBoard && put(mut g, NONE, 3) == .OffBoard
+    assert put(mut g, tile(5, 28), 79) == .Unknown
+    let beside: [u64; 7] = [
+        tile(15, 14), tile(14, 15), tile(16, 15), tile(14, 16), tile(17, 16), tile(14, 17), tile(16, 17),
+    ]
+    for anchor in beside { assert put(mut g, anchor, NONE) == .Ok }
+    let length = g.paths.length
+    assert put(mut g, tile(15, 18), 3) == .Blocks { leg: 2 }
+    assert put(mut g, tile(15, 14) + 1, 3) == .Occupied
+    assert g.paths.length == length && g.towers.len() == 0 && g.what[tile(15, 18)] == sim.game.EMPTY
+    check_run(mut g)
+}
+
+test "the hand can be changed before and after placing, but only to what a hand can hold" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert set_hand(mut g, 0, 40) == .Ok
+    assert sim.game.place(mut g, tile(20, 28)) == .Ok && g.kinds[tile(20, 28)] == 40
+    assert set_hand(mut g, 0, 34) == .Ok && put(mut g, tile(20, 28), 28) == .Ok
+    assert g.hand[0] == 28 && g.towers.len() == 0
+    assert set_hand(mut g, 1, 5) == .NotDrawn && set_hand(mut g, 1, 48) == .NotDrawn && set_hand(mut g, 5, 0) == .Unknown
+    assert put(mut g, tile(20, 28), NONE) == .NotDrawn
+    check_run(mut g)
+}
+
+test "a drafted gem that is taken back is the next to place" {
+    let g = sim.game.Game.new(1, 0, 1)
+    for i in 0..5 { assert set_hand(mut g, i, i) == .Ok }
+    place_hand(mut g, 28)
+    assert g.phase == .Choose && erase(mut g, tile(21, 28)) == .Ok
+    assert g.phase == .Draft && g.hand == [0, 2, 3, 4, 1]
+    check_run(mut g)
+    assert sim.game.place(mut g, tile(30, 28)) == .Ok
+    assert g.phase == .Choose && g.kinds[tile(30, 28)] == 1
+    check_run(mut g)
+}
+
+test "the draft can be skipped" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert sim.game.place(mut g, tile(20, 28)) == .Ok
+    assert settle(mut g) == .Ok
+    assert g.phase == .Ready && g.what[tile(20, 28)] == sim.game.ROCK && g.towers.len() == 0
+    assert settle(mut g) == .WrongPhase
+    check_run(mut g)
+    assert sim.game.start_wave(mut g) == .Ok
+}
+
+test "winning a wave pays as if every creature had been killed" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert win(mut g) == .WrongPhase
+    assert draft(mut g, 6) == .Ok && put(mut g, tile(9, 3), 41) == .Ok && settle(mut g) == .Ok
+    assert sim.game.start_wave(mut g) == .Ok
+    let gold = g.gold
+    for _ in 0..100 { sim.tick.tick(mut g) }
+    assert win(mut g) == .Ok
+    // Ten creatures at 2 each, and 5 + 2 x 7 for the wave.
+    assert g.gold == gold + 20 + 19 && g.kills == 10 && g.wave == 6 && g.phase == .Draft
+    check_run(mut g)
+    // The finale can't die; it is scored.
+    assert draft(mut g, 51) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    for _ in 0..200 { sim.tick.tick(mut g) }
+    let counted = g.counted
+    assert counted > 0.0 && win(mut g) == .Ok
+    assert g.phase == .Over && g.counted == counted && g.kills == 10
+    check_run(mut g)
+}
+
+test "endless lives aren't lost, and can be turned off" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert set_lives(mut g, 1) == .Ok && set_lives(mut g, 0) == .Unknown && set_endless(mut g, 1) == .Ok
+    assert settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    play_wave(mut g)
+    assert g.lives == 1 && g.phase == .Draft && g.wave == 1
+    assert set_endless(mut g, 0) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    play_wave(mut g)
+    assert g.phase == .Lost
+}
+
+test "numbers that are set stay in bounds" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert set_gold(mut g, 0xffff_ffff) == .Ok && g.gold == MOST
+    assert set_level(mut g, 8) == .Ok && set_level(mut g, 9) == .Unknown && g.level == 8
+    assert put(mut g, tile(20, 28), 47) == .Ok
+    assert set_tower_kills(mut g, tile(20, 28), 34) == .Ok && g.towers[0].level == 3
+    assert set_tower_damage(mut g, tile(20, 28), 5000) == .Ok && g.towers[0].damage == 5000.0
+    assert set_tower_kills(mut g, tile(21, 28), 34) == .NoTower
+    check_run(mut g)
+}
+
+test "the board can't change during a wave" {
+    let g = sim.game.Game.new(1, 0, 1)
+    assert put(mut g, tile(9, 3), 41) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
+    assert put(mut g, tile(9, 3), 40) == .WrongPhase && erase(mut g, tile(9, 3)) == .WrongPhase
+    assert set_hand(mut g, 0, 0) == .WrongPhase && settle(mut g) == .WrongPhase
+}
+
+test "a run that is built by hand plays on, and twice the same" {
+    let ends: [u32; 2] = [0, 0]
+    for run in 0..2 {
+        let g = sim.game.Game.new(4, 0, 1)
+        assert set_level(mut g, 8) == .Ok && set_gold(mut g, 500) == .Ok
+        // A wall beside the first leg with one of each special, and a gem that has seen battle.
+        for i in 0..11 { assert put(mut g, tile(3 + i, 2), 48 + i) == .Ok }
+        assert set_tower_kills(mut g, tile(5, 2), 55) == .Ok
+        for wave in 30u32..33 {
+            assert draft(mut g, wave) == .Ok
+            place_hand(mut g, 26 + (wave.to_u64() - 30))
+            assert sim.craft.keep(mut g, g.drafted[0]) == .Ok
+            assert set_endless(mut g, 1) == .Ok
+            check_run(mut g)
+            assert sim.game.start_wave(mut g) == .Ok
+            play_wave(mut g)
+            check_run(mut g)
+        }
+        ends[run] = g.gold + g.kills * 1000 + (g.tick * 7).to_u32()
+    }
+    assert ends[0] == ends[1]
+}

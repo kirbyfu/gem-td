@@ -16,6 +16,7 @@
       <div id="box" hidden></div>
       <header>
         <h1>Gem TD</h1>
+        <b id="dev-run" title="The dev mode has changed this run, so its score won't be kept" hidden>Dev</b>
         <dl id="stats">
           <div><dt>Wave</dt><dd id="wave"></dd></div>
           <div><dt>Lives</dt><dd id="lives"></dd></div>
@@ -63,6 +64,7 @@
         <h2>Settings</h2>
         <button id="shake" title="Whether big moments shake the picture"></button>
         <button id="quality" title="Auto lowers the resolution when the machine can't keep up"></button>
+        <button id="dev-toggle" title="Jump to any situation, change anything, save and load (`)"></button>
       </aside>
       <div id="title"></div>
       <div id="leg" hidden></div>
@@ -83,11 +85,40 @@
         <div id="difficulties" class="cards"></div>
         <div class="choices">
           <label>Seed <input id="seed" placeholder="random" autocomplete="off" spellcheck="false" maxlength="24" /></label>
+          <button id="start-dev" type="button" title="Jump to any situation, change anything, save and load (`)">Dev mode</button>
           <button class="go" type="submit">Play</button>
         </div>
       </form>
       <section id="ask" class="dialog" hidden></section>
       <section id="end" class="dialog" hidden></section>
+      <aside id="dev" hidden>
+        <h2>Dev mode</h2>
+        <button id="dev-close" class="close" title="Close (`)">×</button>
+        <div class="pair"><button id="dev-next"></button><button id="dev-again" title="Back to the draft of this wave, with the board, gold and lives of then">Restart wave</button></div>
+        <div id="dev-tabs" class="joined"><button data-tab="scenes">Scenes</button><button data-tab="run">Run</button><button data-tab="gems">Gems</button></div>
+        <div id="dev-body">
+          <section data-page="scenes">
+            <div id="dev-scenarios" class="pair"></div>
+            <h3>Your saves</h3>
+            <form id="dev-save" class="row"><input placeholder="Name" aria-label="Name of the save" autocomplete="off" spellcheck="false" maxlength="40" /><button type="submit">Save</button></form>
+            <p id="dev-when" hidden>This saves the state from before the wave.</p>
+            <div id="dev-slots"></div>
+            <div class="pair"><button id="dev-copy" title="The whole state as text, for a bug report">Copy as text</button><button id="dev-paste">Load from text</button></div>
+            <form id="dev-text" hidden><textarea rows="4" aria-label="A state as text" placeholder="Paste a state here" spellcheck="false"></textarea><button type="submit">Load</button></form>
+          </section>
+          <section data-page="run">
+            <label>Wave <select id="dev-wave"></select></label>
+            <label>Gold <input id="dev-gold" type="number" min="0" step="100" /></label>
+            <label>Lives <input id="dev-lives" type="number" min="1" /></label>
+            <label>Chance level <input id="dev-chances" type="number" min="0" /></label>
+            <button id="dev-endless" title="Creatures that get through cost nothing"></button>
+          </section>
+          <section data-page="gems">
+            <p id="dev-tool"></p>
+            <div id="dev-kinds"></div>
+          </section>
+        </div>
+      </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

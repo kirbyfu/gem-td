@@ -2,13 +2,16 @@
 import { play } from './audio'
 import { runKey } from './actions'
 import { $, toast } from './dom'
-import { at, building, command, game, isRock, isTower, on, refresh, removeRock, setRemoving, sim, view } from './game'
+import { at, brushing, building, command, ERASER, game, isRock, isTower, NO_BRUSH, on, refresh, removeRock, setBrush, setRemoving, sim, view } from './game'
+import { dev, useBrush } from './dev'
+import { toggleDev } from './dev-panel'
 import { hoverChanged, pointAt, pointAway } from './hover'
 import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
 import { clearFocus, focusOn, upgradeSelected } from './panel'
 import { closeBook, toggleBook } from './recipes'
 import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
+import { Dev } from './save'
 import { cancel, waiting } from './screens'
 import { only, recallGroup, sameKindOnScreen, select, selectedTowers, setGroup, toggle, towersIn } from './selection'
 import { Command, Phase, What, whatOf } from './sim'
@@ -64,6 +67,10 @@ function click(event: PointerEvent): void {
     if (id > 0) return void focus(id)
   }
   if (stop >= 0) return pin(stop)
+  if (brushing()) {
+    if (game.brush !== ERASER || what !== What.Empty) useBrush(cell)
+    return
+  }
   if (game.state.phase === Phase.Draft && what !== What.Tower && what !== What.Drafted) {
     // A press from before the wave ended wasn't meant to place a gem.
     if (press!.phase === Phase.Draft) command(Command.Place, cell)
@@ -99,6 +106,8 @@ canvas.addEventListener('pointerdown', (event) => {
     const creature = view.creatureAt(sim, x, y, REACH)
     if (creature > 0 && selectedTowers().length === 0) toast('Select the gems that should attack it first')
     else if (creature > 0) focus(creature)
+  } else if (button === 2 && brushing()) {
+    if (at(view.hover) !== 0) dev(Dev.Erase, view.target)
   } else if (button === 2 || (button === 0 && game.removing)) {
     press = { ...start, doing: 'remove' }
     sweep(x, y)
@@ -122,7 +131,7 @@ canvas.addEventListener('pointermove', (event) => {
     pointAt(x, y)
     // In the draft a finger moves the gem about before letting go, and a mouse that slips within a tile still clicks.
     const drafting = game.state.phase === Phase.Draft
-    const still = drafting && (press.touch || view.target === press.target)
+    const still = brushing() || (drafting && (press.touch || view.target === press.target))
     if (press.doing === 'click' && !still && Math.hypot(x - press.x, y - press.y) > STEADY) press.doing = 'box'
     if (press.doing === 'box') drawBox(x, y)
   }
@@ -161,7 +170,7 @@ canvas.addEventListener('pointercancel', (event) => {
 })
 canvas.addEventListener('pointerleave', () => { if (!press) pointAway() })
 canvas.addEventListener('dblclick', (event) => {
-  if (game.removing) return
+  if (game.removing || brushing()) return
   // After a tap nothing is pointed at any more, but the gem is selected.
   const cell = view.hover >= 0 ? view.target : only()
   if (isTower(cell)) select(event.shiftKey ? [...new Set([...selectedTowers(), ...sameKindOnScreen(cell)])] : sameKindOnScreen(cell))
@@ -221,14 +230,24 @@ const KEYS: Record<string, () => void> = {
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
+  escape: () => void (closeBook() || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (only() >= 0 || selectedTowers().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
 }
 
+/** Whether a field takes this key as text. */
+const typing = ({ target }: Event): boolean => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.type !== 'range')
+
 addEventListener('keydown', (event) => {
+  // By its place, because on many keyboards it only adds an accent to the next letter.
+  if (event.code === 'Backquote' && !typing(event) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    event.preventDefault()
+    if (!event.repeat) toggleDev()
+    return
+  }
   if (waiting()) {
     if (event.key === 'Escape') cancel()
     return
   }
+  if (typing(event)) return
   const digit = /^Digit([1-9])$/.exec(event.code)?.[1]
   if (event.key === 'Alt') {
     // Otherwise some browsers open their menu.

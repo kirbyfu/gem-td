@@ -1,10 +1,10 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
 import { play } from './audio'
 import { $, signed } from './dom'
-import { at, building, game, isDrafted, isRock, isTower, sim, view } from './game'
+import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isTower, sim, view } from './game'
 import { hoverRoute } from './route'
 import { only, selectedTowers } from './selection'
-import { Command, kindOf, Phase, What, whatOf } from './sim'
+import { Command, KINDS, kindOf, Phase, What, whatOf } from './sim'
 import { armourColors } from './creatures'
 import { kindColors } from './towers'
 import type { Range } from './view'
@@ -28,38 +28,52 @@ function circles(anchor: number, kind: number, auras: boolean): Range[] {
   return all
 }
 
+/** Says that nothing can go here. Answers the leg that it would block, or -1. */
+function refused(code: number): number {
+  view.hoverBad = true
+  const blocks = (code & 255) === 5
+  tag(blocks ? 'Blocks the way' : 'No room here', true)
+  return blocks ? code >> 8 : -1
+}
+
 export function hoverChanged(): void {
   const { state } = game
   const cell = pointer.over ? view.target : -1
   const under = pointer.over ? whatOf(at(view.hover)) : What.Empty
   const onGem = under === What.Drafted || under === What.Tower
   const removing = game.removing && building()
-  const drafting = state.phase === Phase.Draft && !removing
+  const tool = brushing()
+  const drafting = state.phase === Phase.Draft && !removing && !tool
   view.rockTool = removing
-  view.building = drafting
+  view.building = drafting || (tool && game.brush !== ERASER)
+  view.replacing = tool
+  view.erasing = tool && game.brush === ERASER
   view.hoverBad = false
   let blocks = -1
   const stop = pointer.over ? view.stopAt(view.hover) : -1
-  $('view').classList.toggle('removing', removing)
+  $('view').classList.toggle('removing', removing || view.erasing)
   tag('')
   let trial: ReturnType<typeof sim.route> | undefined
   let ranges: Range[] | undefined
   if (stop >= 0) {
     // Nothing can be built on a stop; it shows its leg instead.
     view.building = false
+  } else if (cell >= 0 && tool) {
+    trial = under === What.Empty && view.erasing ? undefined : sim.route(brushCommand(), cell)
+    if (trial && trial.code !== 0) blocks = refused(trial.code)
+    else if (trial) {
+      const change = Math.round((trial.length - state.length) / 10)
+      tag(`${view.erasing ? 'Take it away: ' : under === What.Empty ? '' : 'Replace it: '}${signed(change)}`, change < 0)
+      if (change === 0) trial = undefined
+    }
+    if (!view.hoverBad && game.brush >= 0 && game.brush < KINDS) ranges = circles(cell, game.brush, true)
   } else if (cell >= 0 && drafting && !onGem) {
     trial = sim.route(Command.Place, cell)
     if (trial.code === 0) {
       const change = Math.round((trial.length - state.length) / 10)
       tag(under === What.Rock ? `Replace the rock: ${signed(change)}` : signed(change), change < 0)
       ranges = circles(cell, state.hand[state.placed]!, false)
-    } else {
-      view.hoverBad = true
-      if ((trial.code & 255) === 5) {
-        blocks = trial.code >> 8
-        tag('Blocks the way', true)
-      } else tag('No room here', true)
-    }
+    } else blocks = refused(trial.code)
   } else if (under === What.Rock && building()) {
     trial = sim.route(Command.Clear, cell)
     const change = Math.round((trial.length - state.length) / 10)
@@ -84,7 +98,7 @@ export function pointAt(x: number, y: number): void {
   const { target, hover } = view
   view.pointAt(x, y)
   if (view.target === target && view.hover === hover) return
-  if (view.target !== target && view.target >= 0 && (game.state.phase === Phase.Draft || (game.removing && isRock(view.target)))) play.hover()
+  if (view.target !== target && view.target >= 0 && (game.state.phase === Phase.Draft || brushing() || (game.removing && isRock(view.target)))) play.hover()
   hoverChanged()
 }
 

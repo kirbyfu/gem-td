@@ -58,6 +58,8 @@ export async function load() {
       const handle = sim.sim_new(seed, mode, difficulty)
       return {
         command: (kind, cell = 0, arg = 0) => sim.sim_command(handle, kind, cell, arg) >>> 0,
+        /** Commands of the dev mode, listed as `Dev` in web/src/save.ts. */
+        dev: (kind, cell = 0, arg = 0) => sim.sim_dev(handle, kind, cell, arg) >>> 0,
         tick: (count = 1) => sim.sim_tick(handle, count),
         free: () => sim.sim_free(handle),
         stress: (towers, creatures, shots) => sim.sim_stress(handle, towers, creatures, shots),
@@ -67,7 +69,7 @@ export async function load() {
           return {
             phase: s[0], wave: s[1], waves: s[2], lives: s[3], gold: s[5], level: s[6], levelPrice: s[7],
             kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
-            mode: s[18], difficulty: s[19], score: s[20],
+            mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)],
           }
         },
         cells() {

@@ -67,6 +67,11 @@ export class View {
   hoverBad = false
   /** While the tool for removing rocks is on. */
   rockTool = false
+  /** While the dev mode's tools are in use: one replaces whatever stands under the pointer, the other takes it away. */
+  replacing = false
+  erasing = false
+  /** Pixels at the right that a docked panel takes. Call `resize` after a change. */
+  dock = 0
   showFlight = false
   /** Whether what is on the board now flies: shots go higher then. */
   airborne = false
@@ -166,6 +171,8 @@ export class View {
     for (const mesh of hidden) if (ribbons.includes(mesh as THREE.Mesh)) mesh.visible = false
     this.marks.begin()
     this.marks.end()
+    // Takes back the plate that was only there to be compiled.
+    this.layPlates()
     this.render(sim, 0, 0)
   }
 
@@ -230,7 +237,7 @@ export class View {
   }
 
   /** Pixels the HUD covers at the left, the top and the right. */
-  private hud(): [number, number, number] { return [Math.min(innerWidth > NARROW ? HUD_LEFT : HUD_LEFT_NARROW, innerWidth * 0.2), HUD_TOP, Math.min(HUD_RIGHT, innerWidth * 0.1)] }
+  private hud(): [number, number, number] { return [Math.min(innerWidth > NARROW ? HUD_LEFT : HUD_LEFT_NARROW, innerWidth * 0.2), HUD_TOP, Math.max(this.dock, Math.min(HUD_RIGHT, innerWidth * 0.1))] }
 
   /** The distance from which the whole board fits in what the HUD leaves free. */
   private fit(): number {
@@ -434,7 +441,9 @@ export class View {
 
   /** The cursor, the selection and the range circles. */
   private drawPointers(): void {
-    const overRock = this.target >= 0 && whatOf(this.cells[this.target]!) === What.Rock
+    const over = this.target >= 0 ? whatOf(this.cells[this.target]!) : What.Empty
+    const removing = this.erasing || this.rockTool
+    const doomed = this.erasing ? over !== What.Empty : this.rockTool && over === What.Rock
     const lit = this.board.focus.value
     let power = 0
     const stop = this.stopAt(this.hover)
@@ -445,7 +454,7 @@ export class View {
     }
     if (this.target >= 0 && stop < 0) {
       const [x, y] = middle(this.target)
-      this.marks.point(worldX(x), worldZ(y), this.hoverBad ? REFUSED : this.rockTool && overRock ? DOOMED : CURSOR, this.rockTool && !overRock ? 0.35 : 1, this.building ? this.takenAt(this.target) : undefined)
+      this.marks.point(worldX(x), worldZ(y), this.hoverBad ? REFUSED : doomed ? DOOMED : CURSOR, removing && !doomed ? 0.35 : 1, this.building ? this.takenAt(this.target) : undefined)
       if (this.building) {
         lit.x = worldX(x)
         lit.y = worldZ(y)
@@ -472,9 +481,9 @@ export class View {
     }
   }
 
-  /** Which of the four cells of a new gem are taken, as bits. A rock that it replaces doesn't count. */
+  /** Which of the four cells of a new gem are taken, as bits. What it replaces doesn't count. */
   private takenAt(anchor: number): number {
-    const own = whatOf(this.cells[anchor]!) === What.Rock && anchorOf(this.cells, anchor) === anchor
+    const own = (this.replacing || whatOf(this.cells[anchor]!) === What.Rock) && anchorOf(this.cells, anchor) === anchor
     let bits = 0
     ;[0, 1, WIDTH, WIDTH + 1].forEach((part, i) => {
       const cell = anchor + part

@@ -48,6 +48,11 @@ arg "[difficulty]" help="0 to 5, Easy to Absurd" default="1"
 """
 run = "node scripts/balance.mjs ${usage_runs} ${usage_difficulty}"
 
+[tasks.scenarios]
+description = "Play up to the situations that the dev mode offers and write them to web/src/scenarios.json"
+depends = ["sim:build"]
+run = "node scripts/scenarios.mjs"
+
 [tasks.bench]
 description = "Time a tick at the design's limits, and the route"
 depends = ["sim:build"]

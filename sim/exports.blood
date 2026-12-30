@@ -16,6 +16,21 @@ pub const COMMAND_UPGRADE: u32 = 9
 pub const COMMAND_PRIORITY: u32 = 10
 pub const COMMAND_FOCUS: u32 = 11
 
+/// Commands of `sim_dev`. Numbered apart, because `sim_route` takes both sorts.
+pub const DEV_DRAFT: u32 = 101
+pub const DEV_GOLD: u32 = 102
+pub const DEV_LIVES: u32 = 103
+pub const DEV_CHANCES: u32 = 104
+pub const DEV_PUT: u32 = 105
+pub const DEV_ERASE: u32 = 106
+pub const DEV_HAND: u32 = 107
+pub const DEV_SETTLE: u32 = 108
+pub const DEV_WIN: u32 = 109
+pub const DEV_ENDLESS: u32 = 110
+pub const DEV_KILLS: u32 = 111
+pub const DEV_TOWER_KILLS: u32 = 112
+pub const DEV_TOWER_DAMAGE: u32 = 113
+
 /// Traps if there is no such mode or difficulty.
 @export("sim_new")
 pub fn new_game(seed: u32, mode: u32, difficulty: u32) -> u64 {
@@ -44,6 +59,7 @@ priv fn answer_code(answer: game.Answer) -> u32 {
         .NoUpgrade => 13
         .LowestQuality => 14
         .NoCreature => 15
+        .NotDrawn => 16
         .Unknown => 255
     }
 }
@@ -66,6 +82,32 @@ pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.
         COMMAND_UPGRADE => craft.upgrade(mut g, cell)
         COMMAND_PRIORITY => targeting.set_priority(mut g, cell, arg)
         COMMAND_FOCUS => targeting.set_focus(mut g, cell, arg)
+        _ => .Unknown
+    }
+}
+
+/// The dev mode's own commands, apart from those that a player has. Any of them marks the run as a dev run for good.
+@export("sim_dev")
+pub fn dev_command(handle: u64, command: u32, cell: u32, arg: u32) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g => answer_code(run_dev_command(mut g, command, cell.to_u64(), arg)) }
+}
+
+pub fn run_dev_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.Answer {
+    g.dev = true
+    match command {
+        DEV_DRAFT => dev.draft(mut g, arg)
+        DEV_GOLD => dev.set_gold(mut g, arg)
+        DEV_LIVES => dev.set_lives(mut g, arg)
+        DEV_CHANCES => dev.set_level(mut g, arg.to_u64())
+        DEV_PUT => dev.put(mut g, cell, arg.to_u64())
+        DEV_ERASE => dev.erase(mut g, cell)
+        DEV_HAND => dev.set_hand(mut g, cell, arg.to_u64())
+        DEV_SETTLE => dev.settle(mut g)
+        DEV_WIN => dev.win(mut g)
+        DEV_ENDLESS => dev.set_endless(mut g, arg)
+        DEV_KILLS => dev.set_kills(mut g, arg)
+        DEV_TOWER_KILLS => dev.set_tower_kills(mut g, cell, arg)
+        DEV_TOWER_DAMAGE => dev.set_tower_damage(mut g, cell, arg)
         _ => .Unknown
     }
 }
@@ -118,6 +160,9 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         out[18] = g.mode.to_u32()
         out[19] = g.difficulty.to_u32()
         out[20] = game.score(g).to_u32()
+        out[21] = if g.dev { 1 } else { 0 }
+        out[22] = if g.endless { 1 } else { 0 }
+        for i in 0..content.HAND { out[23 + i] = g.drafted[i].to_u32() }
     }
 }
 
@@ -300,7 +345,7 @@ pub fn take_events(handle: u64, mut out: [f32]) -> u32 {
     }
 }
 
-/// The route now (`command` 0), or as it would be after placing or clearing on `cell`.
+/// The route now (`command` 0), or as it would be after placing, clearing, or a dev put or erase on `cell`.
 /// Writes the length in tenths of a tile, the point count of each leg, then the points.
 @export("sim_route")
 pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
@@ -308,6 +353,8 @@ pub fn read_route(handle: u64, command: u32, cell: u32, mut out: [u32]) -> u32 {
         let answer: game.Answer = .Ok
         if command == COMMAND_PLACE { answer = game.try_place(mut g, cell.to_u64()) }
         if command == COMMAND_CLEAR { answer = game.try_clear(mut g, cell.to_u64()) }
+        if command == DEV_PUT { answer = dev.try_put(mut g, cell.to_u64()) }
+        if command == DEV_ERASE { answer = dev.try_erase(mut g, cell.to_u64()) }
         if answer == .Ok {
             let now = command == 0
             out[0] = (if now { g.paths.length } else { g.trial.length }).to_u32()

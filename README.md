@@ -14,6 +14,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | `mise run sim:test`, `sim:check` | Blood tests, types and lint |
 | `mise run smoke` | plays a whole game through the wasm, twice, and compares the runs |
 | `mise run balance` | plays a simple bot over many seeds |
+| `mise run scenarios` | writes the dev mode's scenarios again; run it when rules or kinds change |
 | `mise run web:check`, `web:build` | types; production build in `dist/` |
 | `mise run web:play` | with `dev` running: plays every feature with real input in headless Chromium, screenshots in `build/shots`; takes names of scenarios |
 | `mise run web:frames` | with `dev` running and nothing else: frame times at the design's limits |
@@ -35,9 +36,25 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | hold Alt, R, U, A | coverage, recipes, better chances, auto-start |
 | P, comma and full stop | pause, slower and faster |
 | arrows or middle drag, wheel, Home | move, zoom, whole board |
+| backtick | dev mode |
 
 On a touch screen: tap, drag to aim, two fingers to move and zoom. A tap on a creature focuses the selected gems, one
 on a stop pins its leg.
+
+## Dev mode
+
+For trying any situation without playing up to it. Open it with the backtick key, in the settings, from the start screen or
+with `?dev` in the address (`?dev=spiral` opens that scenario too). It stays open between visits.
+
+- **Scenes:** ready-made situations; your own saves, kept in this browser; the state as text, to paste into a report or open again.
+  During a wave these take the state from before it.
+- **Run:** any wave, gold, lives, chance level, endless lives.
+- **Gems:** pick a gem, a rock or the eraser and click the board. A click on a gem replaces it, a right-click erases, and a click
+  on a gem of the hand swaps it. Esc puts the tool down.
+- Always there: skip the draft or win the wave, and start the round again from its draft.
+
+A run that it has changed shows a "Dev" badge and never counts as a best score. The scenarios are in
+`web/src/scenarios.json`, made by `scripts/scenarios.mjs`.
 
 Design in [docs/DESIGN.md](docs/DESIGN.md), gems, recipes and waves in [docs/CONTENT.md](docs/CONTENT.md), state of
 the work in [docs/PROGRESS.md](docs/PROGRESS.md).

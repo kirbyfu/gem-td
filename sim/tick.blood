@@ -14,7 +14,8 @@ pub fn tick(mut g: sim.game.Game) {
     if g.creatures.alive == 0 && g.spawners.len() == 0 { end_wave(mut g) }
 }
 
-priv fn end_wave(mut g: sim.game.Game) {
+/// Takes back every shot and lets the towers forget their targets.
+pub fn hold_fire(mut g: sim.game.Game) {
     for i in 0..g.shots.len() { g.shots[i].target_serial = 0 }
     g.shots_used = 0
     // Serials start above any that a tower may still refer to, so these are only for tidiness.
@@ -22,6 +23,10 @@ priv fn end_wave(mut g: sim.game.Game) {
         sim.targeting.aim(mut g, i, sim.game.NONE)
         sim.targeting.forget(mut g, i)
     }
+}
+
+pub fn end_wave(mut g: sim.game.Game) {
+    hold_fire(mut g)
     if g.wave == sim.game.last_wave(g) {
         g.phase = .Over
         sim.game.emit(mut g, sim.game.WAVE_ENDED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
@@ -173,7 +178,7 @@ priv fn walk(mut g: sim.game.Game) {
 
 priv fn leak(mut g: sim.game.Game, slot: u64) {
     let wave = sim.content.WAVES[g.creatures.row[slot]]
-    let lost = std.num.min(wave.lives, g.lives)
+    let lost = if g.endless { 0 } else { std.num.min(wave.lives, g.lives) }
     let end = sim.game.STOP + sim.content.LEGS
     let health = g.creatures.health[slot] / g.creatures.full_health[slot]
     sim.combat.remove(mut g, slot)

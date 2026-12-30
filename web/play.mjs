@@ -5,7 +5,6 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { NONE } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
-import { SPIRAL } from '../scripts/spiral.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -466,8 +465,6 @@ const scenarios = {
 
   /** A late maze whose corridors are half a tile wide: which cells are taken, and where one leg of the route goes. */
   async maze(open) {
-    const run = recorded(1, EASY)
-    playGame(run, sim, () => {}, 38, SPIRAL)
     const game = await open()
     const { page } = game
     const both = async (name) => {
@@ -488,7 +485,7 @@ const scenarios = {
         await game.shot(`maze-${name}${end}`)
       }
     }
-    await game.replay(run)
+    await game.open('spiral')
     await both('still')
     // On free ground at a half-tile offset, then in a corridor, where the walls take some of the four cells.
     await point(32, 21, 'free')
@@ -764,13 +761,7 @@ const scenarios = {
     await film('moment-special', command(COMMAND.SPECIAL, tower, number), [0.3, 0.44, 0.7], tower)
     await film('moment-upgrade', command(COMMAND.UPGRADE, tower), [0.15, 0.4], tower)
 
-    const late = search((seed) => {
-      const run = bot(seed, 51)
-      return run.state().phase === PHASE.OVER && run
-    })
-    const starts = late.log.flatMap(([command], i) => (command === COMMAND.START ? [i] : []))
-    const boss = Array.from({ length: 50 }, (_, i) => i + 1).find((wave) => sim.start(1, {}).wave(wave).boss)
-    await game.replay(late, starts[boss - 1])
+    await game.open('boss', true)
     await game.ask(() => window.gemtd.view.home())
     const next = async () => {
       await page.keyboard.press(' ')
@@ -785,8 +776,215 @@ const scenarios = {
         view.render(sim, 1, 1 / 15)
       }
     }), [0.25, 0.6, 1.4])
-    await game.replay(late, starts[50])
+    await game.open('finale', true)
     await film('moment-finale', next, [0.5, 1])
+  },
+
+  /** The dev mode's scenarios: each opens from the start screen or another one, and its wave starts, ends and starts again. */
+  async devscenes(open) {
+    const game = await open({ size: SMALL })
+    const { page } = game
+    const scenes = await game.ask(() => window.gemtd.dev.SCENARIOS)
+    await page.keyboard.press('Backquote')
+    await game.shot('dev-start-720')
+    for (const { id, save } of scenes) {
+      const took = await game.ask((id) => {
+        const from = performance.now()
+        document.querySelector(`[data-scenario=${id}]`).click()
+        return performance.now() - from
+      }, id)
+      assert.ok(took < 700, `${id} took ${took} ms`)
+      assert.equal(await page.locator('.dialog:visible').count(), 0, 'a dialog is in the way')
+      assert.equal(await page.locator('#dev-run').isVisible(), true)
+      const { wave, gold, lives, level, phase, placed, hand, dev } = await game.state()
+      assert.deepEqual([wave + 1, gold, lives, level, phase, placed, hand, dev], [save.wave, save.gold, save.lives, save.chances, PHASE.DRAFT, 0, save.hand, true])
+      assert.deepEqual([(await game.anchors(3)).length, (await game.anchors(1)).length], [save.towers.length, save.rocks.length])
+      const [right, edge] = await game.ask(() => {
+        const { view } = window.gemtd
+        return [Math.max(view.projectTile(39.5, 0).x, view.projectTile(39.5, 31.5).x), document.getElementById('dev').getBoundingClientRect().left]
+      })
+      assert.ok(right <= edge, `the panel hides ${right - edge} px of the board`)
+      await page.waitForTimeout(350)
+      await game.shot(`dev-${id}-720`)
+      if (id === 'spiral' || id === 'showroom') {
+        await page.setViewportSize({ width: 1600, height: 900 })
+        await page.waitForTimeout(350)
+        await game.shot(`dev-${id}`)
+        await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+      }
+      const [low, chip] = await game.ask(() => [document.getElementById('main').getBoundingClientRect().bottom, document.querySelector('#ready .chip')?.offsetHeight ?? 24])
+      assert.ok(low < SMALL[1] && chip >= 20, `the left column doesn't fit: ${low}, ${chip}`)
+      await page.click('#dev-next')
+      assert.equal((await game.state()).phase, PHASE.READY)
+      await page.keyboard.press(' ')
+      await game.advance(60)
+      const on = await game.state()
+      assert.ok(on.phase === PHASE.WAVE && on.wave === save.wave && on.alive > 0, `${id} doesn't start`)
+      // Back to the draft, then the same again.
+      if (id === 'boss') await game.shot('dev-wave-720')
+      await page.click('#dev-again')
+      const again = await game.state()
+      assert.deepEqual([again.phase, again.wave + 1, again.gold, again.hand], [PHASE.DRAFT, save.wave, save.gold, save.hand])
+    }
+    await game.open('early', true)
+    await page.keyboard.press(' ')
+    await game.advance(100)
+    await page.click('#dev-next')
+    assert.deepEqual(await game.ask(() => { const { phase, wave, lives } = window.gemtd.state(); return [phase, wave, lives] }), [PHASE.DRAFT, 5, 10])
+    // Everything that can be made is there to try.
+    await game.open('craft')
+    const placed = await placeHand(game)
+    const options = await game.ask((cells) => cells.map((cell) => window.gemtd.sim.options(cell)), [...placed, ...await game.anchors(3)])
+    assert.ok(options.some((one) => one.combine !== NONE) && options.some((one) => one.downgrade !== NONE) && options.some((one) => one.upgrade !== NONE))
+    assert.equal(new Set(options.flatMap((one) => one.recipes)).size, 2, 'a special from the hand and one from the board')
+    // Losing, and the way back.
+    await game.open('lives', true)
+    await page.keyboard.press(' ')
+    assert.equal((await game.finishWave()).phase, PHASE.LOST)
+    await page.click('#dev-again')
+    assert.deepEqual(await game.ask(() => { const { phase, lives } = window.gemtd.state(); return [phase, lives] }), [PHASE.DRAFT, scenes.find(({ id }) => id === 'lives').save.lives])
+  },
+
+  /** The dev mode's palette and numbers, saves that outlast a reload, states as text, and no best score. */
+  async devtools(open) {
+    const game = await open({ query: '?dev&seed=5&difficulty=0' })
+    const { page } = game
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    assert.equal(await page.locator('#dev').isVisible(), true)
+    assert.equal(await page.locator('#dev-run').isVisible(), false, 'only looking at the panel changes nothing')
+    const spot = cellOf(9, 3)
+    const kindAt = async (cell) => [await game.ask((cell) => window.gemtd.game.cells[cell] & 15, cell), await game.kind(cell)]
+    await page.click('[data-tab=gems]')
+    await page.click('[data-brush="46"]')
+    assert.match(await game.text('#dev-tool'), /^Perfect Topaz/)
+    const { x, y } = await game.at(spot)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(300)
+    await game.shot('dev-palette')
+    await game.click(spot)
+    assert.deepEqual(await kindAt(spot), [3, 46])
+    assert.equal(await page.locator('#dev-run').isVisible(), true)
+    await page.click('[data-brush="77"]')
+    await game.click(spot)
+    assert.deepEqual(await kindAt(spot), [3, 77], 'a click on a gem replaces it')
+    // A gem in the hand, which only holds what can be drawn.
+    await page.click('#hand .gem:nth-child(2)')
+    assert.match(await game.text('#toast'), /^A hand only holds/)
+    await page.click('[data-brush="40"]')
+    await page.click('#hand .gem:nth-child(2)')
+    assert.equal((await game.state()).hand[1], 40)
+    // The way stays open.
+    await page.click('[data-brush="4294967295"]')
+    for (const [x, y] of [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]]) await game.click(cellOf(x, y))
+    await game.click(cellOf(15, 18))
+    assert.equal((await game.anchors(1)).length, 7)
+    assert.match(await game.text('#toast'), /^That would cut off/)
+    await page.click('[data-brush="-2"]')
+    await game.click(cellOf(14, 15))
+    await game.click(cellOf(16, 15), { button: 'right' })
+    assert.equal((await game.anchors(1)).length, 5, 'the eraser and the right button take rocks away')
+    await page.keyboard.press('Escape')
+    await game.click(cellOf(20, 28))
+    assert.equal((await game.state()).placed, 1, 'without a tool a click places the hand again')
+
+    await page.click('[data-tab=run]')
+    for (const [field, value] of [['gold', 777], ['lives', 3], ['chances', 5]]) {
+      await page.fill(`#dev-${field}`, String(value))
+      await page.keyboard.press('Enter')
+    }
+    await page.selectOption('#dev-wave', '30')
+    let state = await game.state()
+    assert.deepEqual([state.wave, state.gold, state.lives, state.level, state.placed], [29, 777, 3, 5, 0])
+    await game.shot('dev-run')
+    // Three gems in, saved, and there again after a reload.
+    for (const x of [20, 22, 24]) await game.click(cellOf(x, 28))
+    const before = await game.ask(() => window.gemtd.dev.current())
+    await page.click('[data-tab=scenes]')
+    await page.fill('#dev-save input', 'Three <b>placed')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(150)
+    await game.shot('dev-saves')
+    await page.goto(page.url().split('?')[0])
+    await page.waitForFunction(() => window.gemtd && document.body.classList.contains('drawn'))
+    assert.equal(await page.locator('#start').isVisible(), true)
+    assert.equal(await page.locator('#dev').isVisible(), true, 'the page forgot that the panel is open')
+    await page.click('#dev-slots button:has-text("Three <b>placed")')
+    assert.equal(await page.locator('#start').isVisible(), false)
+    assert.deepEqual(await game.ask(() => window.gemtd.dev.current()), before)
+    assert.equal((await game.state()).placed, 3)
+
+    // During a wave the state from before it is copied. Pasted into a report with words around it, it still opens.
+    await page.click('#dev-next')
+    const ready = await game.ask(() => window.gemtd.dev.current())
+    await page.keyboard.press(' ')
+    await game.advance(90)
+    assert.equal(await page.locator('#dev-when').isVisible(), true)
+    await page.click('#dev-copy')
+    const text = await game.ask(() => navigator.clipboard.readText())
+    assert.deepEqual(JSON.parse(text), ready)
+    await page.click('#dev-paste')
+    await page.fill('#dev-text textarea', text.slice(0, 80))
+    await page.click('#dev-text button')
+    assert.match(await game.text('#toast'), /damaged/)
+    assert.equal((await game.state()).phase, PHASE.WAVE, 'a broken text left the run alone')
+    await page.fill('#dev-text textarea', `It looks odd here: ${text} thanks`)
+    await page.click('#dev-text button')
+    assert.deepEqual(await game.ask(() => window.gemtd.dev.current()), ready)
+    assert.equal((await game.state()).phase, PHASE.READY)
+    // What no longer fits is named, and the rest opens.
+    const odd = { ...ready, rocks: [...ready.rocks, 0, 1], towers: [...ready.towers, [cellOf(30, 28), 200]] }
+    await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify(odd))
+    assert.match(await game.text('#toast'), /no longer fits the rules: rocks \(1\), gems \(1\)$/)
+    assert.equal((await game.anchors(1)).length, ready.rocks.length + 1)
+    await page.click('#dev-slots .row button:last-child')
+    assert.equal(await page.locator('#dev-slots .row').count(), 0)
+
+    // Endless lives, then a score that isn't kept.
+    await page.click('[data-tab=run]')
+    await page.click('#dev-endless')
+    assert.equal(await game.text('#lives'), '∞')
+    await page.click('[data-tab=scenes]')
+    await page.click('[data-scenario=lives]')
+    await page.click('#dev-next')
+    await page.keyboard.press(' ')
+    state = await game.finishWave()
+    assert.deepEqual([state.phase, state.lives], [PHASE.DRAFT, 1])
+    await game.open('finale', true)
+    await page.keyboard.press(' ')
+    state = await game.finishWave()
+    assert.ok(state.phase === PHASE.OVER && state.score > 0)
+    assert.match(await game.text('#end'), /not kept as a best score/)
+    await page.waitForTimeout(300)
+    await game.shot('dev-scored')
+    await page.click('#end button:has-text("Start screen")')
+    assert.equal(await game.ask(() => localStorage.getItem('gemtd.best')), null)
+    assert.doesNotMatch(await game.text('#difficulties'), /best/)
+    await page.click('#start .go')
+    assert.equal((await game.state()).dev, false, 'a new run is an ordinary one')
+    // The same mode from the settings.
+    await page.click('#settings-toggle')
+    await page.click('#dev-toggle')
+    assert.equal(await page.locator('#dev').isVisible(), false)
+  },
+
+  /** The dev mode with fingers. */
+  async devtouch(open) {
+    const game = await open({ size: SMALL, touch: true })
+    const { page } = game
+    await page.tap('#start-dev')
+    await page.tap('[data-scenario=mid]')
+    await page.tap('[data-tab=gems]')
+    await page.tap('[data-brush="34"]')
+    const spot = cellOf(26, 28)
+    const { x, y } = await game.at(spot)
+    await page.touchscreen.tap(x, y)
+    assert.equal(await game.kind(spot), 34)
+    await page.tap('#hand .gem:first-child')
+    assert.equal((await game.state()).hand[0], 34)
+    await page.tap('[data-brush="-2"]')
+    await page.touchscreen.tap(x, y)
+    assert.ok(!(await game.anchors(3)).includes(spot))
+    await game.shot('dev-touch-720')
   },
 
   /** How the left column and the panel fit a small window. */

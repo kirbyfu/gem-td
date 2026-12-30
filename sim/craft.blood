@@ -112,7 +112,7 @@ priv fn settle(mut g: sim.game.Game, cell: u64, kind: u64, event: u32) -> sim.ga
 }
 
 /// Turns the gems that are still drafted into rocks.
-priv fn close_draft(mut g: sim.game.Game) {
+pub fn close_draft(mut g: sim.game.Game) {
     for i in 0..sim.content.HAND {
         let cell = g.drafted[i]
         if is_drafted(g, cell) { petrify(mut g, cell) }

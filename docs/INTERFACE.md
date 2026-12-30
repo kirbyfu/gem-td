@@ -39,7 +39,8 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_new(seed, mode, difficulty)` / `sim_free(handle)` | a run's handle (`BigInt`). Mode 0 is Damage; difficulty 0 to 5 is Easy to Absurd. Others trap |
 | `sim_command(handle, command, cell, arg)` | answer code, below. `arg` is 0 where unused |
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
-| `sim_state(handle, u32[24])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score |
+| `sim_dev(handle, command, cell, arg)` | answer code; the dev mode's commands, below |
+| `sim_state(handle, u32[28])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others) |
 | `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end, 2 waystone; 1 and 2 are walkable but not buildable |
 | `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
 | `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine or special can be made here now |
@@ -50,7 +51,7 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_creatures(handle, f32[n * 10])` | id, look, last x, y, x, y, health 0..1, effects (bits: 1 slow, 2 poison, 4 burn, 8 stun, 16 armour down), armour colour, path left |
 | `sim_shots(handle, f32[n * 5])` | kind, last x, y, x, y |
 | `sim_events(handle, f32[n * 8])` | events since the last call: event, a, x, y, x2, y2, value, b |
-| `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place or clear previews it |
+| `sim_route(handle, command, cell, u32[40985])` | answer code; writes length in tenths, points per leg x8, then the points. Each leg starts and ends with its stops. Command 0 is the route now; place, clear, dev put or dev erase previews it |
 | `sim_coverage(handle, f32[n])` | for each point of the route now, the expected damage per second that ground creatures take there, before armour and splash; answers the number of points |
 | `sim_kind(kind, f32[32])` | the row of a kind; the columns are listed in `sim/exports.blood` |
 | `sim_chances(level, u32[6])` | the number of chance levels; writes the chances in a hundred, Chipped to Perfect, and the price of the next level |
@@ -81,6 +82,31 @@ Interpolate between the last and current position with the time since the tick.
 **Answers (low byte):** 0 done, 1 wrong phase, 2 off the board, 3 unbuildable, 4 occupied, even in part, 5 blocks
 a leg (the leg is in the next byte), 6 no drafted gem there, 7 nothing to combine, 8 no rock there, 9 too poor,
 10 top level, 11 no tower there, 12 ingredients missing, 13 no upgrade, 14 lowest quality, 15 no such creature or
-none this tower can hit, 255 unknown command, recipe or priority.
+none this tower can hit, 16 no hand holds that kind, 255 unknown command, recipe, priority, kind or number.
+
+**Dev commands** (`sim/dev.blood`, `Dev` in `web/src/save.ts`) change a run directly. Any of them, even a refused one,
+marks the run as a dev run for good; the page then keeps no best score. The board's rules hold, and a run that never uses
+them is not affected. "Before a wave" is draft, choose or ready.
+
+| Command | When | Does |
+|---|---|---|
+| 101 draft | any time | goes to the draft before wave `arg`, 1 to 51, with the hand that this seed deals there. The board stays; gems of an unfinished draft go, and so does a wave that is on, unpaid. Without lives there are 10 again |
+| 102 gold, 103 lives, 104 chance level | not over | sets it to `arg`. Gold and lives stop at a million, and there is at least one life |
+| 105 put | before a wave | puts kind `arg`, or with `NONE` a rock, on the anchor `cell`: where a gem could be placed, or in place of what is anchored there. A drafted gem changes like 107 |
+| 106 erase | before a wave | removes the gem or rock. A drafted one goes back to the hand as the next to place |
+| 107 hand | draft, choose | makes gem `cell` of the hand, 0 to 4, kind `arg`, Chipped to Perfect |
+| 108 settle | draft, choose | ends the draft without a keep; gems already placed become rocks |
+| 109 win | wave | every creature dies and pays, those still to come too. The finale is scored as it stands |
+| 110 endless | any time | with `arg` 1 leaks cost no lives, with 0 they do again |
+| 111 kills | not over | sets the run's kills to `arg` |
+| 112 tower kills, 113 tower damage | not over; any time | gives the tower credit for `arg` kills and the level that goes with it; sets the damage it has dealt |
+
+**Saved states** (`web/src/save.ts`) are JSON: `v` (the format's version), `seed`, `mode`, `difficulty`, `wave` (the one this
+is the draft of), `gold`, `lives`, `chances`, `kills`, `hand` (kinds), `placed` (anchors of its gems on the board), `ready`
+(the draft is over), `rocks` (anchors) and `towers`, each `[anchor, kind, kills, damage, priority]` without the zeros at the
+end. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
+cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next
+attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
+`window.gemtd.dev.openText(text)` in the page.
 
 **Events:** listed with their fields at the top of `sim/game.blood`.

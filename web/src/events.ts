@@ -36,7 +36,6 @@ function handleEvents(): void {
     const b = e[at + 7]!
     switch (event) {
       case Event.Placed:
-        game.drafted.push(b)
         play.place(KIND_LOOKS[a]!.step, KIND_LOOKS[a]!.voice, pan(x))
         feel.placed(a, x, y, b)
         break
@@ -82,7 +81,6 @@ function handleEvents(): void {
         toast(`Better chances from the next hand on: level ${a}`)
         break
       case Event.WaveStarted:
-        game.drafted = []
         report.waveStarted()
         feel.waveStarted(a)
         // The finale has a sound of its own.
@@ -179,3 +177,5 @@ function float(text: string, x: number, y: number): void {
 }
 
 on('events', handleEvents)
+// The name of a boss that has just come has no place in another run.
+on('start', () => $('title').classList.remove('show'))

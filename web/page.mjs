@@ -1,6 +1,7 @@
 // What the scripts that play the page share: the browser, a page in a given run, and runs played ahead in Node.
 import { chromium } from 'playwright-core'
 import { load, COMMAND, PHASE } from '../scripts/sim.mjs'
+import { Dev } from './src/save.ts'
 
 export const URL = process.env.PAGE ?? 'http://localhost:5173/'
 
@@ -54,6 +55,11 @@ export async function openPage(browser, { size = [1600, 900], touch = false, que
       game.drafted = []
       refresh()
     }, { seed, difficulty, log: log.slice(0, until) }),
+    /** Opens a scenario of the dev mode, and skips its draft if asked to. */
+    open: (id, skip = false) => ask(([id, skip, settle]) => {
+      if (!window.gemtd.dev.openScenario(id)) throw new Error(`no scenario ${id}`)
+      if (skip) window.gemtd.dev.send(settle)
+    }, [id, skip, Dev.Settle]),
     /** Where the gem or rock anchored at a cell is on the screen. */
     at: (anchor) => ask((anchor) => window.gemtd.view.project(anchor), anchor),
     async click(anchor, options) {
@@ -84,4 +90,4 @@ export async function openPage(browser, { size = [1600, 900], touch = false, que
   }
   return game
 }
-export { COMMAND, PHASE }
+export { COMMAND, Dev, PHASE }

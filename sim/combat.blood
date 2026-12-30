@@ -94,8 +94,19 @@ pub fn wound(mut g: sim.game.Game, slot: u64, damage: f32, tower: u64) {
     let worth = sim.content.WAVES[row].worth
     earn(mut g, tower, dealt / g.creatures.full_health[slot] * worth.to_f32())
     if g.creatures.health[slot] > 0.0 { return }
+    die(mut g, slot)
+}
+
+/// The gold for a creature of a row of `WAVES`.
+pub fn bounty(g: sim.game.Game, row: u64) -> u32 {
     let wave = (row - sim.content.MODES[g.mode].first + 1).to_u32()
-    let gold = (wave / sim.content.WAVES_PER_KILL_GOLD + 1) * worth
+    (wave / sim.content.WAVES_PER_KILL_GOLD + 1) * sim.content.WAVES[row].worth
+}
+
+/// Pays for a creature and takes it off the board.
+pub fn die(mut g: sim.game.Game, slot: u64) {
+    let row = g.creatures.row[slot]
+    let gold = bounty(g, row)
     g.gold += gold
     g.kills += 1
     let serial = g.creatures.serial[slot].to_u64()

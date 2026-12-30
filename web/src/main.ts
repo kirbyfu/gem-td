@@ -5,6 +5,8 @@ import { $ } from './dom'
 import { advance, command, game, refresh, sim, view } from './game'
 import './events'
 import './coverage'
+import { current, dev, openScenario, openText, SCENARIOS } from './dev'
+import { toggleDev } from './dev-panel'
 import { drawStats, runMain } from './hud'
 import { drawLive } from './panel'
 import { panFromKeys } from './input'
@@ -93,6 +95,11 @@ const params = new URLSearchParams(location.search)
 const seed = params.get('seed')
 if (seed !== null && params.has('difficulty')) begin(Number(seed) >>> 0, Math.min(5, Number(params.get('difficulty')) | 0))
 else showStart(seed ?? '')
+// `?dev` opens the dev mode, `?dev=spiral` that scenario too.
+if (params.has('dev')) {
+  toggleDev(true)
+  openScenario(params.get('dev')!)
+}
 
 await view.warm(sim)
 document.body.classList.add('drawn')
@@ -100,4 +107,4 @@ await view.renderer.setAnimationLoop(frame)
 
 declare global { interface Window { gemtd: unknown } }
 // For the scripts beside this folder and for the console. Nothing in the game reads it.
-window.gemtd = { sim, view, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state() }
+window.gemtd = { sim, view, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state(), dev: { send: dev, current, openScenario, openText, SCENARIOS } }

@@ -72,6 +72,12 @@ export function begin(seed: number, chosen: number): void {
 }
 on('start', close)
 
+/** Closes whatever is open, for the dev mode. Behind the start screen there is no run yet, so it begins one. */
+export function leave(): void {
+  if (!$('start').hidden) begin(newSeed(), difficulty)
+  else close()
+}
+
 // ---------- Restart ----------
 
 const again = (): void => begin(newSeed(), game.difficulty)
@@ -110,11 +116,11 @@ export function showEnd(scored: boolean): void {
   const parts: HTMLElement[] = []
   if (scored) {
     const old = scoreOf(mode, state.difficulty)
-    const record = state.score > old
+    const record = state.score > old && !state.dev
     if (record) remember('best', { ...recall<Scores>('best', {}), [`${mode}-${state.difficulty}`]: state.score })
     parts.push(
       make('h2', '', 'All waves held'), make('div', 'big', number(state.score)),
-      make('p', record ? 'good' : '', record ? (old ? `New best on ${DIFFICULTIES[state.difficulty]!.name}! It was ${number(old)}.` : `Your first score on ${DIFFICULTIES[state.difficulty]!.name}.`) : `Your best on ${DIFFICULTIES[state.difficulty]!.name} is ${number(old)}.`),
+      make('p', record ? 'good' : '', state.dev ? 'A dev run, so this is not kept as a best score.' : record ? (old ? `New best on ${DIFFICULTIES[state.difficulty]!.name}! It was ${number(old)}.` : `Your first score on ${DIFFICULTIES[state.difficulty]!.name}.`) : `Your best on ${DIFFICULTIES[state.difficulty]!.name} is ${number(old)}.`),
       make('p', '', `${state.lives} of ${state.fullLives} lives left, ${number(state.kills)} creatures stopped.`),
     )
   } else {

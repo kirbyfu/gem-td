@@ -1,0 +1,211 @@
+/// The dev mode: changes a run directly, so that any situation can be tried without playing up to it. The rules of
+/// the board still hold, and what comes after goes as in any run. `exports.blood` marks the run before each of these.
+namespace sim.dev
+
+const NONE: u64 = sim.content.NONE
+/// The most gold, lives or kills that can be set, far from where counting on would overflow.
+pub const MOST: u32 = 1_000_000
+/// Qualities that a hand can hold: Chipped to Perfect.
+const DRAWN: u64 = 5
+
+/// Whether the board can change: there is a draft or it is settled.
+priv fn building(g: sim.game.Game) -> bool { g.phase == .Draft || g.phase == .Choose || g.phase == .Ready }
+
+/// Whether a gem or rock is anchored at `cell`.
+priv fn stands(g: sim.game.Game, cell: u64) -> bool {
+    cell < sim.content.CELLS && g.what[cell] != sim.game.EMPTY && g.part[cell] == 0
+}
+
+/// The place in the hand of the drafted gem at `cell`, or `NONE`.
+priv fn slot_of(g: sim.game.Game, cell: u64) -> u64 {
+    if !stands(g, cell) || g.what[cell] != sim.game.DRAFTED { return NONE }
+    for i in 0..g.placed {
+        if g.drafted[i] == cell { return i }
+    }
+    NONE
+}
+
+/// Goes to the draft before `wave`, from any phase. Creatures leave without pay, and gems of an unfinished draft go
+/// back. The hand is the one that this seed deals there.
+pub fn draft(mut g: sim.game.Game, wave: u32) -> sim.game.Answer {
+    if wave == 0 || wave > sim.game.last_wave(g) { return .Unknown }
+    sim.tick.hold_fire(mut g)
+    g.spawners.clear()
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] != 0 { sim.combat.remove(mut g, slot) }
+    }
+    for i in 0..g.towers.len() {
+        g.towers[i].cooldown = 0.0
+        g.towers[i].paid_wave = 0
+    }
+    for cell in g.drafted {
+        if slot_of(g, cell) == NONE { continue }
+        // Taking something away can't block the route.
+        let _ = sim.game.try_wall(mut g, cell, 0)
+        sim.game.commit_wall(mut g, cell, 0)
+        sim.game.set_tile(mut g, cell, sim.game.EMPTY, 0)
+    }
+    if g.lives == 0 { g.lives = sim.content.START_LIVES }
+    g.counted = 0.0
+    g.wave = wave - 1
+    sim.game.seek(mut g, wave)
+    sim.game.deal(mut g)
+    .Ok
+}
+
+pub fn set_gold(mut g: sim.game.Game, gold: u32) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    g.gold = std.num.min(gold, MOST)
+    .Ok
+}
+
+/// Without lives the run would be over, so there has to be one.
+pub fn set_lives(mut g: sim.game.Game, lives: u32) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    if lives == 0 { return .Unknown }
+    g.lives = std.num.min(lives, MOST)
+    .Ok
+}
+
+/// Counts from the next hand on, as a level that was paid for does.
+pub fn set_level(mut g: sim.game.Game, level: u64) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    if level >= sim.content.CHANCES.len() { return .Unknown }
+    g.level = level
+    .Ok
+}
+
+pub fn set_endless(mut g: sim.game.Game, on: u32) -> sim.game.Answer {
+    g.endless = on != 0
+    .Ok
+}
+
+pub fn set_kills(mut g: sim.game.Game, kills: u32) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    g.kills = std.num.min(kills, MOST)
+    .Ok
+}
+
+/// Whether a gem or rock can go on the tile anchored at `cell`: on whatever is anchored there, or where a player could
+/// build. On `Ok` the route it would give is in `g.trial`.
+pub fn try_put(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
+    if !building(g) { return .WrongPhase }
+    if stands(g, cell) { return sim.game.try_wall(mut g, cell, 1) }
+    sim.game.try_build(mut g, cell)
+}
+
+/// Whether there is something to take away. On `Ok` the new route is in `g.trial`.
+pub fn try_erase(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
+    if !building(g) { return .WrongPhase }
+    if cell >= sim.content.CELLS { return .OffBoard }
+    if !stands(g, cell) { return .NoTower }
+    sim.game.try_wall(mut g, cell, 0)
+}
+
+/// Puts a tower of `kind`, or with `NONE` a rock, in place of what is there. A drafted gem only changes its kind.
+pub fn put(mut g: sim.game.Game, cell: u64, kind: u64) -> sim.game.Answer {
+    if kind >= sim.content.KIND_COUNT && kind != NONE { return .Unknown }
+    let answer = try_put(mut g, cell)
+    if answer != .Ok { return answer }
+    let slot = slot_of(g, cell)
+    if slot != NONE { return set_hand(mut g, slot, kind) }
+    sim.game.commit_wall(mut g, cell, 1)
+    // What the old gem had earned goes with it.
+    let old = sim.game.tower_at(g, cell)
+    if old != NONE { drop_tower(mut g, old) }
+    if kind == NONE {
+        sim.game.set_tile(mut g, cell, sim.game.ROCK, 0)
+        sim.game.emit_tile(mut g, sim.game.ROCKED, cell, 0.0)
+    } else {
+        sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
+        let _ = sim.craft.add_tower(mut g, cell, kind)
+        sim.game.emit_tile(mut g, sim.game.KEPT, cell, 0.0)
+    }
+    sim.combat.refresh(mut g)
+    .Ok
+}
+
+/// Takes a tower off the list. Before a wave nothing refers to towers by their place in it.
+priv fn drop_tower(mut g: sim.game.Game, index: u64) { let _ = (try g.towers.swap_remove(index)).ok() }
+
+/// Takes away a tower or a rock, or puts a drafted gem back in the hand as the next to place.
+pub fn erase(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
+    let answer = try_erase(mut g, cell)
+    if answer != .Ok { return answer }
+    let tower = sim.game.tower_at(g, cell)
+    let slot = slot_of(g, cell)
+    sim.game.commit_wall(mut g, cell, 0)
+    sim.game.emit_tile(mut g, sim.game.CLEARED, cell, 0.0)
+    sim.game.set_tile(mut g, cell, sim.game.EMPTY, 0)
+    if tower != NONE {
+        drop_tower(mut g, tower)
+        sim.combat.refresh(mut g)
+    }
+    if slot != NONE {
+        let kind = g.hand[slot]
+        g.placed -= 1
+        for i in slot..g.placed {
+            g.hand[i] = g.hand[i + 1]
+            g.drafted[i] = g.drafted[i + 1]
+        }
+        g.hand[g.placed] = kind
+        g.drafted[g.placed] = NONE
+        g.phase = .Draft
+    }
+    .Ok
+}
+
+/// Changes a gem of this round's hand, on the board too if it is there already.
+pub fn set_hand(mut g: sim.game.Game, slot: u64, kind: u64) -> sim.game.Answer {
+    if g.phase != .Draft && g.phase != .Choose { return .WrongPhase }
+    if slot >= sim.content.HAND { return .Unknown }
+    if kind >= sim.content.BASIC_KINDS || kind % sim.content.QUALITIES >= DRAWN { return .NotDrawn }
+    g.hand[slot] = kind
+    if slot < g.placed { sim.game.set_tile(mut g, g.drafted[slot], sim.game.DRAFTED, kind) }
+    .Ok
+}
+
+/// Ends the draft without a keep. Gems already placed become rocks.
+pub fn settle(mut g: sim.game.Game) -> sim.game.Answer {
+    if g.phase != .Draft && g.phase != .Choose { return .WrongPhase }
+    sim.craft.close_draft(mut g)
+    .Ok
+}
+
+/// Ends the wave: every creature dies and pays, also those still to come. The finale is scored as it stands.
+pub fn win(mut g: sim.game.Game) -> sim.game.Answer {
+    if g.phase != .Wave { return .WrongPhase }
+    for i in 0..g.spawners.len() {
+        let spawner = g.spawners[i]
+        let left = sim.content.WAVES[spawner.row].count - spawner.sent
+        if sim.content.WAVES[spawner.row].immortal { continue }
+        g.gold += left * sim.combat.bounty(g, spawner.row)
+        g.kills += left
+    }
+    g.spawners.clear()
+    for slot in 0..g.creatures.used {
+        if g.creatures.serial[slot] == 0 { continue }
+        if sim.content.WAVES[g.creatures.row[slot]].immortal { sim.combat.remove(mut g, slot) } else { sim.combat.die(mut g, slot) }
+    }
+    sim.tick.end_wave(mut g)
+    .Ok
+}
+
+/// Gives a tower the credit for so many kills, and the level that comes with them.
+pub fn set_tower_kills(mut g: sim.game.Game, cell: u64, kills: u32) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE { return .NoTower }
+    g.towers[index].credit = std.num.min(kills, MOST).to_f32()
+    g.towers[index].level = sim.combat.level_for(g.towers[index].credit)
+    sim.combat.refresh(mut g)
+    .Ok
+}
+
+/// What a tower has dealt so far. Only a figure to show.
+pub fn set_tower_damage(mut g: sim.game.Game, cell: u64, damage: u32) -> sim.game.Answer {
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE { return .NoTower }
+    g.towers[index].damage = damage.to_f32()
+    .Ok
+}

@@ -2,10 +2,12 @@
 import { play } from './audio'
 import { canRaise, mainAction } from './actions'
 import { EFFECT_MARKS } from './creatures'
-import { COLOURS, CREATURES, KIND_LOOKS, QUALITY_NAMES, TYPES } from './content'
+import { dev } from './dev'
+import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { building, command, ended, game, isDrafted, on, setRemoving, sim, view } from './game'
+import { brushing, building, command, ended, ERASER, game, isDrafted, NO_BRUSH, on, setRemoving, sim, view } from './game'
 import { iconOf, named } from './icons'
+import { Dev, ROCK } from './save'
 import { groupList, only, onSelect, recallGroup, select, selection } from './selection'
 import { Command, NONE, Phase, QUALITIES, TOWER } from './sim'
 
@@ -25,11 +27,12 @@ export function drawStats(): void {
   const { state } = game
   const finale = state.wave > state.waves
   stat('wave', state.wave, finale ? 'Finale' : `${state.wave} / ${state.waves}`)
-  stat('lives', state.lives)
+  stat('lives', state.endless ? -1 : state.lives, state.endless ? '∞' : undefined)
   $('lives').classList.toggle('low', state.lives <= state.fullLives / 3)
   stat('gold', state.gold, number(state.gold))
   stat('route', Math.round(state.length / 10))
   $('level').toggleAttribute('disabled', !canRaise())
+  $('dev-run').hidden = !state.dev
   const score = $('score')
   score.hidden = !finale || state.phase !== Phase.Wave
   if (!score.hidden) score.textContent = `Score ${number(state.score)}`
@@ -54,11 +57,21 @@ function drawNext(): void {
     <p class="dim">${health > 0 ? `health ${number(health)}, armour ${armour.toFixed(1).replace('.0', '').replace('-', '−')}` : 'All damage before the end is your score'}</p>`
 }
 
+/** Makes a card of the hand change to the gem of the dev mode's tool. */
+function swapping(card: HTMLElement, slot: number): HTMLElement {
+  card.classList.add('swap')
+  card.title = `Change it to ${kindName(game.brush)}`
+  card.onclick = () => { if (dev(Dev.Hand, slot, game.brush)) play.click() }
+  return card
+}
+
 function drawHand(): void {
   const { state } = game
   const hand = $('hand')
   hand.hidden = state.phase !== Phase.Draft && state.phase !== Phase.Choose
   if (hand.hidden) return
+  // With a gem of the dev mode's palette in hand, a click here swaps it in.
+  const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK
   hand.replaceChildren(...state.hand.map((kind, i) => {
     const { color, about, name } = KIND_LOOKS[kind]!
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
@@ -66,8 +79,8 @@ function drawHand(): void {
     card.title = about
     if (state.phase === Phase.Draft) {
       card.classList.add(i === state.placed ? 'next' : i < state.placed ? 'used' : 'waiting')
-      card.setAttribute('disabled', '')
-      return card
+      card.toggleAttribute('disabled', !swap)
+      return swap ? swapping(card, i) : card
     }
     const cell = game.drafted[i]!
     const { combine, recipes } = sim.options(cell)
@@ -79,7 +92,7 @@ function drawHand(): void {
     card.classList.add('pick')
     card.classList.toggle('chosen', cell === only())
     card.onclick = () => select([cell])
-    return card
+    return swap ? swapping(card, i) : card
   }))
 }
 
@@ -109,6 +122,7 @@ function drawTools(): void {
   tool.innerHTML = game.removing ? 'Done removing <kbd>Esc</kbd>' : 'Remove rocks <kbd>X</kbd>'
   $('banner').hidden = !game.removing
   $('hint').innerHTML = game.removing ? 'Click a rock or drag over several. They come away for free.'
+    : brushing() ? 'The dev mode has a tool in hand: a click on the board uses it. <b>Esc</b> puts it down.'
     : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.<br>${MARKS}` : HINTS[state.phase] ?? ''
 
   const { quality, levels, price } = sim.chances(state.level)

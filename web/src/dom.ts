@@ -37,9 +37,13 @@ export function toast(text: string, bad = false): void {
   toastTimer = window.setTimeout(() => (element.className = bad ? 'bad' : ''), 2200)
 }
 
-/** What the page remembers between visits. A browser that forbids storage just forgets. */
-export function remember(key: string, value: unknown): void {
-  try { localStorage.setItem(`gemtd.${key}`, JSON.stringify(value)) } catch { /* not allowed */ }
+/** Text that isn't our own, made safe to go into markup. */
+export const plain = (text: string): string => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)
+
+/** What the page remembers between visits. A browser that forbids storage just forgets. Answers whether it was kept. */
+export function remember(key: string, value: unknown): boolean {
+  try { localStorage.setItem(`gemtd.${key}`, JSON.stringify(value)) } catch { return false }
+  return true
 }
 export function recall<T>(key: string, otherwise: T): T {
   try { return (JSON.parse(localStorage.getItem(`gemtd.${key}`) ?? 'null') as T | null) ?? otherwise } catch { return otherwise }

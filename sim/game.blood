@@ -69,7 +69,9 @@ pub enum Answer {
     LowestQuality
     /// Gone, or of a sort the tower can't hit.
     NoCreature
-    /// No such recipe or priority.
+    /// A kind that no hand holds.
+    NotDrawn
+    /// No such recipe, priority, kind or number.
     Unknown
 }
 
@@ -280,6 +282,11 @@ pub struct Paths {
 
 pub struct Game {
     pub phase: Phase
+    /// Whether `dev.blood` has ever changed this run.
+    pub dev: bool
+    /// Leaks cost no lives. Only a dev run can have it.
+    pub endless: bool
+    pub seed: u32
     pub mode: u64
     pub difficulty: u64
     pub tick: u64
@@ -416,6 +423,9 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
 {
     let g = Game {
         phase: .Draft
+        dev: false
+        endless: false
+        seed
         mode
         difficulty
         tick: 0
@@ -426,8 +436,8 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         level: 0
         kills: 0
         counted: 0.0
-        draft_rng: seed ^ 0x5bd1_e995
-        combat_rng: seed ^ 0x1b87_3593
+        draft_rng: seed ^ DRAFT_STREAM
+        combat_rng: seed ^ COMBAT_STREAM
         hand: [0; 5]
         placed: 0
         drafted: [NONE; 5]
@@ -515,9 +525,26 @@ pub fn tile_cells(anchor: u64) -> [u64; 4] {
     [anchor + TILE[0], anchor + TILE[1], anchor + TILE[2], anchor + TILE[3]]
 }
 
+const DRAFT_STREAM: u32 = 0x5bd1_e995
+const COMBAT_STREAM: u32 = 0x1b87_3593
+const STRIDE: u32 = 0x9e37_79b9
+
+/// Where a stream is after so many rolls.
+@overflow(wrap)
+priv fn skip(state: u32, rolls: u32) -> u32 { state + rolls * STRIDE }
+
+/// Puts both streams where the draft before `wave` finds them, so that a run that jumps there draws the hands of its
+/// seed. Combat has no such place; any that depends on the wave alone will do.
+pub fn seek(mut g: Game, wave: u32) {
+    let deals = wave - 1
+    // `deal` rolls twice for each gem.
+    g.draft_rng = skip(g.seed ^ DRAFT_STREAM, deals * 2 * sim.content.HAND.to_u32())
+    g.combat_rng = skip(g.seed ^ COMBAT_STREAM, deals * 65536)
+}
+
 @overflow(wrap)
 priv fn roll(mut state: u32) -> u32 {
-    state = state + 0x9e37_79b9
+    state = state + STRIDE
     let z = state
     z = (z ^ (z >> 16)) * 0x85eb_ca6b
     z = (z ^ (z >> 13)) * 0xc2b2_ae35
@@ -599,6 +626,11 @@ priv fn fits(cell: u64) -> bool {
 /// On `Ok` the route it would give is in `g.trial`.
 pub fn try_place(mut g: Game, cell: u64) -> Answer {
     if g.phase != .Draft { return .WrongPhase }
+    try_build(mut g, cell)
+}
+
+/// Whether the board has room for a gem or rock on the tile anchored at `cell`, whatever the phase.
+pub fn try_build(mut g: Game, cell: u64) -> Answer {
     if !fits(cell) { return .OffBoard }
     for part in tile_cells(cell) {
         if g.terrain[part] != OPEN { return .Unbuildable }
@@ -620,7 +652,7 @@ pub fn try_clear(mut g: Game, cell: u64) -> Answer {
 }
 
 /// Routes the board as if the tile anchored at `cell` were a wall (1) or not (0). All of it is one or the other now.
-priv fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
+pub fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
     let old = g.walls[cell]
     for part in tile_cells(cell) { g.walls[part] = wall }
     let blocked = find_paths(g.walls, mut g.trial, mut g.scratch)
@@ -629,7 +661,7 @@ priv fn try_wall(mut g: Game, cell: u64, wall: u8) -> Answer {
 }
 
 /// Changes a tile to what `try_wall` has just routed.
-priv fn commit_wall(mut g: Game, cell: u64, wall: u8) {
+pub fn commit_wall(mut g: Game, cell: u64, wall: u8) {
     for part in tile_cells(cell) { g.walls[part] = wall }
     std.mem.swap(mut g.paths, mut g.trial)
 }

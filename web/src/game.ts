@@ -3,13 +3,17 @@ import { play } from './audio'
 import { refusal } from './content'
 import { $, toast } from './dom'
 import { loadModels } from './models'
-import { Command, Phase, Sim, What, whatOf, type State } from './sim'
+import { Dev } from './save'
+import { Command, NONE, Phase, Sim, What, whatOf, type State } from './sim'
 import { View } from './view'
 
 const [loaded, models] = await Promise.all([Sim.load(), loadModels()])
 export const sim = loaded
 export const view = new View($<HTMLCanvasElement>('view'), sim, models)
 await view.renderer.init()
+
+export const NO_BRUSH = -1
+export const ERASER = -2
 
 export const game = {
   seed: 0,
@@ -26,6 +30,8 @@ export const game = {
   auto: false,
   /** Whether the tool for removing rocks is on. */
   removing: false,
+  /** What the dev mode's tool puts on the board: a kind, `ROCK`, `ERASER` or `NO_BRUSH`. */
+  brush: NO_BRUSH,
   /** Whether the route shows how much damage it gets. */
   coverage: false,
   /** The leg that a refused command would have blocked, for a moment, or -1. */
@@ -46,9 +52,18 @@ export const isTower = (cell: number): boolean => whatOf(at(cell)) === What.Towe
 export const isDrafted = (cell: number): boolean => whatOf(at(cell)) === What.Drafted
 export const isRock = (cell: number): boolean => whatOf(at(cell)) === What.Rock
 
-export function startRun(seed: number, difficulty: number, mode = 0): void {
-  Object.assign(game, { seed, mode, difficulty, drafted: [], removing: false })
+/** Whether the dev mode's tool acts on the board now. During a wave the pointer does what it always does. */
+export const brushing = (): boolean => game.brush !== NO_BRUSH && building()
+/** The dev command that the tool stands for. */
+export const brushCommand = (): number => (game.brush === ERASER ? Dev.Erase : Dev.Put)
+
+/** Begins a run. `fill` may put something in it before it shows. */
+export function startRun(seed: number, difficulty: number, mode = 0, fill?: () => void): void {
+  Object.assign(game, { seed, mode, difficulty, removing: false })
   sim.start(seed, mode, difficulty)
+  fill?.()
+  // What was built just now is not news.
+  sim.takeEvents()
   view.reset()
   tell('start')
   refresh()
@@ -57,6 +72,7 @@ export function startRun(seed: number, difficulty: number, mode = 0): void {
 /** Reads everything again, after a command or a change of phase. */
 export function refresh(): void {
   game.state = sim.state()
+  game.drafted = game.state.drafted.filter((anchor) => anchor !== NONE)
   game.cells = sim.cells()
   sim.readTowers()
   sim.readMoving()
@@ -79,8 +95,11 @@ export function advance(count: number): void {
 }
 
 /** Sends a command, shows what came of it, and answers whether it was allowed. */
-export function command(kind: number, cell = 0, arg = 0): boolean {
-  const code = sim.command(kind, cell, arg)
+export const command = (kind: number, cell = 0, arg = 0): boolean => settle(sim.command(kind, cell, arg))
+/** The same for a command of the dev mode. Send them with `dev` in dev.ts. */
+export const devCommand = (kind: number, cell = 0, arg = 0): boolean => settle(sim.dev(kind, cell, arg))
+
+function settle(code: number): boolean {
   if (code !== 0) {
     refuse(code)
     return false
@@ -126,9 +145,18 @@ export function setRemoving(on: boolean): void {
   const value = on && building()
   if (value === game.removing) return
   game.removing = value
+  if (value) game.brush = NO_BRUSH
   play.click()
   tell('refresh')
 }
 
+/** Takes up a tool of the dev mode, or puts it down with `NO_BRUSH`. */
+export function setBrush(brush: number): void {
+  if (brush === game.brush) return
+  game.brush = brush
+  if (brush !== NO_BRUSH) game.removing = false
+  play.click()
+  tell('refresh')
+}
 /** Removes the rock on a cell, if there is one. */
 export const removeRock = (anchor: number): boolean => isRock(anchor) && command(Command.Clear, anchor)

@@ -40,6 +40,10 @@ export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
   level: number; levelPrice: number; kills: number; alive: number; length: number; placed: number; hand: number[]
   mode: number; difficulty: number; score: number
+  /** Whether a dev command has ever changed this run, and whether leaks cost no lives. */
+  dev: boolean; endless: boolean
+  /** Anchors of this round's gems in the order they were placed, `NONE` for those that aren't. */
+  drafted: number[]
 }
 export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
 /** What can be done with a gem now. Kinds are `NONE` when it can't. */
@@ -78,6 +82,7 @@ interface Exports {
   sim_new(seed: number, mode: number, difficulty: number): bigint
   sim_free(run: bigint): void
   sim_command(run: bigint, command: number, cell: number, arg: number): number
+  sim_dev(run: bigint, command: number, cell: number, arg: number): number
   sim_tick(run: bigint, count: number): void
   sim_state(run: bigint, out: number, length: number): void
   sim_terrain(run: bigint, out: number, length: number): void
@@ -192,6 +197,8 @@ export class Sim {
 
   /** Answers 0, or why it was refused. */
   command(command: number, cell = 0, arg = 0): number { return this.wasm.sim_command(this.run, command, cell, arg) >>> 0 }
+  /** A command of the dev mode, from `Dev` in save.ts. Answers like `command`. */
+  dev(command: number, cell = 0, arg = 0): number { return this.wasm.sim_dev(this.run, command, cell, arg) >>> 0 }
   tick(count: number): void { this.wasm.sim_tick(this.run, count) }
 
   state(): State {
@@ -200,7 +207,7 @@ export class Sim {
     return {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
-      mode: s[18]!, difficulty: s[19]!, score: s[20]!,
+      mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)),
     }
   }
 
@@ -222,7 +229,7 @@ export class Sim {
     return [x - 0.25, y - 0.25]
   }
 
-  /** The route now, or as it would be after a place or clear command on `cell`. */
+  /** The route now, or as it would be after a place or clear command on `cell`, or `Dev.Put` or `Dev.Erase`. */
   route(command: number = Command.Now, cell = 0): Route {
     const code = this.wasm.sim_route(this.run, command, cell, this.routeBuffer.at, this.routeBuffer.length) >>> 0
     if (code !== 0) return { code, length: 0, legs: [], points: new Uint32Array() }

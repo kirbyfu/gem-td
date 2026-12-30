@@ -45,6 +45,10 @@ In `web/src/`:
 
 **Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
 
+**Dev mode is done:** scenarios, saves, free placement and run settings, on the live build too (backtick or `?dev`). See the
+README, `sim/dev.blood` and INTERFACE.md. Its scenarios are all on Normal. A state copied as text opens anywhere, so use
+it for bug reports.
+
 **Next, milestone 4:** Swarm and Time modes.
 
 **Later:** slates, replays from seed and commands, SC2's real numbers.
