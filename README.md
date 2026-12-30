@@ -31,7 +31,8 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 | M | takes up the selected slate; a click lays it down, right-click or Esc leaves it |
 | X, or right-click and right-drag | remove rocks, before a wave |
 | drag, double-click | select a box (its gems, or its rocks if it has no gems), all of that kind |
-| Shift with a click, drag or double-click | add gems or rocks to the selection, take a selected one out |
+| Ctrl-click, on a Mac also Cmd-click | selects every gem of that kind on the whole board; the panel says how many there are |
+| Shift with a click, Ctrl-click, drag or double-click | add gems or rocks to the selection, take a selected one out |
 | G | in the draft: puts the next gem on the next selected rock |
 | click one of the selected gems | what they make will stand there |
 | Shift+1..9, 1..9 | put the selected gems or rocks in a group, select it (twice: go there) |

@@ -15,6 +15,8 @@ import { isAdding, onSelect, select, selection, toggle } from './selection'
 import { Command, Effect, Phase, QUALITIES } from './sim'
 
 const shown = new Map<string, number>()
+/** When each was last nudged. One that changes in every frame still gets to move. */
+const nudged = new Map<string, number>()
 /** Writes a number in the header if it changed, with a nudge. */
 function stat(id: string, value: number, text = String(value)): void {
   if (shown.get(id) === value) return
@@ -22,7 +24,10 @@ function stat(id: string, value: number, text = String(value)): void {
   shown.set(id, value)
   const element = $(id)
   element.textContent = text
-  if (!first) retrigger(element, 'bump')
+  const now = performance.now()
+  if (first || now - (nudged.get(id) ?? 0) < 180) return
+  nudged.set(id, now)
+  retrigger(element, 'bump')
 }
 
 /** What changes during a wave. */
@@ -109,7 +114,7 @@ function drawHand(): void {
 const HINTS: Record<number, string> = {
   [Phase.Draft]: 'Click the board to place the marked gem. A click on a rock replaces it. With rocks selected, by Shift-click or their group, <b>G</b> puts the next gem on the next one. X or a right-click removes rocks.',
   [Phase.Choose]: 'Click a gem to see what it can become. Shift-click or drag to choose exactly which gems go together. X or a right-click removes rocks.',
-  [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several. <b>Shift+1</b> makes them a group, or rocks that should take gems in the next draft.',
+  [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several, Ctrl-click for all of its kind. <b>Shift+1</b> makes them a group, or rocks that should take gems in the next draft.',
 }
 const marks = (): string => EFFECT_MARKS.filter(({ bit }) => bit !== Effect.Marked || withSlates()).map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
 

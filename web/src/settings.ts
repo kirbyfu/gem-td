@@ -21,6 +21,7 @@ let chosen = recall('quality', -1)
 let level = chosen < 0 ? FIRST : chosen
 let shake = recall('shake', !matchMedia('(prefers-reduced-motion: reduce)').matches)
 let numbers = recall('numbers', true)
+let coins = recall('coins', true)
 
 function apply(): void {
   const { scale, most, detail } = LEVELS[level]!
@@ -34,6 +35,9 @@ function apply(): void {
   view.numbers.on = numbers
   $('numbers').innerHTML = `Damage numbers <b>${numbers ? 'Crits' : 'Off'}</b>`
   $('numbers').setAttribute('aria-pressed', String(numbers))
+  view.coins.on = coins
+  $('coins').innerHTML = `Gold numbers <b>${coins ? 'On' : 'Off'}</b>`
+  $('coins').setAttribute('aria-pressed', String(coins))
   $('quality').innerHTML = `Quality <b>${chosen < 0 ? `Auto (${LEVELS[level]!.name.toLowerCase()})` : LEVELS[level]!.name}</b>`
 }
 
@@ -70,6 +74,12 @@ $('shake').onclick = () => {
 $('numbers').onclick = () => {
   numbers = !numbers
   remember('numbers', numbers)
+  play.click()
+  apply()
+}
+$('coins').onclick = () => {
+  coins = !coins
+  remember('coins', coins)
   play.click()
   apply()
 }

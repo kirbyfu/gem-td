@@ -15,12 +15,17 @@ import { pin, toggleRoute, unpin } from './route'
 import { Dev } from './save'
 import { cancel, waiting } from './screens'
 import { previewed } from './preview'
-import { add, boxed, isAdding, only, putFirst, onSelect, recallGroup, sameKindOnScreen, select, selectedGems, selectedRocks, selectedTowers, selection, setAdding, setGroup, toggle } from './selection'
+import { add, boxed, isAdding, only, putFirst, onSelect, recallGroup, sameKindOnScreen, select, selectKind, selectedGems, selectedRocks, selectedTowers, selection, setAdding, setGroup, toggle } from './selection'
 import { Command, Phase, What } from './sim'
 
 const canvas = $<HTMLCanvasElement>('view')
 /** Pixels a press may move and still be a click. */
 const STEADY = 8
+/** On a Mac, Ctrl with a click counts as the right button in some browsers. */
+const MAC = /Mac/.test(navigator.platform)
+/** Whether a click means every gem of a kind. */
+const meansKind = (event: MouseEvent): boolean => event.ctrlKey || event.metaKey
+
 /** Pixels from a creature that still count as on it. */
 const REACH = 30
 
@@ -61,6 +66,8 @@ function click(event: PointerEvent): void {
   const stop = view.stopAt(view.hover)
   const more = event.shiftKey || isAdding()
   if (game.moving >= 0) return void (cell === game.moving ? setMoving(-1) : cell >= 0 && command(Command.Move, game.moving, cell))
+  // It never does anything else: a miss mustn't place a gem or lose the selection.
+  if (meansKind(event) && !brushing()) return isGem(cell) ? selectKind(cell, more) : undefined
   if (cell < 0) {
     if (more) return
     unpin()
@@ -100,7 +107,8 @@ function focus(id: number): void {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
-  const { clientX: x, clientY: y, pointerId: id, button } = event
+  const { clientX: x, clientY: y, pointerId: id } = event
+  const button = MAC && event.ctrlKey && event.button === 2 ? 0 : event.button
   const touch = event.pointerType === 'touch'
   ;(document.activeElement as HTMLElement | null)?.blur()
   if (touch) {
@@ -186,7 +194,8 @@ canvas.addEventListener('pointercancel', (event) => {
 })
 canvas.addEventListener('pointerleave', () => { if (!press) pointAway() })
 canvas.addEventListener('dblclick', (event) => {
-  if (game.removing || brushing() || game.moving >= 0) return
+  // Two quick clicks for the whole board mustn't end with what is on the screen.
+  if (game.removing || brushing() || game.moving >= 0 || meansKind(event)) return
   // After a tap nothing is pointed at any more, but the gem is selected.
   const cell = view.hover >= 0 ? view.target : only()
   if (!isGem(cell)) return

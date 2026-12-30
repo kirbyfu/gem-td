@@ -34,7 +34,7 @@ In `web/src/`:
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
 | `events.ts`, `report.ts`, `coverage.ts` | sound and motion for events; leaks and best gems; the tinted route |
-| `view.ts`, `towers.ts`, `creatures.ts`, `shots.ts`, `marks.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
+| `view.ts`, `towers.ts`, `creatures.ts`, `afflictions.ts`, `shots.ts`, `marks.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
 | `models.ts`, `materials.ts`, `light.ts`, `post.ts` | the Blender models, gem shading, light on the board, bloom and grading |
 | `feel.ts`, `settings.ts` | how each event looks; shake and quality |
 | `audio*.ts` | effects, the live score, the mix and the volumes |
@@ -66,6 +66,13 @@ Not in the bot, so its effect on balance is unmeasured.
 
 **Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.
+
+**Gold that comes in is shown:** a small coin and "+3" where a creature dies, kills close together as one sum (`coins.ts`), with a
+setting of its own. Bosses pay nothing, so they show nothing.
+
+**Effects on creatures are told by shape and place, not by colour alone** (`afflictions.ts`, body in `materials.ts`): snowflake,
+bubbles and spots, flames, stars, burst ring and cracks, wind, a ring that closes in. The beads stay as the legend.
+`mise run web:play effects` draws them all side by side.
 
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.

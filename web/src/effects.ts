@@ -20,7 +20,7 @@ export const Band = { Soft: 0, Shock: 1, Frost: 2, Rune: 3 } as const
 const MOST = { particles: 4096, rings: 512, arcs: 1024, chunks: 768, shots: 2048 }
 
 /** Drawn over what is there: colour is added, and `opacityNode` says how much of what was there it hides. */
-function layered(side: THREE.Side = THREE.FrontSide): THREE.MeshBasicNodeMaterial {
+export function layered(side: THREE.Side = THREE.FrontSide): THREE.MeshBasicNodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side })
   material.blending = THREE.CustomBlending
   material.blendSrc = material.blendSrcAlpha = THREE.OneFactor

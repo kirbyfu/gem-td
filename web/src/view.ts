@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu'
 import { Board, TILE, TILT, worldX, worldZ } from './board'
 import { KIND_LOOKS } from './content'
 import { Closing } from './closing'
+import { Coins } from './coins'
 import { Creatures } from './creatures'
 import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
@@ -105,6 +106,7 @@ export class View {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200)
   readonly numbers = new Numbers(this.camera, HUD_TOP)
+  readonly coins = new Coins()
   private readonly focus = new THREE.Vector3(0, 0, 0)
   private distance = 0
   /** The distance at which the whole board is in view. */
@@ -170,7 +172,7 @@ export class View {
     for (const mesh of this.slates.meshes) mesh.renderOrder = -1
     this.trial.strength.value = this.lit.strength.value = 0
     this.scene.add(
-      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.closing.mesh, this.links.mesh, this.numbers.mesh,
+      this.board.group, ...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.effects.meshes, ...this.marks.meshes, this.closing.mesh, this.links.mesh, this.numbers.mesh, this.coins.mesh,
       this.route.mesh, this.trial.mesh, this.coverage.mesh, this.lit.mesh, this.plates.mesh,
     )
     this.post = new Post(this.renderer, this.scene, this.camera)
@@ -179,7 +181,7 @@ export class View {
   /** Draws one of everything out of sight, so that no shader has to be compiled while playing. */
   async warm(sim: Sim): Promise<void> {
     const ribbons = [this.route, this.trial, this.coverage, this.lit].map(({ mesh }) => mesh)
-    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.numbers.mesh, this.links.mesh, this.plates.mesh, this.closing.mesh, ...ribbons].filter((mesh) => !mesh.visible)
+    const hidden = [...this.towers.meshes, ...this.slates.meshes, ...this.creatures.meshes, ...this.marks.meshes, ...this.effects.meshes, this.numbers.mesh, this.coins.mesh, this.links.mesh, this.plates.mesh, this.closing.mesh, ...ribbons].filter((mesh) => !mesh.visible)
     for (const mesh of hidden) {
       mesh.visible = true
       const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>
@@ -206,6 +208,7 @@ export class View {
     this.creatures.reset()
     this.effects.clear()
     this.numbers.clear()
+    this.coins.clear()
     this.held = this.shake = 0
     this.home()
   }
@@ -417,8 +420,9 @@ export class View {
     this.drawAir(step)
     this.marks.end()
     // Close by they needn't grow as much as the board.
-    this.numbers.scale = Math.sqrt(this.distance / this.fitted)
+    this.numbers.scale = this.coins.scale = Math.sqrt(this.distance / this.fitted)
     this.numbers.draw()
+    this.coins.draw()
     this.board.draw(this.camera, step)
     this.effects.flush()
 
