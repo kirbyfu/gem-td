@@ -80,6 +80,7 @@ export function hoverChanged(): void {
     if (removing || change !== 0) tag(`Remove the rock: ${signed(change)}`, change < 0)
     if (change === 0) trial = undefined
   }
+  ;[...$('hand').children].forEach((card, i) => card.classList.toggle('lit', under === What.Drafted && game.drafted[i] === cell))
   hoverRoute(stop, trial?.code === 0 ? trial : undefined, blocks)
   if (!ranges) {
     const one = only()

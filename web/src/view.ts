@@ -6,7 +6,7 @@ import { Creatures } from './creatures'
 import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
 import { paintIcons } from './icons'
-import { Marks, Sign } from './marks'
+import { Marks, Sign, STILL } from './marks'
 import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
 import { Plates } from './plates'
@@ -26,6 +26,9 @@ const FLIGHT = color('#8fefff')
 const CURSOR = color('#cfe0ff')
 const REFUSED = color('#ff4a40')
 const MOTE = color('#8fb4ff')
+/** Rings close in on the gems of the draft one after another: seconds between two, and how long one takes. */
+const CALL_APART = 0.55
+const CALL = 1.3
 
 /** The part of the window the HUD leaves free, in pixels: beside the hand and under the header. */
 const HUD_LEFT = 226
@@ -64,6 +67,8 @@ export class View {
   highlight: ReadonlySet<number> = new Set()
   /** Range circles; a single one is filled. */
   ranges: Range[] = []
+  /** The anchor of a drafted gem to point out, as its card is pointed at, or -1. */
+  spotlight = -1
   hoverBad = false
   /** While the tool for removing rocks is on. */
   rockTool = false
@@ -370,6 +375,7 @@ export class View {
     this.plates.strength.value += ((this.waving ? 0.25 : 1) - this.plates.strength.value) * Math.min(1, dt * 5)
     this.towers.draw(sim, step, this.effects)
     this.drawSigns()
+    this.drawDrafted()
     this.creatures.draw(sim, alpha, step, this.caught ** 2, this.effects)
     this.drawFocus(sim)
     if (sim.ticks !== this.lastTick) {
@@ -413,6 +419,23 @@ export class View {
         this.marks.circle(x, z, 1.25 + Math.sin(now * 7) * 0.14, WHITE, 0.4, 0.07)
       }
     }
+  }
+
+  /** What makes the gems of this draft easy to find: a column of light on each, and rings that close in on them in turn. */
+  private drawDrafted(): void {
+    const drafted = this.towers.pieces.filter(({ what }) => what === What.Drafted)
+    const round = Math.max(drafted.length * CALL_APART, CALL + 1)
+    drafted.forEach(({ anchor, x, z, kind }, i) => {
+      const own = kindColors[kind]!
+      const picked = anchor === this.spotlight
+      this.marks.column(x, z, picked ? 0.95 : 0.62, own, picked ? 3.4 : 2)
+      if (picked) {
+        this.marks.circle(x, z, 0.95, WHITE, 1, 0.13)
+        this.marks.circle(x, z, 1.35, own, 1, 0.1)
+      }
+      const age = ((clock.value + round - i * CALL_APART) % round) / CALL
+      if (!STILL && age < 1) this.marks.circle(x, z, 0.75 + 1.6 * (1 - age) ** 1.5, own, Math.sin(Math.PI * age ** 0.7), 0.15)
+    })
   }
 
   /** A diamond round each creature that a tower was told to attack, bright if a selected one was. */

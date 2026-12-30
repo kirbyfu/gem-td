@@ -7,6 +7,9 @@ import { clock } from './materials'
 
 const [a, b, c] = copy
 
+/** Whether the viewer asked for less motion. */
+export const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches
+
 function flat(additive = false): THREE.MeshBasicNodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })
   if (additive) material.blending = THREE.AdditiveBlending
@@ -65,11 +68,26 @@ function signMaterial(): THREE.Material {
   return material
 }
 
+/** How far a column of light goes up, in tiles. From above it looks less than half as long. */
+const COLUMN = 4.4
+/** A soft column of light that stands behind the gem it marks. Copy: x, height, z, half its width; colour, power. */
+function columnMaterial(): THREE.Material {
+  const material = flat(true)
+  const p = positionGeometry.xy
+  material.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(a.x.add(p.x.mul(a.w)), a.y.add(p.y.add(0.5).mul(COLUMN)), a.z, 1))
+  const off = abs(varying(p.x)).oneMinus()
+  const up = varying(p.y.add(0.5))
+  const fade = up.oneMinus().mul(smoothstep(0.06, 0.22, up))
+  material.colorNode = mix(varying(c.rgb), vec3(1), off.pow(4).mul(0.8)).mul(off.pow(2).mul(0.55).add(off.pow(6))).mul(fade).mul(varying(c.a))
+  return material
+}
+
 export class Marks {
   readonly meshes: THREE.Object3D[]
   private readonly circles = new Batch(new THREE.RingGeometry(1, 2, 72, 1), circleMaterial(), 4096)
   private readonly fires = new Batch(new THREE.PlaneGeometry(2, 2), fireMaterial(), 400)
   private readonly signs = new Batch(new THREE.PlaneGeometry(2, 2), signMaterial(), 1500)
+  private readonly columns = new Batch(new THREE.PlaneGeometry(2, 1), columnMaterial(), 16)
   private readonly fill: THREE.Mesh
   private readonly fillColor = uniform(new THREE.Color())
   private readonly cursor: THREE.Mesh
@@ -105,21 +123,24 @@ export class Marks {
     this.cursor = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 1.06).rotateX(-Math.PI / 2), cursor)
     this.fill.renderOrder = 2
     this.fires.mesh.renderOrder = this.circles.mesh.renderOrder = 3
+    this.columns.mesh.renderOrder = 4
     this.cursor.renderOrder = 11
     this.signs.mesh.renderOrder = 13
-    this.meshes = [this.fires.mesh, this.circles.mesh, this.signs.mesh, this.fill, this.cursor]
+    this.meshes = [this.fires.mesh, this.circles.mesh, this.signs.mesh, this.columns.mesh, this.fill, this.cursor]
   }
 
   begin(): void {
     this.circles.begin()
     this.fires.begin()
     this.signs.begin()
+    this.columns.begin()
     this.fill.visible = this.cursor.visible = false
   }
   end(): void {
     this.circles.end()
     this.fires.end()
     this.signs.end()
+    this.columns.end()
   }
 
   circle(x: number, z: number, radius: number, color: THREE.Color, opacity = 1, width = 0.09, dashes = 0, spin = 0): void {
@@ -130,6 +151,9 @@ export class Marks {
   }
   sign(x: number, y: number, z: number, size: number, look: number, color: THREE.Color, opacity = 1): void {
     this.signs.put(x, y, z, size, look, 0, 0, 0, color.r, color.g, color.b, opacity, 0, 0, 0, 0)
+  }
+  column(x: number, z: number, half: number, color: THREE.Color, power: number): void {
+    this.columns.put(x, TILE, z - 0.4, half, 0, 0, 0, 0, color.r, color.g, color.b, power, 0, 0, 0, 0)
   }
   /** The one filled range. */
   area(x: number, z: number, radius: number, color: THREE.Color): void {

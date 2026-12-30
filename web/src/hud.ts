@@ -69,6 +69,7 @@ function drawHand(): void {
   const { state } = game
   const hand = $('hand')
   hand.hidden = state.phase !== Phase.Draft && state.phase !== Phase.Choose
+  view.spotlight = -1
   if (hand.hidden) return
   // With a gem of the dev mode's palette in hand, a click here swaps it in.
   const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK
@@ -77,9 +78,11 @@ function drawHand(): void {
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
     card.style.setProperty('--tint', color)
     card.title = about
+    card.onpointerenter = () => (view.spotlight = game.drafted[i] ?? -1)
+    card.onpointerleave = () => (view.spotlight = -1)
     if (state.phase === Phase.Draft) {
       card.classList.add(i === state.placed ? 'next' : i < state.placed ? 'used' : 'waiting')
-      card.toggleAttribute('disabled', !swap)
+      card.toggleAttribute('disabled', !swap && i >= state.placed)
       return swap ? swapping(card, i) : card
     }
     const cell = game.drafted[i]!

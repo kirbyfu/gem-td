@@ -28,8 +28,8 @@ are unchanged.
 
 - **One mesh for each model**, so that the game draws all copies with one call. The game finds a model by its node
   name (`web/src/models.ts`), so renaming breaks it.
-- **Units:** 1 unit is one tile (two by two cells). A Chipped gem is about 0.45 units across, a Perfect one 0.95.
-  The body of a Great one fills its tile, and only its loose shards reach a little over the edge.
+- **Units:** 1 unit is one tile (two by two cells). A Chipped gem is about 0.45 units across, a Flawless one 1.
+  Perfect and Great ones reach over the edge of their tile, more upwards than sideways.
   Sockets are square, like the cells they block.
 - **Axes:** build Z up in Blender. The exporter converts to Y up. Creatures face -y in Blender, which is +z in the game.
 - **Origin:** the centre of the base on the ground. Gems and specials are different: the middle of the stone, since
@@ -64,6 +64,8 @@ with the game's own material and angle.
    them, `mise run web:play moments` the big moments frame by frame. Pictures go to `build/shots`.
 3. `mise run web:play tiers` puts all 48 gems on the board, in colour (`tiers-colour.png`) and as black silhouettes, in
    order, shuffled (answers in `tiers.txt`) and beside the specials. The tier has to be plain from the silhouette alone.
+   It also measures how much of the screen each tier covers, and fails if a step is under 25%. Icons keep that order, with
+   poor gems drawn larger than life (`LARGER` in `icons.ts`). `mise run web:play drafted` shows new gems in a full maze.
 4. Judge quality at the default distance (`late-wave.png`), not only close by.
 
 ## Sound conventions

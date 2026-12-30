@@ -14,8 +14,13 @@ const COLUMNS = 10
 const ROWS = Math.ceil(KIND_LOOKS.length / COLUMNS)
 /** Pixels of one picture: enough for the largest on the page on a screen with three pixels to one. */
 const SIZE = 128
-/** How much of its picture a tier fills. The steps are smaller than on the board, or small icons of poor gems would vanish. */
-const FILL = [0.64, 0.72, 0.78, 0.94, 0.94, 1]
+/**
+ * How much larger than on the board a tier is, beside a Great one that fills its picture. The steps in size stay, but
+ * without this small icons of poor gems would vanish.
+ */
+const LARGER = [1.5, 1.4, 1.2, 1.12, 1.06, 1]
+/** A Great gem from side to side, in tiles. */
+const GREAT = 1.6
 const MARGIN = 0.94
 const LIGHT = 0.3
 
@@ -43,7 +48,7 @@ export async function paintIcons(renderer: THREE.WebGPURenderer, models: Models,
     }
     const { x: wide, y: high } = seen.getSize(new THREE.Vector2())
     const middle = seen.getCenter(new THREE.Vector2())
-    const size = (MARGIN * (special ? 1 : FILL[step % QUALITIES]!)) / Math.max(wide, high)
+    const size = MARGIN * (special ? 1 / Math.max(wide, high) : LARGER[step % QUALITIES]! / GREAT)
     at.set(0, 0, 0)
       .addScaledVector(right, (kind % COLUMNS) - (COLUMNS - 1) / 2 - middle.x * size)
       .addScaledVector(up, (ROWS - 1) / 2 - Math.floor(kind / COLUMNS) - middle.y * size)

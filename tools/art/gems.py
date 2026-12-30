@@ -9,11 +9,11 @@ import math
 
 from mathutils import Vector
 
-from kit import Model, hull, move, ring, scale, turn
+from kit import Model, hull, move, ring, turn
 
 NAMES = ("amethyst", "aquamarine", "diamond", "emerald", "opal", "ruby", "sapphire", "topaz")
 QUALITIES = ("chipped", "flawed", "normal", "flawless", "perfect", "great")
-CLARITY = (0.0, 0.25, 0.5, 0.75, 0.95, 1.0)
+CLARITY = (0.0, 0.0, 0.5, 0.75, 0.95, 1.0)
 # How much facets differ in brightness. The larger tiers have many, whose glitter would break up the outline.
 VARY = (0.4, 0.35, 0.4, 0.35, 0.2, 0.2)
 MAX_TRIANGLES = 600
@@ -48,6 +48,14 @@ def stone(type_, outline, crown, depth, chips=(), narrow=False):
     return hull(points, chips)
 
 
+def rough(outline, crown, depth, chips=()):
+    """A piece that nobody cut: one bare top that leans, whatever the type."""
+    middle = sum((Vector((x, y, 0)) for x, y in outline), Vector()) / len(outline)
+    points = [Vector((x, y, -0.02)) for x, y in outline]
+    points += [middle.lerp(Vector((x, y, 0)), 0.5) + Vector((0, 0, z)) for x, y in outline for z in (-depth, crown * (0.8 + x))]
+    return hull(points, chips)
+
+
 def mirrored(outline):
     return [(-x, y) for x, y in outline]
 
@@ -61,10 +69,14 @@ def chipped(type_):
 
 
 def flawed(type_):
-    """A chunky brick."""
-    x, y, c = 0.33, 0.21, 0.035
-    outline = [(sx * a, sy * b) for sx in (-1, 1) for sy in (-1, 1) for a, b in ((x - c, y), (x, y - c))]
-    return [(stone(type_, outline, 0.24, 0.18), (), {})]
+    """A poor lump: rough, cloudy, its halves slipped along a dark split."""
+    dull = dict(shade=0.62, vary=0.55)
+    left = [(-0.33, -0.02), (-0.25, -0.2), (-0.03, -0.24), (0.03, -0.05), (-0.03, 0.2), (-0.17, 0.27), (-0.31, 0.15)]
+    # Slipped down along the split.
+    right = [(0.06, -0.31), (0.23, -0.28), (0.33, -0.11), (0.28, 0.07), (0.05, 0.11), (0.11, -0.08)]
+    chip = Vector((-0.16, 0.0, 0.12)), Vector((-0.5, -0.3, 0.8)).normalized()
+    split = hull([Vector((x, y, z)) for x, y in ((-0.05, -0.2), (0.08, -0.24), (0.12, 0.06), (-0.05, 0.14)) for z in (-0.1, 0.03)])
+    return [(rough(left, 0.2, 0.12, [chip]), (), dull), (rough(right, 0.13, 0.12), (turn(9, "Y"),), dull), (split, (), dict(shade=0.12, vary=0.0))]
 
 
 def normal(type_):
@@ -73,33 +85,37 @@ def normal(type_):
 
 
 def flawless(type_):
-    """A long crystal with a point at each end."""
-    return [(stone(type_, [(0, 0.56), (0.21, 0.2), (0.21, -0.2), (0, -0.56), (-0.21, -0.2), (-0.21, 0.2)], 0.28, 0.22), (), {})]
-
-
-def perfect(type_):
     """Four wings that widen outwards."""
-    wing = stone(type_, [(0.0, 0.07), (0.0, -0.07), (0.45, -0.25), (0.53, 0), (0.45, 0.25)], 0.17, 0.12, narrow=True)
+    wing = stone(type_, [(0.0, 0.07), (0.0, -0.07), (0.43, -0.24), (0.51, 0), (0.43, 0.24)], 0.17, 0.12, narrow=True)
     heart = stone(type_, [(p.x, p.y) for p in ring(8, 0.17, 0, 0.5)], 0.32, 0.2)
     return [(heart, (), dict(glow=0.35)), *((wing, (turn(90 * i + 45), turn(-8, "Y")), {}) for i in range(4))]
 
 
+def perfect(type_):
+    """The great brilliant that everyone draws for a gem: a wide flat top and a deep point, between two blades."""
+    crown = stone(type_, [(-0.33, 0.4), (0.33, 0.4), (0.53, 0.13), (-0.53, 0.13)], 0.3, 0.16)
+    # Three long facets that meet in the point.
+    ridge = [(0.0, -0.58, 0.05), (-0.2, 0.17, 0.24), (0.2, 0.17, 0.24), (-0.52, 0.15, 0.0), (0.52, 0.15, 0.0), (0, 0.1, -0.2), (0, -0.4, -0.1)]
+    blade = [(0.64, 0.08), (0.7, -0.02), (0.2, -0.66), (0.14, -0.6), (0.56, -0.02)]
+    return [(crown, (), dict(glow=0.2)), (hull([Vector(p) for p in ridge]), (), {}),
+            *((stone(type_, side, 0.14, 0.08, narrow=True), (), dict(glow=0.4)) for side in (blade, mirrored(blade)))]
+
+
 def great(type_):
-    """A crown of five points, with loose shards round it."""
-    size = scale(0.88)
-    band = [(-0.42, -0.46), (0.42, -0.46), (0.5, -0.04), (-0.5, -0.04)]
-    middle = [(-0.19, -0.06), (0.19, -0.06), (0.14, 0.16), (0, 0.66), (-0.14, 0.16)]
-    inner = [(0.17, -0.06), (0.42, -0.06), (0.42, 0.12), (0.35, 0.46), (0.2, 0.12)]
-    outer = [(0.4, -0.06), (0.5, -0.08), (0.6, 0.04), (0.67, 0.34), (0.44, 0.04)]
+    """A crown of five points, with loose shards round it. The largest in every way."""
+    band = [(-0.46, -0.5), (0.46, -0.5), (0.54, -0.04), (-0.54, -0.04)]
+    middle = [(-0.21, -0.06), (0.21, -0.06), (0.17, 0.2), (0, 0.74), (-0.17, 0.2)]
+    inner = [(0.18, -0.06), (0.46, -0.06), (0.48, 0.14), (0.38, 0.54), (0.21, 0.14)]
+    outer = [(0.42, -0.06), (0.54, -0.1), (0.66, 0.06), (0.71, 0.38), (0.47, 0.06)]
     # The highest come first: what they hide is then never shaded.
-    parts = [(hull([*ring(8, 0.1), Vector((0, 0, 0.08))]), (size, move(0, -0.26, 0.23)), dict(glow=0.8)),
-             (stone(type_, middle, 0.4, 0.1, narrow=True), (size,), {})]
-    for one, high in ((inner, 0.3), (outer, 0.2)):
-        parts += [(stone(type_, side, high, 0.1, narrow=True), (size,), {}) for side in (one, mirrored(one))]
-    parts.append((stone(type_, band, 0.24, 0.18), (size,), {}))
+    parts = [(hull([*ring(8, 0.12), Vector((0, 0, 0.09))]), (move(0, -0.28, 0.29),), dict(glow=0.8)),
+             (stone(type_, middle, 0.52, 0.1, narrow=True), (), {})]
+    for one, high in ((inner, 0.4), (outer, 0.27)):
+        parts += [(stone(type_, side, high, 0.1, narrow=True), (), {}) for side in (one, mirrored(one))]
+    parts.append((stone(type_, band, 0.3, 0.18), (), {}))
     shard = hull([Vector(p) for p in ((0, 0.15, 0), (0, -0.15, 0), (0.08, 0, 0), (-0.08, 0, 0), (0, 0, 0.09), (0, 0, -0.09))])
-    for x, y, angle in ((0.67, -0.2, -30), (-0.67, -0.2, 30), (0.34, -0.66, 25), (-0.34, -0.66, -25), (0, -0.7, 0)):
-        parts.append((shard, (size, move(x, y, 0.06), turn(angle)), dict(glow=0.5, uv=(LOOSE, 0))))
+    for x, y, angle in ((0.7, -0.2, -30), (-0.7, -0.2, 30), (0.34, -0.68, 25), (-0.34, -0.68, -25), (0, -0.72, 0)):
+        parts.append((shard, (move(x, y, 0.06), turn(angle)), dict(glow=0.5, uv=(LOOSE, 0))))
     return parts
 
 

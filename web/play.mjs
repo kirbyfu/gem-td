@@ -463,6 +463,94 @@ const scenarios = {
     assert.equal((await game.state()).placed, before + 1, 'two fingers place nothing')
   },
 
+  /** Five new gems scattered in a full maze have to be found at a glance, until one is kept. */
+  async drafted(open) {
+    const game = await open()
+    const { page } = game
+    await game.open('spiral')
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.waitForTimeout(450)
+    const away = async () => {
+      await page.mouse.move(1590, 890)
+      await page.waitForTimeout(250)
+    }
+    const both = async (name) => {
+      await game.shot(`drafted-${name}`)
+      await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+      await page.waitForTimeout(400)
+      await game.shot(`drafted-${name}-720`)
+      await page.setViewportSize({ width: 1600, height: 900 })
+      await page.waitForTimeout(400)
+    }
+    // Rocks of the maze that a gem can take the place of, one in each part of it.
+    for (const [column, row] of [[12, 9], [27, 8], [20, 16], [13, 24], [28, 22]]) {
+      const cell = await game.ask(([x, y]) => {
+        const { sim, view } = window.gemtd
+        const rocks = view.towers.pieces.filter(({ what, anchor }) => what === 1 && sim.route(1, anchor).code === 0)
+        const far = ({ anchor }) => Math.hypot((anchor % 80) - x, Math.floor(anchor / 80) - y)
+        return rocks.sort((a, b) => far(a) - far(b))[0].anchor
+      }, [column * 2, row * 2])
+      const at = await game.at(cell)
+      await page.mouse.click(at.x, at.y)
+      if (column === 20) {
+        await page.waitForTimeout(90)
+        await game.shot('drafted-landing')
+      }
+    }
+    const anchors = await game.ask(() => window.gemtd.game?.drafted ?? window.gemtd.state().drafted)
+    assert.equal(anchors.length, 5)
+    await away()
+    await page.waitForTimeout(900)
+    await both('all')
+    const rings = () => game.ask(async () => {
+      let most = 0
+      for (let i = 0; i < 90; i++) {
+        await new Promise(requestAnimationFrame)
+        most = Math.max(most, window.gemtd.view.marks.circles.mesh.geometry.instanceCount)
+      }
+      return most
+    })
+    const moving = await rings()
+
+    // A card points out its gem, and a gem its card.
+    const spotlight = () => game.ask(() => window.gemtd.view.spotlight)
+    await page.hover('#hand .gem:nth-child(3)')
+    assert.equal(await spotlight(), anchors[2])
+    await page.waitForTimeout(200)
+    await game.shot('drafted-card')
+    await away()
+    assert.equal(await spotlight(), -1)
+    const gem = await game.at(anchors[3])
+    await page.mouse.move(gem.x, gem.y)
+    await page.waitForTimeout(250)
+    assert.equal(await page.locator('#hand .gem.lit').count(), 1)
+    assert.ok(await page.locator('#hand .gem:nth-child(4).lit').isVisible())
+    await game.shot('drafted-gem')
+    await away()
+    assert.equal(await page.locator('#hand .gem.lit').count(), 0)
+
+    const marked = () => game.ask(() => window.gemtd.view.marks.columns.mesh.geometry.instanceCount)
+    assert.equal(await marked(), 5)
+    await keep(game, anchors[0])
+    await page.waitForTimeout(900)
+    assert.equal(await marked(), 0, 'old gems are still marked as new')
+    await away()
+    await both('kept')
+
+    // Who asked for less motion gets the light alone.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.reload()
+    await page.waitForFunction(() => window.gemtd)
+    await game.open('spiral')
+    await page.waitForTimeout(450)
+    for (const anchor of anchors) await game.click(anchor)
+    await away()
+    await page.waitForTimeout(700)
+    assert.equal(await marked(), 5)
+    assert.ok((await rings()) < moving, 'rings still move')
+    await game.shot('drafted-calm')
+  },
+
   /** A late maze whose corridors are half a tile wide: which cells are taken, and where one leg of the route goes. */
   async maze(open) {
     const game = await open()
@@ -712,6 +800,26 @@ const scenarios = {
       scene.background.setRGB(0.6, 0.6, 0.6)
     })
     await both('silhouettes')
+    // What counts is how much of the screen a gem covers: each tier at least a quarter more than the one below.
+    const picture = (await page.screenshot()).toString('base64')
+    const areas = await game.ask(async (picture) => {
+      const { view } = window.gemtd
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob())
+      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })
+      canvas.drawImage(image, 0, 0)
+      const sums = Array(6).fill(0)
+      for (const { x, z, kind } of view.towers.pieces) {
+        const at = view.projectTile(x + 19.5, z + 15.5)
+        const tile = view.projectTile(x + 20.5, z + 15.5).x - at.x
+        const wide = Math.round(tile * 1.8)
+        const { data } = canvas.getImageData(Math.round(at.x - wide / 2), Math.round(at.y - tile * 1.1), wide, wide)
+        for (let i = 0; i < data.length; i += 4) if (data[i] < 90) sums[kind % 6] += 1 / tile ** 2 / 8
+      }
+      return sums.map((sum) => Math.round(sum * 1000) / 1000)
+    }, picture)
+    const steps = areas.slice(1).map((area, i) => Math.round((area / areas[i]) * 100) / 100)
+    console.log(`     areas in tiles: ${areas.join(' ')}, steps: ${steps.join(' ')}`)
+    assert.ok(steps.every((step) => step >= 1.25), 'a tier is hardly larger than the one below')
     await lay(mixed, 8)
     await both('shuffled')
     // The two tiers that are most like specials, first, then all specials.

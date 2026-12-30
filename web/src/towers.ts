@@ -17,10 +17,10 @@ const SOCKET = color('#4b566f')
 const SPECIAL_SOCKET = color('#39405a')
 
 /** Light from within, by quality. Its shape comes from tools/art/gems.py. */
-const GLOW = [0.0, 0.05, 0.12, 0.22, 0.36, 0.5]
+const GLOW = [0.0, 0.0, 0.12, 0.22, 0.36, 0.5]
 /** How far the light of a gem reaches over the ground, in tiles, and how strong it is. */
 const REACH = [0.95, 1.2, 1.5, 1.8, 2.3, 2.9]
-const SPILL = [0.25, 0.42, 0.65, 0.95, 1.4, 1.9]
+const SPILL = [0.22, 0.28, 0.65, 0.95, 1.4, 1.9]
 /** The colour of each kind. */
 export const kindColors = KIND_LOOKS.map((look) => color(look.color))
 

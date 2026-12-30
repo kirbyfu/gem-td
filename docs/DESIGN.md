@@ -138,14 +138,19 @@ with the source listed in `docs/CREDITS.md`.
 
 **Look:** polished, realistic gems are the brightest things on a dark board. Colour tells the
 type and shape tells the tier: all eight types share six silhouettes, which grow in size and drama and can be told
-apart as flat black shapes at the usual distance. A Chipped gem is a small lopsided shard, a Flawed one a brick, a Normal
-one round, a Flawless one a long crystal with two points, a Perfect one four wings, and a Great one a crown with loose
-shards round it. Glow and clarity rise with the tier too. Each special has a silhouette of its own; stars, suns, rings
+apart as flat black shapes at the usual distance. A Chipped gem is a small lopsided shard, a Flawed one
+a dull lump split in two, a Normal one round and the first that is properly cut, a Flawless one four wings, a Perfect one
+a large brilliant-cut diamond between two blades, and a Great one a crown with loose shards round it. Each covers at
+least a quarter more of the screen than the one before. Glow and clarity rise with the tier too. Each special has a silhouette of its own; stars, suns, rings
 and gold are theirs alone. Wherever a gem is named, its icon shows that shape. Rocks are dull and quiet. Creatures
 are simple, readable shapes that show their armour colour. Physically based gems with real refraction or a
 convincing fake, bloom, soft shadows, coloured light spilling from gems onto the ground, colour grading. All
 models are ours. Readability beats spectacle: creature silhouettes and the route stay legible with 100 towers
 firing.
+
+**New gems:** as a gem is placed, a ring in its colour closes in on it and it flashes. Until one is kept, each gem of the
+draft has a column of light behind it, and rings close in on them in turn; with less motion asked for, only the light is
+left. Pointing at a card picks out its gem on the board, and pointing at the gem its card.
 
 ## Architecture
 
