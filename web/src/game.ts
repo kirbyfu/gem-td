@@ -2,11 +2,13 @@
 import { play } from './audio'
 import { refusal } from './content'
 import { $, toast } from './dom'
+import { loadModels } from './models'
 import { Command, Phase, Sim, What, whatOf, type State } from './sim'
 import { View } from './view'
 
-export const sim = await Sim.load()
-export const view = new View($<HTMLCanvasElement>('view'), sim)
+const [loaded, models] = await Promise.all([Sim.load(), loadModels()])
+export const sim = loaded
+export const view = new View($<HTMLCanvasElement>('view'), sim, models)
 await view.renderer.init()
 
 export const game = {

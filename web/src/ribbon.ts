@@ -21,7 +21,8 @@ export class Ribbon {
 
   private readonly halfWidth: number
 
-  constructor(height: number, halfWidth = 0.17) {
+  /** `bed` is how solid it is between its lines. */
+  constructor(height: number, halfWidth = 0.17, bed = 0.14) {
     this.halfWidth = halfWidth
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', this.position)
@@ -29,13 +30,18 @@ export class Ribbon {
     geometry.setAttribute('place', this.place)
     geometry.setIndex(this.index)
     const place = attribute<'vec3'>('place', 'vec3')
-    const arrow = fract(place.x.add(abs(place.y).mul(0.4)).sub(time.mul(1.6)).mul(0.5))
-    const glow = smoothstep(float(0.5), float(0.95), arrow)
+    const across = abs(place.y)
+    // Chevrons run along two thin lines, over a faint bed.
+    const run = fract(place.x.add(across.mul(halfWidth * 1.5)).sub(time.mul(1.5)).mul(0.62))
+    const chevron = smoothstep(0.0, 0.05, run).mul(smoothstep(0.3, 0.22, run)).mul(smoothstep(0.78, 0.66, across))
+    const comet = smoothstep(0.98, 0.25, run)
+    const line = smoothstep(0.7, 0.8, across).mul(smoothstep(1, 0.92, across))
     const blocked = abs(place.z.sub(this.blockedLeg)).lessThan(0.5)
     const pulse = sin(time.mul(16)).mul(0.2).add(0.8)
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-    material.colorNode = select(blocked, vec3(1, 0.12, 0.1), mix(attribute<'vec3'>('color', 'vec3'), vec3(1), glow.mul(0.25)))
-    material.opacityNode = select(blocked, pulse, glow.mul(0.6).add(0.3)).mul(this.strength)
+    const color = attribute<'vec3'>('color', 'vec3')
+    material.colorNode = select(blocked, vec3(1.6, 0.12, 0.08), color.mul(mix(float(0.72), float(1.25), chevron)))
+    material.opacityNode = select(blocked, pulse, float(bed).add(line.mul(0.42)).add(chevron.mul(0.5)).add(comet.mul(0.1)).clamp(0, 1)).mul(this.strength)
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.position.y = height
     this.mesh.frustumCulled = false

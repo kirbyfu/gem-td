@@ -10,6 +10,7 @@ import { panFromKeys } from './input'
 import { placeMarks } from './report'
 import { begin, showStart, waiting } from './screens'
 import { select, selection } from './selection'
+import { watchFrames } from './settings'
 import { Command, Phase, TICK } from './sim'
 
 // ---------- Sound button ----------
@@ -77,6 +78,7 @@ function frame(now: number): void {
   }
   placeMarks()
   view.render(sim, owed / TICK, dt)
+  watchFrames(now)
 }
 
 addEventListener('resize', () => view.resize())
@@ -89,8 +91,10 @@ const seed = params.get('seed')
 if (seed !== null && params.has('difficulty')) begin(Number(seed) >>> 0, Math.min(5, Number(params.get('difficulty')) | 0))
 else showStart(seed ?? '')
 
+await view.warm(sim)
+document.body.classList.add('drawn')
 await view.renderer.setAnimationLoop(frame)
 
 declare global { interface Window { gemtd: unknown } }
 // For the scripts beside this folder and for the console. Nothing in the game reads it.
-window.gemtd = { sim, view, game, Command, advance, begin, command, refresh, select, selection, state: () => sim.state() }
+window.gemtd = { sim, view, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state() }

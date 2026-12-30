@@ -1,0 +1,74 @@
+// Settings of the picture: shaking, and how much to draw. Remembered between visits.
+import { play } from './audio'
+import { $, recall, remember } from './dom'
+import { view } from './game'
+
+/** What the picture gives up, step by step, to keep its pace: resolution first, then sparks. `most` is the pixels to fill before `scale`. */
+const LEVELS = [
+  { name: 'Full', scale: 1, most: 3840 * 2160, detail: 1 },
+  { name: 'High', scale: 1, most: 2304 * 1296, detail: 1 },
+  { name: 'Medium', scale: 0.8, most: 2048 * 1152, detail: 0.7 },
+  { name: 'Low', scale: 0.62, most: 1920 * 1080, detail: 0.45 },
+] as const
+/** Where `Auto` begins. `Full` draws every pixel of a big screen, for machines with a graphics card of their own. */
+const FIRST = 1
+/** Milliseconds a frame may take on average before `Auto` goes a level down, and for how many frames in a row. */
+const SLOW = 21
+const PATIENCE = 90
+
+/** A level, or -1 for one that follows the machine. */
+let chosen = recall('quality', -1)
+let level = chosen < 0 ? FIRST : chosen
+let shake = recall('shake', !matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+function apply(): void {
+  const { scale, most, detail } = LEVELS[level]!
+  const full = Math.min(devicePixelRatio, 2)
+  const fits = Math.sqrt(most / (innerWidth * innerHeight * full * full))
+  view.renderer.setPixelRatio(full * Math.min(1, fits) * scale)
+  view.effects.detail = detail
+  view.shaking = shake ? 1 : 0
+  $('shake').innerHTML = `Screen shake <b>${shake ? 'On' : 'Off'}</b>`
+  $('shake').setAttribute('aria-pressed', String(shake))
+  $('quality').innerHTML = `Quality <b>${chosen < 0 ? `Auto (${LEVELS[level]!.name.toLowerCase()})` : LEVELS[level]!.name}</b>`
+}
+
+let last = 0
+let average = 16
+let slow = 0
+/** Steps down when frames stay slow. It doesn't step up again, which would only make the picture jump. */
+export function watchFrames(now: number): void {
+  const took = now - last
+  last = now
+  // A hidden tab or a stall says nothing about the pace.
+  if (chosen >= 0 || took > 120) return
+  average += (took - average) * 0.05
+  slow = average > SLOW ? slow + 1 : 0
+  if (slow < PATIENCE || level === LEVELS.length - 1) return
+  level++
+  slow = 0
+  average = 16
+  apply()
+}
+
+$('settings-toggle').onclick = () => {
+  play.click()
+  $('settings').hidden = !$('settings').hidden
+  $('settings-toggle').classList.toggle('on', !$('settings').hidden)
+}
+$('shake').onclick = () => {
+  shake = !shake
+  remember('shake', shake)
+  play.click()
+  apply()
+  view.jolt(0.3)
+}
+$('quality').onclick = () => {
+  chosen = chosen === LEVELS.length - 1 ? -1 : chosen + 1
+  level = chosen < 0 ? FIRST : chosen
+  remember('quality', chosen)
+  play.click()
+  apply()
+}
+addEventListener('resize', apply)
+apply()

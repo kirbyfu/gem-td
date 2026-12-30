@@ -9,19 +9,19 @@ outputs = ["node_modules/.modules.yaml"]
 
 [tasks."web:check"]
 description = "Type-check the web host"
-depends = ["web:install"]
+depends = ["web:install", "art:build"]
 dir = "{{config_root}}/web"
 run = "pnpm exec tsc"
 
 [tasks.dev]
 description = "Build the simulation and serve the game on http://localhost:5173"
-depends = ["sim:build", "web:install"]
+depends = ["sim:build", "art:build", "web:install"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite"
 
 [tasks."web:build"]
 description = "Build the game to dist/"
-depends = ["sim:build", "web:check"]
+depends = ["sim:build", "art:build", "web:check"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite build"
 

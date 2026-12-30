@@ -1,12 +1,12 @@
 // The header and the left column.
 import { play } from './audio'
 import { canRaise, mainAction } from './actions'
+import { EFFECT_MARKS } from './creatures'
 import { COLOURS, CREATURES, kindName, KIND_LOOKS, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
 import { building, command, ended, game, isDrafted, on, setRemoving, sim, view } from './game'
 import { groupList, only, onSelect, recallGroup, select, selection } from './selection'
 import { Command, NONE, Phase, QUALITIES, TOWER } from './sim'
-import { EFFECT_MARKS } from './view'
 
 const shown = new Map<string, number>()
 /** Writes a number in the header if it changed, with a nudge. */

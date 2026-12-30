@@ -1,65 +1,115 @@
+// Many copies of one mesh in one draw call. A copy is 16 numbers, four vectors that a material reads with `copy`.
 import * as THREE from 'three/webgpu'
+import { attribute } from 'three/tsl'
 
-/** Many copies of one mesh, rewritten every frame between `begin` and `end`. */
-export class Batch {
-  readonly mesh: THREE.InstancedMesh
-  private n = 0
-  private readonly matrices: Float32Array
-  private readonly colors: Float32Array
-  private readonly buffers: readonly (readonly [THREE.InstancedBufferAttribute, number])[]
+const SIZE = 16
+const NAMES = ['copyA', 'copyB', 'copyC', 'copyD'] as const
+/** The four vectors of a copy, for materials. What they hold is up to the material. */
+export const copy = NAMES.map((name) => attribute<'vec4'>(name, 'vec4')) as [ReturnType<typeof attribute<'vec4'>>, ReturnType<typeof attribute<'vec4'>>, ReturnType<typeof attribute<'vec4'>>, ReturnType<typeof attribute<'vec4'>>]
 
-  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number, shadows = false) {
-    this.mesh = new THREE.InstancedMesh(geometry, material, capacity)
+/** What both sorts of batch share: the mesh, and room for its copies. */
+class Copies {
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>
+  protected readonly data: Float32Array
+  protected readonly buffer: THREE.InstancedInterleavedBuffer
+  protected readonly capacity: number
+
+  constructor(shape: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
+    this.capacity = capacity
+    this.data = new Float32Array(capacity * SIZE)
+    this.buffer = new THREE.InstancedInterleavedBuffer(this.data, SIZE)
+    this.buffer.setUsage(THREE.DynamicDrawUsage)
+    const geometry = new THREE.InstancedBufferGeometry()
+    geometry.setIndex(shape.index)
+    for (const [name, one] of Object.entries(shape.attributes)) geometry.setAttribute(name, one)
+    NAMES.forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4)))
+    this.mesh = new THREE.Mesh(geometry, material)
+    // Copies are all over the board.
     this.mesh.frustumCulled = false
+  }
+
+  protected upload(from: number, count: number): void {
+    this.buffer.addUpdateRange(from * SIZE, count * SIZE)
+    this.buffer.needsUpdate = true
+  }
+}
+
+/** Copies that are written anew each time they change, between `begin` and `end`. */
+export class Batch extends Copies {
+  private n = 0
+
+  constructor(shape: THREE.BufferGeometry, material: THREE.Material, capacity: number, shadows = false) {
+    super(shape, material, capacity)
     this.mesh.castShadow = shadows
-    this.mesh.receiveShadow = shadows
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3).fill(1), 3)
-    this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    this.matrices = this.mesh.instanceMatrix.array as Float32Array
-    this.colors = this.mesh.instanceColor.array as Float32Array
-    this.buffers = [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor, 3]]
     this.end()
   }
 
   begin(): void { this.n = 0 }
 
-  /** Adds a copy turned by `yaw` around the vertical axis. */
-  add(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, color: THREE.Color): void {
-    const c = Math.cos(yaw)
-    const s = Math.sin(yaw)
-    this.write(c * sx, 0, -s * sx, 0, sy, 0, s * sz, 0, c * sz, x, y, z, color)
-  }
-
-  /** Adds a copy facing the camera: `right` and `up` are its axes on screen. */
-  addFacing(x: number, y: number, z: number, sx: number, sy: number, right: THREE.Vector3, up: THREE.Vector3, color: THREE.Color): void {
-    this.write(right.x * sx, right.y * sx, right.z * sx, up.x * sy, up.y * sy, up.z * sy, 0, 0, 1, x, y, z, color)
+  put(
+    a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number,
+    i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number,
+  ): void {
+    if (this.n >= this.capacity) return
+    const at = this.n++ * SIZE
+    const to = this.data
+    to[at] = a; to[at + 1] = b; to[at + 2] = c; to[at + 3] = d
+    to[at + 4] = e; to[at + 5] = f; to[at + 6] = g; to[at + 7] = h
+    to[at + 8] = i; to[at + 9] = j; to[at + 10] = k; to[at + 11] = l
+    to[at + 12] = m; to[at + 13] = n; to[at + 14] = o; to[at + 15] = p
   }
 
   end(): void {
-    this.mesh.count = this.n
+    this.mesh.geometry.instanceCount = this.n
     this.mesh.visible = this.n > 0
     if (this.n === 0) return
-    // Upload only the copies that are drawn.
-    for (const [attribute, size] of this.buffers) {
-      attribute.clearUpdateRanges()
-      attribute.addUpdateRange(0, this.n * size)
-      attribute.needsUpdate = true
-    }
+    this.buffer.clearUpdateRanges()
+    this.upload(0, this.n)
+  }
+}
+
+/**
+ * Copies that are written once and then move by themselves: the material works out where they are from the time they
+ * were born. A burst costs nothing after its first frame. The newest take the places of the oldest.
+ */
+export class Stream extends Copies {
+  private next = 0
+  private from = 0
+  private fresh = 0
+
+  constructor(shape: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
+    super(shape, material, capacity)
+    this.mesh.geometry.instanceCount = capacity
+    this.clear()
   }
 
-  private write(
-    a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number,
-    x: number, y: number, z: number, color: THREE.Color,
-  ): void {
-    if (this.n * 16 >= this.matrices.length) return
-    const m = this.matrices
-    const at = this.n * 16
-    m[at] = a; m[at + 1] = b; m[at + 2] = c; m[at + 3] = 0
-    m[at + 4] = d; m[at + 5] = e; m[at + 6] = f; m[at + 7] = 0
-    m[at + 8] = g; m[at + 9] = h; m[at + 10] = i; m[at + 11] = 0
-    m[at + 12] = x; m[at + 13] = y; m[at + 14] = z; m[at + 15] = 1
-    this.colors[this.n * 3] = color.r; this.colors[this.n * 3 + 1] = color.g; this.colors[this.n * 3 + 2] = color.b
-    this.n++
+  /** Where the next copy starts in `data`; write all 16 numbers there. */
+  add(): number {
+    const at = this.next
+    this.next = (this.next + 1) % this.capacity
+    this.fresh++
+    return at * SIZE
+  }
+  get values(): Float32Array { return this.data }
+
+  /** Sends what was added since the last time. */
+  flush(): void {
+    if (this.fresh === 0) return
+    this.buffer.clearUpdateRanges()
+    const count = Math.min(this.fresh, this.capacity)
+    const start = count === this.capacity ? 0 : this.from
+    const first = Math.min(count, this.capacity - start)
+    this.upload(start, first)
+    if (count > first) this.upload(0, count - first)
+    this.from = this.next
+    this.fresh = 0
+  }
+
+  clear(): void {
+    // Born long ago: over.
+    for (let i = 0; i < this.data.length; i += SIZE) this.data[i + 3] = -1e4
+    this.next = this.from = 0
+    this.fresh = this.capacity
+    this.flush()
   }
 }

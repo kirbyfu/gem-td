@@ -453,6 +453,123 @@ const scenarios = {
     assert.equal((await game.state()).placed, before + 1, 'two fingers place nothing')
   },
 
+  /** Every gem, special and creature on a board made up for the picture. */
+  async gallery(open) {
+    const game = await open({ query: '?seed=1&difficulty=0' })
+    await game.ask(() => (document.getElementById('hud').style.opacity = 0))
+    const show = async (name, from, to, wide, zoom) => {
+      await game.ask(([from, to, wide, zoom]) => {
+        const { view } = window.gemtd
+        const cells = new Uint32Array(5120)
+        const put = (x, y, what, kind) => { for (let part = 0; part < 4; part++) cells[(y + (part >> 1)) * 80 + x + (part & 1)] = what | part << 4 | kind << 8 }
+        const rows = Math.ceil((to - from) / wide)
+        for (let kind = from; kind < to; kind++) put(40 + Math.floor(((kind - from) % wide - wide / 2) * 3), 32 + Math.floor((Math.floor((kind - from) / wide) - rows / 2) * 3), 3, kind)
+        for (let i = 0; i < 12; i++) put(28 + i * 2, 33 + Math.ceil(rows * 1.5), 1, 0)
+        view.setCells(cells)
+        view.home()
+        view.zoom(zoom / view.distance)
+      }, [from, to, wide, zoom])
+      await game.page.waitForTimeout(700)
+      await game.shot(name)
+    }
+    // A row for each type of gem, its qualities from left to right.
+    await show('gallery-gems', 0, 48, 6, 26)
+    await show('gallery-specials', 48, 79, 8, 18)
+
+    await game.ask(() => {
+      const { sim, view } = window.gemtd
+      view.setCells(new Uint32Array(5120))
+      view.focus.z = -1.5
+      const effects = [0, 1, 2, 4, 8, 16]
+      const wide = [1.5, 1.5, 1.7, 1.2, 1.9, 2.6, 3.4, 4.2]
+      const creatures = []
+      let x = 9.5
+      for (let look = 0; look < 8; look++) {
+        x += wide[look] / 2
+        for (let row = 0; row < (look > 5 ? 2 : 5); row++) {
+          const y = 9 + row * (look > 5 ? 5 : 2.4)
+          creatures.push(look * 100 + row + 1, look, x, y - 0.06, x, y, 1 - row * 0.22, effects[look > 5 ? row * 4 : row], look === 7 ? 7 : (look + row) % 7, 0)
+        }
+        x += wide[look] / 2
+      }
+      const render = view.render.bind(view)
+      view.render = (...frame) => {
+        sim.creatures = new Float32Array(creatures)
+        sim.creatureCount = creatures.length / 10
+        render(...frame)
+      }
+    })
+    await game.page.waitForTimeout(700)
+    await game.shot('gallery-creatures')
+  },
+
+  /** The big moments, frame by frame: a gem placed, a combination, a special and its upgrade, the boss and the finale. */
+  async moments(open) {
+    const game = await open()
+    const { page } = game
+    /** Takes the picture out of the page's hands, does something, and photographs it `times` seconds later. */
+    const film = async (name, act, times, anchor) => {
+      if (anchor !== undefined) await game.ask((anchor) => (window.gemtd.view.home(), window.gemtd.view.centre([anchor])), anchor)
+      await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(null))
+      await act()
+      let at = 0
+      for (const time of times) {
+        await game.ask(async (frames) => {
+          const { sim, view } = window.gemtd
+          for (let i = 0; i < frames; i++) view.render(sim, 1, 1 / 60)
+          await new Promise(requestAnimationFrame)
+          view.render(sim, 1, 1 / 60)
+        }, Math.round((time - at) * 60) - 1)
+        at = time
+        await game.shot(`${name}-${String(Math.round(time * 100)).padStart(3, '0')}`)
+      }
+      await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(window.gemtd.frame))
+    }
+    const command = (kind, cell, arg) => () => game.ask((all) => window.gemtd.command(...all), [kind, cell, arg ?? 0])
+
+    const pair = search((seed) => {
+      const run = recorded(seed, EASY)
+      for (const cell of PLAN.slice(0, 4)) run.command(COMMAND.PLACE, cell)
+      const kinds = PLAN.slice(0, 4).map((cell) => run.cells()[cell] >> 8 & 255)
+      const at = kinds.findIndex((kind, i) => kinds.indexOf(kind) !== i)
+      return at > 0 && { run, cell: PLAN[at] }
+    })
+    await game.replay(pair.run)
+    await film('moment-place', command(COMMAND.PLACE, PLAN[4]), [0.05, 0.2], PLAN[4])
+    await film('moment-combine', command(COMMAND.COMBINE, pair.cell), [0.15, 0.27, 0.45], pair.cell)
+
+    const { run, number } = search(collect)
+    await game.replay(run)
+    await placeHand(game)
+    const tower = run.towers().find((tower) => sim.recipes()[number].from.includes(tower.kind)).cell
+    await film('moment-special', command(COMMAND.SPECIAL, tower, number), [0.3, 0.44, 0.7], tower)
+    await film('moment-upgrade', command(COMMAND.UPGRADE, tower), [0.15, 0.4], tower)
+
+    const late = search((seed) => {
+      const run = bot(seed, 51)
+      return run.state().phase === PHASE.OVER && run
+    })
+    const starts = late.log.flatMap(([command], i) => (command === COMMAND.START ? [i] : []))
+    const boss = Array.from({ length: 50 }, (_, i) => i + 1).find((wave) => sim.start(1, {}).wave(wave).boss)
+    await game.replay(late, starts[boss - 1])
+    await game.ask(() => window.gemtd.view.home())
+    const next = async () => {
+      await page.keyboard.press(' ')
+      await game.ask(() => { while (window.gemtd.sim.creatureCount === 0) window.gemtd.advance(1) })
+    }
+    await film('moment-boss', next, [0.3, 0.9])
+    // Up to its death, in the ticks the page would take.
+    await film('moment-boss-dies', () => game.ask(() => {
+      const { advance, game, sim, view } = window.gemtd
+      while (game.state.phase === 3 && sim.creatureCount > 0) {
+        advance(2)
+        view.render(sim, 1, 1 / 15)
+      }
+    }), [0.25, 0.6, 1.4])
+    await game.replay(late, starts[50])
+    await film('moment-finale', next, [0.5, 1])
+  },
+
   /** How the left column and the panel fit a small window. */
   async small(open) {
     const game = await open({ size: SMALL })

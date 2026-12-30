@@ -138,6 +138,8 @@ export class Sim {
   towerCount = 0
   creatureCount = 0
   shotCount = 0
+  /** Counts the times `readMoving` was called, to tell new positions from old ones. */
+  ticks = 0
   /** Tables that never change. */
   readonly kinds: Kind[]
   readonly recipes: Recipe[]
@@ -266,6 +268,7 @@ export class Sim {
   }
 
   readMoving(): void {
+    this.ticks++
     this.creatureCount = this.wasm.sim_creatures(this.run, this.creatureBuffer.at, this.creatureBuffer.length)
     this.shotCount = this.wasm.sim_shots(this.run, this.shotBuffer.at, this.shotBuffer.length)
     this.creatures = this.creatureBuffer.view

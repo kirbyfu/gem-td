@@ -4,7 +4,9 @@ import { $, signed } from './dom'
 import { at, building, game, isDrafted, isRock, isTower, sim, view, where } from './game'
 import { only, selectedTowers } from './selection'
 import { Command, kindOf, Phase, What, whatOf } from './sim'
-import { armourColors, kindColors, type Range } from './view'
+import { armourColors } from './creatures'
+import { kindColors } from './towers'
+import type { Range } from './view'
 
 const pointer = { x: 0, y: 0, over: false }
 const AURA = armourColors[7]!
@@ -33,6 +35,7 @@ export function hoverChanged(): void {
   const removing = game.removing && building()
   const drafting = state.phase === Phase.Draft && !removing
   view.rockTool = removing
+  view.building = drafting
   view.hoverBad = false
   view.route.blockedLeg.value = -1
   $('view').classList.toggle('removing', removing)

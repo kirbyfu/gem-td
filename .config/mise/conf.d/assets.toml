@@ -11,16 +11,18 @@ UV_CACHE_DIR = "{{config_root}}/.cache/uv"
 UV_PYTHON_INSTALL_DIR = "{{config_root}}/.tools/python"
 UV_PYTHON_PREFERENCE = "only-managed"
 
-[tasks."art:gem"]
-description = "Generate build/art/gem.glb (options: --cut 1-5, --color '#rrggbb', --name)"
+[tasks."art:build"]
+description = "Build every model of the game to build/art/*.glb; skipped while tools/art is unchanged"
 dir = "{{config_root}}"
-run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/gem.py --"
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/build.py --"
+sources = ["tools/art/*.py"]
+outputs = ["build/art/gems.glb", "build/art/specials.glb", "build/art/creatures.glb", "build/art/props.glb"]
 
-[tasks."art:preview"]
-description = "Render a PNG beside every GLB in build/art, or only the ones given"
+[tasks."art:sheet"]
+description = "Render all models of a GLB on one sheet, to look them over"
 dir = "{{config_root}}"
 usage = 'arg "[glb]" var=#true help="GLB files, default all of build/art"'
-run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/preview.py -- ${usage_glb:-build/art/*.glb}"
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/sheet.py -- ${usage_glb:-build/art/*.glb}"
 
 [tasks."audio:build"]
 description = "Synthesise build/audio/*.ogg and check length, peak and clipping"
