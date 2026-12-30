@@ -59,7 +59,10 @@ and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `act
 **Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The Crit event doesn't name the
 tower, so which gem kicks is a guess.
 
-**In work:** a calmer mark for new gems; then the spiral maze in every dev scene.
+**The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
+Aura gems get no credit there for what they add to others.
+
+**In work:** the spiral maze in every dev scene.
 
 **Next, milestone 4:** Swarm and Time modes.
 

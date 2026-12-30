@@ -175,9 +175,12 @@ an event, with a slanted number with a mark, crossing cuts, shards that fly on w
 breath of standstill. A blow that kills gets more of everything. Close hits on one creature add up in one number, at most
 nine numbers show, two of them huge, and none covers another. The setting "Damage numbers" turns them off.
 
-**New gems:** as a gem is placed, a ring in its colour closes in on it and it flashes. Until one is kept, each gem of the
-draft has a column of light behind it, and rings close in on them in turn; with less motion asked for, only the light is
-left. Pointing at a card picks out its gem on the board, and pointing at the gem its card.
+**New gems:** nothing bright is ever drawn over or in front of a gem. As one is placed, a single ring closes in on it.
+Until one is kept, each gem of the draft lies on a dark plate with a pale frame, the same for all colours, and
+everything else steps back: older gems, rocks, plates, slates, ready signs and burning ground are darker and duller, but
+still tell what they are. Gems that are pointed at, selected or part of a plan keep their colour. Then it is still; with
+less motion asked for, only the ring is missing. Pointing at a card makes the frame of its gem stronger, and pointing at
+the gem lights its card.
 
 ## Architecture
 

@@ -10,6 +10,15 @@ import { daylight, facetAt, skyAt, type Float, type Spill, type Vec3 } from './l
 /** Seconds of play, which stand still while the picture does. */
 export const clock = uniform(0)
 
+/** How far everything steps back behind the new gems, 0 to 1. Copies say by themselves whether they take part. */
+export const aside = uniform(0)
+
+/** A colour that is darker and duller, but still the same. */
+export const steppedBack = (seen: Vec3, share: Float): Vec3 => {
+  const dull = dot(seen, vec3(0.3, 0.59, 0.11))
+  return seen.add(mix(vec3(dull), seen, 0.6).mul(0.56).sub(seen).mul(share)) as unknown as Vec3
+}
+
 const paint = attribute<'vec4'>('color', 'vec4')
 const [place, form, tint, extra] = copy
 
@@ -40,7 +49,7 @@ const metal = (normal: Vec3, view: Vec3, which: Float, shade: Float, light: Vec3
  * apart. That costs six reads of small textures instead of another pass over the scene.
  *
  * Only specials have metal parts. Without `metals` it is cheaper, as below.
- * Copy: place and yaw; width, height and lean; colour and light from within; flash, charge, unused, seed.
+ * Copy: place and yaw; width, height and lean; colour and light from within; flash, charge, steps back, seed.
  */
 export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
   const material = new THREE.MeshBasicNodeMaterial({ fog: false })
@@ -95,7 +104,8 @@ export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
     const fresnel = float(1).sub(front).pow(5).mul(0.9).add(0.07)
     const crystal = mixed.add(mirror.mul(fresnel).mul(clear.mul(0.7).add(0.45))).add(color.mul(about.b).mul(own.a.mul(1.6).add(0.55))).add(light.mul(color).mul(0.25))
     const all = metals ? select(about.g.greaterThan(0.25), metal(normal as unknown as Vec3, view as unknown as Vec3, about.g as unknown as Float, about.a as unknown as Float, light as unknown as Vec3), crystal) : crystal
-    return vec4(all.add(mix(color, vec3(1), 0.55).mul(more.x)).add(color.mul(more.y).mul(front)), 1)
+    const bright = all.add(mix(color, vec3(1), 0.55).mul(more.x)).add(color.mul(more.y).mul(front)).toVar()
+    return vec4(steppedBack(bright as unknown as Vec3, more.z.mul(aside) as unknown as Float), 1)
   })()
   return material
 }
@@ -103,7 +113,7 @@ export function gemMaterial(spill: Spill, metals: boolean): THREE.Material {
 /**
  * Stone and metal that stand on the board.
  * Without `metals` it is cheaper, since both sides of a `select` are always worked out.
- * Copy: place and yaw; width, height and lean; colour of the parts that glow, and how much; colour of the stone.
+ * Copy: place and yaw; width, height and lean; colour of the parts that glow, and how much; colour of the stone, steps back.
  */
 export function stoneMaterial(spill: Spill, metals = true): THREE.Material {
   const material = new THREE.MeshBasicNodeMaterial()
@@ -121,7 +131,8 @@ export function stoneMaterial(spill: Spill, metals = true): THREE.Material {
     const base = mix(stone.rgb, own.rgb, about.r)
     const rough = base.mul(daylight(normal as unknown as Vec3).add(light)).mul(about.a.mul(about.a))
     const solid = metals ? select(about.g.greaterThan(0.25), metal(normal as unknown as Vec3, view as unknown as Vec3, about.g as unknown as Float, about.a as unknown as Float, light as unknown as Vec3), rough) : rough
-    return vec4(solid.add(own.rgb.mul(about.b).mul(own.a)), 1)
+    const bright = solid.add(own.rgb.mul(about.b).mul(own.a)).toVar()
+    return vec4(steppedBack(bright as unknown as Vec3, stone.w.mul(aside) as unknown as Float), 1)
   })()
   return material
 }

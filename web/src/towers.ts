@@ -6,7 +6,7 @@ import { KIND_LOOKS } from './content'
 import type { Effects } from './effects'
 import type { Spill } from './light'
 import { STILL } from './marks'
-import { clock } from './materials'
+import { aside, clock } from './materials'
 import { KIND_MODELS, type Models } from './models'
 import { anchorOf, CELLS, COLUMNS, isReady, kindOf, middle, ROWS, TOWER, What, whatOf, type Sim } from './sim'
 
@@ -28,7 +28,7 @@ export const kindColors = KIND_LOOKS.map((look) => color(look.color))
 /** Of the time until the flash of a fusion, the share in which its gems come together. The rest is a breath. */
 const GATHER = 0.72
 
-interface Piece { anchor: number; x: number; z: number; what: number; kind: number; ready: boolean }
+export interface Piece { anchor: number; x: number; z: number; what: number; kind: number; ready: boolean }
 /** Gems on their way into another. `own` is what stood where the new one will. */
 interface Fusion { anchor: number; x: number; z: number; own: number; since: number; until: number; from: { x: number; z: number; kind: number }[] }
 
@@ -150,7 +150,8 @@ export class Towers {
     }
   }
 
-  draw(sim: Sim, dt: number, effects: Effects): void {
+  /** `told` answers which old gems don't step back behind new ones. */
+  draw(sim: Sim, dt: number, effects: Effects, told: (anchor: number, kind: number) => boolean): void {
     const now = clock.value
     this.readTowers(sim, dt)
     for (const batch of this.gems) batch.begin()
@@ -160,8 +161,9 @@ export class Towers {
       if (what === What.Rock) continue
       const look = KIND_LOOKS[kind]!
       const drafted = what === What.Drafted
+      const behind = drafted || told(anchor, kind) ? 0 : 1
       const age = now - this.bornAt[anchor]!
-      if (!drafted) this.socket(x, z, look.special ? 1 + look.step : 0, kind, look.special ? SPECIAL_SOCKET : SOCKET, age < 0 ? 0.2 : 1)
+      if (!drafted) this.socket(x, z, look.special ? 1 + look.step : 0, kind, look.special ? SPECIAL_SOCKET : SOCKET, age < 0 ? 0.2 : 1, behind)
       // Not born yet: its fusion shows what goes into it.
       if (age < 0) continue
       // It falls, squashes, and swings back.
@@ -174,20 +176,20 @@ export class Towers {
       const charge = this.charge[anchor]! ** 3
       const [ax, az] = [this.aimX[anchor]!, this.aimZ[anchor]!]
       const phase = anchor * 1.7
-      const lift = (drafted ? 0.48 + Math.sin(now * 2.6 + phase) * 0.07 : 0.38 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.1 : 0)
+      const lift = (drafted ? 0.48 + (STILL ? 0 : Math.sin(now * 1.5 + phase) * 0.03) : 0.38 + Math.sin(now * 1.5 + phase) * 0.02) + falling * 2.2 - wobble * 0.12 + (look.special ? 0.1 : 0)
       const swell = STILL ? 0 : surge * 0.26
       const wide = 1 + wobble * 0.3 + kick * 0.1 + swell
       const tall = 1 - wobble * 0.3 + kick * 0.06 + swell
       const lean = 0.16 * charge - 0.3 * kick - swell
       const back = kick * -0.13 - swell * 0.6
       // Swaying shows the facets off, but only a little: the outline tells the tier, and has to stay upright.
-      const yaw = drafted ? Math.sin(now * 1.3 + phase) * 0.22 : Math.sin(now * 0.55 + phase) * (look.special ? 0.32 : 0.14)
+      const yaw = drafted ? (STILL ? 0 : Math.sin(now * 0.7 + phase) * 0.16) : Math.sin(now * 0.55 + phase) * (look.special ? 0.32 : 0.14)
       const own = kindColors[kind]!
       const step = look.special ? 3 + look.step : look.step
       const born = Math.exp(-Math.max(0, age) * 5)
-      const glow = GLOW[step]! + (drafted ? 0.15 : 0) + Math.sin(now * 2.1 + phase) * 0.05
-      this.gems[kind]!.put(x + ax * back, lift, z + az * back, yaw, wide, tall, ax * lean, az * lean, own.r, own.g, own.b, glow, kick * 0.35 + surge * 0.8 + (age < 3 ? born * 1.3 : 0), charge * 0.3 * (1 + step * 0.2), 0, phase)
-      const shine = SPILL[step]! * (look.special ? 0.6 : 1) * (1 + charge * 0.25 + kick * 0.9 + surge * 2 + (age < 3 ? born * 3 : 0))
+      const glow = GLOW[step]! + Math.sin(now * 2.1 + phase) * 0.05
+      this.gems[kind]!.put(x + ax * back, lift, z + az * back, yaw, wide, tall, ax * lean, az * lean, own.r, own.g, own.b, glow, kick * 0.35 + surge * 0.8 + (age < 3 ? born * 1.3 : 0), charge * 0.3 * (1 + step * 0.2), behind, phase)
+      const shine = SPILL[step]! * (look.special ? 0.6 : 1) * (1 - 0.5 * behind * aside.value) * (1 + charge * 0.25 + kick * 0.9 + surge * 2 + (age < 3 ? born * 3 : 0))
       this.spill.add(x, z, REACH[step]! * (1 + (age < 3 ? born * 0.8 : 0)), own.r * shine, own.g * shine, own.b * shine)
       if (drafted) this.spill.shade(x, z, 0.5, 0.35)
     }
@@ -196,9 +198,9 @@ export class Towers {
     for (const batch of this.sockets) batch.end()
   }
 
-  private socket(x: number, z: number, which: number, kind: number, body: THREE.Color, power: number): void {
+  private socket(x: number, z: number, which: number, kind: number, body: THREE.Color, power: number, behind: number): void {
     const own = kindColors[kind]!
-    this.sockets[which]!.put(x, 0, z, 0, 1, 1, 0, 0, own.r, own.g, own.b, (which ? 0.75 : 0.35 + KIND_LOOKS[kind]!.step * 0.3) * power, body.r, body.g, body.b, 0)
+    this.sockets[which]!.put(x, 0, z, 0, 1, 1, 0, 0, own.r, own.g, own.b, (which ? 0.75 : 0.35 + KIND_LOOKS[kind]!.step * 0.3) * power, body.r, body.g, body.b, behind)
   }
 
   private drawFusions(effects: Effects): void {
@@ -240,7 +242,7 @@ export class Towers {
       const body = this.tool ? (anchor === this.doomed ? DOOMED : ROCK_TOOL) : ROCK[which]!
       const dim = 0.85 + ((anchor * 37) % 11) * 0.03
       // Quarter turns keep a rock within its tile. Low and a little small, it hides neither its rim nor the gap behind it.
-      this.rocks[which]!.put(x, 0, z, (((anchor * 13) % 4) * Math.PI) / 2, 0.88 + wobble, (0.35 + 0.65 * rise) * (0.6 + ((anchor * 29) % 7) * 0.035) - wobble, 0, 0, 0, 0, 0, 0, body.r * dim, body.g * dim, body.b * dim, 0)
+      this.rocks[which]!.put(x, 0, z, (((anchor * 13) % 4) * Math.PI) / 2, 0.88 + wobble, (0.35 + 0.65 * rise) * (0.6 + ((anchor * 29) % 7) * 0.035) - wobble, 0, 0, 0, 0, 0, 0, body.r * dim, body.g * dim, body.b * dim, this.tool ? 0 : 1)
     }
     this.spill.still.end()
     for (const batch of this.rocks) batch.end()

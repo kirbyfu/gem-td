@@ -7,17 +7,17 @@ import { Effects, Look } from './effects'
 import { MOON, Spill } from './light'
 import { Links } from './links'
 import { paintIcons } from './icons'
-import { Marks, Sign, STILL } from './marks'
-import { clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
+import { Marks, Sign } from './marks'
+import { aside, clock, creatureMaterial, gemMaterial, stoneMaterial } from './materials'
 import type { Models } from './models'
 import { Numbers } from './numbers'
-import { Plates } from './plates'
+import { NOWHERE, Plates } from './plates'
 import { Post } from './post'
 import { Ribbon } from './ribbon'
 import { Shots } from './shots'
 import { Slates } from './slates'
 import { anchorOf, CELLS, COLUMNS, CREATURE, HEIGHT, kindOf, LEGS, middle, ROWS, TOWER, WIDTH, What, whatOf, type Sim } from './sim'
-import { kindColors, Towers } from './towers'
+import { kindColors, Towers, type Piece } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 const WHITE = color('#ffffff')
@@ -29,9 +29,6 @@ const FLIGHT = color('#8fefff')
 const CURSOR = color('#cfe0ff')
 const REFUSED = color('#ff4a40')
 const MOTE = color('#8fb4ff')
-/** Rings close in on the gems of the draft one after another: seconds between two, and how long one takes. */
-const CALL_APART = 0.55
-const CALL = 1.3
 
 /** The part of the window the HUD leaves free, in pixels: beside the hand and under the header. */
 const HUD_LEFT = 226
@@ -215,7 +212,7 @@ export class View {
   private layPlates(): void {
     this.plates.set(this.cells, (anchor, out) => {
       const cell = this.cells[anchor]!
-      if (whatOf(cell) !== What.Rock) return out.lerp(kindColors[kindOf(cell)]!, 0.6)
+      if (whatOf(cell) !== What.Rock) return out.lerp(kindColors[kindOf(cell)]!, whatOf(cell) === What.Drafted ? 1 : 0.6)
       return this.rockTool ? out.lerp(DOOMED, anchor === this.doomed ? 0.9 : 0.25) : undefined
     })
   }
@@ -394,10 +391,10 @@ export class View {
     }
     // In a wave the creatures come first.
     this.plates.strength.value += ((this.waving ? 0.25 : 1) - this.plates.strength.value) * Math.min(1, dt * 5)
-    this.towers.draw(sim, step, this.effects)
+    this.markDrafted(dt)
+    this.towers.draw(sim, step, this.effects, this.told)
     this.slates.draw(step, this.waving)
     this.drawSigns()
-    this.drawDrafted()
     this.creatures.draw(sim, alpha, step, this.caught ** 2, this.effects)
     this.drawFocus(sim)
     if (sim.ticks !== this.lastTick) {
@@ -428,27 +425,28 @@ export class View {
   /** What is marked on gems: burning ground, those that can become something, and those of a recipe. */
   private drawSigns(): void {
     const now = clock.value
+    const calm = 1 - 0.55 * aside.value
     for (const { anchor, x, z, what, kind, ready } of this.towers.pieces) {
       if (what === What.Rock) continue
       const burn = this.burns[kind]!
       if (burn > 0 && what === What.Tower) {
-        this.marks.fire(x, z, burn, kindColors[kind]!, 1 + KIND_LOOKS[kind]!.step * 0.35 + Math.sin(now * 5 + anchor) * 0.12)
+        this.marks.fire(x, z, burn, kindColors[kind]!, (1 + KIND_LOOKS[kind]!.step * 0.35 + Math.sin(now * 5 + anchor) * 0.12) * calm)
         const c = kindColors[kind]!
-        this.spill.add(x, z, burn, c.r * 0.35, c.g * 0.35, c.b * 0.35)
+        this.spill.add(x, z, burn, c.r * 0.35 * calm, c.g * 0.35 * calm, c.b * 0.35 * calm)
       }
-      this.signs(anchor, x, z, kind, ready, 1.6)
+      this.signs(anchor, x, z, kind, ready, 1.6, what === What.Drafted ? 1 : calm)
     }
     for (const { anchor, x, z, kind, ready } of this.slates.all.values()) {
       const burn = this.burns[kind]!
-      if (burn > 0) this.marks.fire(x, z, burn, kindColors[kind]!, 1 + Math.sin(now * 5 + anchor) * 0.12)
-      this.signs(anchor, x, z, kind, ready, 0.9)
+      if (burn > 0) this.marks.fire(x, z, burn, kindColors[kind]!, (1 + Math.sin(now * 5 + anchor) * 0.12) * calm)
+      this.signs(anchor, x, z, kind, ready, 0.9, calm)
     }
   }
-  private signs(anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void {
+  private signs(anchor: number, x: number, z: number, kind: number, ready: boolean, high: number, calm: number): void {
     const now = clock.value
     if (ready && !this.links.covers(anchor)) {
-      this.marks.circle(x, z, 0.72 + Math.sin(now * 5) * 0.04, READY, 0.95, 0.11, 6, 0.6)
-      this.marks.sign(x, high + Math.sin(now * 4) * 0.08, z, 0.34, Sign.Ready, READY)
+      this.marks.circle(x, z, 0.72 + Math.sin(now * 5) * 0.04, READY, 0.95 * calm, 0.11, 6, 0.6)
+      this.marks.sign(x, high + Math.sin(now * 4) * 0.08, z, 0.34, Sign.Ready, READY, calm)
     }
     if (this.highlight.has(kind)) {
       this.marks.circle(x, z, 0.9 + Math.sin(now * 7) * 0.1, WHITE, 1, 0.14)
@@ -456,23 +454,21 @@ export class View {
     }
   }
 
-  /** What makes the gems of this draft easy to find: a column of light on each, and rings that close in on them in turn. */
-  private drawDrafted(): void {
+  /** How far everything but the new gems has stepped back, 0 to 1. */
+  get aside(): number { return aside.value }
+
+  /** Lets everything else step back while there are new gems to choose from, and points one of them out. */
+  private markDrafted(dt: number): void {
     const drafted = this.towers.pieces.filter(({ what }) => what === What.Drafted)
-    const round = Math.max(drafted.length * CALL_APART, CALL + 1)
-    drafted.forEach(({ anchor, x, z, kind }, i) => {
-      const own = kindColors[kind]!
-      const picked = anchor === this.spotlight
-      this.marks.column(x, z, picked ? 0.95 : 0.62, own, picked ? 3.4 : 2)
-      if (picked) {
-        this.marks.circle(x, z, 0.95, WHITE, 1, 0.13)
-        this.marks.circle(x, z, 1.35, own, 1, 0.1)
-      }
-      const age = ((clock.value + round - i * CALL_APART) % round) / CALL
-      // Once one is selected, the rings of what it would use are what counts.
-      if (!STILL && this.selected.length === 0 && age < 1) this.marks.circle(x, z, 0.75 + 1.6 * (1 - age) ** 1.5, own, Math.sin(Math.PI * age ** 0.7), 0.15)
-    })
+    aside.value += ((drafted.length > 0 ? 1 : 0) - aside.value) * Math.min(1, dt * 4)
+    const at = (anchor: number | undefined): Piece | undefined => drafted.find((piece) => piece.anchor === anchor)
+    const one = at(this.spotlight) ?? at(this.target) ?? (this.selected.length === 1 ? at(this.selected[0]) : undefined)
+    this.plates.picked.value.set(one?.x ?? NOWHERE, one?.z ?? NOWHERE)
   }
+
+  /** Whether a gem keeps its full colour beside new ones, because something is told about it. */
+  private readonly told = (anchor: number, kind: number): boolean =>
+    anchor === this.target || this.selected.includes(anchor) || this.highlight.has(kind) || this.links.covers(anchor)
 
   /** A diamond round each creature that a tower was told to attack, bright if a selected one was. */
   private drawFocus(sim: Sim): void {

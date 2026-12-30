@@ -8,8 +8,8 @@ import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { choosing } from './play-choosing.mjs'
 import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
+import { COMMAND, Dev, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 import { results } from './play-results.mjs'
-import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
 const PAGES = 3
@@ -478,7 +478,16 @@ const scenarios = {
   async drafted(open) {
     const game = await open()
     const { page } = game
-    await game.open('spiral')
+    /** The late spiral with 22 more gems of all tiers and types in place of rocks, and a hand of all tiers with the brightest types. */
+    const crowd = () => game.ask(({ put, hand }) => {
+      const { dev, view } = window.gemtd
+      dev.openScenario('spiral')
+      const rocks = view.towers.pieces.filter(({ what }) => what === 1).map(({ anchor }) => anchor)
+      for (let i = 0; i < 22; i++) dev.send(put, rocks[8 + i * 5], (i * 13 + 5) % 48)
+      ;[12, 43, 26, 45, 16].forEach((kind, i) => dev.send(hand, i, kind))
+      return view.towers.pieces.filter(({ what }) => what === 3).length
+    }, { put: Dev.Put, hand: Dev.Hand })
+    assert.ok(await crowd() >= 40, 'too few gems for a crowd')
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.waitForTimeout(450)
     const away = async () => {
@@ -493,12 +502,14 @@ const scenarios = {
       await page.setViewportSize({ width: 1600, height: 900 })
       await page.waitForTimeout(400)
     }
-    // Rocks of the maze that a gem can take the place of, one in each part of it.
+    // Rocks of the maze that a gem can take the place of, one in each part of it, and beside an old gem where there is one.
     for (const [column, row] of [[12, 9], [27, 8], [20, 16], [13, 24], [28, 22]]) {
       const cell = await game.ask(([x, y]) => {
         const { sim, view } = window.gemtd
         const rocks = view.towers.pieces.filter(({ what, anchor }) => what === 1 && sim.route(1, anchor).code === 0)
-        const far = ({ anchor }) => Math.hypot((anchor % 80) - x, Math.floor(anchor / 80) - y)
+        const old = view.towers.pieces.filter(({ what }) => what === 3)
+        const touches = (rock) => old.some((gem) => Math.abs(gem.x - rock.x) <= 1 && Math.abs(gem.z - rock.z) <= 1)
+        const far = (rock) => Math.hypot((rock.anchor % 80) - x, Math.floor(rock.anchor / 80) - y) + (touches(rock) ? 0 : 8)
         return rocks.sort((a, b) => far(a) - far(b))[0].anchor
       }, [column * 2, row * 2])
       const at = await game.at(cell)
@@ -513,21 +524,36 @@ const scenarios = {
     await away()
     await page.waitForTimeout(900)
     await both('all')
-    const rings = () => game.ask(async () => {
-      let most = 0
+    for (const [i, name] of [[1, 'close-a'], [2, 'close-b'], [4, 'close-c']]) {
+      await game.ask((anchor) => (window.gemtd.view.home(), window.gemtd.view.centre([anchor]), window.gemtd.view.zoom(0.6)), anchors[i])
+      await page.waitForTimeout(150)
+      await game.shot(`drafted-${name}`)
+    }
+    await game.ask(() => window.gemtd.view.home())
+    await page.waitForTimeout(100)
+    /** The most circles in a second and a half, how far the rest has stepped back, and the gem whose frame is stronger. */
+    const marking = () => game.ask(async () => {
+      const { view } = window.gemtd
+      let circles = 0
       for (let i = 0; i < 90; i++) {
         await new Promise(requestAnimationFrame)
-        most = Math.max(most, window.gemtd.view.marks.circles.mesh.geometry.instanceCount)
+        circles = Math.max(circles, view.marks.circles.mesh.geometry.instanceCount)
       }
-      return most
+      const { x, y } = view.plates.picked.value
+      const picked = view.towers.pieces.find((piece) => piece.x === x && piece.z === y)?.anchor ?? -1
+      return { circles, aside: Math.round(view.aside * 100) / 100, picked }
     })
-    const moving = await rings()
+    // The ready signs of old gems have a circle each. New gems have nothing that goes on moving.
+    const ready = await game.ask(() => window.gemtd.view.towers.pieces.filter(({ ready }) => ready).length)
+    const quiet = { circles: ready, aside: 1, picked: -1 }
+    assert.deepEqual(await marking(), quiet)
 
     // A card points out its gem, and a gem its card.
     const spotlight = () => game.ask(() => window.gemtd.view.spotlight)
     await page.hover('#hand .gem:nth-child(3)')
     assert.equal(await spotlight(), anchors[2])
     await page.waitForTimeout(200)
+    assert.equal((await marking()).picked, anchors[2])
     await game.shot('drafted-card')
     await away()
     assert.equal(await spotlight(), -1)
@@ -536,29 +562,27 @@ const scenarios = {
     await page.waitForTimeout(250)
     assert.equal(await page.locator('#hand .gem.lit').count(), 1)
     assert.ok(await page.locator('#hand .gem:nth-child(4).lit').isVisible())
+    assert.equal((await marking()).picked, anchors[3])
     await game.shot('drafted-gem')
     await away()
     assert.equal(await page.locator('#hand .gem.lit').count(), 0)
 
-    const marked = () => game.ask(() => window.gemtd.view.marks.columns.mesh.geometry.instanceCount)
-    assert.equal(await marked(), 5)
     await keep(game, anchors[0])
-    await page.waitForTimeout(900)
-    assert.equal(await marked(), 0, 'old gems are still marked as new')
     await away()
+    await page.waitForTimeout(1200)
+    assert.equal((await marking()).aside, 0, 'the rest still stands back')
     await both('kept')
 
-    // Who asked for less motion gets the light alone.
+    // Who asked for less motion gets the same, without the ring as one lands.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
-    await game.open('spiral')
+    await crowd()
     await page.waitForTimeout(450)
     for (const anchor of anchors) await game.click(anchor)
     await away()
     await page.waitForTimeout(700)
-    assert.equal(await marked(), 5)
-    assert.ok((await rings()) < moving, 'rings still move')
+    assert.deepEqual(await marking(), quiet)
     await game.shot('drafted-calm')
   },
 

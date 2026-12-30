@@ -102,7 +102,7 @@ export class Slates {
       const born = age < 3 ? Math.exp(-age * 3) : 0
       const kick = Math.exp(-Math.max(0, now - (this.firedAt.get(anchor) ?? -10)) * 7)
       const glow = (0.34 + Math.sin(now * 1.4 + anchor) * 0.05) * this.strength + kick * 0.6 + born * 2
-      this.put(x, LIFT + layer * LAYER, z, kind, size, glow, kindColors[kind]!)
+      this.put(x, LIFT + layer * LAYER, z, kind, size, glow, kindColors[kind]!, 1)
       const c = kindColors[kind]!
       const shine = 0.16 * this.strength + kick * 0.3 + born * 1.5
       this.spill.add(x, z, 1 + born, c.r * shine, c.g * shine, c.b * shine)
@@ -121,9 +121,9 @@ export class Slates {
     for (const batch of this.batches) batch.end()
   }
 
-  private put(x: number, y: number, z: number, kind: number, size: number, glow: number, own: THREE.Color): void {
+  private put(x: number, y: number, z: number, kind: number, size: number, glow: number, own: THREE.Color, behind = 0): void {
     const which = kind - FIRST_SLATE
     const stone = which % 3 === 2 ? STONE_COMBINED : STONE
-    this.batches[which]!.put(x, y, z, 0, size, size * FLAT, 0, 0, own.r, own.g, own.b, glow, stone.r, stone.g, stone.b, 0)
+    this.batches[which]!.put(x, y, z, 0, size, size * FLAT, 0, 0, own.r, own.g, own.b, glow, stone.r, stone.g, stone.b, behind)
   }
 }

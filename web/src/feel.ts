@@ -109,16 +109,11 @@ export function placed(kind: number, x: number, y: number, anchor: number): void
   const { step } = KIND_LOOKS[kind]!
   const { effects } = view
   view.towers.drop(anchor)
-  // A bright ring closes in on it, so that the eye finds where it went.
-  if (!STILL) {
-    effects.ring(x, y, 3.6, 0.5, 0.42, own, Band.Shock, 0.55, 2.2)
-    effects.particle(worldX(x), 0.8, worldZ(y), 0, 0, 0, CRIT, 1.6, 1.5, 0.22, Look.Star, 0, 0, 1, 0.3)
-  }
+  // One ring closes in on it, so that the eye finds where it went. After that its plate has to do (plates.ts).
+  if (!STILL) effects.ring(x, y, 2.6, 0.6, 0.45, own, Band.Shock, 0.5, 1.3)
   // It lands after a tenth of a second; what the landing raises waits for it.
-  effects.particle(worldX(x), 0.9, worldZ(y), 0, 0, 0, own, 0.9 + step * 0.3, 1.1 + step * 0.2, 0.3)
   effects.burst(x, y, 0.1, DUST, 9, 2.6, 0.34, Look.Smoke, 1, 0.1)
   effects.burst(x, y, 0.15, own, 6 + step * 4, 2.6 + step * 0.3, 0.07, Look.Streak, 2, 0.1)
-  effects.ring(x, y, 0.3, 1.2 + step * 0.35, 0.4, own, Band.Shock, 0.45, 1.1, 0.1)
 }
 
 export function kept(kind: number, x: number, y: number, anchor: number): void {
