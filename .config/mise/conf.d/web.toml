@@ -9,13 +9,13 @@ outputs = ["node_modules/.modules.yaml"]
 
 [tasks."web:check"]
 description = "Type-check the web host"
-depends = ["web:install"]
+depends = ["web:install", "audio:build"]
 dir = "{{config_root}}/web"
 run = "pnpm exec tsc"
 
 [tasks.dev]
 description = "Build the simulation and serve the game on http://localhost:5173"
-depends = ["sim:build", "web:install"]
+depends = ["sim:build", "audio:build", "web:install"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite"
 
@@ -34,7 +34,7 @@ run = "node play.mjs ${usage_scenario:-}"
 
 [tasks."web:sound"]
 description = "Check that the game can be heard: real input in a headless browser, measured output levels"
-depends = ["sim:build", "web:install"]
+depends = ["sim:build", "audio:build", "web:install"]
 dir = "{{config_root}}/web"
 run = "node sound.mjs"
 
