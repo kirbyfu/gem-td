@@ -142,6 +142,24 @@ def special_chord(rng):
     return room(rng, out, 2.4, 0.4)
 
 
+def divine_chord(rng):
+    """The Stone of God. One step above the Great combine's F: a great bell on D, five gems that answer it one by one,
+    each of its own matter, and a choir of horns that opens over them."""
+    seconds = 2.35
+    out = silence(seconds)
+    add(out, thump(1.4, 190, 36.7, 0.07, 0.42), 0, 2.4)
+    add(out, struck(rng, seconds, note(-5), ((1, 1, 0.9), (2, 0.8, 0.7), (3, 0.5, 0.5), (4, 0.3, 0.35), (6.02, 0.15, 0.2)), 0.002), 0, 1.3)
+    add(out, chord(rng, (3, 5, 8, 10), 0.0, seconds, AMETHYST, 1.6), 0, 0.7)
+    for i, (gem, step) in enumerate(((AMETHYST, 8), (EMERALD, 10), (RUBY, 11), (SAPPHIRE, 13), (TOPAZ, 15))):
+        add(out, struck(rng, 1.4, note(step), scaled(MATERIAL[gem], 1.8)), 0.12 + i * 0.085, 0.75 + 0.06 * i, (i - 2) * 0.35)
+    for step, pan in ((0, -0.4), (3, 0.4), (5, 0)):
+        add(out, horn(rng, 1.8, note(step), 0.5, 1.4), 0.4, 0.42, pan)
+    add(out, chord(rng, (10, 13, 15, 18), 0.018, 1.7, DIAMOND, 1.8), 0.56, 0.7)
+    out += glitter(rng, seconds, 70, 12, 22, 0.7, 0.14) * 0.28
+    # The hall is short, to keep it under three seconds with the gathering before it.
+    return room(rng, out * rise(seconds - clock(seconds), 0.9)[:, None], 0.3, 0.3)
+
+
 def downgrade(rng):
     out = chord(rng, (8, 7, 5), 0.09, 1.1, EMERALD, 1.6)
     out += stones(rng, 1.1, 10, 700, 2600, 0.15) * 0.16
@@ -313,6 +331,10 @@ def cast(rng, special, variant):
     elif special == 11:  # Yellow Sapphire: a small sun
         out = struck(rng, 0.42, note(8 + step), scaled(MATERIAL[TOPAZ], 0.25), 0.008)
         out += both(glide(0.42, 300, note(-2), 0.04, 0.07)) * 0.8
+    elif special == 13:  # Stone of God: a high bell and its low octave, with light going away
+        out = struck(rng, 0.42, note(10 + step), ((1, 1, 0.12), (2, 0.5, 0.1), (3, 0.35, 0.07), (5.404, 0.12, 0.03)), 0.0015)
+        out += struck(rng, 0.42, note(0 + step), ((1, 0.9, 0.1), (2, 0.4, 0.07)), 0.003)
+        out += sweep(rng, 0.42, 7000, 2500) * (np.exp(-t / 0.05) * 0.3)[:, None]
     else:  # Tourmaline: water with lightning in it
         out = both(glide(0.42, note(5 + step), note(12 + step), 0.05, 0.05))
         out += noise(rng, 0.42, 3000, 9000) * (np.exp(-t / 0.05) * (rng.uniform(size=len(t)) > 0.8))[:, None] * 0.6
@@ -552,7 +574,7 @@ def refuse(rng):
 GEMS = range(8)
 BATTLE = {
     **{f"fire-{gem}-{v}": (fire, gem, v) for gem in GEMS for v in range(3)},
-    **{f"cast-{special}-{v}": (cast, special, v) for special in range(13) for v in range(2)},
+    **{f"cast-{special}-{v}": (cast, special, v) for special in range(14) for v in range(2)},
     **{f"hit-{gem}-{v}": (hit, gem, v) for gem in GEMS for v in range(2)},
     **{f"{make.__name__}-{v}": (make,) for make in (stun, storm, burn) for v in range(2)},
     **{f"crit-{size}-{v}": (crit, size, v) for size in range(3) for v in range(len(CRIT_NOTES[size]))},
@@ -569,6 +591,6 @@ MOMENTS = {
     **{f"crumble-{v}": (crumble,) for v in range(3)},
     **{f"gold-{v}": (gold,) for v in range(2)},
     **{make.__name__.replace("_", "-"): (make,) for make in (
-        hover, click, refuse, keep, combine_gather, combine_chord, special_gather, special_chord, downgrade, upgrade,
+        hover, click, refuse, keep, combine_gather, combine_chord, special_gather, special_chord, divine_chord, downgrade, upgrade,
         chances, level, wave, wave_end, boss, boss_death, finale, leak, scored, lost)},
 }

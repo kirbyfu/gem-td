@@ -5,10 +5,9 @@ import { Batch, copy } from './batch'
 import { TILE } from './board'
 import { clock } from './materials'
 
-const [a, b, c] = copy
+export { STILL } from './materials'
 
-/** Whether the viewer asked for less motion. */
-export const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches
+const [a, b, c] = copy
 
 function flat(additive = false): THREE.MeshBasicNodeMaterial {
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })

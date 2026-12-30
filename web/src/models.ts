@@ -14,7 +14,8 @@ export type Models = (name: string) => THREE.BufferGeometry
 /** Model names in the order of the kinds that stand: gems by type and quality, then specials with their upgrades. */
 export const KIND_MODELS: readonly string[] = [
   ...TYPES.flatMap(({ name }) => QUALITY_NAMES.map((quality) => `${name}_${quality}`.toLowerCase())),
-  ...SPECIALS.flatMap(({ forms }) => forms.map((_, step) => `${(forms[0][0]).toLowerCase().replace(' ', '_')}_${step}`.replace('uranium_238', 'uranium'))),
+  // One without upgrades, the Stone of God, has no number.
+  ...SPECIALS.flatMap(({ forms }) => forms.map((_, step) => `${(forms[0][0]).toLowerCase().replaceAll(' ', '_')}${forms.length > 1 ? `_${step}` : ''}`.replace('uranium_238', 'uranium'))),
 ]
 /** In the order of the slates, which follow those. */
 export const SLATE_MODELS: readonly string[] = SLATES.map(({ name }) => `slate_${name}`.toLowerCase().replace(' ', '_'))

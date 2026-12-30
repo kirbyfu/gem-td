@@ -1,4 +1,4 @@
-"""The thirteen specials and their upgrades: 31 towers. Origin as in gems.py.
+"""The thirteen specials with their upgrades and the Stone of God: 32 towers. Origin as in gems.py.
 
 Each has a silhouette that no other tower has, and every upgrade adds parts, not only size.
 """
@@ -7,6 +7,7 @@ import math
 
 from mathutils import Vector
 
+from gems import FACING
 from kit import GOLD, SILVER, TAU, Model, ball, box, hoop, hull, lathe, limb, move, ring, scale, spire, turn
 
 MAX_TRIANGLES = 1500
@@ -219,6 +220,46 @@ def tourmaline(m, step):
         m.around(5, gemlet(5, 1.5), turn(0), move(0.55, 0, 0.05), scale(0.075), phase=0.3, **BRIGHT)
 
 
+# What the game does with a jewel: a clarity above 2 lets it travel round the halo in a colour of its own, that of gem
+# type 8 * v (web/src/materials.ts).
+JEWEL = 3.0
+# Its radius.
+HALO = 0.63
+JEWELS = (0, 3, 5, 6, 7)
+
+
+def stone_of_god():
+    """A tall white-gold monolith before a halo, on which five jewels travel: a bar through a circle, which nothing else is.
+
+    It lies in the plane that faces the camera, as the outlines of the gems do. The jewels turn round that plane's normal.
+    """
+    m = Model("stone_of_god")
+    outline = [(-0.2, -0.76), (0.2, -0.76), (0.36, -0.46), (0.28, 0.39), (0.0, 0.81), (-0.28, 0.39), (-0.36, -0.46)]
+    points = [Vector((x, y, 0.02)) for x, y in outline] + [Vector((x * 0.5, y * 0.8, -0.18)) for x, y in outline]
+    # A ridge in front. The point stays short of the middle of the next tile, or it would hide the gem there.
+    points += [Vector(p) for p in ((0, -0.5, 0.36), (0, 0.33, 0.36), (-0.2, -0.1, 0.24), (0.2, -0.1, 0.24), (0, 0.56, 0.24))]
+
+    def dawn(v):
+        # Amber at the foot, light at the point.
+        return 0.5 + 0.5 * min(1.0, max(0.0, (v.y + 0.6) / 1.2))
+    m.add(hull(points), FACING, tint=1, uv=(1, 0), glow=0.12, shade=dawn, vary=0.4)
+    # Its heart, and a collar and a crownpiece that hold it.
+    m.add(hull([*ring(4, 1.0, 0, 0, 1.9), Vector((0, 0, 0.6)), Vector((0, 0, -0.3))]), FACING, move(0, 0.0, 0.34), scale(0.1), tint=1, glow=1.0, uv=(1, 0))
+    m.add(box(0.78, 0.1, 0.46, 0.02), FACING, move(0, -0.42, 0.16), metal=GOLD)
+    m.add(box(0.62, 0.07, 0.44, 0.02), FACING, move(0, 0.33, 0.16), metal=GOLD)
+    # Splinters at its foot, from which it rises.
+    for side in (-1, 1):
+        for lean, tall, wide in ((30, 0.56, 0.1), (58, 0.42, 0.08)):
+            m.add(spire(wide, tall, 5, foot=0.7), FACING, move(side * 0.2, -0.62, 0.02), turn(-side * lean), turn(-90, "X"), tint=1, uv=(0.9, 0), glow=0.3, vary=0.3)
+    m.add(hoop(HALO, 0.085, 0.08, 44), FACING, metal=GOLD)
+    m.add(hoop(HALO - 0.105, 0.03, 0.04, 40), FACING, tint=1, glow=0.9, uv=(1, 0))
+    jewel = hull(cut(6, 0.35, 0.6, False, False, 0.7))
+    for i, type_ in enumerate(JEWELS):
+        # The gap is at the top, where the point of the stone is.
+        m.add(jewel, FACING, turn(126 + 72 * i), move(HALO, 0, 0.15), scale(0.14), tint=1, glow=0.55, vary=0.25, uv=(JEWEL, type_ / 8))
+    return m
+
+
 SPECIALS = [("malachite", malachite, 3), ("silver", silver, 3), ("star_ruby", star_ruby, 3), ("jade", jade, 3),
             ("red_crystal", red_crystal, 3), ("blood_stone", blood_stone, 2), ("black_opal", black_opal, 2),
             ("dark_emerald", dark_emerald, 2), ("gold", gold, 2), ("pink_diamond", pink_diamond, 2), ("uranium", uranium, 2),
@@ -232,4 +273,4 @@ def models():
             model = Model(f"{name}_{step}")
             make(model, step)
             made.append(model)
-    return made
+    return [*made, stone_of_god()]
