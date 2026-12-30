@@ -14,6 +14,8 @@ import { isAdding, onSelect, select, selection, toggle } from './selection'
 import { Command, Effect, Phase, QUALITIES } from './sim'
 
 const shown = new Map<string, number>()
+/** When each was last nudged. One that changes in every frame still gets to move. */
+const nudged = new Map<string, number>()
 /** Writes a number in the header if it changed, with a nudge. */
 function stat(id: string, value: number, text = String(value)): void {
   if (shown.get(id) === value) return
@@ -21,7 +23,10 @@ function stat(id: string, value: number, text = String(value)): void {
   shown.set(id, value)
   const element = $(id)
   element.textContent = text
-  if (!first) retrigger(element, 'bump')
+  const now = performance.now()
+  if (first || now - (nudged.get(id) ?? 0) < 180) return
+  nudged.set(id, now)
+  retrigger(element, 'bump')
 }
 
 /** What changes during a wave. */

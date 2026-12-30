@@ -12,6 +12,7 @@ import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
 import { stone } from './play-stone.mjs'
 import { kinds } from './play-kinds.mjs'
+import { coins } from './play-coins.mjs'
 import { COMMAND, Dev, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 
@@ -61,6 +62,7 @@ const scenarios = {
   ...crits(OUT),
   ...stone({ placeHand, SMALL }),
   ...kinds({ placeHand, SMALL }),
+  ...coins({ SMALL }),
   ...results({ SMALL }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {

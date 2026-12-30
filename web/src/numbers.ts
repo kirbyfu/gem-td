@@ -1,5 +1,5 @@
 // The damage of critical hits, as numbers over the gem that dealt it. Digits come from one small picture drawn at the
-// start and are copies of one quad, so that a number costs neither layout nor memory.
+// start and are copies of one quad, so that a number costs neither layout nor memory. Gold uses them too (coins.ts).
 import * as THREE from 'three/webgpu'
 import { cameraProjectionMatrix, cameraViewMatrix, cos, mix, positionGeometry, sin, texture, uv, varying, vec2, vec3, vec4, select } from 'three/tsl'
 import { Batch, copy } from './batch'
@@ -36,16 +36,23 @@ const GAP = 0.08
 /** Where a number may stand: how far aside in its own widths, so that it still begins over its gem, and how many tiles further away. */
 const SPOTS = [[0, 0], [-0.3, 0], [0.3, 0], [0, 0.55], [-0.3, 0.55], [0.3, 0.55], [0, 1.1]] as const
 
-const GLYPHS = '0123456789.kM!'
+const GLYPHS = '0123456789.kM!+'
 const [POINT, THOUSAND, MILLION, BANG] = [10, 11, 12, 13]
-/** After the glyphs: the jagged star behind the greatest. */
+export const PLUS = 14
+/** After the glyphs: the jagged star behind the greatest, and a coin. */
 const STAR = GLYPHS.length
-const CELLS = STAR + 1
+export const COIN = STAR + 1
+const CELLS = COIN + 1
 const [CELL_WIDE, CELL_HIGH] = [160, 192]
 const FONT = 138
 
-/** Fill in the red channel, fill and outline in the green. Answers the picture, and advances and height in pixels. */
-function atlas(): { map: THREE.Texture; advances: number[]; high: number } {
+interface Sheet { map: THREE.Texture; advances: number[]; high: number }
+let drawn: Sheet | undefined
+/** The picture, and what each glyph is wide in heights of a digit, which is `high` pixels. */
+export const sheet = (): Sheet => (drawn ??= atlas())
+
+/** Fill in the red channel, fill and outline in the green. */
+function atlas(): Sheet {
   const canvas = document.createElement('canvas')
   ;[canvas.width, canvas.height] = [CELLS * CELL_WIDE, CELL_HIGH]
   const pen = canvas.getContext('2d')!
@@ -76,15 +83,32 @@ function atlas(): { map: THREE.Texture; advances: number[]; high: number } {
     pen.lineTo(Math.cos(angle) * far * (CELL_WIDE / 2 - 4), Math.sin(angle) * far * (CELL_HIGH / 2 - 4))
   }
   pen.fill()
+  pen.setTransform(1, 0, 0, 1, (COIN + 0.5) * CELL_WIDE, CELL_HIGH / 2)
+  const disc = (color: string, radius: number): void => {
+    pen.fillStyle = color
+    pen.beginPath()
+    pen.arc(0, 0, radius, 0, Math.PI * 2)
+    pen.fill()
+  }
+  disc('#00ff00', high * 0.45 + 13)
+  disc('#ff0000', high * 0.45)
+  // A groove inside its edge.
+  pen.globalCompositeOperation = 'source-over'
+  pen.strokeStyle = '#38ff00'
+  pen.lineWidth = high * 0.07
+  pen.beginPath()
+  pen.arc(0, 0, high * 0.29, 0, Math.PI * 2)
+  pen.stroke()
+  advances[COIN] = high * 1.04
   const map = new THREE.CanvasTexture(canvas)
   map.generateMipmaps = true
   map.minFilter = THREE.LinearMipmapLinearFilter
   map.anisotropy = 4
-  return { map, advances, high }
+  return { map, advances: Array.from(advances, (wide = 0) => (wide - 4) / high), high }
 }
 
 /** Copy: place, size; its middle beside that of the number in sizes, height above the place on the screen, glyph, 1 for the fill; colour at the top, opacity; at the bottom, slant. */
-function numberMaterial(map: THREE.Texture, high: number): THREE.Material {
+export function numberMaterial(map: THREE.Texture, high: number): THREE.Material {
   const [a, b, c, d] = copy
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false })
   const seen = cameraViewMatrix.mul(vec4(a.xyz, 1)).xyz
@@ -144,8 +168,8 @@ export class Numbers {
   constructor(camera: THREE.PerspectiveCamera, header: number) {
     this.camera = camera
     this.header = header
-    const { map, advances, high } = atlas()
-    this.advances = advances.map((wide) => (wide - 4) / high)
+    const { map, advances, high } = sheet()
+    this.advances = advances
     this.batch = new Batch(new THREE.PlaneGeometry(1, 1), numberMaterial(map, high), MOST * 18)
     this.mesh = this.batch.mesh
     this.mesh.renderOrder = 14

@@ -189,8 +189,7 @@ function handleEvents(): void {
         break
       case Event.GoldFound:
         play.gold()
-        feel.goldFound(x, y)
-        float(`+${value} gold`, x, y)
+        feel.goldFound(x, y, value, b)
         break
       case Event.LevelUp:
         play.level()
@@ -201,6 +200,7 @@ function handleEvents(): void {
         streak = performance.now() < streakUntil ? streak + 1 : 0
         streakUntil = performance.now() + 1200
         play.death(Number(boss), streak, pan(x))
+        feel.paid(a, x, y, value, b)
         feel.died(a, x, y, b)
         break
       }

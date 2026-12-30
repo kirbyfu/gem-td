@@ -35,6 +35,7 @@ h1 { font: 600 21px/1 ui-serif, Georgia, serif; letter-spacing: 0.05em; color: v
 #stats dd { font-size: 20px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 2.5em; white-space: nowrap; transform-origin: 0 60%; }
 #stats #gold { color: var(--lamp); }
 #stats dd.bump { animation: bump 0.3s ease-out; }
+#stats #gold.bump { animation-name: paid; }
 #stats dd.low { color: var(--bad); }
 #controls { margin-left: auto; display: flex; gap: 6px; }
 #controls button { padding: 7px 11px; font-size: 14px; white-space: nowrap; }
@@ -196,6 +197,7 @@ input { width: 150px; margin-left: 6px; padding: 8px 10px; font: inherit; color:
 .cards span { font-size: 12.5px; line-height: 1.35; font-weight: 400; color: var(--dim); }
 .cards em { margin-top: auto; padding-top: 4px; font-size: 12px; font-style: normal; color: var(--lamp); }
 @keyframes bump { 40% { transform: scale(1.18); color: var(--lamp); } }
+@keyframes paid { 30% { transform: scale(1.14); color: #fff3c4; text-shadow: 0 0 12px var(--lamp); } }
 @keyframes title { 0% { opacity: 0; letter-spacing: 0.2em; } 14% { opacity: 1; letter-spacing: 0; } 72% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes hurt { 15% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes float { to { opacity: 0; transform: translateY(-46px); } }

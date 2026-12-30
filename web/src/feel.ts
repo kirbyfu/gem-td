@@ -2,11 +2,12 @@
 import * as THREE from 'three/webgpu'
 import { COMBINE_FLASH, SPECIAL_FLASH } from './audio'
 import { worldX, worldZ } from './board'
+import { Pay } from './coins'
 import { ATTACKS, CREATURES, KIND_LOOKS } from './content'
 import { plateColors } from './creatures'
 import { $, retrigger } from './dom'
 import { Band, Look } from './effects'
-import { sim, view } from './game'
+import { game, sim, view } from './game'
 import { clock } from './materials'
 import { CELLS, Event, EVENT, FIRST_SLATE, middle, QUALITIES, Shape } from './sim'
 import { kindColors } from './towers'
@@ -410,7 +411,20 @@ export function blast(kind: number, x: number, y: number, outer: number): void {
   view.effects.burst(x, y, 0.4, EMBER, some(14), 6, 0.11, Look.Streak, 2.2)
 }
 
-export function goldFound(x: number, y: number): void { view.effects.burst(x, y, 0.9, GOLD, 16, 3, 0.12, Look.Star, 1.6) }
+export function goldFound(x: number, y: number, gold: number, anchor: number): void {
+  view.effects.burst(x, y, 0.9, GOLD, 16, 3, 0.12, Look.Star, 1.6)
+  view.coins.add(worldX(x), 0, worldZ(y) - (view.slates.all.has(anchor) ? 0.3 : view.towers.crown(anchor) * 0.8), gold, Pay.Found)
+}
+
+/** The gold for a creature, where it dies; bosses pay none. Call before `died`, after which nobody knows where it was drawn. */
+export function paid(look: number, x: number, y: number, gold: number, id: number): void {
+  if (gold === 0) return
+  const { coins, creatures, effects } = view
+  const at = creatures.where(id)
+  const [wx, wz, high] = [at?.x ?? worldX(x), at?.z ?? worldZ(y), creatures.middle(look) + (at?.raised ?? 0)]
+  coins.haste = game.speed > 2 ? 1.5 : 1
+  if (coins.add(wx, high, wz, gold, Pay.Kill)) effects.particle(wx - 0.3, high + 0.45, wz, 0, 0.7, 0, GOLD, 1.5, 0.34, 0.3, Look.Star)
+}
 
 export function levelled(kind: number, x: number, y: number): void {
   view.effects.ring(x, y, 0.3, 1.5, 0.6, kindColors[kind]!, Band.Rune, 0.4, 0.9)

@@ -64,6 +64,9 @@ dev scenario "Stone of God" is one gem away from it. Emerald, Sapphire and Gold 
 **Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.
 
+**Gold that comes in is shown:** a small coin and "+3" where a creature dies, kills close together as one sum (`coins.ts`), with a
+setting of its own. Bosses pay nothing, so they show nothing.
+
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
 
