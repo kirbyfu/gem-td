@@ -213,7 +213,7 @@ async function settings() {
   const cost = await blocked.page.evaluate(async () => {
     const { play } = await import('/src/audio.ts')
     const began = performance.now()
-    for (let i = 0; i < 20000; i++) play.fire(i % 21, 3, 0)
+    for (let i = 0; i < 20000; i++) play.fire(i % 22, 3, 0)
     return performance.now() - began
   })
   check(cost < 100, `20000 sounds while blocked take ${cost.toFixed(1)} ms`)
@@ -280,8 +280,11 @@ async function studio() {
       for (let from = 0; from + 0.1 <= buffer.duration; from += 0.025) best = Math.max(best, power(out, from, from + 0.1))
       return Math.sqrt(best)
     }
-    /** The share of the energy between 200 and 2000 Hz that lies on notes foreign to D minor. */
-    function foreign(buffer) {
+    /**
+     * The share of the energy between 200 and `top` Hz that lies on notes foreign to D minor. The top has to be above
+     * the note that a sound plays, or only the noise around it is judged, and else low: overtones may be foreign.
+     */
+    function foreign(buffer, top = 2000) {
       const SIZE = 16384
       const data = buffer.getChannelData(0)
       const [re, im] = [new Float64Array(SIZE), new Float64Array(SIZE)]
@@ -305,7 +308,7 @@ async function studio() {
             }
           }
         }
-        for (let i = Math.ceil((200 * SIZE) / RATE); i < (2000 * SIZE) / RATE; i++) {
+        for (let i = Math.ceil((200 * SIZE) / RATE); i < (top * SIZE) / RATE; i++) {
           const note = Math.round(69 + 12 * Math.log2((i * RATE) / SIZE / 440)) % 12
           if ([1, 3, 6, 8, 11].includes(note)) outside += re[i] ** 2 + im[i] ** 2
           else inside += re[i] ** 2 + im[i] ** 2
@@ -363,10 +366,22 @@ async function effects() {
     /** Sounds with notes, which have to be the key's. */
     const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'divine', 'upgrade', 'chances', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level', 'crit']
     const rows = []
+    const random = Math.random
     for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {
       for (const [name, ...args] of sounds) {
-        const buffer = await render((play, at) => at(0.3, () => play[name](...args)))
-        rows.push({ group, name: [name, ...args].join(' '), peak: peak(buffer), loudness: await loudness(buffer), foreign: tonal.includes(name) ? foreign(buffer) : 0 })
+        const row = { group, name: [name, ...args].join(' '), peak: 0, quietest: Infinity, loudest: 0, foreign: 0 }
+        // Which of its clips a sound plays, and how far off pitch, is drawn by lot: four fixed draws reach them all.
+        for (const draw of tonal.includes(name) ? [0.125, 0.375, 0.625, 0.875] : [0.125, 0.875]) {
+          Math.random = () => draw
+          const buffer = await render((play, at) => at(0.3, () => play[name](...args)))
+          const level = await loudness(buffer)
+          row.peak = Math.max(row.peak, peak(buffer))
+          row.quietest = Math.min(row.quietest, level)
+          row.loudest = Math.max(row.loudest, level)
+          if (tonal.includes(name)) row.foreign = Math.max(row.foreign, foreign(buffer, name === 'crit' ? 2500 : 2000)) // Its highest is D7, 2349 Hz.
+        }
+        Math.random = random
+        rows.push(row)
       }
     }
     const battle = (play, at) => {
@@ -387,7 +402,7 @@ async function effects() {
         let n = 0
         for (let i = 3; i < 110; i++) at(i / 30, () => {
           for (owed += rate / 30; owed >= 1; owed--, n++) {
-            const shape = (n * 5) % 21
+            const shape = (n * 5) % 22
             play.fire(shape, 3, 0)
             play.hit(shape % 8, 0)
             if (n % 10 === 0) play.death(0, n % 14, 0)
@@ -411,21 +426,21 @@ async function effects() {
     return { rows, crowd: peak(crowd), rates, hails, wav: save && packed(crowd) }
   }, save)
   keepWav('crowd', levels.wav)
-  const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudness)))
+  const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudest)))
   const FITS = {
     important: (level) => level > -24 && level > loudest + 6,
     frequent: (level) => level > -42,
     occasional: (level) => level > -36 && level < -17,
     faint: (level) => level > -48 && level < -30,
   }
-  for (const { group, name, peak, loudness, foreign } of levels.rows) {
-    const level = db(loudness)
+  for (const { group, name, peak, foreign, ...row } of levels.rows) {
+    const [low, high] = [db(row.quietest), db(row.loudest)]
     const key = foreign > 0 ? `, ${(foreign * 100).toFixed(1)}% off the key` : ''
-    check(FITS[group](level) && peak < 1 && foreign < 0.12, `${name}: loudness ${level.toFixed(1)} dB, peak ${db(peak).toFixed(1)} dB${key}`)
+    check(FITS[group](low) && FITS[group](high) && peak < 1 && foreign < 0.12, `${name}: loudness ${low.toFixed(1)}${high - low < 0.05 ? '' : ` to ${high.toFixed(1)}`} dB, peak ${db(peak).toFixed(1)} dB${key}`)
   }
   check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)
-  const crits = levels.rows.filter((row) => row.name.startsWith('crit')).map((row) => db(row.loudness))
-  check(crits.every((level, i) => i === 0 || level > crits[i - 1] + (i < 3 ? 2 : -0.5)), `critical hits grow with their size: ${crits.map((level) => level.toFixed(1)).join(', ')} dB`)
+  const crits = levels.rows.filter((row) => row.name.startsWith('crit')).map((row) => [db(row.quietest), db(row.loudest)])
+  check(crits.every(([low], i) => i === 0 || low > crits[i - 1][1] + (i < 3 ? 2 : -0.5)), `critical hits grow with their size: ${crits.map((levels) => levels.map((level) => level.toFixed(1)).join(' to ')).join(', ')} dB`)
   const hail = levels.hails.map(([, volume]) => db(volume))
   for (const [rate, , , wav] of levels.hails) keepWav(`crits-${rate}-a-second`, wav)
   check(hail.at(-1) < -24 && hail.at(-1) - hail[1] < 5 && levels.hails.every(([, , peak]) => peak < 0.9),
