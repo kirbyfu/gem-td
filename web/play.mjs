@@ -3,8 +3,9 @@
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { FIRST_SLATE, NONE } from '../scripts/sim.mjs'
+import { FIRST_SLATE, NONE, ROUNDS } from '../scripts/sim.mjs'
 import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
+import { SPIRAL } from '../scripts/spiral.mjs'
 import { choosing } from './play-choosing.mjs'
 import { planning } from './play-rocks.mjs'
 import { slating } from './play-slates.mjs'
@@ -27,10 +28,10 @@ function search(test, most = 3000) {
   }
   throw new Error('no seed will do')
 }
-/** Plays the bot up to and with wave `last`. */
-function bot(seed, last, difficulty = EASY) {
+/** Plays the bot up to and with round `last`. */
+function bot(seed, last, difficulty = EASY, plan = PLAN) {
   const run = recorded(seed, difficulty)
-  playGame(run, sim, () => {}, last)
+  playGame(run, sim, () => {}, last, plan)
   return run
 }
 /** Places the rest of the hand with the mouse along the bot's plan. Answers the anchors. */
@@ -324,7 +325,7 @@ const scenarios = {
     // The bot's first run that loses some lives to creatures on foot, but not all.
     const { run, until } = search((seed) => {
       const run = recorded(seed, 1)
-      let lives = 10
+      let { lives } = run.state()
       for (let round = 1; round < 30; round++) {
         const until = run.log.length
         playRound(run, sim)
@@ -390,13 +391,13 @@ const scenarios = {
   /** A busy late wave, the finale and its score, which the start screen then remembers. */
   async finale(open) {
     const run = search((seed) => {
-      const run = bot(seed, 51)
+      const run = bot(seed, ROUNDS, EASY, SPIRAL)
       return run.state().phase === PHASE.OVER && run
     })
     const starts = run.log.flatMap(([command], i) => (command === COMMAND.START ? [i] : []))
     const game = await open()
     const { page } = game
-    await game.replay(run, starts[45])
+    await game.replay(run, starts[46])
     await page.keyboard.press(' ')
     await game.ask(() => {
       const { advance, sim } = window.gemtd
@@ -409,7 +410,7 @@ const scenarios = {
     await game.shot('late-wave-720')
     await page.setViewportSize({ width: 1600, height: 900 })
 
-    await game.replay(run, starts[50])
+    await game.replay(run, starts[ROUNDS - 1])
     assert.match(await game.text('#main'), /^Start the finale/)
     await page.keyboard.press(' ')
     await page.click('[data-speed="8"]')
@@ -991,7 +992,7 @@ const scenarios = {
     await page.keyboard.press(' ')
     await game.advance(100)
     await page.click('#dev-next')
-    assert.deepEqual(await game.ask(() => { const { phase, wave, lives } = window.gemtd.state(); return [phase, wave, lives] }), [PHASE.DRAFT, 5, 10])
+    assert.deepEqual(await game.ask(() => { const { phase, wave, lives } = window.gemtd.state(); return [phase, wave, lives] }), [PHASE.DRAFT, 5, 15])
     // Everything that can be made is there to try.
     await game.open('craft')
     const placed = await placeHand(game)
@@ -1118,7 +1119,7 @@ const scenarios = {
     await page.waitForTimeout(300)
     await game.shot('dev-scored')
     await page.click('#end button:has-text("Start screen")')
-    assert.equal(await game.ask(() => localStorage.getItem('gemtd.best')), null)
+    assert.equal(await game.ask(() => localStorage.getItem('gemtd.best-2')), null)
     assert.doesNotMatch(await game.text('#difficulties'), /best/)
     await page.click('#start .go')
     assert.equal((await game.state()).dev, false, 'a new run is an ordinary one')

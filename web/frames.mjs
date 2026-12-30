@@ -45,9 +45,10 @@ const times = await ask(async ({ frames, load }) => {
   for (let i = 0; i < frames; i++) {
     await next()
     const start = performance.now()
-    // 30 ticks to 60 frames.
-    if (i % 2 === 0) advance(1)
-    view.render(sim, (i % 2) / 2, 1 / 60)
+    // 42 ticks to 60 frames.
+    const now = i * 0.7
+    if (Math.floor(now) > Math.floor(now - 0.7)) advance(1)
+    view.render(sim, now % 1, 1 / 60)
     script.push(performance.now() - start)
     await device.queue.onSubmittedWorkDone()
     whole.push(performance.now() - start)

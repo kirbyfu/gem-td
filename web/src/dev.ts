@@ -1,7 +1,7 @@
 // The dev mode's part that isn't on screen: opening scenarios and saves, and the saves themselves. The simulation does the
 // work; see `sim_dev` in docs/INTERFACE.md. The panel is in dev-panel.ts.
 import { plain, recall, remember, toast } from './dom'
-import { brushCommand, building, devCommand, ERASER, game, on, sim, startRun } from './game'
+import { brushCommand, building, devCommand, ERASER, game, on, RoundName, sim, startRun } from './game'
 import { capture, check, Dev, parse, restore, type Save } from './save'
 import scenarios from './scenarios.json'
 import { leave, waiting } from './screens'
@@ -69,7 +69,7 @@ export function open(save: Save, name = ''): void {
     if (endless) sim.dev(Dev.Endless, 0, 1)
   })
   if (lost.length > 0) toast(`Opened, but this no longer fits the rules: ${lost.join(', ')}`, true)
-  else if (name !== '') toast(`Wave ${save.wave}: ${plain(name)}`)
+  else if (name !== '') toast(`${RoundName(save.wave)}: ${plain(name)}`)
 }
 
 export function openText(text: string): boolean {

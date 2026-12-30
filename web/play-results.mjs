@@ -1,7 +1,8 @@
 // The results at the end of a run, played with real input. Part of play.mjs.
 import assert from 'node:assert/strict'
-import { OPTION } from '../scripts/sim.mjs'
+import { OPTION, ROUNDS } from '../scripts/sim.mjs'
 import { playGame } from '../scripts/bot.mjs'
+import { SPIRAL } from '../scripts/spiral.mjs'
 import { COMMAND, PHASE, recorded, sim } from './page.mjs'
 
 const [EASY, NORMAL] = [0, 1]
@@ -12,7 +13,7 @@ const whole = (text) => Number(text.replace(/[^\d]/g, ''))
 function ended(phase, difficulty, extras = 0, fits = () => true) {
   for (let seed = 1; seed < 3000; seed++) {
     const run = recorded(seed, difficulty, extras)
-    const { wave, phase: end } = playGame(run, sim)
+    const { wave, phase: end } = playGame(run, sim, () => {}, Infinity, SPIRAL)
     if (end === phase && fits(wave)) return { run, last: run.log.findLastIndex(([command]) => command === COMMAND.START) }
   }
   throw new Error('no seed will do')
@@ -38,8 +39,8 @@ const inView = (game, ...texts) => game.ask((texts) => texts.filter((text) => {
 async function checkGold(game) {
   const { gold } = await game.state()
   const s = await game.ask(() => window.gemtd.sim.stats())
-  const [earned, kills, waves, found, spent, chances, upgrades] = await game.page.locator('#end .ledger dd').evaluateAll((all) => all.map((one) => Number(one.textContent.replace(/,/g, ''))))
-  assert.equal(earned, kills + waves + found)
+  const [earned, kills, found, spent, chances, upgrades] = await game.page.locator('#end .ledger dd').evaluateAll((all) => all.map((one) => Number(one.textContent.replace(/,/g, ''))))
+  assert.equal(earned, kills + found)
   assert.equal(spent, chances + upgrades)
   assert.equal(s.start + earned - spent, gold)
   assert.match(await game.text('#end .ledger p'), new RegExp(`Began with 10, ${gold.toLocaleString('en')} left`))
@@ -66,9 +67,9 @@ export const results = ({ SMALL }) => ({
     assert.equal(await page.locator('#end.arriving').count(), 0)
     assert.ok(await page.locator('#end').isVisible())
     await game.shot('results')
-    assert.match(await game.text('#end .how'), /damage to The Endless One × 2 for Normal/)
+    assert.match(await game.text('#end .how'), /damage to The Endless One$/)
     const damage = Number((await game.text('#end .how')).split(' ')[0].replace(/,/g, ''))
-    assert.ok(Math.abs(damage * 2 - score) <= 1.2, `${damage} × 2 is not ${score}`)
+    assert.ok(Math.abs(damage - score) <= 1.2, `${damage} is not ${score}`)
 
     let list = await rows(game)
     assert.equal(list.length, 10)
@@ -91,7 +92,7 @@ export const results = ({ SMALL }) => ({
 
     // The chart, with the mouse and with keys.
     const bars = await page.locator('#end .bars').boundingBox()
-    await page.mouse.move(bars.x + bars.width * (29.5 / 51), bars.y + 20)
+    await page.mouse.move(bars.x + bars.width * (29.5 / ROUNDS), bars.y + 20)
     assert.match(await game.text('#end output'), /^Wave 30: [\d,]+$/)
     await page.mouse.move(5, 5)
     assert.match(await game.text('#end output'), /^Most: /)
@@ -132,7 +133,7 @@ export const results = ({ SMALL }) => ({
 
   /** A lost run with slates, and a phone. */
   async resultsLost(open) {
-    const { run, last } = ended(PHASE.LOST, NORMAL, OPTION.SLATES, (wave) => wave > 15)
+    const { run, last } = ended(PHASE.LOST, NORMAL, OPTION.SLATES, (wave) => wave > 12)
     const { wave } = run.state()
     const game = await open()
     const { page } = game
@@ -191,23 +192,23 @@ export const results = ({ SMALL }) => ({
     assert.equal(await page.locator('#end .since').count(), 0)
     await checkGold(game)
 
-    // Without the history, as saves of the second version are.
+    // Without the history.
     const old = JSON.parse(text)
     delete old.stats
-    await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...old, v: 2 }))
+    await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify(old))
     await page.keyboard.press(' ')
     await game.finishWave()
     await page.waitForTimeout(300)
     await game.shot('results-since')
-    assert.match(await game.text('#end .since'), /^Opened in wave 51 without its history/)
+    assert.match(await game.text('#end .since'), /^Opened in the finale without its history/)
     assert.equal(await page.locator('#end .chart').count(), 0, 'a chart of one wave')
     assert.match(await game.text('#end .ledger p'), new RegExp(`^Opened with ${old.gold.toLocaleString('en')}, `))
     assert.equal(await game.text('#end .records').then((all) => /Gems placed\s+0,/.test(all)), true)
 
     // A damaged history is refused, and what of it can't be is named.
-    assert.equal(await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...old, v: 3, stats: ['x'] })), false)
+    assert.equal(await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...old, stats: ['x'] })), false)
     const stats = [...before.waves.keys()].slice(0, 20).map((i) => (i === 19 ? 200 : 1))
-    await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...old, v: 3, stats }))
+    await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...old, stats }))
     assert.match(await game.text('#toast'), /no longer fits the rules: the history$/)
   },
 })

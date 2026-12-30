@@ -1,7 +1,7 @@
 // What can be made of the selected gems, in words, and what Space does. The simulation says what is possible and which
 // gems go for it; an action then uses exactly those.
 import { button } from './dom'
-import { command, game, isDrafted, kindAt, makeFrom, on, sim, view } from './game'
+import { command, game, isDrafted, kindAt, makeFrom, on, roundName, sim, view } from './game'
 import { named } from './icons'
 import { onSelect, select, selectedGems, setAdding } from './selection'
 import { showResults } from './screens'
@@ -132,7 +132,7 @@ export interface Main { text: string; note: string; run?: () => void }
 export function mainAction(): Main {
   const { state } = game
   if (state.phase === Phase.Draft) return { text: `Place ${HAND - state.placed} more`, note: '' }
-  if (state.phase === Phase.Ready) return { text: state.wave === state.waves ? 'Start the finale' : `Start wave ${state.wave + 1}`, note: '', run: () => void command(Command.Start) }
+  if (state.phase === Phase.Ready) return { text: `Start ${roundName(state.wave + 1)}`, note: '', run: () => void command(Command.Start) }
   if (state.phase >= Phase.Over) return { text: 'Show the results', note: '', run: showResults }
   if (state.phase !== Phase.Choose) return { text: '', note: '' }
   // Only what settles the draft: a special of towers alone leaves it open.

@@ -4,7 +4,7 @@ import './dev.css'
 import { current, dev, forget, open, openSlot, openText, restartWave, saveAs, SCENARIOS, slots } from './dev'
 import { CREATURES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, plain, recall, remember, toast } from './dom'
-import { building, ERASER, game, isSlateKind, NO_BRUSH, on, setBrush, sim, view, withSlates } from './game'
+import { building, ERASER, game, isSlateKind, NO_BRUSH, on, roundMark, RoundName, roundName, setBrush, sim, view, withSlates } from './game'
 import { iconOf } from './icons'
 import { closeBook } from './recipes'
 import { Dev, ROCK } from './save'
@@ -68,13 +68,13 @@ function drawButtons(): void {
   next.textContent = phase === Phase.Wave ? 'Win wave' : 'Skip draft'
   next.title = phase === Phase.Wave ? 'Every creature dies and pays, also those still to come' : 'Go straight to the wave. Gems already placed become rocks'
   next.toggleAttribute('disabled', phase === Phase.Ready || phase >= Phase.Over)
-  $('dev-again').textContent = `Restart wave ${building() ? wave + 1 : wave}`
+  $('dev-again').textContent = `Restart ${roundName(Math.max(1, building() ? wave + 1 : wave))}`
 }
 
 // ---------- Scenes ----------
 
 $('dev-scenarios').replaceChildren(...SCENARIOS.map(({ id, name, about, save }) => {
-  const one = button(`${name}<small>wave ${save.wave}</small>`, () => {
+  const one = button(`${name}<small>${roundName(save.wave)}</small>`, () => {
     play.click()
     open(save, name)
   })
@@ -87,7 +87,7 @@ const nameField = $('dev-save').querySelector('input')!
 $<HTMLFormElement>('dev-save').onsubmit = (event) => {
   event.preventDefault()
   play.click()
-  saveAs(nameField.value.trim() || `Wave ${current().wave}`)
+  saveAs(nameField.value.trim() || RoundName(current().wave))
   nameField.value = ''
   nameField.blur()
   drawSlots()
@@ -146,7 +146,7 @@ const waveField = $<HTMLSelectElement>('dev-wave')
 waveField.replaceChildren(...Array.from({ length: game.state.waves + 1 }, (_, i) => {
   const { look, flies, boss } = sim.wave(i + 1)
   const { name, plural } = CREATURES[look]!
-  return new Option(`${i + 1} · ${boss ? name : plural}${flies ? ', fly' : ''}`, String(i + 1))
+  return new Option(`${roundMark(i + 1)} · ${boss ? name : plural}${flies ? ', fly' : ''}`, String(i + 1))
 }))
 waveField.onchange = () => {
   play.click()

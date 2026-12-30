@@ -18,7 +18,7 @@ import { placeLeg } from './route'
 import { begin, showStart, waiting } from './screens'
 import { select, selection } from './selection'
 import { watchFrames } from './settings'
-import { Command, Option, Phase, TICK } from './sim'
+import { Command, Option, Phase, TICK, PACE } from './sim'
 
 // ---------- Sound button ----------
 
@@ -68,7 +68,7 @@ function frame(now: number): void {
   panFromKeys(dt)
   if (waiting()) ready = 0
   else if (game.state.phase === Phase.Wave) {
-    owed += dt * game.speed
+    owed += dt * game.speed * PACE
     const ticks = Math.min(Math.floor(owed / TICK), MOST_TICKS)
     owed = Math.min(owed - ticks * TICK, TICK)
     if (ticks > 0) {

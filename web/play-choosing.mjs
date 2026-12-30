@@ -287,17 +287,17 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
     async buffs(open) {
       const game = await open()
       const { page } = game
-      const [aquamarine, chipped, perfect, black, lone] = [spot(0), spot(1), spot(2), spot(3), cellOf(3, 30)]
-      await board(game, [CHIPPED_OPAL, 0, 1, 2, 3], [CHIPPED_AQUAMARINE, CHIPPED_OPAL, 28, 65])
-      await game.ask(([sends]) => { for (const one of sends) window.gemtd.dev.send(...one) }, [[[Dev.TowerKills, aquamarine, 30], [Dev.Put, lone, 12]]])
+      const [aquamarine, chipped, perfect, black, lone] = [spot(0), spot(1), spot(2), spot(5), cellOf(14, 30)]
+      await board(game, [CHIPPED_OPAL, 0, 1, 2, 3], [CHIPPED_AQUAMARINE, CHIPPED_OPAL, 28])
+      await game.ask(([sends]) => { for (const one of sends) window.gemtd.dev.send(...one) }, [[[Dev.Put, black, 65], [Dev.TowerKills, aquamarine, 30], [Dev.Put, lone, 12]]])
       const aura = () => game.ask(() => window.gemtd.view.links.aura)
       await game.click(aquamarine)
       const text = (await game.text('#panel')).replace(/\s+/g, ' ')
-      assert.match(text, /Damage 9–12 \+49%|Damage 9–12 \+50%/)
-      assert.match(text, /3\.08 a second 2 base/)
-      assert.match(text, /Perfect Opal: \+54% attack speed/)
+      assert.match(text, /Damage 8–12\.8 \+60%/)
+      assert.match(text, /3\.38 a second 2\.5 base/)
+      assert.match(text, /Perfect Opal: \+35% attack speed/)
       assert.match(text, /Black Opal: \+30% damage/)
-      assert.match(text, /Level 3: \+15% damage/)
+      assert.match(text, /Level 3: \+30% damage/)
       assert.doesNotMatch(text, /Chipped Opal: /, 'a covered buff counts for nothing')
       assert.deepEqual((await aura()).sources.map(({ anchor }) => anchor), [perfect, black])
       await aside(game)
@@ -306,7 +306,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       assert.match(await game.text('#panel'), /No buffs/)
       await game.click(perfect)
       assert.match(await game.text('#panel'), /Its aura reaches 3 gems\./)
-      assert.match((await game.text('#panel')).replace(/\s+/g, ' '), /\+54% attack speed within 7\.8/)
+      assert.match((await game.text('#panel')).replace(/\s+/g, ' '), /\+35% attack speed within 5\.5/)
       assert.doesNotMatch(await game.text('#panel'), /less wait/)
       assert.deepEqual(sorted((await aura()).reached.map(({ anchor }) => anchor)), sorted([aquamarine, chipped, black]))
       await aside(game)

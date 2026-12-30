@@ -1,4 +1,5 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
+import * as THREE from 'three/webgpu'
 import { play } from './audio'
 import { aimAura } from './auras'
 import { $, signed } from './dom'
@@ -7,12 +8,11 @@ import { fillings } from './fill'
 import { hoverRoute } from './route'
 import { isAdding, only, selectedGems } from './selection'
 import { Command, KINDS, NONE, Phase, What, whatOf } from './sim'
-import { armourColors } from './creatures'
 import { kindColors } from './towers'
 import type { Range } from './view'
 
 const pointer = { x: 0, y: 0, over: false }
-const AURA = armourColors[7]!
+const AURA = new THREE.Color('#d9c7a4')
 /** The answer that two slates of a family would lie too close together. */
 const TOO_NEAR = 18
 /** Pixels at the right in which the words by the pointer go to its left. */
@@ -29,7 +29,7 @@ function tag(text: string, bad = false): void {
 function circles(anchor: number, kind: number, auras: boolean): Range[] {
   const k = sim.kinds[kind]!
   const all: Range[] = [{ anchor, radius: k.range, color: kindColors[kind]! }]
-  const aura = Math.max(k.hasteRadius, k.mightRadius, k.armourRadius, k.taunt)
+  const aura = Math.max(k.hasteRadius, k.mightRadius, k.weakenRadius, k.taunt)
   if (auras && aura > 0 && aura !== k.range) all.push({ anchor, radius: aura, color: AURA })
   return all
 }

@@ -50,7 +50,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       const game = await open()
       const { page } = game
       assert.equal(await page.locator('#slates').getAttribute('aria-checked'), 'false', 'slates are off unless asked for')
-      await game.ask(() => localStorage.setItem('gemtd.best', '{"0-0":111,"0-0-slates":222}'))
+      await game.ask(() => localStorage.setItem('gemtd.best-2', '{"0-0":111,"0-0-slates":222}'))
       await page.click('#slates')
       assert.match(await game.text('#difficulties'), /best 222/)
       await page.click('#slates')
@@ -207,7 +207,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       await game.shot('slates-report')
     },
 
-    /** Slates in saves, in text of the first version, and in the palette. */
+    /** Slates in saves, in text from before the new rules, and in the palette. */
     async slatesSave(open) {
       const game = await open()
       const { page } = game
@@ -224,12 +224,10 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       const byAnchor = (list) => list.toSorted((a, b) => a.anchor - b.anchor)
       assert.deepEqual(byAnchor(await laid(game)), byAnchor(moved))
       assert.equal((await game.state()).options, OPTION.SLATES)
-      const old = JSON.parse(text)
-      delete old.options
-      Object.assign(old, { v: 1, towers: old.towers.filter(([, kind]) => kind < FIRST_SLATE).map((tower) => tower.slice(0, 5)) })
-      assert.ok(await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify(old)), 'a save of the first version')
-      assert.equal((await game.state()).options, 0)
-      await game.ask((text) => window.gemtd.dev.openText(text), text)
+      // From before the numbers of the original map: refused, and the board stays.
+      assert.ok(!await game.ask((text) => window.gemtd.dev.openText(text), JSON.stringify({ ...JSON.parse(text), v: 3 })))
+      assert.match(await game.text('#toast'), /before the new rules/)
+      assert.deepEqual(byAnchor(await laid(game)), byAnchor(moved))
 
       await page.keyboard.press('Backquote')
       await page.click('[data-tab="gems"]')

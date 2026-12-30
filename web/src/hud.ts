@@ -5,7 +5,7 @@ import { EFFECT_MARKS } from './creatures'
 import { dev } from './dev'
 import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { brushing, building, command, ended, ERASER, game, isSlateKind, NO_BRUSH, on, setRemoving, sim, view, withSlates } from './game'
+import { brushing, building, command, ended, ERASER, game, isSlateKind, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { pointsTo } from './preview'
 import { showOffer } from './recipes'
@@ -28,7 +28,10 @@ function stat(id: string, value: number, text = String(value)): void {
 export function drawStats(): void {
   const { state } = game
   const finale = state.wave > state.waves
-  stat('wave', state.wave, finale ? 'Finale' : `${state.wave} / ${state.waves}`)
+  const round = state.wave > 0 ? sim.wave(state.wave) : undefined
+  // A boss has the number of the wave after it, which hasn't begun when it is gone.
+  const shownNumber = round?.boss ? round.number - 1 : state.number
+  stat('wave', state.phase === Phase.Draft ? -state.wave : state.wave, finale || (round?.boss && state.phase >= Phase.Wave) ? roundMark(state.wave) : `${shownNumber} / ${state.numbers}`)
   stat('lives', state.endless ? -1 : state.lives, state.endless ? '∞' : undefined)
   $('lives').classList.toggle('low', state.lives <= state.fullLives / 3)
   stat('gold', state.gold, number(state.gold))
@@ -45,19 +48,19 @@ function drawNext(): void {
   const { state } = game
   const now = state.phase >= Phase.Wave
   const wave = now ? state.wave : state.wave + 1
-  const { look, count, health, armour, colour, flies, boss } = sim.wave(wave)
+  const { look, count, health, colour, flies, boss, speed, toll, taken } = sim.wave(wave)
   const { name, plural, trait } = CREATURES[look]!
   const { name: weak, color } = COLOURS[colour]!
   const types = TYPES.filter((_, type) => sim.kinds[type * QUALITIES]!.damageType === colour).map((type) => type.name)
   const finale = wave > state.waves
   view.showFlight = flies
   view.airborne = now && flies
-  const traits = [boss && !finale ? 'boss' : '', flies ? `${count === 1 ? 'flies' : 'fly'} over the maze` : '', trait].filter(Boolean).join(', ')
+  const traits = [boss && !finale ? 'boss' : '', toll > 0 ? 'a life at every waystone' : '', flies ? `${count === 1 ? 'flies' : 'fly'} over the maze` : '', trait].filter(Boolean).join(', ')
   $('next').innerHTML = `
-    <h2>${finale ? (now ? 'The finale' : 'Next: the finale') : `${now ? 'Wave' : 'Next: wave'} ${wave}`}</h2>
+    <h2>${now ? RoundName(wave) : `Next: ${roundName(wave)}`}</h2>
     <p><b>${count === 1 ? name : `${count} ${plural}`}</b>${traits ? `, ${traits}` : ''}</p>
     <p>${dot(color)}${types.length ? `weak to ${weak}: ${types.join(', ')}` : 'weak to nothing'}</p>
-    <p class="dim">${health > 0 ? `health ${number(health)}, armour ${armour.toFixed(1).replace('.0', '').replace('-', '−')}` : 'All damage before the end is your score'}</p>`
+    <p class="dim">${health > 0 ? `health ${number(health)}, speed ${Math.round(speed * 100) / 100}` : 'All damage before the end is your score'}${taken === 1 ? '' : `, takes ${Math.round(taken * 100)}% damage`}</p>`
 }
 
 /** Makes a card of the hand change to the gem of the dev mode's tool. */

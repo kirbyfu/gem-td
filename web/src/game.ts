@@ -52,6 +52,15 @@ export const newSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[
 export const building = (): boolean => game.state.phase < Phase.Wave
 export const ended = (): boolean => game.state.phase >= Phase.Over
 export const at = (cell: number): number => (cell >= 0 ? game.cells[cell]! : 0)
+/** What a round is called: a wave by its number, the boss, or the finale. */
+export function roundName(round: number): string {
+  const { boss, number } = sim.wave(round)
+  return !boss ? `wave ${number}` : round > game.state.waves ? 'the finale' : 'the boss'
+}
+/** The same as the start of a sentence. */
+export const RoundName = (round: number): string => roundName(round).replace(/^./, (letter) => letter.toUpperCase())
+/** The same where there is little room. */
+export const roundMark = (round: number): string => roundName(round).replace('wave ', '').replace('the b', 'B').replace('the f', 'F')
 /** Whether slates are part of this run. */
 export const withSlates = (): boolean => (game.options & Option.Slates) !== 0
 export const isSlate = (anchor: number): boolean => view.slates.all.has(anchor)

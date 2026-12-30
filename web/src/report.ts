@@ -1,6 +1,6 @@
 // After each wave: where creatures got through, and which gem did the most.
 import { $, button, make, number } from './dom'
-import { isTower, on, sim, view } from './game'
+import { isTower, on, RoundName, sim, view } from './game'
 import { named } from './icons'
 import { select } from './selection'
 import { TOWER } from './sim'
@@ -26,6 +26,9 @@ export function leaked(x: number, y: number, health: number, cost: number): void
     near.count++
   }
 }
+
+/** A creature got to a waystone and took lives there. */
+export function tolled(cost: number): void { lives += cost }
 
 export function waveStarted(): void {
   dismiss()
@@ -67,8 +70,9 @@ export function show(wave: number): void {
   const report = $('report')
   const count = leaks.reduce((sum, leak) => sum + leak.count, 0)
   const missed = leaks.find((leak) => leak.x < 0)?.count ?? 0
-  const line = count === 0 ? `Wave ${wave}: none got through` : `Wave ${wave}: ${count} got through, −${lives} ${lives === 1 ? 'life' : 'lives'}`
-  report.replaceChildren(make('p', count ? 'bad' : 'good', line + (missed ? ` (${missed} never hit)` : '')))
+  const cost = `−${lives} ${lives === 1 ? 'life' : 'lives'}`
+  const line = `${RoundName(wave)}: ${count > 0 ? `${count} got through, ${cost}` : lives > 0 ? `stopped on the way, ${cost}` : 'none got through'}`
+  report.replaceChildren(make('p', count || lives ? 'bad' : 'good', line + (missed ? ` (${missed} never hit)` : '')))
   report.append(...([['Best this wave', best(true)], ['Best this run', best(false)]] as const).flatMap(([title, one]) => {
     if (!one) return []
     const row = button(`<span>${title}</span>${named(one.kind)}<b>${number(one.damage)}</b>`, () => { if (isTower(one.anchor)) select([one.anchor]) })

@@ -10,47 +10,52 @@ export const TYPES = [
   { name: 'Opal', color: '#ff9fd8', about: 'Makes the gems around it attack faster.' },
   { name: 'Ruby', color: '#ff3a48', about: 'Bursts on impact and hurts everything close by.' },
   { name: 'Sapphire', color: '#4f84ff', about: 'Slows what it hits.' },
-  { name: 'Topaz', color: '#ffb81f', about: 'Strikes several creatures at once.' },
+  { name: 'Topaz', color: '#ffb81f', about: 'Strikes everything around it at once.' },
 ] as const
 
 export const QUALITY_NAMES = ['Chipped', 'Flawed', 'Normal', 'Flawless', 'Perfect', 'Great'] as const
 
 /** Where a Great gem does something its lower qualities don't. */
 const GREAT: Record<number, string> = {
-  2: 'Its lucky hits do many times the damage. Ground creatures only.',
-  5: 'No burst any more: throws fast shots at three creatures.',
+  0: 'Fliers near it take more damage. It also lifts creatures off the ground, where every gem against fliers can hit them.',
+  1: 'Very fast, and makes the gems around it faster.',
+  2: 'Its lucky hits do five times the damage, and ground creatures near it take more from everything. Ground creatures only.',
+  3: 'Poisons and slows a whole group for a full minute.',
+  5: 'Throws fast, bursting shots at three creatures.',
+  6: 'Slows a whole group for a full minute.',
+  7: 'Strikes everything around it, and from each its lightning leaps on to two more.',
 }
 
 /** The thirteen specials in the order of their kinds, each with its upgrades. `voice` is the gem it sounds like. */
 export const SPECIALS = [
   { color: '#1fbf7f', voice: 3, forms: [
-    ['Malachite', 'Shoots at three creatures at once.'],
-    ['Vivid Malachite', 'Shoots at four creatures at once.'],
-    ['Mighty Malachite', 'Hits everything in range at once.'],
+    ['Malachite', 'Shoots at everything around it at once.'],
+    ['Vivid Malachite', 'Hits three times as hard, and further.'],
+    ['Mighty Malachite', 'A heavy shot for everything around it.'],
   ] },
   { color: '#c3d2e6', voice: 6, forms: [
     ['Silver', 'Its hits burst and slow a whole group.'],
-    ['Sterling Silver', 'Hits harder and slows the group more.'],
+    ['Sterling Silver', 'Hits harder and reaches further.'],
     ['Silver Knight', 'Heavy bursts that slow the whole group.'],
   ] },
   { color: '#ff5b36', voice: 5, forms: [
     ['Star Ruby', 'Burns everything near it, all the time.'],
     ['Blood Star', 'Burns hotter and a little further.'],
-    ['Fire Star', 'A fierce fire around it that ignores armour.'],
+    ['Fire Star', 'A fierce, wide fire around it.'],
   ] },
   { color: '#6fe08f', voice: 1, forms: [
-    ['Jade', 'Fast hits that poison and slow a lot.'],
-    ['Asian Jade', 'Stronger poison on top of a heavy slow.'],
+    ['Jade', 'Slows, and its poison piles up with every hit.'],
+    ['Asian Jade', 'Twice the poison, and it also slows what is close to its target.'],
     ['Lucky Asian Jade', 'Adds small chances to stun, hit very hard or find gold.'],
   ] },
   { color: '#ff4f86', voice: 0, forms: [
-    ['Red Crystal', 'Fliers only. Strips armour from every flier in range.'],
-    ['Red Crystal Facet', 'Reaches further and strips more armour from fliers.'],
+    ['Red Crystal', 'Fliers only. Every flier near it takes more damage.'],
+    ['Red Crystal Facet', 'Reaches further, and fliers near it take even more damage.'],
     ['Rose Quartz Crystal', 'The strongest guard against fliers.'],
   ] },
   { color: '#c3122f', voice: 5, forms: [
-    ['Blood Stone', 'Quick, very wide bursts.'],
-    ['Ancient Blood Stone', 'Huge bursts that can set a creature on fire.'],
+    ['Blood Stone', 'Wide bursts, and now and then lightning that leaps through three creatures.'],
+    ['Ancient Blood Stone', 'Fast, wide bursts, and heavy lightning through four creatures.'],
   ] },
   { color: '#6a55c8', voice: 4, forms: [
     ['Black Opal', 'Makes the gems around it hit harder.'],
@@ -61,24 +66,24 @@ export const SPECIALS = [
     ['Enchanted Emerald', 'Stuns more often and can hit very hard.'],
   ] },
   { color: '#ffcf3f', voice: 0, forms: [
-    ['Gold', 'Hits break armour for a while and are often doubled.'],
-    ['Egyptian Gold', 'Faster, and breaks even more armour.'],
+    ['Gold', 'What it hits takes more damage from everything for a while. Often hits for double.'],
+    ['Egyptian Gold', 'Faster, with lucky hits of four times the damage. What it hits takes even more.'],
   ] },
   { color: '#ff86c4', voice: 2, forms: [
     ['Pink Diamond', 'Ground only. A lucky hit does five times the damage.'],
     ['Great Pink Diamond', 'Ground only. Lucky hits are enormous.'],
   ] },
   { color: '#b7f03a', voice: 7, forms: [
-    ['Uranium 238', 'Hurts and slows everything close to it without pause.'],
-    ['Uranium 235', 'Reaches further, but only slows what is close.'],
+    ['Uranium 238', 'Hurts and slows everything around it without pause.'],
+    ['Uranium 235', 'Burns twice as hot and reaches further.'],
   ] },
   { color: '#ffe36b', voice: 6, forms: [
     ['Yellow Sapphire', 'Wide bursts that slow the whole group.'],
-    ['Star Yellow Sapphire', 'Bigger bursts, and helps the gems around it hit harder.'],
+    ['Star Yellow Sapphire', 'Bigger, faster bursts that slow more.'],
   ] },
   { color: '#2ee6ff', voice: 1, forms: [
-    ['Tourmaline', 'Can start a storm on a creature. Strips armour around it.'],
-    ['Paraiba Tourmaline', 'Stronger storms, and strips more armour around it.'],
+    ['Tourmaline', 'Strikes a second creature with each hit, sometimes with a burst. Ground creatures near it take more damage.'],
+    ['Paraiba Tourmaline', 'Stronger bursts, and ground creatures near it take even more damage.'],
   ] },
 ] as const
 
@@ -86,7 +91,7 @@ export const SPECIALS = [
 export const SLATES = [
   { name: 'Hold', color: '#ffd24a', voice: 7, about: 'Stops a creature that steps on it, and the towers around it turn on that one.' },
   { name: 'Air', color: '#b983ff', voice: 0, about: 'Shoots at fliers.' },
-  { name: 'Ancient', color: '#fff1cf', voice: 2, about: 'Stops what passes for long, also in the air, and breaks its armour. More of them break more.' },
+  { name: 'Ancient', color: '#fff1cf', voice: 2, about: 'Stops what passes for long, also in the air, and makes it take more damage. More of them add to that.' },
   { name: 'Opal Vein', color: '#ff9fe0', voice: 4, about: 'Hits what walks over it, and makes the gems around it attack faster.' },
   { name: 'Slow', color: '#7ab8ff', voice: 6, about: 'Whatever it hits stays slower for good, bosses too.' },
   { name: 'Wraith', color: '#ff5470', voice: 5, about: 'What it hits blows up if it dies soon after. Also makes the gems far around it attack faster.' },
@@ -147,7 +152,7 @@ export const ATTACKS: readonly Attack[] = [
   GLINT, NEEDLE, GLINT, ORB, FROST, { ...NEEDLE, hit: 'splash' }, DROP, VENOM, ORB, GLINT, { ...NEEDLE, hit: 'splash' }, VENOM,
 ]
 
-/** Damage types and armour colours share these. The last is armour of no colour. */
+/** Damage types and the colours of creatures share these. The last two are for the boss and the finale, which nothing is strong against. */
 export const COLOURS = [
   { name: 'violet', color: '#b06cff' },
   { name: 'water', color: '#3fe0dc' },
@@ -156,15 +161,20 @@ export const COLOURS = [
   { name: 'red', color: '#ff5348' },
   { name: 'blue', color: '#4b86ff' },
   { name: 'yellow', color: '#ffcf3a' },
+  { name: 'pink', color: '#ff52c5' },
+  { name: 'no colour', color: '#d9c7a4' },
   { name: 'no colour', color: '#d9c7a4' },
 ] as const
+
+/** By damage type the colour that it does less to. */
+export const WEAK_AGAINST = [3, 6, 7, 0, 5, 4, 1, 2] as const
 
 /** Creatures, by their look. */
 export const CREATURES = [
   { name: 'Walker', plural: 'Walkers', trait: '' },
-  { name: 'Runner', plural: 'Runners', trait: 'fast' },
-  { name: 'Heavy', plural: 'Heavies', trait: 'slow and tough' },
-  { name: 'Mite', plural: 'Mites', trait: 'close together' },
+  { name: 'Runner', plural: 'Runners', trait: '' },
+  { name: 'Heavy', plural: 'Heavies', trait: '' },
+  { name: 'Mite', plural: 'Mites', trait: '' },
   { name: 'Glider', plural: 'Gliders', trait: '' },
   { name: 'Great glider', plural: 'Great gliders', trait: '' },
   { name: 'Colossus', plural: 'Colossi', trait: '' },
@@ -180,18 +190,18 @@ export const PRIORITIES = [
 ] as const
 
 export const MODES = [
-  { name: 'Damage', about: 'Fifty waves, then one creature that never dies. The damage you do to it is your score.', ready: true },
+  { name: 'Damage', about: 'Fifty waves and a boss, then one creature that never dies. The damage you do to it is your score.', ready: true },
   { name: 'Swarm', about: 'Many more creatures. Coming later.', ready: false },
   { name: 'Time', about: 'Beat the clock. Coming later.', ready: false },
 ] as const
 
 export const DIFFICULTIES = [
-  { name: 'Easy', about: 'Creatures with soft armour. Good for learning the recipes.' },
+  { name: 'Easy', about: 'Every hit does a quarter more damage. Good for learning the recipes.' },
   { name: 'Normal', about: 'The standard game.' },
-  { name: 'Hard', about: 'Thick armour. Slow, poison and specials matter.' },
-  { name: 'Extreme', about: 'For players who know every recipe.' },
-  { name: 'Insane', about: 'Very thick armour from the first wave.' },
-  { name: 'Absurd', about: 'Nobody expects you to finish this.' },
+  { name: 'Hard', about: 'Hits do three quarters of their damage. Slows, poison and specials matter.' },
+  { name: 'Extreme', about: 'Hits do half their damage, and late waves are twice as many.' },
+  { name: 'Insane', about: 'Hits do a third of their damage, and the last waves are three times as many.' },
+  { name: 'Absurd', about: 'Hits do a quarter of their damage. Nobody expects you to finish this.' },
 ] as const
 
 /** One colour per leg of the route. */

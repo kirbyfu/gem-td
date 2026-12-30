@@ -10,6 +10,8 @@ export const HEIGHT = ROWS * 2
 export const CELLS = WIDTH * HEIGHT
 export const LEGS = 8
 export const TICK = 1 / 30
+/** Seconds of the game in a real one at normal speed. All its times are those of the original, which was played this fast. */
+export const PACE = 1.4
 
 export const NONE = 0xffffffff
 /** Of the basic kinds, which come first: `type * QUALITIES + quality`. */
@@ -30,11 +32,11 @@ export const What = { Empty: 0, Rock: 1, Drafted: 2, Tower: 3 } as const
 export const Event = {
   Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
   WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
-  Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Storm: 25,
-  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30,
+  Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Nova: 25,
+  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32,
 } as const
 /** Bits of a creature's effects. */
-export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, ArmourDown: 16, Marked: 32 } as const
+export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, Weakened: 16, Marked: 32, Lifted: 64 } as const
 /** Numbers per record in the buffers. */
 export const TOWER = 12
 export const CREATURE = 10
@@ -45,6 +47,8 @@ export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
   level: number; levelPrice: number; kills: number; alive: number; length: number; tick: number; placed: number; hand: number[]
   mode: number; difficulty: number; score: number
+  /** The number of the wave that is on or was last, and the highest there is. `wave` counts rounds, and a boss has one too. */
+  number: number; numbers: number
   /** Bits of `Option`. */
   options: number
   /** Whether a dev command has ever changed this run, and whether leaks cost no lives. */
@@ -80,12 +84,16 @@ export interface Offer { command: number; arg: number; result: number; used: num
 export interface Fit { number: number; chosen: number; gems: number[] }
 /** What a gem does with its buffs, as listed at `sim_buffs` in sim/exports.blood. Shares are what is added; `...From` is an anchor or -1. */
 export interface Buffs {
-  attacks: number; plainAttacks: number; low: number; high: number; burn: number; poison: number; storm: number; power: number
+  attacks: number; plainAttacks: number; low: number; high: number; burn: number; poison: number; nova: number; power: number
   haste: number; hasteFrom: number; might: number; mightFrom: number; level: number; levelShare: number
   /** What slates add to that. */
   slateHaste: number; slateHasteFrom: number; slateMight: number; slateMightFrom: number
   /** Damage added for kills. */
   grown: number
+  /** Of one dose. */
+  venom: number
+  /** Speed that counts besides `haste`. */
+  rush: number; rushFrom: number
 }
 /** A tower that an aura reaches. `covered` when others already give it as much. */
 export interface Reached { anchor: number; covered: boolean }
@@ -93,31 +101,44 @@ export interface Recipe { result: number; from: number[] }
 /** A slate is made of `gem` and one of `beside` from the same draft, or of the two slates in `parts`. */
 export interface SlateRecipe { result: number; gem: number; beside: number[]; parts: number[] }
 export const Shape = { Around: 0, Line: 1, Cone: 2, One: 3 } as const
-export interface Spell { shape: number; damage: number; reach: number; width: number; most: number; air: boolean; slow: number; slowTime: number; armour: number; armourTime: number }
-export interface Wave { look: number; count: number; health: number; speed: number; armour: number; colour: number; flies: boolean; boss: boolean }
+export interface Spell { shape: number; damage: number; reach: number; width: number; most: number; air: boolean; slow: number; slowTime: number; weaken: number; weakenTime: number }
+/** One round. `number` is the wave's own; `boss` is set for the boss and the finale, which have none. `toll` is lives lost at each waystone, `taken` what the difficulty multiplies damage by. */
+export interface Wave { look: number; count: number; health: number; speed: number; number: number; colour: number; flies: boolean; boss: boolean; gap: number; toll: number; taken: number }
 export interface Chances { levels: number; quality: number[]; price: number }
 /** The columns of a kind, as listed at `sim_kind` in sim/exports.blood. */
 export interface Kind {
   low: number; high: number; cooldown: number; range: number; hits: number; damageType: number; shotSpeed: number; targets: number
   splash: number; slow: number; slowTime: number; slowRadius: number; poison: number; poisonTime: number; burn: number
-  critChance: number; crit: number; stunChance: number; stunTime: number; stormChance: number; storm: number; stormTime: number
-  armourHit: number; armourAura: number; armourRadius: number; haste: number; hasteRadius: number; might: number; mightRadius: number
+  critChance: number; crit: number; stunChance: number; stunTime: number; novaChance: number; nova: number; novaRadius: number
+  /** Shares added to the damage that creatures take: by a hit, and by being near. */
+  weakenHit: number; weakenAura: number; weakenRadius: number; haste: number; hasteRadius: number; might: number; mightRadius: number
   goldChance: number; next: number; price: number
-  /** Attacks per second that the speed aura adds, as a share. */
-  quicker: number
+  /** What it does to creatures of the colour that it is weak against. */
+  weak: number
   /** Share of its damage that a level adds, and how many levels there are; 0 is no end. */
   perLevel: number; levels: number; perKill: number
   /** Slates: whether it stops what it hits and can't stop again at once, and for how long at most. */
-  grabs: number; stunMost: number; armourHitAir: number; perOther: number; perOtherAir: number; taunt: number
+  grabs: number; stunMost: number; weakenHitAir: number; perOther: number; perOtherAir: number; taunt: number
   drag: number; burnReach: number; mightPerLevel: number; blast: number; blastRadius: number; blastOuter: number
   castChance: number; spell: number; spells: number
+  /** Half the burst is left out to here. */
+  splashOuter: number
+  /** Whether its attacks are a glow without hits of their own. */
+  burns: number
+  venom: number; venomTime: number; venomMost: number; weakenTime: number
+  /** Lightning that leaps on: whether it starts on the target, over how many, the radius of the last, and the damage of each. */
+  chainChance: number; chainStarts: number; links: number; linkSplash: number
+  link1Low: number; link1High: number; link2Low: number; link2High: number; link3Low: number; link3High: number; link4Low: number; link4High: number
+  weakenAir: number; lifts: number; liftChance: number; liftRadius: number; liftTime: number
 }
 const COLUMN_NAMES = [
   'low', 'high', 'cooldown', 'range', 'hits', 'damageType', 'shotSpeed', 'targets', 'splash', 'slow', 'slowTime', 'slowRadius', 'poison',
-  'poisonTime', 'burn', 'critChance', 'crit', 'stunChance', 'stunTime', 'stormChance', 'storm', 'stormTime', 'armourHit', 'armourAura',
-  'armourRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price', 'quicker',
-  'perLevel', 'levels', 'perKill', 'grabs', 'stunMost', 'armourHitAir', 'perOther', 'perOtherAir', 'taunt', 'drag', 'burnReach', 'mightPerLevel',
-  'blast', 'blastRadius', 'blastOuter', 'castChance', 'spell', 'spells',
+  'poisonTime', 'burn', 'critChance', 'crit', 'stunChance', 'stunTime', 'novaChance', 'nova', 'novaRadius', 'weakenHit', 'weakenAura',
+  'weakenRadius', 'haste', 'hasteRadius', 'might', 'mightRadius', 'goldChance', 'next', 'price', 'weak',
+  'perLevel', 'levels', 'perKill', 'grabs', 'stunMost', 'weakenHitAir', 'perOther', 'perOtherAir', 'taunt', 'drag', 'burnReach', 'mightPerLevel',
+  'blast', 'blastRadius', 'blastOuter', 'castChance', 'spell', 'spells', 'splashOuter', 'burns', 'venom', 'venomTime', 'venomMost', 'weakenTime',
+  'chainChance', 'chainStarts', 'links', 'linkSplash', 'link1Low', 'link1High', 'link2Low', 'link2High', 'link3Low', 'link3High', 'link4Low', 'link4High',
+  'weakenAir', 'lifts', 'liftChance', 'liftRadius', 'liftTime',
 ] as const
 
 /** Parts of a number from `Sim.cells`. */
@@ -202,7 +223,7 @@ class Shared<T extends Float32Array | Float64Array | Uint32Array | Uint8Array> {
 /** Points in the longest route there could be. */
 const MAX_POINTS = (CELLS + 2) * LEGS
 /** The numbers of `sim_stats`, where those of the waves begin, and how many each wave has. */
-const STATS = 174
+const STATS = 177
 const STATS_WAVES = 21
 const PER_WAVE = 3
 
@@ -252,7 +273,7 @@ export class Sim {
     this.u32 = new Shared(wasm, Uint32Array, CELLS)
     this.chosen = new Shared(wasm, Uint32Array, COLUMNS * ROWS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
-    this.f32 = new Shared(wasm, Float32Array, 64)
+    this.f32 = new Shared(wasm, Float32Array, 80)
     this.f64 = new Shared(wasm, Float64Array, COLUMNS * ROWS * 2 * 5)
     this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
     this.coverageBuffer = new Shared(wasm, Float32Array, MAX_POINTS)
@@ -288,7 +309,7 @@ export class Sim {
     return {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
-      mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!,
+      mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!, number: s[29]!, numbers: s[30]!,
     }
   }
 
@@ -312,11 +333,10 @@ export class Sim {
     }
   }
 
-  /** The damage behind the score, and what the difficulty multiplies it by. */
-  scored(): { damage: number; times: number } {
+  /** The damage behind the score. */
+  scored(): number {
     this.wasm.sim_score(this.run, this.f64.at, this.f64.length)
-    const [damage, times] = this.f64.view as unknown as [number, number]
-    return { damage, times }
+    return this.f64.view[0]!
   }
 
   dealt(): Dealt[] {
@@ -396,9 +416,9 @@ export class Sim {
   /** What the gem at an anchor does with its buffs, for a drafted one if it were kept. */
   buffs(cell: number): Buffs {
     this.wasm.sim_buffs(this.run, cell, this.f32.at, this.f32.length)
-    const [attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown] = this.f32.view as unknown as number[] as [
-      number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
-    return { attacks, plainAttacks, low, high, burn, poison, storm, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown }
+    const [attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom] = Array.from(this.f32.view) as [
+      number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number]
+    return { attacks, plainAttacks, low, high, burn, poison, nova, power, haste, hasteFrom, might, mightFrom, level, levelShare, slateHaste, slateHasteFrom, slateMight, slateMightFrom, grown, venom, rush, rushFrom }
   }
 
   /** The other towers that the auras of a kind reach from an anchor, whether it stands there or not. */
@@ -425,8 +445,8 @@ export class Sim {
 
   wave(wave: number): Wave {
     this.wasm.sim_wave(this.run, wave, this.f32.at, this.f32.length)
-    const [look, count, health, speed, armour, colour, flies, boss] = this.f32.view as unknown as [number, number, number, number, number, number, number, number]
-    return { look, count, health, speed, armour, colour, flies: flies === 1, boss: boss === 1 }
+    const [look, count, health, speed, number, colour, flies, boss, gap, toll, taken] = Array.from(this.f32.view) as [number, number, number, number, number, number, number, number, number, number, number]
+    return { look, count, health, speed, number, colour, flies: flies === 1, boss: boss === 1, gap, toll, taken }
   }
 
   readTowers(): void {
@@ -465,8 +485,8 @@ export class Sim {
 
   private readSpell(number: number): Spell {
     this.wasm.sim_spell(number, this.f32.at, this.f32.length)
-    const [shape, damage, reach, width, most, air, slow, slowTime, armour, armourTime] = this.f32.view as unknown as [number, number, number, number, number, number, number, number, number, number]
-    return { shape, damage, reach, width, most, air: air === 1, slow, slowTime, armour, armourTime }
+    const [shape, damage, reach, width, most, air, slow, slowTime, weaken, weakenTime] = this.f32.view as unknown as [number, number, number, number, number, number, number, number, number, number]
+    return { shape, damage, reach, width, most, air: air === 1, slow, slowTime, weaken, weakenTime }
   }
 
   private readRecipes(): Recipe[] {

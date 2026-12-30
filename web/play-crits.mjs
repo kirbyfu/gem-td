@@ -52,7 +52,7 @@ export const crits = (OUT) => ({
     /** An empty board with gems beside the route, and its wave on its way. */
     const stage = (wave, gems) => game.ask(({ wave, gems, put }) => {
       const { dev, sim, command } = window.gemtd
-      const said = dev.openText(JSON.stringify({ v: 1, seed: 5, mode: 0, difficulty: 1, wave, gold: 0, lives: 10, chances: 1, kills: 0, hand: [0, 6, 12, 18, 24], placed: [], ready: true, rocks: [], towers: [] }))
+      const said = dev.openText(JSON.stringify({ v: 4, options: 0, seed: 5, mode: 0, difficulty: 1, wave, gold: 0, lives: 15, chances: 1, kills: 0, hand: [0, 6, 12, 18, 24], placed: [], ready: true, rocks: [], towers: [] }))
       if (!said) throw new Error('the board was refused')
       const { points } = sim.route()
       let from = 45

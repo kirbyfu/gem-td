@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { COMBINE_FLASH, SPECIAL_FLASH } from './audio'
 import { worldX, worldZ } from './board'
 import { ATTACKS, CREATURES, KIND_LOOKS } from './content'
-import { armourColors } from './creatures'
+import { plateColors } from './creatures'
 import { $, retrigger } from './dom'
 import { Band, Look } from './effects'
 import { sim, view } from './game'
@@ -30,8 +30,8 @@ let thin = 1
 let wait = 0
 /** Anchors of the gems that go into that fusion. */
 let parts: number[] = []
-/** The armour colour of the creatures on the board. */
-let armour = 7
+/** The colour of the creatures on the board. */
+let plate = 7
 /** When a tower that hits all in range last showed it: some do four times a second. */
 const pulsedAt = new Float32Array(CELLS).fill(-10)
 
@@ -218,7 +218,7 @@ export function cleared(x: number, y: number): void {
 
 export function waveStarted(wave: number): void {
   const { colour, look } = sim.wave(wave)
-  armour = colour
+  plate = colour
   const [x, y] = middle(sim.stops[0]!)
   view.effects.ring(x, y, 0.8, 2.6, 0.9, PORTAL, Band.Shock, 1, 1.3)
   view.effects.burst(x, y, 0.3, PORTAL, 34, 4.4, 0.1, Look.Streak, 2)
@@ -227,8 +227,8 @@ export function waveStarted(wave: number): void {
   if (look < BOSS) return
   // Those who come alone are announced.
   const title = $('title')
-  title.innerHTML = `<b>${CREATURES[look]!.name}</b><span>${look === BOSS ? 'It costs five lives' : 'It cannot die. Hurt it.'}</span>`
-  title.style.setProperty('--tint', `#${armourColors[colour]!.getHexString()}`)
+  title.innerHTML = `<b>${CREATURES[look]!.name}</b><span>${look === BOSS ? 'It costs a life at every waystone' : 'It cannot die. Hurt it.'}</span>`
+  title.style.setProperty('--tint', `#${plateColors[colour]!.getHexString()}`)
   retrigger(title, 'show')
 }
 
@@ -239,7 +239,7 @@ export function spawned(look: number): void {
   view.effects.burst(x, y, 0.4, PORTAL, boss ? 70 : some(5), boss ? 7 : 2.4, boss ? 0.16 : 0.08, Look.Streak, 2)
   if (!boss) return
   view.jolt(0.45)
-  for (let i = 0; i < 3; i++) view.effects.ring(x, y, 0.6, 3.4 + i * 0.8, 1.1, i === 1 ? armourColors[armour]! : PORTAL, Band.Shock, 1.8, 1.4, i * 0.22)
+  for (let i = 0; i < 3; i++) view.effects.ring(x, y, 0.6, 3.4 + i * 0.8, 1.1, i === 1 ? plateColors[plate]! : PORTAL, Band.Shock, 1.8, 1.4, i * 0.22)
   view.effects.burst(x, y, 0.2, DUST, 22, 5, 0.9, Look.Smoke, 1)
 }
 
@@ -265,7 +265,7 @@ export function hit(kind: number, x: number, y: number, splash: number, id: numb
   view.creatures.flinch(id)
   const at = view.creatures.where(id)
   const [wx, wz] = at ? [at.x, at.z] : [worldX(x), worldZ(y)]
-  const high = air()
+  const high = air() + (at?.raised ?? 0)
   const wave = splash === 0 || waves.take()
   const sparkle = sparks.take()
   const flash = (tint: THREE.Color, size: number, look: number = Look.Glow): void => { if (sparkle) effects.particle(wx, high, wz, 0, 0, 0, tint, 1.3, size * power, 0.16, look) }
@@ -313,11 +313,12 @@ export function hit(kind: number, x: number, y: number, splash: number, id: numb
   }
 }
 
-/** Lightning from a gem to what it strikes. */
-export function beam(kind: number, x: number, y: number, x2: number, y2: number): void {
-  if (!bolts.take()) return
+/** Lightning to what it strikes, from a gem or from the creature before. Answers whether it is drawn. */
+export function beam(kind: number, x: number, y: number, x2: number, y2: number): boolean {
+  if (!bolts.take()) return false
   const step = KIND_LOOKS[kind]!.step
   view.effects.arc(worldX(x), 0.9, worldZ(y), worldX(x2), air(), worldZ(y2), kindColors[kind]!, 0.075 + step * 0.014, 0.42, 0.2)
+  return true
 }
 
 export function stunned(x: number, y: number): void {
@@ -325,13 +326,25 @@ export function stunned(x: number, y: number): void {
   view.effects.burst(x, y, air() + 0.5, STUN, some(4), 1.4, 0.16, Look.Star, 1.4)
 }
 
-export function storm(kind: number, x: number, y: number): void {
+/** A burst of lightning round a creature. */
+export function nova(kind: number, x: number, y: number, radius: number): void {
+  if (!waves.take()) return
   const own = kindColors[kind]!
   const [wx, wz] = [worldX(x), worldZ(y)]
   // Strikes from above.
   for (let i = 0; i < 3; i++) view.effects.arc(wx + (Math.random() - 0.5) * 2, 5, wz - 1 - Math.random(), wx, air(), wz, own, 0.13, 0.7, 0.3 + i * 0.06)
-  view.effects.ring(x, y, 1.5, 0.2, 0.5, own, Band.Soft, 0.5, 1)
+  view.effects.ring(x, y, 0.2, radius, 0.4, own, Band.Shock, 0.6, 0.7)
   view.effects.burst(x, y, 0.9, own, some(12), 3.4, 0.09, Look.Streak, 2)
+}
+
+/** A creature is taken off the ground. */
+export function lifted(kind: number, x: number, y: number): void {
+  const own = kindColors[kind]!
+  view.effects.ring(x, y, 0.9, 0.3, 0.5, own, Band.Rune, 0.5, 1.1)
+  for (let i = 0; i < some(10); i++) {
+    const angle = Math.random() * Math.PI * 2
+    view.effects.particle(worldX(x) + Math.cos(angle) * 0.5, 0.1, worldZ(y) + Math.sin(angle) * 0.5, 0, 2 + Math.random() * 1.5, 0, own, 1.4, 0.09, 0.7, Look.Streak, 0, 1, 0.6)
+  }
 }
 
 /** A spell of a slate at x, y, towards the creature at x2, y2. */
@@ -377,10 +390,10 @@ export function levelled(kind: number, x: number, y: number): void {
 }
 
 export function died(look: number, x: number, y: number, id: number): void {
-  const own = armourColors[armour]!
+  const own = plateColors[plate]!
   const { effects } = view
   const at = view.creatures.where(id)
-  view.creatures.die(id, look, at?.x ?? worldX(x), at?.z ?? worldZ(y), armour)
+  view.creatures.die(id, look, at?.x ?? worldX(x), at?.z ?? worldZ(y), plate)
   const high = air()
   if (look < BOSS) {
     effects.shatter(x, y, high, own, some(6), 3.2, 0.1, 0.5)

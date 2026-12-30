@@ -193,7 +193,7 @@ export function effects(mix: Mix) {
       if (kill && size > 0) crowded('crit', 'crit-kill', 'crit-kill', -6, pan)
     },
     stun(pan: number): void { crowded('status', 'stun', `stun-${variant('stun', 2)}` as Clip, -10, pan) },
-    /** A storm or a fire has taken hold of a creature. */
+    /** Lightning and other wonders. That of a Blood Stone has fire in it. */
     storm(shape: number, pan: number): void {
       const name = shape === ANCIENT_BLOOD_STONE ? 'burn' : 'storm'
       if (ready(name, 0.25)) mix.play(`${name}-${variant(name, 2)}` as Clip, { db: -9, pan, rate: loose(), bus: 'battle' })

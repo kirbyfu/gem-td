@@ -11,9 +11,11 @@ const DIALOGS = ['start', 'ask', 'end']
 export const waiting = (): boolean => DIALOGS.some((id) => !$(id).hidden)
 
 type Scores = Record<string, number>
+/** Where the best scores are kept. Those under `best` are from other rules, so they stay there and compare with nothing. */
+const BEST = 'best-2'
 /** Runs with slates have scores of their own. */
 const scoreKey = (mode: number, difficulty: number, options: number): string => `${mode}-${difficulty}${options & Option.Slates ? '-slates' : ''}`
-const scoreOf = (mode: number, difficulty: number, options: number): number => recall<Scores>('best', {})[scoreKey(mode, difficulty, options)] ?? 0
+const scoreOf = (mode: number, difficulty: number, options: number): number => recall<Scores>(BEST, {})[scoreKey(mode, difficulty, options)] ?? 0
 
 function open(id: string): void {
   for (const other of DIALOGS) $(other).hidden = other !== id
@@ -135,7 +137,7 @@ function verdict(): HTMLElement {
   if (state.phase !== Phase.Over) return make('p', '', old ? `Your best on ${runName()} is ${number(old)}.` : `No score on ${runName()} yet.`)
   if (state.dev) return make('p', '', `A dev run, so this is not kept as a best score.${old ? ` Your best on ${runName()} is ${number(old)}.` : ''}`)
   if (state.score <= old) return make('p', '', `Your best on ${runName()} is ${number(old)}.`)
-  remember('best', { ...recall<Scores>('best', {}), [key]: state.score })
+  remember(BEST, { ...recall<Scores>(BEST, {}), [key]: state.score })
   return make('p', 'good', old ? `New best on ${runName()}! It was ${number(old)}.` : `Your first score on ${runName()}.`)
 }
 

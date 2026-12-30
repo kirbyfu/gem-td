@@ -4,10 +4,10 @@ import { hearFrom, pan } from './audio-mood'
 import { worldX, worldZ } from './board'
 import { fireVoice, KIND_LOOKS } from './content'
 import { named } from './icons'
-import { $, make, retrigger, toast } from './dom'
+import { $, make, number, retrigger, toast } from './dom'
 import * as crits from './crits'
 import * as feel from './feel'
-import { game, on, sim, view } from './game'
+import { game, on, RoundName, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
 import { moved } from './selection'
@@ -149,7 +149,7 @@ function handleEvents(): void {
         break
       }
       case Event.Beam:
-        feel.beam(a, x, y, e[at + 4]!, e[at + 5]!)
+        if (feel.beam(a, x, y, e[at + 4]!, e[at + 5]!) && sim.kinds[a]!.chainStarts > 0) play.storm(KIND_LOOKS[a]!.shape, pan(x))
         break
       case Event.Crit: {
         const kill = crits.kills(e, count, i)
@@ -161,9 +161,21 @@ function handleEvents(): void {
         play.stun(pan(x))
         feel.stunned(x, y)
         break
-      case Event.Storm:
+      case Event.Nova:
         play.storm(KIND_LOOKS[a]!.shape, pan(x))
-        feel.storm(a, x, y)
+        feel.nova(a, x, y, value)
+        break
+      case Event.Lifted:
+        play.storm(KIND_LOOKS[a]!.shape, pan(x))
+        feel.lifted(a, x, y)
+        break
+      case Event.Toll:
+        report.tolled(value)
+        if (value === 0) break
+        play.leak()
+        feel.leaked(x, y)
+        float(`−${value} ${value === 1 ? 'life' : 'lives'}`, x, y)
+        retrigger($('hurt'), 'show')
         break
       case Event.GoldFound:
         play.gold()
@@ -193,7 +205,7 @@ function handleEvents(): void {
         // The finale is followed by its score.
         if (a > game.state.waves) break
         play.waveEnd()
-        toast(`Wave ${a} is over: +${value} gold`)
+        toast(`${RoundName(a)} is over: ${number(sim.stats().waves[a - 1]!.gold)} gold earned`)
         report.show(a)
         break
       case Event.Scored:

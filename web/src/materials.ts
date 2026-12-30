@@ -143,7 +143,7 @@ const TURN = Math.PI * 2
 
 /**
  * Creatures. Legs and wings move by what the texture coordinates say (docs/ASSETS.md).
- * Copy: place and yaw; width, height and lean; armour colour and flash (above 1 it falls to dust); stride, tip over,
+ * Copy: place and yaw; width, height and lean; colour of its plates and flash (above 1 it falls to dust); stride, tip over,
  * effects as bits, seed.
  */
 export function creatureMaterial(spill: Spill): THREE.Material {
@@ -191,14 +191,14 @@ export function creatureMaterial(spill: Spill): THREE.Material {
     const front = max(dot(normal, view), 0)
     const under = min(spill.at(world as unknown as Vec3).rgb.mul(0.4), 0.45)
     const flesh = vec3(0.07, 0.065, 0.085)
-    const armour = own.rgb.mul(select(torn.greaterThan(0.5).and(fract(local.z.mul(4.5).add(local.x.mul(2.2))).lessThan(0.2)), 0.12, 1))
-    const base = mix(flesh, armour, about.r).toVar()
-    // Each effect takes over the parts that aren't armour, whose colour has to stay readable.
+    const plate = own.rgb.mul(select(torn.greaterThan(0.5).and(fract(local.z.mul(4.5).add(local.x.mul(2.2))).lessThan(0.2)), 0.12, 1))
+    const base = mix(flesh, plate, about.r).toVar()
+    // Each effect takes over the parts that aren't plates, whose colour has to stay readable.
     const rest = about.r.mul(-0.62).add(1)
     base.assign(mix(base, vec3(0.35, 0.72, 1.0), slow.mul(0.5).mul(rest)))
     base.assign(mix(base, vec3(0.16, 0.75, 0.2), poison.mul(sin(clock.mul(5).add(seed)).mul(0.12).add(0.45)).mul(rest)))
     base.assign(mix(base, vec3(1.0, 0.42, 0.08), burn.mul(sin(clock.mul(23).add(seed)).mul(0.2).add(0.6)).mul(rest)))
-    // Kept below white, where all armour would look the same.
+    // Kept below white, where all plates would look the same.
     const lit = base.mul(daylight(normal as unknown as Vec3).mul(0.68).add(under).add(0.06)).mul(about.a.mul(0.75).add(0.25))
     const inner = own.rgb.mul(about.r).mul(0.1)
     const rim = mix(own.rgb, vec3(0.8, 0.9, 1.0), 0.35).mul(float(1).sub(front).pow(3)).mul(0.5)

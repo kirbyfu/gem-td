@@ -4,10 +4,10 @@ import './results.css'
 import { play } from './audio'
 import { COLOURS, CREATURES, DIFFICULTIES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, number } from './dom'
-import { game, sim, view, withSlates } from './game'
+import { game, roundMark, RoundName, roundName, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { select } from './selection'
-import { Phase, QUALITIES, TICK, type Dealt, type Stats, type Top } from './sim'
+import { PACE, Phase, QUALITIES, TICK, type Dealt, type Stats, type Top } from './sim'
 
 /** Rows of a ranking before the rest is asked for. */
 const FIRST = 10
@@ -34,14 +34,13 @@ function hero(stats: Stats, verdict: HTMLElement): HTMLElement {
   const { state } = game
   const top = make('div', 'hero')
   if (state.phase === Phase.Over) {
-    const { damage, times } = sim.scored()
+    const damage = sim.scored()
     const score = make('div', 'big', number(state.score))
     score.dataset.score = String(state.score)
     // Cut off as the simulation cuts the score off, so that the sum can be checked by hand.
     const tenths = Math.floor(damage * 10 + 0.0001) / 10
-    const difficulty = DIFFICULTIES[state.difficulty]!.name
-    const how = times === 1 ? `All of it damage to ${CREATURES[FINALE]!.name}. ${difficulty} counts it once.`
-      : `${tenths.toLocaleString('en', { maximumFractionDigits: 1 })} damage to ${CREATURES[FINALE]!.name} × ${times} for ${difficulty}`
+    const { taken } = sim.wave(state.wave)
+    const how = `${tenths.toLocaleString('en', { maximumFractionDigits: 1 })} damage to ${CREATURES[FINALE]!.name}${taken === 1 ? '' : `, which takes ${Math.round(taken * 100)}% of it on ${DIFFICULTIES[state.difficulty]!.name}`}`
     top.append(make('h2', '', 'All waves held'), score, make('p', 'how', how), verdict)
   } else {
     const { look, count, colour, flies } = sim.wave(state.wave)
@@ -50,12 +49,12 @@ function hero(stats: Stats, verdict: HTMLElement): HTMLElement {
     const weak = TYPES.filter((_, type) => sim.kinds[type * QUALITIES]!.damageType === colour).map((type) => type.name).join(' and ')
     const who = count === 1 ? `The ${name}` : `${through} of ${count} ${plural}`
     top.append(
-      make('h2', '', 'They got through'), make('div', 'big', `Wave ${state.wave} <small>of ${state.waves}</small>`),
+      make('h2', '', 'They got through'), make('div', 'big', sim.wave(state.wave).boss ? `${RoundName(state.wave)} <small>after wave ${sim.wave(state.wave).number - 1}</small>` : `Wave ${state.number} <small>of ${state.numbers}</small>`),
       make('p', 'how', `${who} got through and took your last ${lives === 1 ? 'life' : `${lives} lives`}. ${count === 1 ? 'It is' : 'They are'} weak to ${COLOURS[colour]!.name}${weak ? ` (${weak})` : ''}${flies ? ' and fly over the maze' : ''}.`),
       verdict,
     )
   }
-  if (stats.since > 1) top.append(make('p', 'since', `Opened in wave ${stats.since} without its history: all but damage and creatures stopped counts from there.`))
+  if (stats.since > 1) top.append(make('p', 'since', `Opened in ${roundName(stats.since)} without its history: all but damage and creatures stopped counts from there.`))
   return top
 }
 const FINALE = 7
@@ -146,13 +145,13 @@ function ranking(close: () => void): HTMLElement {
 
 function gold(stats: Stats): HTMLElement[] {
   const { state } = game
-  const earned = stats.killGold + stats.waveGold + stats.foundGold
+  const earned = stats.killGold + stats.foundGold
   const spent = stats.onChances + stats.onUpgrades
   // Only the dev mode gives or takes any other.
   const other = state.gold - (stats.start + earned - spent)
   const line = (what: string, amount: number): string => `<div><dt>${what}</dt><dd>${number(amount)}</dd></div>`
   const box = make('div', 'ledger', `
-    <dl><div class="sum"><dt>Earned</dt><dd>${number(earned)}</dd></div>${line('Kills', stats.killGold)}${line('Ends of waves', stats.waveGold)}${line('Found by gems', stats.foundGold)}</dl>
+    <dl><div class="sum"><dt>Earned</dt><dd>${number(earned)}</dd></div>${line('Kills', stats.killGold)}${line('Found by gems', stats.foundGold)}</dl>
     <dl><div class="sum"><dt>Spent</dt><dd>${number(spent)}</dd></div>${line('Better chances', stats.onChances)}${line('Upgrades', stats.onUpgrades)}</dl>
     <p>${stats.since > 1 ? 'Opened' : 'Began'} with ${number(stats.start)}${other === 0 ? '' : `, ${other > 0 ? 'got' : 'lost'} ${number(Math.abs(other))} in the dev mode`}, <b>${number(state.gold)} left</b></p>`)
   return [make('h3', '', 'Gold'), box, ...(state.wave > stats.since ? [chart(stats)] : [])]
@@ -165,11 +164,11 @@ function chart({ waves, since }: Stats): HTMLElement {
   const figure = make('figure', 'chart', `<figcaption><span>Earned per wave</span><output></output></figcaption><div class="bars" tabindex="0" role="img">${shown.map(({ gold }) => `<i><b style="height:${most.gold > 0 ? (gold / most.gold) * 100 : 0}%"></b></i>`).join('')}</div><div class="axis"></div>`)
   const bars = figure.querySelector<HTMLElement>('.bars')!
   const text = figure.querySelector('output')!
-  const nameOf = (wave: number): string => (wave > game.state.waves ? 'Finale' : `Wave ${wave}`)
-  bars.setAttribute('aria-label', `Gold earned in each wave from ${since} to ${game.state.wave}, the most in wave ${most.wave}. The arrow keys go through them.`)
+  bars.setAttribute('aria-label', `Gold earned in each wave from ${roundMark(since)} to ${roundMark(game.state.wave)}, the most in ${roundName(most.wave)}. The arrow keys go through them.`)
   figure.querySelector('.axis')!.append(...shown.flatMap(({ wave }, i) => {
-    if (wave !== since && wave % 10 !== 0) return []
-    const label = make('span', '', String(wave))
+    const { boss, number } = sim.wave(wave)
+    if (wave !== since && (boss || number % 10 !== 0)) return []
+    const label = make('span', '', roundMark(wave))
     label.style.left = `clamp(5px, ${((i + 0.5) / shown.length) * 100}%, 100% - 8px)`
     return [label]
   }))
@@ -179,7 +178,7 @@ function chart({ waves, since }: Stats): HTMLElement {
     at = i
     bars.children[at]?.classList.add('on')
     const one = shown[at]
-    text.textContent = one ? `${nameOf(one.wave)}: ${number(one.gold)}` : `Most: ${number(most.gold)} in wave ${most.wave}`
+    text.textContent = one ? `${RoundName(one.wave)}: ${number(one.gold)}` : `Most: ${number(most.gold)} in ${roundName(most.wave)}`
   }
   point(-1)
   bars.onpointermove = bars.onpointerdown = ({ clientX }) => {
@@ -209,17 +208,17 @@ function records(stats: Stats): HTMLElement[] {
   const count = lost.reduce((sum, { lives }) => sum + lives, 0)
   // Those that cost the most, in the order they came.
   const worst = lost.toSorted((a, b) => b.lives - a.lives).slice(0, LISTED).sort((a, b) => a.wave - b.wave)
-  const waves = worst.map(({ lives, wave }) => `${wave}${lives > 1 ? ` (${lives})` : ''}`).join(', ')
+  const waves = worst.map(({ lives, wave }) => `${roundMark(wave)}${lives > 1 ? ` (${lives})` : ''}`).join(', ')
   rows.push(['Lives lost', count === 0 ? '<b>none</b>' : `<b>${count}</b> in wave${lost.length > 1 ? 's' : ''} ${waves}${lost.length > LISTED ? ` and ${lost.length - LISTED} more` : ''}`])
-  const hit = ({ damage, kind, wave }: Top): string => `<b>${number(damage)}</b> ${named(kind)}, ${wave > state.waves ? 'finale' : `wave ${wave}`}`
+  const hit = ({ damage, kind, wave }: Top): string => `<b>${number(damage)}</b> ${named(kind)}, ${roundName(wave)}`
   if (stats.crit.damage > 0) rows.push(['Biggest critical hit', hit(stats.crit)])
   if (stats.hit.damage > 0) rows.push([stats.crit.damage > 0 ? 'Biggest other hit' : 'Biggest hit', hit(stats.hit)])
-  if (stats.route > 0) rows.push(['Longest route', `<b>${number(stats.route / 10)}</b> tiles, ${stats.routeWave > state.waves ? 'finale' : `wave ${stats.routeWave}`}`])
+  if (stats.route > 0) rows.push(['Longest route', `<b>${number(stats.route / 10)}</b> tiles, ${roundName(stats.routeWave)}`])
   const made = [some(stats.specials, 'special'), ...(withSlates() ? [some(stats.slates, 'slate')] : []), some(stats.upgrades, 'upgrade')]
   rows.push(['Made', `${made.map((text) => text.replace(/^[\d,]+/, '<b>$&</b>')).join(', ')}`])
   rows.push(['Gems placed', `<b>${number(stats.placed)}</b>, combined ${stats.combined === 1 ? 'once' : `${number(stats.combined)} times`}`])
   rows.push(['Creatures stopped', `<b>${number(state.kills)}</b>`])
-  const seconds = Math.round(stats.ticks * TICK)
+  const seconds = Math.round((stats.ticks * TICK) / PACE)
   const clock = seconds >= 3600 ? `${Math.floor(seconds / 3600)} h ${Math.floor(seconds / 60) % 60} min` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
   rows.push(['Time in waves', `<b>${clock}</b> at normal speed`])
   return [make('h3', '', 'The run'), make('dl', 'records', rows.map(([what, value]) => `<div><dt>${what}</dt><dd>${value}</dd></div>`).join(''))]

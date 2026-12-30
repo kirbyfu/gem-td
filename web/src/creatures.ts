@@ -12,7 +12,7 @@ import { CREATURE_MODELS, type Models } from './models'
 import { CREATURE, Effect, type Sim } from './sim'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
-export const armourColors = COLOURS.map((colour) => color(colour.color))
+export const plateColors = COLOURS.map((colour) => color(colour.color))
 
 /** How effects on a creature are marked above it, by their bit. The HUD explains them with the same colours. */
 export const EFFECT_MARKS = [
@@ -20,7 +20,8 @@ export const EFFECT_MARKS = [
   { bit: Effect.Poison, name: 'poison', color: '#4fe066' },
   { bit: Effect.Burn, name: 'burning', color: '#ff8a2e' },
   { bit: Effect.Stun, name: 'stunned', color: '#ffe14d' },
-  { bit: Effect.ArmourDown, name: 'armour down', color: '#d08bff' },
+  { bit: Effect.Weakened, name: 'takes more damage', color: '#d08bff' },
+  { bit: Effect.Lifted, name: 'in the air', color: '#d9ecff' },
   { bit: Effect.Marked, name: 'will blow up', color: '#ff4f6e' },
 ] as const
 const POISON = color('#59e06a')
@@ -40,6 +41,8 @@ const BUILDS: readonly Build[] = [
   { fly: 0.12, size: 1.4, foot: 1.2, bar: 2.2, above: 2.4, stride: 0, bob: 0.1 },
 ]
 const BOSS = 6
+/** How high a lift takes what walks. */
+const LIFT = 1.15
 
 /** Creatures are remembered by the low bits of their number: those alive at once are born close together. */
 const SLOTS = 4096
@@ -115,9 +118,11 @@ export class Creatures {
   private readonly yaw = new Float32Array(SLOTS)
   private readonly lean = new Float32Array(SLOTS)
   private readonly gait = new Float32Array(SLOTS)
+  /** How high a creature that walks is held in the air. */
+  private readonly raised = new Float32Array(SLOTS)
   private readonly shownHealth = new Float32Array(SLOTS)
   /** The dying: look, x, z, yaw, since, colour, height. */
-  private readonly dying: { look: number; x: number; z: number; yaw: number; since: number; armour: number; way: number; pushX: number; pushZ: number }[] = []
+  private readonly dying: { look: number; x: number; z: number; yaw: number; since: number; plate: number; way: number; pushX: number; pushZ: number }[] = []
 
   constructor(models: Models, material: THREE.Material, spill: Spill) {
     this.spill = spill
@@ -137,9 +142,9 @@ export class Creatures {
   foot(look: number): number { return BUILDS[look]!.foot }
 
   /** Where creature `id` is drawn, or undefined before its first frame. */
-  where(id: number): { x: number; z: number } | undefined {
+  where(id: number): { x: number; z: number; raised: number } | undefined {
     const slot = id % SLOTS
-    return this.ids[slot] === id ? { x: this.x[slot]!, z: this.z[slot]! } : undefined
+    return this.ids[slot] === id ? { x: this.x[slot]!, z: this.z[slot]!, raised: this.raised[slot]! } : undefined
   }
 
   flinch(id: number): void {
@@ -160,12 +165,12 @@ export class Creatures {
     this.knockZ[slot] = dz * force
   }
 
-  die(id: number, look: number, x: number, z: number, armour: number): void {
+  die(id: number, look: number, x: number, z: number, plate: number): void {
     if (this.dying.length >= DYING) this.dying.shift()
     const slot = id % SLOTS
     const known = this.ids[slot] === id
     const pushed = known && !STILL && clock.value - this.knockAt[slot]! < 0.1
-    this.dying.push({ look, x, z, yaw: known ? this.yaw[slot]! : 0, since: clock.value, armour, way: id % 2 ? 1 : -1, pushX: pushed ? this.knockX[slot]! : 0, pushZ: pushed ? this.knockZ[slot]! : 0 })
+    this.dying.push({ look, x, z, yaw: known ? this.yaw[slot]! : 0, since: clock.value, plate, way: id % 2 ? 1 : -1, pushX: pushed ? this.knockX[slot]! : 0, pushZ: pushed ? this.knockZ[slot]! : 0 })
     this.ids[slot] = 0
   }
 
@@ -200,6 +205,7 @@ export class Creatures {
         this.lean[slot] = 0
         this.gait[slot] = (id * 0.37) % 1
         this.shownHealth[slot] = health
+        this.raised[slot] = 0
       }
       const [oldX, oldZ] = [this.x[slot]!, this.z[slot]!]
       this.x[slot] = oldX + (x - oldX) * follow
@@ -216,6 +222,9 @@ export class Creatures {
       this.gait[slot]! += build.stride > 0 ? moved * build.stride : stunned ? dt * 0.4 : dt * (look === 5 ? 2.6 : 1.7)
       this.shownHealth[slot]! += (health - this.shownHealth[slot]!) * (1 - Math.exp(-dt * 5))
 
+      this.raised[slot]! += ((bits & Effect.Lifted ? LIFT : 0) - this.raised[slot]!) * (1 - Math.exp(-dt * 5))
+      const raised = this.raised[slot]!
+
       const yaw = this.yaw[slot]!
       const gait = this.gait[slot]!
       const age = now - this.bornAt[slot]!
@@ -231,13 +240,13 @@ export class Creatures {
       const blaze = hard === 0 ? 0 : Math.max(0, 1 - blown / (0.09 + hard * 0.07)) * (0.6 + hard * 0.6)
       const size = build.size * grown * (1 + flash * 0.05)
       const wave = build.stride > 0 ? Math.abs(Math.sin(gait * Math.PI * 2)) * build.bob : Math.sin(now * 2.4 + id) * build.bob
-      const y = build.fly * grown + (stunned ? 0 : wave) - (stunned && build.fly > 1 ? 0.35 : 0)
-      const armour = armourColors[c[at + 8]!]!
+      const y = build.fly * grown + raised * (1 + Math.sin(now * 2.1 + id) * 0.06) + (stunned ? 0 : wave) - (stunned && build.fly > 1 ? 0.35 : 0)
+      const plate = plateColors[c[at + 8]!]!
       const side = this.lean[slot]! + (stunned ? Math.sin(now * 11 + id) * 0.09 : 0)
       const [px, pz] = [this.x[slot]!, this.z[slot]!]
-      this.batches[look]!.put(px + knockX * swing * 0.42, y, pz + knockZ * swing * 0.42, yaw, size * (1 + swing * hard * 0.12), size * (1 - flash * 0.08 - swing * hard * 0.16), Math.cos(yaw) * side + knockX * swing * 0.55, -Math.sin(yaw) * side + knockZ * swing * 0.55, armour.r, armour.g, armour.b, Math.max(flash * 0.6, blaze), gait, 0, bits, id % 97)
-      this.spill.shade(px, pz, build.foot * (build.fly > 1 ? 1.1 : 1.45), build.fly > 1 ? 0.35 : 0.62)
-      if (look >= BOSS) this.spill.add(px, pz, look === BOSS ? 3 : 5, armour.r * 0.3, armour.g * 0.3, armour.b * 0.3)
+      this.batches[look]!.put(px + knockX * swing * 0.42, y, pz + knockZ * swing * 0.42, yaw, size * (1 + swing * hard * 0.12), size * (1 - flash * 0.08 - swing * hard * 0.16), Math.cos(yaw) * side + knockX * swing * 0.55, -Math.sin(yaw) * side + knockZ * swing * 0.55, plate.r, plate.g, plate.b, Math.max(flash * 0.6, blaze), gait, 0, bits, id % 97)
+      this.spill.shade(px, pz, build.foot * (build.fly > 1 ? 1.1 : 1.45), build.fly > 1 || raised > 0.5 ? 0.35 : 0.62)
+      if (look >= BOSS) this.spill.add(px, pz, look === BOSS ? 3 : 5, plate.r * 0.3, plate.g * 0.3, plate.b * 0.3)
 
       if (health < 1 || bits !== 0) {
         let count = 0
@@ -272,7 +281,7 @@ export class Creatures {
       if (share >= 1) continue
       this.dying[kept++] = one
       const { size, fly } = BUILDS[one.look]!
-      const armour = armourColors[one.armour]!
+      const plate = plateColors[one.plate]!
       const boss = one.look >= BOSS
       // Thrown up and over, then it falls to dust.
       const over = boss ? Math.sin(share * 40) * 0.06 : Math.min(1, share * 2.4) * 2.7 * one.way
@@ -280,11 +289,11 @@ export class Creatures {
       const high = fly > 1 ? fly * (1 - share * share) : 0
       const dust = Math.max(0, (share - 0.25) / 0.75)
       const slid = 1 - (1 - share) ** 3
-      this.batches[one.look]!.put(one.x + one.pushX * slid * 1.5, high + hop, one.z + one.pushZ * slid * 1.5, one.yaw, size, size, 0, 0, armour.r, armour.g, armour.b, dust > 0 ? 1 + dust : 1 - share * 3, 0, over, 0, 0)
+      this.batches[one.look]!.put(one.x + one.pushX * slid * 1.5, high + hop, one.z + one.pushZ * slid * 1.5, one.yaw, size, size, 0, 0, plate.r, plate.g, plate.b, dust > 0 ? 1 + dust : 1 - share * 3, 0, over, 0, 0)
       if (boss) {
         const power = 1 + share * 4
-        this.spill.add(one.x, one.z, 6, armour.r * power, armour.g * power, armour.b * power)
-        if (Math.random() < 0.5) effects.particle(one.x + Math.random() - 0.5, 0.6 + Math.random(), one.z + Math.random() - 0.5, (Math.random() - 0.5) * 6, 3 + Math.random() * 3, (Math.random() - 0.5) * 6, armour, 2.4, 0.2, 0.6, Look.Streak, 6, 1)
+        this.spill.add(one.x, one.z, 6, plate.r * power, plate.g * power, plate.b * power)
+        if (Math.random() < 0.5) effects.particle(one.x + Math.random() - 0.5, 0.6 + Math.random(), one.z + Math.random() - 0.5, (Math.random() - 0.5) * 6, 3 + Math.random() * 3, (Math.random() - 0.5) * 6, plate, 2.4, 0.2, 0.6, Look.Streak, 6, 1)
       }
     }
     this.dying.length = kept
