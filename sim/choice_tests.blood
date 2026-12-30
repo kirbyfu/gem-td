@@ -1,0 +1,228 @@
+namespace sim.choice
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+/// The gem that was placed as number `i`.
+priv fn spot(i: u64) -> u32 { tile(20 + i, 28).to_u32() }
+/// A place for a tower from before.
+priv fn old(i: u64) -> u32 { tile(3 + 2 * i, 28).to_u32() }
+
+priv fn drafted(hand: [u64; 5]) -> sim.game.Game {
+    let g = sim.game.Game.new(1, 0, 1)
+    g.hand = hand
+    for i in 0..5 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
+    g
+}
+
+priv fn build(mut g: sim.game.Game, at: u32, kind: u64, credit: f32) {
+    let cell = at.to_u64()
+    sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
+    for part in sim.game.tile_cells(cell) { g.walls[part] = 1 }
+    let index = sim.craft.add_tower(mut g, cell, kind)
+    g.towers[index].credit = credit
+    sim.combat.refresh(mut g)
+}
+
+priv fn is_rock(g: sim.game.Game, cell: u32) -> bool { g.what[cell.to_u64()] == sim.game.ROCK }
+priv fn kind_at(g: sim.game.Game, cell: u32) -> u64 { g.towers[sim.game.tower_at(g, cell.to_u64())].kind }
+
+/// Refused, and nothing changed.
+priv fn refused(mut g: sim.game.Game, command: u32, cells: [u32], arg: u32, why: sim.game.Answer) {
+    let phase = g.phase
+    let towers = g.towers.len()
+    assert sim.run_make(mut g, command, cells, arg) == why
+    assert g.phase == phase && g.towers.len() == towers
+    for cell in cells {
+        assert cell.to_u64() >= sim.content.CELLS || !is_rock(g, cell) || why == .NotDrafted || why == .NoTower
+    }
+}
+
+test "a chosen pair makes a pair, though four are alike, and stands where the first one did" {
+    let g = drafted([12, 12, 12, 12, 0])
+    let two: [u32; 2] = [spot(2), spot(0)]
+    assert sim.run_make(mut g, 3, two, 0) == .Ok
+    assert g.phase == .Ready && g.towers.len() == 1 && kind_at(g, spot(2)) == 13
+    for i in [0u64, 1, 3, 4] { assert is_rock(g, spot(i)) }
+}
+
+test "four chosen alike go up by two" {
+    let g = drafted([12, 0, 12, 12, 12])
+    let four: [u32; 4] = [spot(4), spot(0), spot(2), spot(3)]
+    assert sim.run_make(mut g, 3, four, 0) == .Ok
+    assert kind_at(g, spot(4)) == 14
+}
+
+test "a pair is refused with the wrong gems, one gem twice, a rock, an older gem, or at the wrong time" {
+    let g = drafted([12, 12, 12, 13, 18])
+    build(mut g, old(0), 12, 0.0)
+    build(mut g, old(1), 12, 0.0)
+    sim.game.set_tile(mut g, old(2).to_u64(), sim.game.ROCK, 12)
+    let none: [u32; 0] = []
+    refused(mut g, 3, none, 0, .NoMatch)
+    let one: [u32; 1] = [spot(0)]
+    refused(mut g, 3, one, 0, .NoMatch)
+    let other_quality: [u32; 2] = [spot(0), spot(3)]
+    refused(mut g, 3, other_quality, 0, .WrongGems)
+    let twice: [u32; 2] = [spot(0), spot(0)]
+    refused(mut g, 3, twice, 0, .WrongGems)
+    let three: [u32; 3] = [spot(0), spot(1), spot(2)]
+    refused(mut g, 3, three, 0, .WrongGems)
+    // Alike, but from another draft.
+    let mixed: [u32; 2] = [spot(0), old(0)]
+    refused(mut g, 3, mixed, 0, .NotDrafted)
+    let towers: [u32; 2] = [old(0), old(1)]
+    refused(mut g, 3, towers, 0, .NotDrafted)
+    let rock: [u32; 2] = [spot(0), old(2)]
+    refused(mut g, 3, rock, 0, .NotDrafted)
+    let not_anchor: [u32; 2] = [spot(0), spot(1) + 1]
+    refused(mut g, 3, not_anchor, 0, .NotDrafted)
+    let off: [u32; 2] = [spot(0), 5120]
+    refused(mut g, 3, off, 0, .OffBoard)
+    let two: [u32; 2] = [spot(0), spot(1)]
+    refused(mut g, 2, two, 0, .Unknown)
+    for phase in [sim.game.Phase.Draft, .Ready, .Wave, .Over, .Lost] {
+        g.phase = phase
+        refused(mut g, 3, two, 0, .WrongPhase)
+    }
+}
+
+test "a special uses exactly the chosen gems, not the ones it would take by itself" {
+    let g = drafted([6, 0, 0, 0, 0])
+    build(mut g, old(0), 6, 9.0)
+    build(mut g, old(1), 18, 0.0)
+    build(mut g, old(2), 24, 5.0)
+    build(mut g, old(3), 24, 1.0)
+    let chosen: [u32; 3] = [old(2), old(0), old(1)]
+    assert sim.run_make(mut g, 8, chosen, 0) == .Ok
+    assert kind_at(g, old(2)) == 48 && is_rock(g, old(0)) && is_rock(g, old(1))
+    assert kind_at(g, old(3)) == 24
+    // No gem of the draft went into it, so the draft goes on.
+    assert g.phase == .Choose && !is_rock(g, spot(0))
+}
+
+test "drafted gems and towers go together, in a wave too, and the first one stays" {
+    let g = drafted([6, 0, 0, 0, 0])
+    build(mut g, old(1), 18, 0.0)
+    build(mut g, old(2), 24, 0.0)
+    let chosen: [u32; 3] = [old(1), spot(0), old(2)]
+    assert sim.run_make(mut g, 8, chosen, 0) == .Ok
+    assert g.phase == .Ready && kind_at(g, old(1)) == 48
+    for i in 0..5 { assert is_rock(g, spot(i)) }
+
+    let w = sim.game.Game.new(1, 0, 1)
+    build(mut w, old(0), 6, 0.0)
+    build(mut w, old(1), 18, 0.0)
+    build(mut w, old(2), 24, 0.0)
+    w.phase = .Wave
+    let three: [u32; 3] = [old(2), old(1), old(0)]
+    assert offers(w, three).len() == 1
+    assert sim.run_make(mut w, 8, three, 0) == .Ok
+    assert w.phase == .Wave && kind_at(w, old(2)) == 48
+}
+
+test "a special is refused with gems missing, too many, twice, wrong, no gem, or at the wrong time" {
+    let g = drafted([6, 6, 18, 0, 0])
+    build(mut g, old(0), 24, 0.0)
+    build(mut g, old(1), 25, 0.0)
+    sim.game.set_tile(mut g, old(2).to_u64(), sim.game.ROCK, 24)
+    let none: [u32; 0] = []
+    refused(mut g, 8, none, 0, .MissingGems)
+    let two: [u32; 2] = [spot(0), spot(2)]
+    refused(mut g, 8, two, 0, .MissingGems)
+    let twice: [u32; 3] = [spot(0), spot(0), old(0)]
+    refused(mut g, 8, twice, 0, .WrongGems)
+    let same_kind: [u32; 3] = [spot(0), spot(1), old(0)]
+    refused(mut g, 8, same_kind, 0, .WrongGems)
+    let wrong: [u32; 3] = [spot(0), spot(2), old(1)]
+    refused(mut g, 8, wrong, 0, .WrongGems)
+    let four: [u32; 4] = [spot(0), spot(2), old(0), spot(3)]
+    refused(mut g, 8, four, 0, .WrongGems)
+    let rock: [u32; 3] = [spot(0), spot(2), old(2)]
+    refused(mut g, 8, rock, 0, .NoTower)
+    let off: [u32; 3] = [spot(0), spot(2), 5120]
+    refused(mut g, 8, off, 0, .OffBoard)
+    let right: [u32; 3] = [spot(0), spot(2), old(0)]
+    refused(mut g, 8, right, 13, .Unknown)
+    for phase in [sim.game.Phase.Draft, .Over, .Lost] {
+        g.phase = phase
+        refused(mut g, 8, right, 0, .WrongPhase)
+        assert offers(g, right).len() == 0
+    }
+    g.phase = .Choose
+    assert sim.run_make(mut g, 8, right, 0) == .Ok
+}
+
+test "what a gem alone is offered is what the plain commands then do" {
+    for command in [2u32, 3, 7, 8] {
+        let g = drafted([13, 24, 13, 6, 13])
+        build(mut g, old(0), 18, 4.0)
+        build(mut g, old(1), 18, 2.0)
+        let at = if command == 8 { spot(3) } else { spot(2) }
+        let one: [u32; 1] = [at]
+        let found = false
+        for offer in offers(g, one) {
+            if offer.command != command { continue }
+            found = true
+            let left = rest(g, offer.used)
+            assert offer.used[0] == at.to_u64()
+            assert sim.run_command(mut g, command, at.to_u64(), offer.arg) == .Ok
+            assert kind_at(g, at) == offer.result
+            for i in 1..4 { assert offer.used[i] == NONE || g.what[offer.used[i]] == sim.game.ROCK }
+            for cell in left { assert cell == NONE || g.what[cell] == sim.game.ROCK }
+            // The hand is used or left over, and nothing else has gone.
+            let gone: u64 = 0
+            for cell in 0..sim.content.CELLS {
+                if g.what[cell] == sim.game.ROCK && g.part[cell] == 0 { gone += 1 }
+            }
+            let told: u64 = 0
+            for i in 1..4 {
+                if offer.used[i] != NONE { told += 1 }
+            }
+            for cell in left {
+                if cell != NONE { told += 1 }
+            }
+            assert gone == told
+        }
+        assert found
+    }
+}
+
+test "a selection is offered what it holds, from its own gems only" {
+    let g = drafted([13, 13, 13, 13, 6])
+    build(mut g, old(0), 18, 0.0)
+    build(mut g, old(1), 24, 0.0)
+    build(mut g, old(2), 24, 0.0)
+    let two: [u32; 2] = [spot(3), spot(1)]
+    let pair = offers(g, two)
+    assert pair.len() == 1 && pair[0].command == 3 && pair[0].result == 14
+    assert pair[0].used == [spot(3).to_u64(), spot(1).to_u64(), NONE, NONE]
+    assert rest(g, pair[0].used) == [spot(0).to_u64(), spot(2).to_u64(), spot(4).to_u64(), NONE, NONE]
+    let three: [u32; 3] = [spot(3), spot(1), spot(0)]
+    let held = offers(g, three)
+    assert held.len() == 1 && held[0].result == 14 && held[0].used[2] == NONE
+    let four: [u32; 4] = [spot(3), spot(1), spot(0), spot(2)]
+    assert offers(g, four)[0].result == 15
+    // More than a recipe takes: the first gem that belongs to it stays, and the first opal goes.
+    let many: [u32; 5] = [spot(0), old(2), old(1), spot(4), old(0)]
+    let special = offers(g, many)
+    assert special.len() == 1 && special[0].command == 8 && special[0].result == 48
+    assert special[0].used[0] == old(2).to_u64() && !sim.craft.among(special[0].used, old(1).to_u64())
+    // Two towers alike are nothing together, nor is a selection with a rock in it.
+    let towers: [u32; 2] = [old(1), old(2)]
+    assert offers(g, towers).len() == 0
+    let nothing: [u32; 2] = [spot(0), 0]
+    assert offers(g, nothing).len() == 0
+}
+
+test "a part of a recipe is told with what is there for the rest" {
+    let g = drafted([6, 18, 0, 0, 0])
+    let two: [u32; 2] = [spot(1), spot(0)]
+    let short = fits(g, two)
+    assert short.len() == 1 && short[0].number == 0 && short[0].chosen == 3
+    assert short[0].gems == [spot(1).to_u64(), spot(0).to_u64(), NONE, NONE]
+    build(mut g, old(0), 24, 0.0)
+    assert fits(g, two)[0].gems[2] == old(0).to_u64()
+    let odd: [u32; 3] = [spot(1), spot(0), spot(2)]
+    assert fits(g, odd).len() == 0
+    let twice: [u32; 2] = [spot(1), spot(1)]
+    assert fits(g, twice).len() == 0
+}

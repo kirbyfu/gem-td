@@ -71,6 +71,8 @@ pub enum Answer {
     NoCreature
     /// A kind that no hand holds.
     NotDrawn
+    /// Chosen gems that don't make this together, or one of them named twice.
+    WrongGems
     /// No such recipe, priority, kind or number.
     Unknown
 }

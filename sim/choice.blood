@@ -1,0 +1,157 @@
+/// What a choice of gems can become, for the page to show before anything happens. `craft.blood` does it.
+/// Another thing to make out of gems is another `Offer` here and another command in `run_make`.
+namespace sim.choice
+
+const NONE: u64 = sim.content.NONE
+
+/// Something that can be made now.
+@derive(Copy)
+pub struct Offer {
+    pub command: u32
+    pub arg: u32 = 0
+    /// The kind it makes.
+    pub result: u64
+    /// Anchors of the gems it uses. The first becomes the result; `NONE` pads.
+    pub used: [u64; 4]
+}
+
+/// A recipe that all chosen gems belong to.
+@derive(Copy)
+pub struct Fit {
+    pub number: u64
+    /// A bit for each ingredient that was chosen.
+    pub chosen: u32
+    /// A gem for each ingredient, in the recipe's order: the chosen one, else one there is, else `NONE`.
+    pub gems: [u64; 4]
+}
+
+/// Specials first, then combining, keeping and downgrading. One gem takes the others it needs from all there are, as the
+/// commands without a choice do. Of several, only they are used, the earliest of each kind.
+pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
+    let all: Vec<Offer> = []
+    for one in cells {
+        if !sim.craft.is_gem(g, one.to_u64()) { return all }
+    }
+    if cells.len() == 0 { return all }
+    let alone = cells.len() == 1
+    if sim.craft.can_craft(g) {
+        for number in 0..sim.content.RECIPES.len() {
+            let used = if alone { sim.craft.gather(g, cells[0].to_u64(), number) } else { place(g, cells, number) }
+            if !sim.craft.filled(number, used) { continue }
+            let first = first_of(cells, used)
+            all.push(Offer { command: sim.COMMAND_SPECIAL, arg: number.to_u32(), result: sim.content.RECIPES[number].result, used: in_front(used, first) })
+        }
+    }
+    if g.phase != .Choose { return all }
+    if alone {
+        let cell = cells[0].to_u64()
+        if !sim.craft.is_drafted(g, cell) { return all }
+        let kind = g.kinds[cell]
+        let hand: [u32; 5] = [cells[0]; 5]
+        for i in 0..sim.content.HAND { hand[i] = g.drafted[i].to_u32() }
+        push_combine(g, mut all, cell, hand)
+        let only: [u64; 4] = [cell, NONE, NONE, NONE]
+        all.push(Offer { command: sim.COMMAND_KEEP, result: kind, used: only })
+        let lower = sim.craft.downgraded(g, cell)
+        if lower != NONE { all.push(Offer { command: sim.COMMAND_DOWNGRADE, result: lower, used: only }) }
+        return all
+    }
+    for i in 0..cells.len() {
+        let cell = cells[i].to_u64()
+        if !sim.craft.is_drafted(g, cell) { continue }
+        // Each kind once, at the first gem of it.
+        let seen = false
+        for j in 0..i {
+            if sim.craft.is_drafted(g, cells[j].to_u64()) && g.kinds[cells[j].to_u64()] == g.kinds[cell] { seen = true }
+        }
+        if !seen { push_combine(g, mut all, cell, cells) }
+    }
+    all
+}
+
+/// Adds the combination of the drafted gem at `cell` with those like it among `cells`: four if there are, else two.
+priv fn push_combine(g: sim.game.Game, mut all: Vec<Offer>, cell: u64, cells: [u32]) {
+    let used: [u64; 4] = [cell, NONE, NONE, NONE]
+    let count: u64 = 1
+    for one in cells {
+        let other = one.to_u64()
+        if count == 4 || !sim.craft.is_drafted(g, other) || g.kinds[other] != g.kinds[cell] || sim.craft.among(used, other) { continue }
+        used[count] = other
+        count += 1
+    }
+    if count == 3 {
+        used[2] = NONE
+        count = 2
+    }
+    if count < 2 { return }
+    all.push(Offer { command: sim.COMMAND_COMBINE, result: sim.craft.grown(g.kinds[cell], count), used })
+}
+
+/// The recipes that every one of these gems has a place in, whether the others are there or not.
+pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
+    let all: Vec<Fit> = []
+    // No recipe takes more.
+    if cells.len() == 0 || cells.len() > 4 { return all }
+    for one in cells {
+        if !sim.craft.is_gem(g, one.to_u64()) { return all }
+    }
+    for number in 0..sim.content.RECIPES.len() {
+        let used = place(g, cells, number)
+        let chosen: u32 = 0
+        let count: u64 = 0
+        for i in 0..4 {
+            if used[i] == NONE { continue }
+            chosen |= 1u32 << i.to_u32()
+            count += 1
+        }
+        if count == cells.len() { all.push(Fit { number, chosen, gems: sim.craft.complete(g, number, used) }) }
+    }
+    all
+}
+
+/// The drafted gems that turn to rock without being used. None do if no gem of the draft is used: it goes on then.
+pub fn rest(g: sim.game.Game, used: [u64; 4]) -> [u64; 5] {
+    let left: [u64; 5] = [NONE; 5]
+    let settles = false
+    for cell in used {
+        if sim.craft.is_drafted(g, cell) { settles = true }
+    }
+    if !settles { return left }
+    let count: u64 = 0
+    for cell in g.drafted {
+        if !sim.craft.is_drafted(g, cell) || sim.craft.among(used, cell) { continue }
+        left[count] = cell
+        count += 1
+    }
+    left
+}
+
+/// Puts gems in the places of a recipe, the earlier ones first. Those without a place are left out.
+priv fn place(g: sim.game.Game, cells: [u32], number: u64) -> [u64; 4] {
+    let used: [u64; 4] = [NONE; 4]
+    for one in cells {
+        let slot = sim.craft.slot_for(g, one.to_u64(), number, used)
+        if slot != NONE { used[slot] = one.to_u64() }
+    }
+    used
+}
+
+/// The first of `cells` that is used.
+priv fn first_of(cells: [u32], used: [u64; 4]) -> u64 {
+    for one in cells {
+        if sim.craft.among(used, one.to_u64()) { return one.to_u64() }
+    }
+    NONE
+}
+
+/// The same gems with `first` in front and `NONE` at the end.
+priv fn in_front(used: [u64; 4], first: u64) -> [u64; 4] {
+    let ordered: [u64; 4] = [first, NONE, NONE, NONE]
+    let count: u64 = 1
+    for cell in used {
+        if cell == NONE || cell == first { continue }
+        ordered[count] = cell
+        count += 1
+    }
+    ordered
+}

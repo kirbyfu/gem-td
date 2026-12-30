@@ -1,0 +1,72 @@
+/// What auras and levels do to a gem, told for the player. `combat.refresh` is what applies them.
+namespace sim.buffs
+
+const NONE: u64 = sim.content.NONE
+
+@derive(Copy)
+pub struct Now {
+    pub auras: sim.combat.Auras
+    pub level: u32
+    pub power: f32
+}
+
+/// The buffs of the gem anchored at `cell`. A drafted one has those it would have as a tower, its own aura too.
+pub fn on(g: sim.game.Game, cell: u64) -> Now
+requires sim.craft.is_gem(g, cell)
+{
+    let kind = g.kinds[cell]
+    let auras = sim.combat.auras_at(g, sim.game.middle_x(cell), sim.game.middle_y(cell), NONE)
+    let level: u32 = 0
+    let index = sim.game.tower_at(g, cell)
+    if index != NONE {
+        level = g.towers[index].level
+    } else {
+        let haste = sim.content.KINDS[kind].haste
+        let might = sim.content.KINDS[kind].might
+        if haste > auras.haste {
+            auras.haste = haste
+            auras.haste_from = cell
+        }
+        if might > auras.might {
+            auras.might = might
+            auras.might_from = cell
+        }
+    }
+    // Nothing gets faster that doesn't attack.
+    if sim.content.KINDS[kind].cooldown == 0.0 {
+        auras.haste = 0.0
+        auras.haste_from = NONE
+    }
+    Now { auras, level, power: sim.combat.power_of(level, auras.might) }
+}
+
+/// Attacks per second of a kind with a speed aura on it.
+pub fn attacks(kind: u64, haste: f32) -> f32 {
+    if sim.content.KINDS[kind].cooldown == 0.0 { return 0.0 }
+    // A tower attacks at most once a tick.
+    sim.content.TICKS_PER_SECOND.to_f32() / std.f32.max(sim.combat.wait_of(kind, haste), 1.0)
+}
+
+/// The share that a speed aura adds to attacks per second: half the wait is twice as many.
+pub fn quicker(haste: f32) -> f32 { 1.0 / (1.0 - haste) - 1.0 }
+
+/// Which auras of `kind`, standing at `cell`, tower `index` gets: 1 speed, 2 damage. 4 is added when other towers already
+/// give it as much of all that. 0 out of reach, and for the tower at `cell` itself.
+pub fn reach(g: sim.game.Game, cell: u64, kind: u64, index: u64) -> u32 {
+    if g.towers[index].cell == cell { return 0 }
+    let x = g.towers[index].x
+    let y = g.towers[index].y
+    let from_x = sim.game.middle_x(cell)
+    let from_y = sim.game.middle_y(cell)
+    let haste = sim.content.KINDS[kind].haste
+    let might = sim.content.KINDS[kind].might
+    let hastens = haste > 0.0 && sim.content.KINDS[g.towers[index].kind].cooldown > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].haste_radius)
+    let strengthens = might > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].might_radius)
+    if !hastens && !strengthens { return 0 }
+    let others = sim.combat.auras_at(g, x, y, cell)
+    let bits: u32 = 0
+    if hastens { bits |= 1 }
+    if strengthens { bits |= 2 }
+    if (!hastens || others.haste >= haste) && (!strengthens || others.might >= might) { bits |= 4 }
+    bits
+}

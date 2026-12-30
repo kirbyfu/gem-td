@@ -35,7 +35,9 @@ export async function load() {
   const towers = buffer(Float32Array, 1280 * 10)
   const creatures = buffer(Float32Array, 1024 * 10)
   const shots = buffer(Float32Array, 2048 * 5)
-  const row = buffer(Float32Array, 32)
+  const row = buffer(Float32Array, 40)
+  const chosen = buffer(Uint32Array, 1280)
+  const offers = buffer(Uint32Array, 32 * 12)
 
   /** Splits the first `count` records of a buffer into objects with these names. */
   const records = (view, count, names) => Array.from({ length: count }, (_, i) =>
@@ -52,7 +54,7 @@ export async function load() {
     /** The columns, in the order listed at `sim_kind` in sim/exports.blood. */
     kind(kind) {
       sim.sim_kind(kind, ...row.args)
-      return [...row.read()]
+      return [...row.read().slice(0, 33)]
     },
     start(seed, { mode = 0, difficulty = 1 } = {}) {
       const handle = sim.sim_new(seed, mode, difficulty)
@@ -80,6 +82,19 @@ export async function load() {
           sim.sim_options(handle, cell, ...options.args)
           const o = options.read()
           return { keep: o[0] === 1, combine: o[1], downgrade: o[2], upgrade: o[3], price: o[4], recipes: [...o.slice(6, 6 + o[5])] }
+        },
+        /** Combines or makes special `arg` out of exactly these gems. */
+        make: (kind, cells, arg = 0) => {
+          chosen.read().set(cells)
+          return sim.sim_make(handle, kind, chosen.args[0], cells.length, arg) >>> 0
+        },
+        /** What these gems can become, and which gems go for it. */
+        offers(cells) {
+          chosen.read().set(cells)
+          const count = sim.sim_offers(handle, chosen.args[0], cells.length, ...offers.args) >>> 0
+          const real = (list) => [...list].filter((cell) => cell !== NONE)
+          return Array.from({ length: count }, (_, i) => offers.read().slice(i * 12, i * 12 + 12))
+            .map((o) => ({ command: o[0], arg: o[1], result: o[2], used: real(o.slice(3, 7)), rest: real(o.slice(7, 12)) }))
         },
         recipeState() {
           const count = sim.sim_recipe_state(handle, ...recipeState.args) >>> 0

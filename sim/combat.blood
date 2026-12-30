@@ -30,32 +30,56 @@ pub fn level_for(credit: f32) -> u32 {
     std.num.min(((credit + 0.001) / sim.content.KILLS_PER_LEVEL).to_u32(), sim.content.MAX_LEVEL)
 }
 
-/// Works out every tower's power and cooldown again. Call it when towers appear, change or gain a level.
-/// Of each aura only the strongest counts.
-pub fn refresh(mut g: sim.game.Game) {
-    for i in 0..g.towers.len() {
-        // Until the end `power` holds the strongest damage aura and `wait` the strongest speed aura.
-        g.towers[i].power = 0.0
-        g.towers[i].wait = 0.0
-    }
+/// The strongest aura of each sort at a place, and the anchors of the towers they come from (`NONE` without one).
+@derive(Copy)
+pub struct Auras {
+    pub haste: f32 = 0.0
+    pub haste_from: u64 = NONE
+    pub might: f32 = 0.0
+    pub might_from: u64 = NONE
+}
+
+/// Of each aura only the strongest counts. `without` is the anchor of a tower to leave out, or `NONE`.
+pub fn auras_at(g: sim.game.Game, x: f32, y: f32, without: u64) -> Auras {
+    let best = Auras {}
     for source in 0..g.towers.len() {
         let kind = g.towers[source].kind
         let haste = sim.content.KINDS[kind].haste
         let might = sim.content.KINDS[kind].might
-        if haste == 0.0 && might == 0.0 { continue }
-        let hastens = sim.content.KINDS[kind].haste_radius * sim.content.KINDS[kind].haste_radius
-        let strengthens = sim.content.KINDS[kind].might_radius * sim.content.KINDS[kind].might_radius
-        for i in 0..g.towers.len() {
-            let dx = g.towers[i].x - g.towers[source].x
-            let dy = g.towers[i].y - g.towers[source].y
-            let distance = dx * dx + dy * dy
-            if distance <= hastens { g.towers[i].wait = std.f32.max(g.towers[i].wait, haste) }
-            if distance <= strengthens { g.towers[i].power = std.f32.max(g.towers[i].power, might) }
+        if haste <= best.haste && might <= best.might { continue }
+        let cell = g.towers[source].cell
+        if cell == without { continue }
+        if haste > best.haste && near(g.towers[source].x, g.towers[source].y, x, y, sim.content.KINDS[kind].haste_radius) {
+            best.haste = haste
+            best.haste_from = cell
+        }
+        if might > best.might && near(g.towers[source].x, g.towers[source].y, x, y, sim.content.KINDS[kind].might_radius) {
+            best.might = might
+            best.might_from = cell
         }
     }
+    best
+}
+
+/// Whether an aura of this radius round (x, y) covers a gem at (gem_x, gem_y).
+pub fn near(x: f32, y: f32, gem_x: f32, gem_y: f32, radius: f32) -> bool {
+    let dx = gem_x - x
+    let dy = gem_y - y
+    dx * dx + dy * dy <= radius * radius
+}
+
+/// What a level and a damage aura multiply everything by that a tower deals.
+pub fn power_of(level: u32, might: f32) -> f32 { (1.0 + might) * (1.0 + level.to_f32() * sim.content.LEVEL_BONUS) }
+
+/// Ticks between the attacks of a kind with a speed aura on it.
+pub fn wait_of(kind: u64, haste: f32) -> f32 { sim.content.KINDS[kind].cooldown * TICKS * (1.0 - haste) }
+
+/// Works out every tower's power and cooldown again. Call it when towers appear, change or gain a level.
+pub fn refresh(mut g: sim.game.Game) {
     for i in 0..g.towers.len() {
-        g.towers[i].power = (1.0 + g.towers[i].power) * (1.0 + g.towers[i].level.to_f32() * sim.content.LEVEL_BONUS)
-        g.towers[i].wait = sim.content.KINDS[g.towers[i].kind].cooldown * TICKS * (1.0 - g.towers[i].wait)
+        let auras = auras_at(g, g.towers[i].x, g.towers[i].y, NONE)
+        g.towers[i].power = power_of(g.towers[i].level, auras.might)
+        g.towers[i].wait = wait_of(g.towers[i].kind, auras.haste)
     }
 }
 

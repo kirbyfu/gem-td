@@ -60,6 +60,7 @@ priv fn answer_code(answer: game.Answer) -> u32 {
         .LowestQuality => 14
         .NoCreature => 15
         .NotDrawn => 16
+        .WrongGems => 17
         .Unknown => 255
     }
 }
@@ -82,6 +83,20 @@ pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.
         COMMAND_UPGRADE => craft.upgrade(mut g, cell)
         COMMAND_PRIORITY => targeting.set_priority(mut g, cell, arg)
         COMMAND_FOCUS => targeting.set_focus(mut g, cell, arg)
+        _ => .Unknown
+    }
+}
+
+/// Combines (3) or makes special `arg` (8) out of exactly the gems at these anchors. The first becomes the result.
+@export("sim_make")
+pub fn make_from(handle: u64, command: u32, cells: [u32], arg: u32) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g => answer_code(run_make(mut g, command, cells, arg)) }
+}
+
+pub fn run_make(mut g: game.Game, command: u32, cells: [u32], arg: u32) -> game.Answer {
+    match command {
+        COMMAND_COMBINE => craft.combine_from(mut g, cells)
+        COMMAND_SPECIAL => craft.special_from(mut g, cells, arg.to_u64())
         _ => .Unknown
     }
 }
@@ -232,6 +247,91 @@ pub fn read_options(handle: u64, cell: u32, mut out: [u32]) {
                 out[5] += 1
             }
         }
+    }
+}
+
+/// What the gems at these anchors can become. One gem takes what else it needs from the board; several make do with
+/// each other. Records of 12: command, `arg`, resulting kind, the gems it uses x4 with the one that becomes the result
+/// first, and the drafted gems that only turn to rock x5. `NONE` pads both. Answers how many.
+@export("sim_offers")
+pub fn read_offers(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let all = choice.offers(g, cells)
+        for i in 0..all.len() {
+            let at = i * 12
+            let used = all[i].used
+            out[at] = all[i].command
+            out[at + 1] = all[i].arg
+            out[at + 2] = all[i].result.to_u32()
+            for j in 0..4 { out[at + 3 + j] = used[j].to_u32() }
+            let rest = choice.rest(g, used)
+            for j in 0..content.HAND { out[at + 7 + j] = rest[j].to_u32() }
+        }
+        all.len().to_u32()
+    }
+}
+
+/// The recipes that all the gems at these anchors belong to, in any phase. Records of 6: recipe, a bit for each
+/// ingredient that is one of these gems, then for each ingredient x4 its gem: that one, else one that is on the board,
+/// or `NONE`. Answers how many.
+@export("sim_fits")
+pub fn read_fits(handle: u64, cells: [u32], mut out: [u32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let all = choice.fits(g, cells)
+        for i in 0..all.len() {
+            let at = i * 6
+            out[at] = all[i].number.to_u32()
+            out[at + 1] = all[i].chosen
+            for j in 0..4 { out[at + 2 + j] = all[i].gems[j].to_u32() }
+        }
+        all.len().to_u32()
+    }
+}
+
+/// What the gem at an anchor does with its buffs. Answers 0 if there is none; a drafted gem is told as if it were kept.
+///
+/// 0 attacks per second, 1 the same without buffs, 2 least damage, 3 most damage, 4 burn, 5 poison, 6 storm per second,
+/// 7 share added to all it deals, 8 share added to its attack speed by an aura, 9 the anchor that comes from (-1 for
+/// none), 10 share added to its damage by an aura, 11 the anchor that comes from, 12 level, 13 share added by that
+@export("sim_buffs")
+pub fn read_buffs(handle: u64, cell: u32, mut out: [f32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let anchor = cell.to_u64()
+        if !craft.is_gem(g, anchor) { return 0 }
+        let now = buffs.on(g, anchor)
+        let k = g.kinds[anchor]
+        out[0] = buffs.attacks(k, now.auras.haste)
+        out[1] = buffs.attacks(k, 0.0)
+        out[2] = content.KINDS[k].low * now.power
+        out[3] = content.KINDS[k].high * now.power
+        out[4] = content.KINDS[k].burn * now.power
+        out[5] = content.KINDS[k].poison * now.power
+        out[6] = content.KINDS[k].storm * now.power
+        out[7] = now.power - 1.0
+        out[8] = buffs.quicker(now.auras.haste)
+        out[9] = if now.auras.haste_from == content.NONE { -1.0 } else { now.auras.haste_from.to_f32() }
+        out[10] = now.auras.might
+        out[11] = if now.auras.might_from == content.NONE { -1.0 } else { now.auras.might_from.to_f32() }
+        out[12] = now.level.to_f32()
+        out[13] = now.level.to_f32() * content.LEVEL_BONUS
+        1
+    }
+}
+
+/// The towers that the auras of a kind reach from `cell`, whether it stands there or not, without itself. Records of 2:
+/// anchor, then bits: 1 speed, 2 damage, 4 has at least as much from others already. Answers how many.
+@export("sim_reach")
+pub fn read_reach(handle: u64, cell: u32, kind: u32, mut out: [u32]) -> u32 {
+    std.hot.with_box_mut<game.Game, u32>(handle) { g =>
+        let count: u64 = 0
+        for i in 0..g.towers.len() {
+            let bits = buffs.reach(g, cell.to_u64(), kind.to_u64(), i)
+            if bits == 0 { continue }
+            out[count * 2] = g.towers[i].cell.to_u32()
+            out[count * 2 + 1] = bits
+            count += 1
+        }
+        count.to_u32()
     }
 }
 
@@ -408,7 +508,8 @@ pub fn read_chances(level: u32, mut out: [u32]) -> u32 {
 /// 14 burn per second in range, 15 crit chance, 16 crit multiple, 17 stun chance, 18 stun time,
 /// 19 storm chance, 20 storm per second, 21 storm time, 22 armour a hit removes, 23 armour aura, 24 its radius,
 /// 25 speed aura (share cut from cooldowns), 26 its radius, 27 damage aura (share added), 28 its radius,
-/// 29 chance to find gold, 30 kind it upgrades to (-1 for none), 31 price of that
+/// 29 chance to find gold, 30 kind it upgrades to (-1 for none), 31 price of that,
+/// 32 share that the speed aura adds to attacks per second
 @export("sim_kind")
 pub fn read_kind(kind: u32, mut out: [f32]) {
     let k = kind.to_u64()
@@ -444,6 +545,7 @@ pub fn read_kind(kind: u32, mut out: [f32]) {
     out[29] = content.KINDS[k].gold_chance.to_f32() / 1000.0
     out[30] = if content.KINDS[k].next == content.NONE { -1.0 } else { content.KINDS[k].next.to_f32() }
     out[31] = content.KINDS[k].price.to_f32()
+    out[32] = buffs.quicker(content.KINDS[k].haste)
 }
 
 /// Look, count, health (0 can't die), speed, armour, armour colour, flies, boss. Traps on a wave the mode lacks.
