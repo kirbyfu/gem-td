@@ -1,20 +1,21 @@
 // The creatures: how they walk, fly, lean, flinch and die, and what is marked on them.
 import * as THREE from 'three/webgpu'
 import { abs, cameraProjectionMatrix, cameraViewMatrix, float, floor, Fn, max, min, mix, mod, positionGeometry, smoothstep, step, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Afflictions } from './afflictions'
 import { Batch, copy } from './batch'
 import { worldX, worldZ } from './board'
 import { COLOURS } from './content'
 import { Look, type Effects } from './effects'
 import type { Spill } from './light'
 import { STILL } from './marks'
-import { clock } from './materials'
+import { beat, clock } from './materials'
 import { CREATURE_MODELS, type Models } from './models'
 import { CREATURE, Effect, type Sim } from './sim'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 export const plateColors = COLOURS.map((colour) => color(colour.color))
 
-/** How effects on a creature are marked above it, by their bit. The HUD explains them with the same colours. */
+/** The beads above a creature that say exactly what it suffers from, by bit; afflictions.ts shows the same at a glance. The HUD explains them with the same colours. */
 export const EFFECT_MARKS = [
   { bit: Effect.Slow, name: 'slow', color: '#62c4ff' },
   { bit: Effect.Poison, name: 'poison', color: '#4fe066' },
@@ -24,9 +25,6 @@ export const EFFECT_MARKS = [
   { bit: Effect.Lifted, name: 'in the air', color: '#d9ecff' },
   { bit: Effect.Marked, name: 'will blow up', color: '#ff4f6e' },
 ] as const
-const POISON = color('#59e06a')
-const FIRE = color('#ff7a26')
-const STARS = color('#ffe14d')
 
 /** By look: how high it flies, its size, half the width of its feet, how wide its health bar is and how high above it, strides in a tile. */
 interface Build { fly: number; size: number; foot: number; bar: number; above: number; stride: number; bob: number }
@@ -104,6 +102,7 @@ export class Creatures {
   readonly meshes: THREE.Mesh[]
   private readonly batches: Batch[]
   private readonly bars: Batch
+  private readonly afflictions: Afflictions
   private readonly spill: Spill
   // What each looks like now, by slot.
   private readonly ids = new Float64Array(SLOTS)
@@ -129,12 +128,14 @@ export class Creatures {
     this.batches = CREATURE_MODELS.map((name, look) => new Batch(models(name), material, look < BOSS ? 1024 + DYING : 64, true))
     this.bars = new Batch(new THREE.PlaneGeometry(2, 2), barMaterial(), 1024)
     this.bars.mesh.renderOrder = 12
-    this.meshes = [...this.batches, this.bars].map(({ mesh }) => mesh)
+    this.afflictions = new Afflictions(spill)
+    this.meshes = [...[...this.batches, this.bars].map(({ mesh }) => mesh), ...this.afflictions.meshes]
   }
 
   reset(): void {
     this.ids.fill(0)
     this.dying.length = 0
+    this.afflictions.clear()
   }
 
   /** How high above the ground a creature of a look is hit. */
@@ -179,6 +180,7 @@ export class Creatures {
     const now = clock.value
     for (const batch of this.batches) batch.begin()
     this.bars.begin()
+    this.afflictions.begin(sim.creatureCount)
     const c = sim.creatures
     // Fewer embers for each when there are many.
     const few = Math.min(1, 60 / Math.max(1, sim.creatureCount)) * effects.detail
@@ -238,11 +240,13 @@ export class Creatures {
       // Out at once, then back with a swing. The great ones hardly give way.
       const swing = hard === 0 || STILL ? 0 : Math.exp(-blown * 9) * Math.cos(blown * 13) * (look >= BOSS ? 0.35 : 1)
       const blaze = hard === 0 ? 0 : Math.max(0, 1 - blown / (0.09 + hard * 0.07)) * (0.6 + hard * 0.6)
-      const size = build.size * grown * (1 + flash * 0.05)
+      // What will explode swells with each beat.
+      const swell = bits & Effect.Marked && !STILL ? Math.exp(-4 * ((now * beat) % 1)) * 0.09 : 0
+      const size = build.size * grown * (1 + flash * 0.05 + swell)
       const wave = build.stride > 0 ? Math.abs(Math.sin(gait * Math.PI * 2)) * build.bob : Math.sin(now * 2.4 + id) * build.bob
       const y = build.fly * grown + raised * (1 + Math.sin(now * 2.1 + id) * 0.06) + (stunned ? 0 : wave) - (stunned && build.fly > 1 ? 0.35 : 0)
       const plate = plateColors[c[at + 8]!]!
-      const side = this.lean[slot]! + (stunned ? Math.sin(now * 11 + id) * 0.09 : 0)
+      const side = this.lean[slot]! + (stunned && !STILL ? Math.sin(now * 7 + id) * 0.07 : 0)
       const [px, pz] = [this.x[slot]!, this.z[slot]!]
       this.batches[look]!.put(px + knockX * swing * 0.42, y, pz + knockZ * swing * 0.42, yaw, size * (1 + swing * hard * 0.12), size * (1 - flash * 0.08 - swing * hard * 0.16), Math.cos(yaw) * side + knockX * swing * 0.55, -Math.sin(yaw) * side + knockZ * swing * 0.55, plate.r, plate.g, plate.b, Math.max(flash * 0.6, blaze), gait, 0, bits, id % 97)
       this.spill.shade(px, pz, build.foot * (build.fly > 1 ? 1.1 : 1.45), build.fly > 1 || raised > 0.5 ? 0.35 : 0.62)
@@ -253,23 +257,12 @@ export class Creatures {
         for (const mark of EFFECT_MARKS) if (bits & mark.bit) count++
         this.bars.put(px, y + build.above * 0.35, pz, build.bar / 2, health, bits, count, this.shownHealth[slot]!, build.above * size * 0.35 + build.foot * 0.62 + 0.12, 0, 0, 0, 0, 0, 0, 0)
       }
-      if (bits !== 0) this.fume(px, y, pz, build, bits, dt * few, effects)
+      if (bits !== 0) this.afflictions.put({ x: px, y, z: pz, foot: build.foot, above: build.above, raised, flies: build.fly > 1, seed: id % 97, moved }, bits, dt, few, effects)
     }
     this.drawDying(effects)
     for (const batch of this.batches) batch.end()
     this.bars.end()
-  }
-
-  /** What rises from a creature that burns, is poisoned or sees stars. */
-  private fume(x: number, y: number, z: number, build: Build, bits: number, dt: number, effects: Effects): void {
-    const off = (): number => (Math.random() - 0.5) * build.foot * 1.5
-    const high = y + build.above * 0.5
-    if (bits & Effect.Burn && Math.random() < dt * 26) effects.particle(x + off(), high + off() * 0.4, z + off(), off() * 0.4, 1 + Math.random(), 0, FIRE, 1.8, 0.13, 0.45, Look.Glow, -1)
-    if (bits & Effect.Poison && Math.random() < dt * 7) effects.particle(x + off(), high, z + off(), 0, 0.6 + Math.random() * 0.4, 0, POISON, 0.9, 0.09, 0.7, Look.Bubble)
-    if (bits & Effect.Stun && Math.random() < dt * 16) {
-      const angle = clock.value * 6 + (Math.random() < 0.5 ? 0 : Math.PI)
-      effects.particle(x + Math.cos(angle) * build.foot, y + build.above * 0.92, z + Math.sin(angle) * build.foot, 0, 0, 0, STARS, 1.5, 0.17, 0.4, Look.Star)
-    }
+    this.afflictions.end()
   }
 
   private drawDying(effects: Effects): void {

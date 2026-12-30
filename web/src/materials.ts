@@ -162,6 +162,9 @@ export function stoneMaterial(spill: Spill, metals = true): THREE.Material {
   return material
 }
 
+/** Beats a second of what is about to explode. */
+export const beat = 2.1
+
 /** Turns in a stride of a leg, or beats of a wing. */
 const TURN = Math.PI * 2
 
@@ -199,10 +202,10 @@ export function creatureMaterial(spill: Spill): THREE.Material {
   const local = varying(positionGeometry)
   const bit = (n: number): Float => floor(mod(extra.z.div(n), 2)) as unknown as Float
   const slow = varying(bit(1))
-  const poison = varying(bit(2))
   const burn = varying(bit(4))
   const stun = varying(bit(8))
   const torn = varying(bit(16))
+  const marked = varying(bit(32))
   const seed = varying(extra.w)
 
   material.colorNode = Fn(() => {
@@ -215,22 +218,27 @@ export function creatureMaterial(spill: Spill): THREE.Material {
     const front = max(dot(normal, view), 0)
     const under = min(spill.at(world as unknown as Vec3).rgb.mul(0.4), 0.45)
     const flesh = vec3(0.07, 0.065, 0.085)
-    const plate = own.rgb.mul(select(torn.greaterThan(0.5).and(fract(local.z.mul(4.5).add(local.x.mul(2.2))).lessThan(0.2)), 0.12, 1))
-    const base = mix(flesh, plate, about.r).toVar()
-    // Each effect takes over the parts that aren't plates, whose colour has to stay readable.
-    const rest = about.r.mul(-0.62).add(1)
-    base.assign(mix(base, vec3(0.35, 0.72, 1.0), slow.mul(0.5).mul(rest)))
-    base.assign(mix(base, vec3(0.16, 0.75, 0.2), poison.mul(sin(clock.mul(5).add(seed)).mul(0.12).add(0.45)).mul(rest)))
-    base.assign(mix(base, vec3(1.0, 0.42, 0.08), burn.mul(sin(clock.mul(23).add(seed)).mul(0.2).add(0.6)).mul(rest)))
+    // Violet light comes through the cracks of armour that has burst.
+    const crack = torn.mul(smoothstep(0.09, 0.03, abs(fract(local.z.mul(2.6).add(local.x.mul(1.4)).add(sin(local.x.mul(11).add(local.y.mul(7))).mul(0.12))).sub(0.5))))
+    const base = mix(flesh, own.rgb.mul(crack.mul(-0.9).add(1)), about.r).toVar()
+    // Frost takes the parts that aren't plates, whose colour has to stay readable, and lies on those in patches.
+    const rime = smoothstep(0.1, 0.5, sin(local.x.mul(9).add(seed)).mul(sin(local.z.mul(8).sub(seed))).add(normal.y.mul(0.35)))
+    base.assign(mix(base, mix(vec3(0.16, 0.42, 0.85), vec3(0.5, 0.78, 1.0), rime), slow.mul(mix(float(0.85), rime.mul(0.2), about.r))))
+    // Fire lights it from below.
+    const lick = burn.mul(normal.y.mul(-0.6).add(0.75)).mul(STILL ? 0.8 : sin(clock.mul(21).add(seed)).mul(0.2).add(0.8)).mul(mix(float(0.7), 0.04, about.r))
     // Kept below white, where all plates would look the same.
-    const lit = base.mul(daylight(normal as unknown as Vec3).mul(0.68).add(under).add(0.06)).mul(about.a.mul(0.75).add(0.25))
+    const lit = base.mul(daylight(normal as unknown as Vec3).mul(0.68).add(under.mul(burn.mul(-0.85).add(1))).add(0.06)).mul(about.a.mul(0.75).add(0.25))
     const inner = own.rgb.mul(about.r).mul(0.1)
-    const rim = mix(own.rgb, vec3(0.8, 0.9, 1.0), 0.35).mul(float(1).sub(front).pow(3)).mul(0.5)
+    const edge = float(1).sub(front).pow(3)
+    const rim = mix(mix(own.rgb, vec3(0.8, 0.9, 1.0), 0.35).mul(0.5), vec3(0.45, 0.8, 1.2), slow).mul(edge)
+    // What will explode glows from inside, in beats.
+    const pulse = marked.mul(STILL ? float(0.5) : fract(clock.mul(beat)).mul(-4).exp().mul(0.85).add(0.15))
+    const ache = vec3(1.0, 0.16, 0.03).mul(lick).add(vec3(0.62, 0.16, 1.3).mul(crack)).add(vec3(1.5, 0.05, 0.08).mul(pulse).mul(mix(float(0.9), 0.4, about.r)))
     const solid = select(about.g.greaterThan(0.25), metal(normal as unknown as Vec3, view as unknown as Vec3, about.g as unknown as Float, about.a as unknown as Float, under as unknown as Vec3), lit.add(inner))
     const eye = mix(vec3(1.0, 0.86, 0.6), own.rgb, 0.25).mul(about.b).mul(select(stun.greaterThan(0.5), 0.3, 2.6))
     const flash = smoothstep(0, 1, own.a.min(1))
     const ember = select(own.a.greaterThan(1), smoothstep(0.16, 0, grain.sub(own.a.sub(1))), 0)
-    return vec4(mix(solid.add(rim).add(eye), mix(own.rgb, vec3(1), 0.4).mul(1.35), flash.mul(0.8)).add(own.rgb.mul(ember).mul(3)), 1)
+    return vec4(mix(solid.add(rim).add(eye).add(ache), mix(own.rgb, vec3(1), 0.4).mul(1.35), flash.mul(0.8)).add(own.rgb.mul(ember).mul(3)), 1)
   })()
   return material
 }
