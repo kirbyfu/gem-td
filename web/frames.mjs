@@ -1,6 +1,6 @@
 // Times frames of the real page at the design's limits (150 towers, 500 creatures, 1000 shots) at 1440p on the real
 // GPU. Needs `mise run dev` running and nothing else, or the numbers mean little.
-// Usage: node frames.mjs [frames]
+// Usage: node frames.mjs [frames] [slates]     (with `slates` every fifth tower is one)
 import { launch, openPage } from './page.mjs'
 
 const BUDGET = 1000 / 60
@@ -8,7 +8,7 @@ const frames = Number(process.argv[2] ?? 900)
 const LOAD = [150, 500, 1000]
 
 const browser = await launch()
-const { page, ask, problems } = await openPage(browser, { size: [2560, 1440], query: '?seed=1&difficulty=1' })
+const { page, ask, problems } = await openPage(browser, { size: [2560, 1440], query: `?seed=1&difficulty=1${process.argv[3] === 'slates' ? '&slates' : ''}` })
 const gpu = await ask(async () => {
   const { vendor, architecture, description } = (await navigator.gpu?.requestAdapter())?.info ?? {}
   return { backend: window.gemtd.view.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2', name: [vendor, architecture, description].filter(Boolean).join(' ') }
