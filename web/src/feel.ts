@@ -78,7 +78,6 @@ const waves = new Allowance(16)
 const flashes = new Allowance(60)
 const sparks = new Allowance(70)
 const bolts = new Allowance(90)
-const crits = new Allowance(14)
 const pulses = new Allowance(8)
 
 const air = (): number => (view.airborne ? 1.5 : 0.45)
@@ -279,14 +278,6 @@ export function beam(kind: number, x: number, y: number, x2: number, y2: number)
   if (!bolts.take()) return
   const step = KIND_LOOKS[kind]!.step
   view.effects.arc(worldX(x), 0.9, worldZ(y), worldX(x2), air(), worldZ(y2), kindColors[kind]!, 0.075 + step * 0.014, 0.42, 0.2)
-}
-
-export function crit(x: number, y: number): void {
-  if (!crits.take()) return
-  const high = air() + 0.2
-  view.effects.particle(worldX(x), high, worldZ(y), 0, 0, 0, CRIT, 2, 0.95, 0.24, Look.Star)
-  view.effects.burst(x, y, high, CRIT, some(7), 5.4, 0.09, Look.Streak, 2.2)
-  view.effects.ring(x, y, 0.1, 0.95, 0.22, CRIT, Band.Shock, 0.35, 0.8)
 }
 
 export function stunned(x: number, y: number): void {

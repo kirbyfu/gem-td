@@ -79,6 +79,9 @@ with the game's own material and angle.
 - **Level:** every sound is mastered to the same loudness (-20 dB, loudest 100 ms above 200 Hz), so gains in
   `web/src/audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are
   checked at -1 dB after decoding.
+- **Critical hits** come in three sizes (`crit-0` to `crit-2`, `CRIT_NOTES`): a crack, a knock with weight, then glass
+  that rings on D, A and G. The game plays only the biggest of a frame, and small ones less often the more there are.
+  `web:sound` checks that each size is louder than the last and that a hail of them doesn't pile up.
 - **Loops** use only frequencies that fit 4 s a whole number of times, so they have no seam.
 - **Seeds:** a sound's seed is its name. Adding one leaves the others as they are.
 - Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing them run
@@ -89,6 +92,10 @@ In the game (`web/src/audio*.ts`): `audio-bank` loads the files, `audio-mix` is 
 `audio-music` plays it and fades its layers, `audio-mood` tells it what the game is like, `audio-settings` is the
 volume box. `COMBINE_FLASH` (0.24 s) and `SPECIAL_FLASH` (0.4 s) in `audio.ts` are when the chord comes after the
 event; motion should land on them.
+
+How big a critical hit is comes from `forceOf` in `web/src/crits.ts`; number, cut, knock and sound all follow it. Its
+digits are drawn into a small picture at the start (`numbers.ts`). `mise run web:play crits` films a small, a middle and a
+huge one and one that kills, at 0 to 600 ms (`crit-*.png`); `critcrowd` fills a late maze with Diamonds at 1x and 8x.
 
 To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of every music mood and of battles in
 `build/audio/look`. Name parts (`first round settings effects music`) to run only those.

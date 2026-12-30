@@ -6,6 +6,7 @@ import { worldX, worldZ } from './board'
 import { COLOURS } from './content'
 import { Look, type Effects } from './effects'
 import type { Spill } from './light'
+import { STILL } from './marks'
 import { clock } from './materials'
 import { CREATURE_MODELS, type Models } from './models'
 import { CREATURE, Effect, type Sim } from './sim'
@@ -104,6 +105,10 @@ export class Creatures {
   private readonly ids = new Float64Array(SLOTS)
   private readonly bornAt = new Float32Array(SLOTS)
   private readonly hitAt = new Float32Array(SLOTS)
+  // A critical hit knocks it: when, which way, how hard.
+  private readonly knockAt = new Float32Array(SLOTS).fill(-10)
+  private readonly knockX = new Float32Array(SLOTS)
+  private readonly knockZ = new Float32Array(SLOTS)
   private readonly x = new Float32Array(SLOTS)
   private readonly z = new Float32Array(SLOTS)
   private readonly yaw = new Float32Array(SLOTS)
@@ -111,7 +116,7 @@ export class Creatures {
   private readonly gait = new Float32Array(SLOTS)
   private readonly shownHealth = new Float32Array(SLOTS)
   /** The dying: look, x, z, yaw, since, colour, height. */
-  private readonly dying: { look: number; x: number; z: number; yaw: number; since: number; armour: number; way: number }[] = []
+  private readonly dying: { look: number; x: number; z: number; yaw: number; since: number; armour: number; way: number; pushX: number; pushZ: number }[] = []
 
   constructor(models: Models, material: THREE.Material, spill: Spill) {
     this.spill = spill
@@ -142,11 +147,24 @@ export class Creatures {
     if (this.ids[slot] === id && clock.value - this.hitAt[slot]! > 0.45) this.hitAt[slot] = clock.value
   }
 
+  /** A blow along (dx, dz), only for the eye: it is still where the simulation says. */
+  knock(id: number, dx: number, dz: number, force: number): void {
+    const slot = id % SLOTS
+    if (this.ids[slot] !== id) return
+    // Blow upon blow doesn't push it further than the hardest would.
+    const now = clock.value
+    if (now - this.knockAt[slot]! < 0.15 && force <= Math.hypot(this.knockX[slot]!, this.knockZ[slot]!)) return
+    this.knockAt[slot] = now
+    this.knockX[slot] = dx * force
+    this.knockZ[slot] = dz * force
+  }
+
   die(id: number, look: number, x: number, z: number, armour: number): void {
     if (this.dying.length >= DYING) this.dying.shift()
     const slot = id % SLOTS
     const known = this.ids[slot] === id
-    this.dying.push({ look, x, z, yaw: known ? this.yaw[slot]! : 0, since: clock.value, armour, way: id % 2 ? 1 : -1 })
+    const pushed = known && !STILL && clock.value - this.knockAt[slot]! < 0.1
+    this.dying.push({ look, x, z, yaw: known ? this.yaw[slot]! : 0, since: clock.value, armour, way: id % 2 ? 1 : -1, pushX: pushed ? this.knockX[slot]! : 0, pushZ: pushed ? this.knockZ[slot]! : 0 })
     this.ids[slot] = 0
   }
 
@@ -174,7 +192,7 @@ export class Creatures {
       if (this.ids[slot] !== id) {
         this.ids[slot] = id
         this.bornAt[slot] = now
-        this.hitAt[slot] = -10
+        this.hitAt[slot] = this.knockAt[slot] = -10
         this.x[slot] = x
         this.z[slot] = z
         this.yaw[slot] = Math.atan2(dx, dz)
@@ -204,13 +222,19 @@ export class Creatures {
       const grown = age < slowBirth ? 1 - (1 - age / slowBirth) ** 3 : 1
       const since = now - this.hitAt[slot]!
       const flash = since < 0.12 ? 1 - since / 0.12 : 0
+      const blown = now - this.knockAt[slot]!
+      const [knockX, knockZ] = [this.knockX[slot]!, this.knockZ[slot]!]
+      const hard = blown < 0.5 ? Math.hypot(knockX, knockZ) : 0
+      // Out at once, then back with a swing. The great ones hardly give way.
+      const swing = hard === 0 || STILL ? 0 : Math.exp(-blown * 9) * Math.cos(blown * 13) * (look >= BOSS ? 0.35 : 1)
+      const blaze = hard === 0 ? 0 : Math.max(0, 1 - blown / (0.09 + hard * 0.07)) * (0.6 + hard * 0.6)
       const size = build.size * grown * (1 + flash * 0.05)
       const wave = build.stride > 0 ? Math.abs(Math.sin(gait * Math.PI * 2)) * build.bob : Math.sin(now * 2.4 + id) * build.bob
       const y = build.fly * grown + (stunned ? 0 : wave) - (stunned && build.fly > 1 ? 0.35 : 0)
       const armour = armourColors[c[at + 8]!]!
       const side = this.lean[slot]! + (stunned ? Math.sin(now * 11 + id) * 0.09 : 0)
       const [px, pz] = [this.x[slot]!, this.z[slot]!]
-      this.batches[look]!.put(px, y, pz, yaw, size, size * (1 - flash * 0.08), Math.cos(yaw) * side, -Math.sin(yaw) * side, armour.r, armour.g, armour.b, flash * 0.6, gait, 0, bits, id % 97)
+      this.batches[look]!.put(px + knockX * swing * 0.42, y, pz + knockZ * swing * 0.42, yaw, size * (1 + swing * hard * 0.12), size * (1 - flash * 0.08 - swing * hard * 0.16), Math.cos(yaw) * side + knockX * swing * 0.55, -Math.sin(yaw) * side + knockZ * swing * 0.55, armour.r, armour.g, armour.b, Math.max(flash * 0.6, blaze), gait, 0, bits, id % 97)
       this.spill.shade(px, pz, build.foot * (build.fly > 1 ? 1.1 : 1.45), build.fly > 1 ? 0.35 : 0.62)
       if (look >= BOSS) this.spill.add(px, pz, look === BOSS ? 3 : 5, armour.r * 0.3, armour.g * 0.3, armour.b * 0.3)
 
@@ -254,7 +278,8 @@ export class Creatures {
       const hop = boss ? 0 : Math.sin(Math.min(1, share * 2) * Math.PI) * 0.4
       const high = fly > 1 ? fly * (1 - share * share) : 0
       const dust = Math.max(0, (share - 0.25) / 0.75)
-      this.batches[one.look]!.put(one.x, high + hop, one.z, one.yaw, size, size, 0, 0, armour.r, armour.g, armour.b, dust > 0 ? 1 + dust : 1 - share * 3, 0, over, 0, 0)
+      const slid = 1 - (1 - share) ** 3
+      this.batches[one.look]!.put(one.x + one.pushX * slid * 1.5, high + hop, one.z + one.pushZ * slid * 1.5, one.yaw, size, size, 0, 0, armour.r, armour.g, armour.b, dust > 0 ? 1 + dust : 1 - share * 3, 0, over, 0, 0)
       if (boss) {
         const power = 1 + share * 4
         this.spill.add(one.x, one.z, 6, armour.r * power, armour.g * power, armour.b * power)

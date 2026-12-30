@@ -161,6 +161,11 @@ convincing fake, bloom, soft shadows, coloured light spilling from gems onto the
 models are ours. Readability beats spectacle: creature silhouettes and the route stay legible with 100 towers
 firing.
 
+**Critical hits** are the only hits with a number. A double hit of a small Diamond is a snap; from about five times on it is
+an event, with a slanted number with a mark, crossing cuts, shards that fly on where the shot was going and, seldom, a
+breath of standstill. A blow that kills gets more of everything. Close hits on one creature add up in one number, at most
+nine numbers show, two of them huge, and none covers another. The setting "Damage numbers" turns them off.
+
 **New gems:** as a gem is placed, a ring in its colour closes in on it and it flashes. Until one is kept, each gem of the
 draft has a column of light behind it, and rings close in on them in turn; with less motion asked for, only the light is
 left. Pointing at a card picks out its gem on the board, and pointing at the gem its card.

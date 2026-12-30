@@ -24,9 +24,13 @@ const CROWDS = {
   fire: { most: 9, gap: 0.05 },
   hit: { most: 7, gap: 0.045 },
   status: { most: 6, gap: 0.1 },
+  crit: { most: 4, gap: 0.09 },
   death: { most: 8, gap: 0.04 },
 } as const
 type Crowd = keyof typeof CROWDS
+
+/** Critical hits by size: how many clips there are, and how loud. */
+const CRITS = [{ clips: 4, db: -11 }, { clips: 3, db: -7 }, { clips: 2, db: -3 }] as const
 
 /** How far music and battle step back, in how many seconds they start to return, and how slowly. */
 const ROOM = {
@@ -46,8 +50,10 @@ const STREAK_TOP = 17
 
 export function effects(mix: Mix) {
   const last = new Map<string, number>()
-  const ends: Record<Crowd, number[]> = { fire: [], hit: [], status: [], death: [] }
+  const ends: Record<Crowd, number[]> = { fire: [], hit: [], status: [], crit: [], death: [] }
   const turns = new Map<string, number>()
+  /** Critical hits of late, when that was counted, and the last one's size and how long it is the loudest. */
+  let [critHeat, critAt, critSize, critUntil] = [0, 0, 0, 0]
 
   /** True if `name` may play again; keeps crowds of the same sound from piling up. */
   function ready(name: string, gap: number): boolean {
@@ -171,7 +177,21 @@ export function effects(mix: Mix) {
     hit(type: number, pan: number): void {
       crowded('hit', type === RUBY ? 'burst' : 'hit', `hit-${type}-${variant(`hit${type}`, 2)}` as Clip, type === RUBY ? -15 : -18, pan, loose(60))
     },
-    crit(pan: number): void { crowded('status', 'crit', `crit-${variant('crit', 2)}` as Clip, -9, pan) },
+    /** `size` 0 to 2. A snap, a crack, and a blow that rings on; one that kills has a low note under it. */
+    crit(size: number, kill: boolean, pan: number): void {
+      const now = mix.context.currentTime
+      // Many in a row are a tremble and not a drill: the more there have been, the longer until the next small one.
+      critHeat *= Math.exp((critAt - now) / 0.7)
+      critAt = now
+      if (size < critSize && now < critUntil) return
+      if (size < 2 && !ready('crit-any', 0.07 + 0.05 * critHeat)) return
+      if (size === 2 && !ready('crit-huge', 0.22 + 0.06 * critHeat)) size = 1
+      critHeat++
+      ;[critSize, critUntil] = [size, now + [0.05, 0.1, 0.25][size]!]
+      const { clips, db } = CRITS[size]!
+      crowded('crit', `crit${size}`, `crit-${size}-${variant(`crit${size}`, clips)}` as Clip, db + (kill ? 2.5 : 0) - Math.min(6, critHeat * 0.7), pan, loose(12))
+      if (kill && size > 0) crowded('crit', 'crit-kill', 'crit-kill', -6, pan)
+    },
     stun(pan: number): void { crowded('status', 'stun', `stun-${variant('stun', 2)}` as Clip, -10, pan) },
     /** A storm or a fire has taken hold of a creature. */
     storm(shape: number, pan: number): void {

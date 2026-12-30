@@ -38,7 +38,7 @@ export const EVENT = 8
 
 export interface State {
   phase: number; wave: number; waves: number; lives: number; fullLives: number; gold: number
-  level: number; levelPrice: number; kills: number; alive: number; length: number; placed: number; hand: number[]
+  level: number; levelPrice: number; kills: number; alive: number; length: number; tick: number; placed: number; hand: number[]
   mode: number; difficulty: number; score: number
   /** Whether a dev command has ever changed this run, and whether leaks cost no lives. */
   dev: boolean; endless: boolean
@@ -227,7 +227,7 @@ export class Sim {
     const s = this.u32.view
     return {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
-      levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
+      levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
       mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)),
     }
   }
