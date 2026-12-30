@@ -24,3 +24,4 @@ host. The repository folder is still called `facetfall`.
   including ones read from a copy the user supplies.
 - Third-party assets must be CC0 and listed in `docs/CREDITS.md`.
 - Laptop with about 5 GB of free RAM: one heavy job (Blender, release build, browser benchmark) at a time.
+- **Coordinator only (main thread):** delegate feature work and bug fixes — including medium fixes — to subagents (Claude Opus for now); only do trivial edits inline. Run at most two subagents at a time, using a separate worktree for the second if files overlap. The main thread writes briefs, reviews, merges and deploys. Subagents should carry out their assigned task directly rather than delegating further.
