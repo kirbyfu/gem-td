@@ -30,13 +30,15 @@ function ring([cx, cy], radius, index) {
 export const PLAN = CENTRES.flatMap((centre) => RADII.flatMap((radius, i) => ring(centre, radius, i)))
 
 const toCentre = (cell) => Math.hypot((cell % WIDTH) / 2 - CENTRES[0][0], Math.floor(cell / WIDTH) / 2 - CENTRES[0][1])
+/** How far a cell is from where a plan has its best places. Another plan than the bot's own begins there. */
+const toMiddle = (cell, plan) => (plan === PLAN ? toCentre(cell) : Math.hypot((cell % WIDTH) - (plan[0] % WIDTH), Math.floor(cell / WIDTH) - Math.floor(plan[0] / WIDTH)))
 
 /** Places the next gem at the first free place of the plan, then on rocks from the middle outwards. Answers the anchor. */
-function placeNext(run, plan) {
+export function placeNext(run, plan) {
   const cells = run.cells().slice()
   const free = plan.filter((cell) => (cells[cell] & 15) === 0)
   const rocks = plan.filter((cell) => (cells[cell] & 63) === 1)
-  if (plan === PLAN) rocks.sort((a, b) => toCentre(a) - toCentre(b))
+  rocks.sort((a, b) => toMiddle(a, plan) - toMiddle(b, plan))
   for (const cell of [...free, ...rocks]) if (run.command(COMMAND.PLACE, cell) === 0) return cell
   for (let cell = 0; cell < CELLS; cell++) if (run.command(COMMAND.PLACE, cell) === 0) return cell
   throw new Error('no room for a gem')
@@ -140,11 +142,11 @@ function choose(run, sim, drafted) {
 const gain = ({ worths, recipes }, number) => worths[recipes[number].result] - recipes[number].from.reduce((sum, kind) => sum + worths[kind], 0) * 0.4
 
 /** Makes the specials that towers alone allow, each at the gem nearest to the middle. */
-function craft(run, sim) {
+function craft(run, sim, plan) {
   const t = tablesOf(sim)
   for (let again = true; again;) {
     again = false
-    const towers = run.towers().sort((a, b) => toCentre(a.cell) - toCentre(b.cell))
+    const towers = run.towers().sort((a, b) => toMiddle(a.cell, plan) - toMiddle(b.cell, plan))
     for (const { cell } of towers) {
       const number = run.options(cell).recipes.find((n) => gain(t, n) > 0)
       if (number === undefined) continue
@@ -175,7 +177,7 @@ export function playRound(run, sim, plan = PLAN) {
   // Not before there are a few gems for the creatures to be held up in front of.
   if (!(slates && run.towers().length >= 4 && makeSlate(run, drafted))) choose(run, sim, drafted)
   if (slates) laySlates(run)
-  craft(run, sim)
+  craft(run, sim, plan)
   spend(run)
   run.command(COMMAND.START)
 }

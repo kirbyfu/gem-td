@@ -951,12 +951,10 @@ const scenarios = {
       assert.ok(right <= edge, `the panel hides ${right - edge} px of the board`)
       await page.waitForTimeout(350)
       await game.shot(`dev-${id}-720`)
-      if (id === 'spiral' || id === 'showroom') {
-        await page.setViewportSize({ width: 1600, height: 900 })
-        await page.waitForTimeout(350)
-        await game.shot(`dev-${id}`)
-        await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
-      }
+      await page.setViewportSize({ width: 1600, height: 900 })
+      await page.waitForTimeout(350)
+      await game.shot(`dev-${id}`)
+      await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
       const [low, chip] = await game.ask(() => [document.getElementById('main').getBoundingClientRect().bottom, document.querySelector('#ready .chip')?.offsetHeight ?? 24])
       assert.ok(low < SMALL[1] && chip >= 20, `the left column doesn't fit: ${low}, ${chip}`)
       if (!save.ready) await page.click('#dev-next')

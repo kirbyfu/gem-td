@@ -14,9 +14,12 @@ const WALLS = [
 ].map((wall) => wall.map(([x, y]) => [CX + x * PITCH, CY + y * PITCH]))
 // On to the right below waystone 3 and up round it, and from the upper left corner to the edge.
 const BELOW = CY + 4 * PITCH
-WALLS.push([[CX - 3 * PITCH, BELOW], [66, BELOW], [66, 12], [58, 12], [58, 0]], [[CX - 4 * PITCH, 16], [24, 16], [24, 0]])
+WALLS.push([[CX - 3 * PITCH, BELOW], [66, BELOW], [66, 12], [58, 12], [58, 0]], [[CX - 4 * PITCH, 16], [26, 16], [26, 0]])
 
-/** Anchors of the gems for these walls, the middle first. */
+/** Loose ends and corners that the route doesn't need: gems that touch at a corner close the gap between them. */
+const SPARE = [[34, 16], [34, 28], [66, 12], [58, 12], [26, 16]].map(([x, y]) => y * WIDTH + x)
+
+/** Anchors of the gems for these walls, the middle first. The first 145 do it, which is all there is by wave 30. */
 export const SPIRAL = (() => {
   const anchors = []
   const taken = new Set()
@@ -36,5 +39,5 @@ export const SPIRAL = (() => {
       for (let at = 2; at <= far; at += 2) put(x + dx * at, y + dy * at)
     }
   }
-  return anchors
+  return [...anchors.filter((cell) => !SPARE.includes(cell)), ...SPARE]
 })()
