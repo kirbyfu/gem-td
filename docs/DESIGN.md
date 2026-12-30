@@ -118,6 +118,14 @@ does it, without asking again. Specials can be made during a wave.
 A selected gem shows its real damage and speed, the buffs that count with the gem each comes from, and arrows from those. An
 aura gem shows whom it reaches, also before it is placed. Speed is told as what it adds to attacks per second, not as wait.
 
+## The end of a run
+
+The score comes first, with the damage and the difficulty it is made of; a lost run has the wave and what got through instead. Then
+who did it: every gem and slate by its damage to the finale, or on a switch in the whole run, one row each because a row is one gem
+on the board: choosing it goes there. Gems used up count with what they became. Beside it the gold by source and use, and a few records.
+The whole numbers shown add up to the whole total. A run opened from a save without its history says from which wave it counts.
+Esc or "Look at the board" hides the screen, Space or the big button brings it back.
+
 ## Path display
 
 - A thin line shows the real route, coloured by leg, neutral where legs share the way; T hides it. The maze comes

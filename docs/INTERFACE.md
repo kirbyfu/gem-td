@@ -44,6 +44,9 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_tick(handle, count)` | runs `count` ticks of 1/30 s; outside a wave they only count |
 | `sim_dev(handle, command, cell, arg)` | answer code; the dev mode's commands, below |
 | `sim_state(handle, u32[29])` | phase, wave, waves, lives, full lives, gold, chance level, next level's price (0 at the top), kills, alive, route tenths, tick, gems placed, hand x5 (kinds), mode, difficulty, score, 1 for a dev run, 1 with endless lives, anchors of the hand's gems on the board x5 (`NONE` for the others), options |
+| `sim_stats(handle, u32[174])` | what was counted in the run, for its end. Below |
+| `sim_score(handle, f64[3])` | the damage to creatures that can't die, what the difficulty multiplies it by, and the score, which `sim_state` cuts to a whole number |
+| `sim_dealt(handle, f64[n * 5])` | count; for each tower in the order of `sim_towers`: anchor, kind, level, damage in the whole run, damage to creatures that can't die. Those of the last sort add up to that of `sim_score`. Damage by poison, burns, storms, spells and explosions is with the tower that caused it, and that of gems used up with what they became |
 | `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end, 2 waystone; 1 and 2 are walkable but not buildable |
 | `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
 | `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine, special or slate can be made here now |
@@ -92,6 +95,13 @@ Interpolate between the last and current position with the time since the tick.
 | 12 slate | choose for gems, not over for slates | only through `sim_make`: slate `arg` (a row of `sim_slates`) out of its two or four drafted gems, which is the keep, or its two slates |
 | 13 move | not over | lays the slate at `cell` at the anchor `arg` |
 
+**Statistics** (`sim/stats.blood`) are only written by the rules, never read. Places of `sim_stats`: 0 the wave that counting began
+with, 1 the gold then; gold earned by 2 kills, 3 ends of waves, 4 gems that find it; gold spent on 5 chances, 6 upgrades; 7 gems
+placed, 8 combines, 9 specials made, 10 slates made, 11 upgrades; 12 ticks of waves; 13 the longest route that a wave began with, in
+tenths, 14 its wave; 15 the biggest hit that wasn't critical, 16 its kind, 17 its wave; 18 to 20 the same of critical hits. From 21 on
+three for each wave from the first: gold earned, lives lost, creatures that got through. Unless the dev mode changed the gold,
+1 + 2 + 3 + 4 - 5 - 6 is what is left. Hits are counted as they are shown, whatever health was left.
+
 **Choosing the gems.** Commands 3 and 8 pick the other gems themselves: from the draft, then the towers with the least kill
 credit. `sim_make` takes the player's choice instead. The first anchor becomes the result and no other gem is touched. It
 needs the same phases, two or four alike of this draft for 3, and for 8 one gem for each ingredient. `sim_offers` tells
@@ -123,11 +133,14 @@ them is not affected. "Before a wave" is draft, choose or ready.
 | 111 kills | not over | sets the run's kills to `arg` |
 | 112 tower kills, 113 tower damage | not over; any time | gives the tower credit for `arg` kills and the level that goes with it; sets the damage it has dealt |
 | 114 moves | not over | gives the slate `arg` moves |
+| 115 statistic | any time | sets place `cell` of `sim_stats` to `arg`, at most a billion |
 
 **Saved states** (`web/src/save.ts`) are JSON: `v` (the format's version), `seed`, `mode`, `difficulty`, `options`, `wave` (the one this
 is the draft of), `gold`, `lives`, `chances`, `kills`, `hand` (kinds), `placed` (anchors of its gems on the board), `ready`
 (the draft is over), `rocks` (anchors) and `towers`, each `[anchor, kind, kills, damage, priority, moves]` without the zeros at the
-end; `moves` is for slates. Version 1 had no options and no moves, and still opens. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
+end; `moves` is for slates. `stats` are the numbers of `sim_stats` without the zeros at the end;
+when they are missing, counting begins with that wave and its gold. Version 1 had no options and no moves, version 2 no `stats`, and both
+still open. A save is opened by sending dev commands to a new run, so the rules check every part of it. If the numbers of kinds or
 cells ever change, raise `VERSION` and convert older saves in `parse`. A tower's part of a kill and the wait before its next
 attack aren't kept, so a battle can go a little differently than it did. Scripts open one with `restore` in Node, or
 `window.gemtd.dev.openText(text)` in the page.

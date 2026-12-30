@@ -8,6 +8,7 @@ import { PLAN, playGame, playRound } from '../scripts/bot.mjs'
 import { choosing } from './play-choosing.mjs'
 import { slating } from './play-slates.mjs'
 import { crits } from './play-crits.mjs'
+import { results } from './play-results.mjs'
 import { COMMAND, launch, openPage, PHASE, recorded, sim } from './page.mjs'
 
 const OUT = new URL('../build/shots/', import.meta.url).pathname
@@ -53,6 +54,7 @@ const scenarios = {
   ...choosing({ cellOf, placeHand, SMALL }),
   ...slating({ cellOf, placeHand, SMALL }),
   ...crits(OUT),
+  ...results({ SMALL }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })

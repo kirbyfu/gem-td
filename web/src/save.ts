@@ -5,13 +5,13 @@ import type { State } from './sim'
 /** The commands of `sim_dev`, listed in docs/INTERFACE.md. */
 export const Dev = {
   Draft: 101, Gold: 102, Lives: 103, Chances: 104, Put: 105, Erase: 106, Hand: 107, Settle: 108, Win: 109, Endless: 110,
-  Kills: 111, TowerKills: 112, TowerDamage: 113, Moves: 114,
+  Kills: 111, TowerKills: 112, TowerDamage: 113, Moves: 114, Stat: 115,
 } as const
 /** What `Dev.Put` takes for a rock. */
 export const ROCK = 0xffffffff
 
 /** Raise it when the numbers of kinds, cells or priorities change their meaning, and turn older saves into the new ones in `parse`. */
-export const VERSION = 2
+export const VERSION = 3
 
 /** Anchor and kind, then kills, damage, priority and, for slates, moves left, as far as they aren't 0. */
 export type SavedTower = number[]
@@ -37,6 +37,8 @@ export interface Save {
   /** Anchors. */
   rocks: number[]
   towers: SavedTower[]
+  /** What was counted in the run, `Sim.counts`, without the zeros at the end. New in version 3; without it counting begins anew. */
+  stats?: number[]
 }
 
 const READY = 2
@@ -44,9 +46,13 @@ const TOWER = 12
 const FIRST_SLATE = 79
 const PLACE = 1
 const PRIORITY = 10
+/** How many numbers `sim_stats` has. */
+const STATS = 174
 
-/** Writes down a run before a wave. `cells` and `towers` are the buffers of `sim_cells` and `sim_towers`. */
-export function capture(seed: number, state: State, cells: Uint32Array, towers: ArrayLike<number>, towerCount: number): Save {
+/** Writes down a run before a wave. `cells` and `towers` are the buffers of `sim_cells` and `sim_towers`, `stats` that of `sim_stats`. */
+export function capture(seed: number, state: State, cells: Uint32Array, towers: ArrayLike<number>, towerCount: number, stats?: readonly number[]): Save {
+  const counts = [...stats ?? []]
+  while (counts.at(-1) === 0) counts.pop()
   const anchors = (what: number): number[] => [...cells].flatMap((cell, at) => ((cell & 63) === what ? [at] : []))
   return {
     v: VERSION, seed, mode: state.mode, difficulty: state.difficulty, options: state.options, wave: state.wave + 1, gold: state.gold, lives: state.lives,
@@ -58,6 +64,7 @@ export function capture(seed: number, state: State, cells: Uint32Array, towers: 
       while (all.length > 2 && all.at(-1) === 0) all.pop()
       return all
     }),
+    ...(stats && { stats: counts }),
   }
 }
 
@@ -90,6 +97,9 @@ export function restore(run: Run, save: Save): string[] {
   save.hand.forEach((kind, slot) => attempt('gems of the hand', run.dev(Dev.Hand, slot, kind)))
   for (const cell of save.placed) attempt('gems of the hand', run.command(PLACE, cell))
   if (save.ready) run.dev(Dev.Settle)
+  // Last, because everything above was counted too. Without a history it begins here.
+  const stats = save.stats ?? [save.wave, save.gold]
+  for (let i = 0; i < STATS; i++) attempt('the history', run.dev(Dev.Stat, i, stats[i] ?? 0))
   return [...lost].map(([what, count]) => (what.startsWith('the ') ? what : `${what} (${count})`))
 }
 
@@ -112,12 +122,14 @@ export function check(raw: unknown): Save | string {
   const options = save.v < 2 ? 0 : save.options
   const numbers = [options, save.seed, save.mode, save.difficulty, save.wave, save.gold, save.lives, save.chances, save.kills]
   const towers = save.towers
-  const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2)
+  const stats = save.v < 3 ? undefined : save.stats
+  const fine = numbers.every(whole) && list(save.hand) && list(save.placed) && list(save.rocks) && Array.isArray(towers) && towers.length <= 5120 && towers.every((tower) => list(tower) && tower.length >= 2) && (stats === undefined || list(stats))
   // The simulation has no answer for these two, it stops.
   if (!fine || (save.mode as number) > 0 || (save.difficulty as number) > 5 || (options as number) > 1) return 'That saved state is damaged'
   return {
     v: VERSION, seed: save.seed as number, mode: save.mode as number, difficulty: save.difficulty as number, options: options as number, wave: save.wave as number, gold: save.gold as number,
     lives: save.lives as number, chances: save.chances as number, kills: save.kills as number, hand: save.hand as number[], placed: save.placed as number[],
     ready: save.ready === true, rocks: save.rocks as number[], towers: towers as SavedTower[],
+    ...(stats !== undefined && { stats: stats as number[] }),
   }
 }

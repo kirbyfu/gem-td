@@ -26,6 +26,7 @@ mise run dev                 # play on http://localhost:5173 (add ?seed=7&diffic
 |---|---|
 | click | places a gem in the draft, otherwise selects |
 | Space | what the big button says: combine, keep, start the wave. The board marks the gems it would take |
+| Esc, Space at the end of a run | hides the results to look at the board, shows them again |
 | K, C, D, F, L, E | keep, combine, downgrade, make the special, make the slate, upgrade |
 | M | takes up the selected slate; a click lays it down, right-click or Esc leaves it |
 | X, or right-click and right-drag | remove rocks, before a wave |

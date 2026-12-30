@@ -2,10 +2,9 @@
 import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, make, number, recall, remember } from './dom'
-import { game, isSlateKind, newSeed, on, startRun, withSlates } from './game'
-import { named } from './icons'
-import { best } from './report'
-import { Option } from './sim'
+import { game, newSeed, on, startRun, withSlates } from './game'
+import { arrive, results } from './results'
+import { Option, Phase } from './sim'
 
 const DIALOGS = ['start', 'ask', 'end']
 /** Whether something is open that the game waits for. */
@@ -19,8 +18,9 @@ const scoreOf = (mode: number, difficulty: number, options: number): number => r
 function open(id: string): void {
   for (const other of DIALOGS) $(other).hidden = other !== id
   $('shade').hidden = false
-  // Not at the end of a run, where a Space meant for the game would start another.
-  if (id !== 'end') $(id).querySelector<HTMLElement>('.go')?.focus()
+  // At the end of a run the screen itself, because a Space meant for the game would start another.
+  if (id === 'end') $(id).focus()
+  else $(id).querySelector<HTMLElement>('.go')?.focus()
 }
 const close = (): void => { for (const id of ['shade', ...DIALOGS]) $(id).hidden = true }
 
@@ -111,9 +111,9 @@ export function askRestart(): void {
   )
   open('ask')
 }
-/** Closes the question; the other screens need an answer. */
+/** Closes the question or the results. The start screen needs an answer. */
 export function cancel(): boolean {
-  if ($('ask').hidden) return false
+  if ($('ask').hidden && $('end').hidden) return false
   close()
   return true
 }
@@ -127,25 +127,31 @@ function choices(...buttons: HTMLElement[]): HTMLElement {
 
 // ---------- End ----------
 
-export function showEnd(scored: boolean): void {
+/** How this run compares with the best one, which it may become. */
+function verdict(): HTMLElement {
   const { state, mode } = game
-  const end = $('end')
-  const top = best(false)
-  const parts: HTMLElement[] = []
-  if (scored) {
-    const old = scoreOf(mode, state.difficulty, state.options)
-    const record = state.score > old && !state.dev
-    if (record) remember('best', { ...recall<Scores>('best', {}), [scoreKey(mode, state.difficulty, state.options)]: state.score })
-    parts.push(
-      make('h2', '', 'All waves held'), make('div', 'big', number(state.score)),
-      make('p', record ? 'good' : '', state.dev ? 'A dev run, so this is not kept as a best score.' : record ? (old ? `New best on ${runName()}! It was ${number(old)}.` : `Your first score on ${runName()}.`) : `Your best on ${runName()} is ${number(old)}.`),
-      make('p', '', `${state.lives} of ${state.fullLives} lives left, ${number(state.kills)} creatures stopped.`),
-    )
-  } else {
-    parts.push(make('h2', '', 'They got through'), make('p', '', `Your last life went in wave ${state.wave} of ${state.waves}, after ${number(state.kills)} creatures stopped.`))
-  }
-  if (top) parts.push(make('p', '', `Best ${isSlateKind(top.kind) ? 'slate' : 'gem'}: ${named(top.kind)}, ${number(top.damage)} damage.`))
-  parts.push(choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board', close)))
-  end.replaceChildren(...parts)
+  const key = scoreKey(mode, state.difficulty, state.options)
+  const old = scoreOf(mode, state.difficulty, state.options)
+  if (state.phase !== Phase.Over) return make('p', '', old ? `Your best on ${runName()} is ${number(old)}.` : `No score on ${runName()} yet.`)
+  if (state.dev) return make('p', '', `A dev run, so this is not kept as a best score.${old ? ` Your best on ${runName()} is ${number(old)}.` : ''}`)
+  if (state.score <= old) return make('p', '', `Your best on ${runName()} is ${number(old)}.`)
+  remember('best', { ...recall<Scores>('best', {}), [key]: state.score })
+  return make('p', 'good', old ? `New best on ${runName()}! It was ${number(old)}.` : `Your first score on ${runName()}.`)
+}
+
+/** The end of a run: its score or what it was lost to, and how it came to that. */
+export function showEnd(): void {
+  $('end').replaceChildren(
+    ...results(verdict(), close),
+    choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board <kbd>Esc</kbd>', close)),
+  )
+  // The name of the finale would come up again once this is closed.
+  $('title').classList.remove('show')
+  open('end')
+  arrive()
+}
+/** Opens them again after a look at the board. */
+export const showResults = (): void => {
+  play.click()
   open('end')
 }

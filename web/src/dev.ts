@@ -15,7 +15,7 @@ export const SCENARIOS: readonly Scenario[] = scenarios
 /** The run as it was last between waves, and at the start of that round's draft or as it was opened in the middle of it. */
 let latest: Save | undefined
 let drafting: Save | undefined
-const now = (): Save => capture(game.seed, game.state, game.cells, sim.towers, sim.towerCount)
+const now = (): Save => capture(game.seed, game.state, game.cells, sim.towers, sim.towerCount, sim.counts())
 
 on('start', () => (latest = drafting = undefined))
 on('refresh', () => {
@@ -35,6 +35,13 @@ export function dev(kind: number, cell = 0, arg = 0): boolean {
   return true
 }
 
+/** The place of the gems placed among the numbers of `sim_stats`. */
+const PLACED = 7
+
+/** What `save` counted, but with the gems placed as in `before`: those of the draft go back into the hand. */
+const unplaced = ({ stats = [] }: Save, before: Save): number[] =>
+  Array.from({ length: Math.max(stats.length, PLACED + 1) }, (_, i) => (i === PLACED ? before.stats?.[i] : stats[i]) ?? 0)
+
 /** Lets a change count for the restart too, whenever in the round it was made. */
 function follow(kind: number): void {
   if (!drafting || !latest) return
@@ -44,7 +51,7 @@ function follow(kind: number): void {
   if (kind === Dev.Chances) drafting = { ...drafting, chances }
   if (kind === Dev.Hand) drafting = { ...drafting, hand }
   // The board as it is now, without the gems that aren't settled.
-  if (kind === Dev.Put || kind === Dev.Erase) drafting = { ...latest, placed: [], ready: false }
+  if (kind === Dev.Put || kind === Dev.Erase) drafting = { ...latest, placed: [], ready: false, stats: unplaced(latest, drafting) }
 }
 
 /** Uses the tool on the tile anchored at a cell. */

@@ -198,12 +198,12 @@ function handleEvents(): void {
       case Event.Scored:
         play.scored()
         report.dismiss()
-        showEnd(true)
+        showEnd()
         break
       case Event.Lost:
         play.lost()
         report.show(a)
-        showEnd(false)
+        showEnd()
         break
     }
   }

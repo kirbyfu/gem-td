@@ -4,6 +4,7 @@ import { button } from './dom'
 import { command, game, isDrafted, kindAt, makeFrom, on, sim, view } from './game'
 import { named } from './icons'
 import { onSelect, select, selectedGems, setAdding } from './selection'
+import { showResults } from './screens'
 import { Command, HAND, Phase, TOWER, type Offer } from './sim'
 
 export interface Action {
@@ -132,6 +133,7 @@ export function mainAction(): Main {
   const { state } = game
   if (state.phase === Phase.Draft) return { text: `Place ${HAND - state.placed} more`, note: '' }
   if (state.phase === Phase.Ready) return { text: state.wave === state.waves ? 'Start the finale' : `Start wave ${state.wave + 1}`, note: '', run: () => void command(Command.Start) }
+  if (state.phase >= Phase.Over) return { text: 'Show the results', note: '', run: showResults }
   if (state.phase !== Phase.Choose) return { text: '', note: '' }
   // Only what settles the draft: a special of towers alone leaves it open.
   const settling = actions().filter(({ offer }) => offer.used.some(isDrafted))

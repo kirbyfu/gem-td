@@ -52,6 +52,24 @@ export interface State {
   /** Anchors of this round's gems in the order they were placed, `NONE` for those that aren't. */
   drafted: number[]
 }
+/** What was counted in a run, in the places that sim/stats.blood lists. */
+export interface Stats {
+  /** The wave that counting began with, and the gold there was then. */
+  since: number; start: number
+  killGold: number; waveGold: number; foundGold: number; onChances: number; onUpgrades: number
+  placed: number; combined: number; specials: number; slates: number; upgrades: number
+  /** Ticks of waves. */
+  ticks: number
+  /** In tenths, and the wave it was in. */
+  route: number; routeWave: number
+  hit: Top; crit: Top
+  /** For each wave from the first: gold earned, lives lost, creatures that got through. */
+  waves: { gold: number; lives: number; through: number }[]
+}
+/** `damage` is 0 when there was none. */
+export interface Top { damage: number; kind: number; wave: number }
+/** What a tower dealt, with the ones it used up: in the whole run, and to the finale. */
+export interface Dealt { anchor: number; kind: number; level: number; damage: number; finale: number }
 export interface Route { code: number; length: number; legs: number[]; points: Uint32Array }
 /** What can be done with a gem now. Kinds are `NONE` when it can't. */
 export interface Options { keep: boolean; combine: number; downgrade: number; upgrade: number; price: number; recipes: number[] }
@@ -122,6 +140,9 @@ interface Exports {
   sim_dev(run: bigint, command: number, cell: number, arg: number): number
   sim_tick(run: bigint, count: number): void
   sim_state(run: bigint, out: number, length: number): void
+  sim_stats(run: bigint, out: number, length: number): void
+  sim_score(run: bigint, out: number, length: number): void
+  sim_dealt(run: bigint, out: number, length: number): number
   sim_terrain(run: bigint, out: number, length: number): void
   sim_stops(out: number, length: number): number
   sim_cells(run: bigint, out: number, length: number): void
@@ -148,10 +169,10 @@ interface Exports {
   sim_stress(run: bigint, towers: number, creatures: number, shots: number): void
 }
 
-type Numbers = Float32ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor
+type Numbers = Float32ArrayConstructor | Float64ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor
 
 /** A buffer the host owns inside wasm memory. */
-class Shared<T extends Float32Array | Uint32Array | Uint8Array> {
+class Shared<T extends Float32Array | Float64Array | Uint32Array | Uint8Array> {
   readonly at: number
   readonly length: number
   private readonly wasm: Exports
@@ -178,6 +199,10 @@ class Shared<T extends Float32Array | Uint32Array | Uint8Array> {
 
 /** Points in the longest route there could be. */
 const MAX_POINTS = (CELLS + 2) * LEGS
+/** The numbers of `sim_stats`, where those of the waves begin, and how many each wave has. */
+const STATS = 174
+const STATS_WAVES = 21
+const PER_WAVE = 3
 
 export class Sim {
   /** Filled by `readTowers`, `readMoving` and `takeEvents`. */
@@ -204,6 +229,7 @@ export class Sim {
   private readonly chosen: Shared<Uint32Array>
   private readonly u8: Shared<Uint8Array>
   private readonly f32: Shared<Float32Array>
+  private readonly f64: Shared<Float64Array>
   private readonly routeBuffer: Shared<Uint32Array>
   private readonly coverageBuffer: Shared<Float32Array>
   private readonly towerBuffer: Shared<Float32Array>
@@ -225,6 +251,7 @@ export class Sim {
     this.chosen = new Shared(wasm, Uint32Array, COLUMNS * ROWS)
     this.u8 = new Shared(wasm, Uint8Array, CELLS)
     this.f32 = new Shared(wasm, Float32Array, 64)
+    this.f64 = new Shared(wasm, Float64Array, COLUMNS * ROWS * 2 * 5)
     this.routeBuffer = new Shared(wasm, Uint32Array, 1 + LEGS + MAX_POINTS)
     this.coverageBuffer = new Shared(wasm, Float32Array, MAX_POINTS)
     this.towerBuffer = new Shared(wasm, Float32Array, COLUMNS * ROWS * 2 * TOWER)
@@ -261,6 +288,39 @@ export class Sim {
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
       mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!,
     }
+  }
+
+  /** The numbers behind `stats`, as a save keeps them. */
+  counts(): number[] {
+    this.wasm.sim_stats(this.run, this.u32.at, this.u32.length)
+    return Array.from(this.u32.view.subarray(0, STATS))
+  }
+
+  stats(): Stats {
+    const s = this.counts()
+    const top = (at: number): Top => ({ damage: s[at]!, kind: s[at + 1]!, wave: s[at + 2]! })
+    return {
+      since: s[0]!, start: s[1]!, killGold: s[2]!, waveGold: s[3]!, foundGold: s[4]!, onChances: s[5]!, onUpgrades: s[6]!,
+      placed: s[7]!, combined: s[8]!, specials: s[9]!, slates: s[10]!, upgrades: s[11]!, ticks: s[12]!, route: s[13]!, routeWave: s[14]!,
+      hit: top(15), crit: top(18),
+      waves: Array.from({ length: (STATS - STATS_WAVES) / PER_WAVE }, (_, i) => {
+        const at = STATS_WAVES + i * PER_WAVE
+        return { gold: s[at]!, lives: s[at + 1]!, through: s[at + 2]! }
+      }),
+    }
+  }
+
+  /** The damage behind the score, and what the difficulty multiplies it by. */
+  scored(): { damage: number; times: number } {
+    this.wasm.sim_score(this.run, this.f64.at, this.f64.length)
+    const [damage, times] = this.f64.view as unknown as [number, number]
+    return { damage, times }
+  }
+
+  dealt(): Dealt[] {
+    const count = this.wasm.sim_dealt(this.run, this.f64.at, this.f64.length)
+    const out = this.f64.view
+    return Array.from({ length: count }, (_, i) => ({ anchor: out[i * 5]!, kind: out[i * 5 + 1]!, level: out[i * 5 + 2]!, damage: out[i * 5 + 3]!, finale: out[i * 5 + 4]! }))
   }
 
   terrain(): Uint8Array {
