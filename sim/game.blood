@@ -31,6 +31,11 @@
 /// | 23 LevelUp | kind | new level | anchor |
 /// | 24 FinaleStarted: follows the WaveStarted | wave | | |
 /// | 25 Storm: a storm or fire took hold of a creature | kind | seconds | id |
+/// | 26 Cast: a slate at (x, y) cast a spell towards (x2, y2) | kind | row in `SPELLS` | anchor |
+/// | 27 Blast: a dead creature exploded | kind | outer radius | |
+/// | 28 Moved: a slate, from (x, y) to (x2, y2) | kind | old anchor | new anchor |
+/// | 29 SlateMade: follows a Rocked for each other gem, or a SlateTaken | kind | anchor of the gem it came from | anchor |
+/// | 30 SlateTaken: a slate went into another | kind | | anchor |
 namespace sim.game
 
 /// Each value crosses to the host as its position in the list.
@@ -73,6 +78,9 @@ pub enum Answer {
     NotDrawn
     /// Chosen gems that don't make this together, or one of them named twice.
     WrongGems
+    /// Another slate of its kind, or one it is made with, lies too near.
+    TooNear
+    NoMoves
     /// No such recipe, priority, kind or number.
     Unknown
 }
@@ -142,10 +150,19 @@ pub const GOLD_FOUND: u32 = 22
 pub const LEVEL_UP: u32 = 23
 pub const FINALE_STARTED: u32 = 24
 pub const STORM: u32 = 25
+pub const CAST: u32 = 26
+pub const BLAST: u32 = 27
+pub const MOVED: u32 = 28
+pub const SLATE_MADE: u32 = 29
+pub const SLATE_TAKEN: u32 = 30
 /// Events the host doesn't collect are dropped past this many. No rule reads them.
 const MAX_EVENTS: u64 = 4096
 /// The most frequent ones are dropped earlier, so that they can't crowd out the rest.
 const MAX_FREQUENT: u64 = 3072
+
+/// Options of a run, bits of the number that starts it. Without them it goes as if they didn't exist.
+pub const WITH_SLATES: u32 = 1
+pub const ALL_OPTIONS: u32 = 1
 
 pub const MAX_CREATURES: u64 = 1024
 pub const MAX_SHOTS: u64 = 2048
@@ -177,6 +194,8 @@ pub struct Tower {
     pub level: u32 = 0
     /// The last wave in which it found gold.
     pub paid_wave: u32 = 0
+    /// How often it can still be moved. Only slates can.
+    pub moves: u32 = 0
 }
 
 @derive(Copy)
@@ -255,6 +274,23 @@ pub struct Creatures {
     pub armour_off_ticks: Vec<u32>
     /// Armour that auras take this tick.
     pub armour_aura: Vec<f32>
+    /// Share of speed taken for good.
+    pub drag: Vec<f32>
+    /// What it does to others if it dies while `blast_ticks` last, the kind that made it so, and the tower it counts for.
+    pub blast: Vec<f32>
+    pub blast_ticks: Vec<u32>
+    pub blast_kind: Vec<u32>
+    pub blast_tower: Vec<u32>
+}
+
+/// A creature that died and explodes at the end of the tick.
+@derive(Copy)
+pub struct Blast {
+    pub x: f32
+    pub y: f32
+    pub damage: f32
+    pub kind: u32
+    pub tower: u32
 }
 
 /// A wave that is still sending creatures. Several can run at once.
@@ -291,6 +327,8 @@ pub struct Game {
     pub seed: u32
     pub mode: u64
     pub difficulty: u64
+    /// Bits: `WITH_SLATES`.
+    pub options: u32
     pub tick: u64
     /// Number of the last wave started, from 1.
     pub wave: u32
@@ -322,6 +360,7 @@ pub struct Game {
     pub creatures: Creatures
     pub shots: Vec<Shot>
     pub shots_used: u64
+    pub blasts: Vec<Blast>
     pub paths: Paths
     /// The route a placement would give, kept apart from the real one.
     pub trial: Paths
@@ -402,6 +441,11 @@ priv fn new_creatures() -> Creatures {
         armour_off: Vec.filled(MAX_CREATURES, 0.0)
         armour_off_ticks: Vec.filled(MAX_CREATURES, 0)
         armour_aura: Vec.filled(MAX_CREATURES, 0.0)
+        drag: Vec.filled(MAX_CREATURES, 0.0)
+        blast: Vec.filled(MAX_CREATURES, 0.0)
+        blast_ticks: Vec.filled(MAX_CREATURES, 0)
+        blast_kind: Vec.filled(MAX_CREATURES, 0)
+        blast_tower: Vec.filled(MAX_CREATURES, 0)
     }
 }
 
@@ -420,8 +464,8 @@ requires stop > 0 && stop < sim.content.LEGS
     cells
 }
 
-pub fn Game.new(seed: u32, mode: u64, difficulty: u64) -> Game
-requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES.len()
+pub fn Game.new(seed: u32, mode: u64, difficulty: u64, options: u32) -> Game
+requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES.len() && options <= ALL_OPTIONS
 {
     let g = Game {
         phase: .Draft
@@ -430,6 +474,7 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         seed
         mode
         difficulty
+        options
         tick: 0
         wave: 0
         spawners: Vec.with_capacity(16)
@@ -452,6 +497,7 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         creatures: new_creatures()
         shots: Vec.with_capacity(MAX_SHOTS)
         shots_used: 0
+        blasts: Vec.with_capacity(MAX_CREATURES)
         paths: new_paths()
         trial: new_paths()
         scratch: sim.flow.Scratch.new(sim.content.CELLS)
@@ -558,6 +604,9 @@ pub fn chance(mut g: Game, in_thousand: u32) -> bool {
     in_thousand > 0 && roll(mut g.combat_rng) % 1000 < in_thousand
 }
 
+/// Rolls one of `count` equal chances.
+pub fn one_of(mut g: Game, count: u64) -> u64 { roll(mut g.combat_rng).to_u64() % count }
+
 pub fn between(mut g: Game, low: f32, high: f32) -> f32 {
     if low == high { return low }
     low + (high - low) * ((roll(mut g.combat_rng) >> 8).to_f32() / 16_777_216.0)
@@ -615,12 +664,12 @@ pub fn emit_line(mut g: Game, event: u32, a: u64, x: f32, y: f32, x2: f32, y2: f
 
 /// An event about the tile anchored at `cell` and the kind there.
 pub fn emit_tile(mut g: Game, event: u32, cell: u64, value: f32) {
-    let kind = g.kinds[cell]
+    let kind = kind_at(g, cell)
     emit(mut g, event, kind, middle_x(cell), middle_y(cell), value, cell)
 }
 
 /// Whether the tile anchored at `cell` is on the board.
-priv fn fits(cell: u64) -> bool {
+pub fn fits(cell: u64) -> bool {
     cell < sim.content.CELLS - sim.content.WIDTH && cell % sim.content.WIDTH + 1 < sim.content.WIDTH
 }
 
@@ -642,6 +691,7 @@ pub fn try_build(mut g: Game, cell: u64) -> Answer {
             if g.what[part] != EMPTY { return .Occupied }
         }
     }
+    if has_slates(g) && sim.slates.over(g, cell) != NONE { return .Occupied }
     try_wall(mut g, cell, 1)
 }
 
@@ -722,11 +772,24 @@ pub fn raise_chances(mut g: Game) -> Answer {
 
 pub fn ended(g: Game) -> bool { g.phase == .Over || g.phase == .Lost }
 
-/// The index of the tower anchored at `cell`, or `NONE`.
+pub fn has_slates(g: Game) -> bool { g.options & WITH_SLATES != 0 }
+
+/// The index of the tower anchored at `cell`, slate or not, or `NONE`.
 pub fn tower_at(g: Game, cell: u64) -> u64 {
-    if cell >= sim.content.CELLS || g.what[cell] != TOWER || g.part[cell] != 0 { return NONE }
+    if cell >= sim.content.CELLS { return NONE }
+    // Slates aren't on the board's cells, and no gem has the anchor of one.
+    if !has_slates(g) && (g.what[cell] != TOWER || g.part[cell] != 0) { return NONE }
     for i in 0..g.towers.len() {
         if g.towers[i].cell == cell { return i }
     }
     NONE
+}
+
+/// The kind of what is anchored at `cell`: a gem, the gem that a rock was, or a slate.
+pub fn kind_at(g: Game, cell: u64) -> u64 {
+    if g.what[cell] == EMPTY {
+        let slate = tower_at(g, cell)
+        if slate != NONE { return g.towers[slate].kind }
+    }
+    g.kinds[cell]
 }

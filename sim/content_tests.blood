@@ -42,17 +42,19 @@ test "every kind can do something, and its columns make sense" {
         assert (KINDS[i].stun_chance > 0) == (KINDS[i].stun_seconds > 0.0)
         assert (KINDS[i].crit_chance > 0) == (KINDS[i].crit > 1.0)
         assert (KINDS[i].haste > 0.0) == (KINDS[i].haste_radius > 0.0) && (KINDS[i].might > 0.0) == (KINDS[i].might_radius > 0.0)
+        assert (KINDS[i].blast > 0.0) == (KINDS[i].blast_outer > KINDS[i].blast_radius) && (KINDS[i].casts > 0) == (KINDS[i].cast_chance > 0)
+        assert KINDS[i].spell + KINDS[i].casts <= SPELLS.len() && KINDS[i].drag < 1.0 && (KINDS[i].grabs == (KINDS[i].taunt > 0.0))
         assert (KINDS[i].armour_aura > 0.0) == (KINDS[i].armour_radius > 0.0)
     }
 }
 
 test "upgrades cost gold, lead to a special and end, and every special is made or upgraded to" {
-    let reached: [bool; 79] = [false; 79]
+    let reached: [bool; 91] = [false; 91]
     for recipe in RECIPES {
         let kind = recipe.result
         let steps: u64 = 0
         while kind != NONE {
-            assert kind >= BASIC_KINDS && kind < KIND_COUNT && !reached[kind]
+            assert kind >= BASIC_KINDS && kind < FIRST_SLATE && !reached[kind]
             reached[kind] = true
             assert (KINDS[kind].next == NONE) == (KINDS[kind].price == 0)
             kind = KINDS[kind].next
@@ -60,7 +62,7 @@ test "upgrades cost gold, lead to a special and end, and every special is made o
             assert steps < 4
         }
     }
-    for kind in BASIC_KINDS..KIND_COUNT { assert reached[kind] }
+    for kind in BASIC_KINDS..FIRST_SLATE { assert reached[kind] }
 }
 
 test "recipes use basic gems below Great" {

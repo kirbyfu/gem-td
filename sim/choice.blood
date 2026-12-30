@@ -13,9 +13,11 @@ pub struct Offer {
     pub result: u64
     /// Anchors of the gems it uses. The first becomes the result; `NONE` pads.
     pub used: [u64; 4]
+    /// Where the result will stand. Only a slate can come to lie elsewhere than the first gem.
+    pub place: u64
 }
 
-/// A recipe that all chosen gems belong to.
+/// A recipe that all chosen gems belong to. Those of slates are numbered on from the others.
 @derive(Copy)
 pub struct Fit {
     pub number: u64
@@ -25,12 +27,12 @@ pub struct Fit {
     pub gems: [u64; 4]
 }
 
-/// Specials first, then combining, keeping and downgrading. One gem takes the others it needs from all there are, as the
+/// Specials first, then slates, combining, keeping and downgrading. One gem takes the others it needs from all there are, as the
 /// commands without a choice do. Of several, only they are used, the earliest of each kind.
 pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
     let all: Vec<Offer> = []
     for one in cells {
-        if !sim.craft.is_gem(g, one.to_u64()) { return all }
+        if !sim.craft.is_piece(g, one.to_u64()) { return all }
     }
     if cells.len() == 0 { return all }
     let alone = cells.len() == 1
@@ -39,9 +41,10 @@ pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
             let used = if alone { sim.craft.gather(g, cells[0].to_u64(), number) } else { place(g, cells, number) }
             if !sim.craft.filled(number, used) { continue }
             let first = first_of(cells, used)
-            all.push(Offer { command: sim.COMMAND_SPECIAL, arg: number.to_u32(), result: sim.content.RECIPES[number].result, used: in_front(used, first) })
+            all.push(Offer { command: sim.COMMAND_SPECIAL, arg: number.to_u32(), result: sim.content.RECIPES[number].result, used: in_front(used, first), place: first })
         }
     }
+    if sim.game.has_slates(g) { push_slates(g, mut all, cells) }
     if g.phase != .Choose { return all }
     if alone {
         let cell = cells[0].to_u64()
@@ -51,9 +54,9 @@ pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
         for i in 0..sim.content.HAND { hand[i] = g.drafted[i].to_u32() }
         push_combine(g, mut all, cell, hand)
         let only: [u64; 4] = [cell, NONE, NONE, NONE]
-        all.push(Offer { command: sim.COMMAND_KEEP, result: kind, used: only })
+        all.push(Offer { command: sim.COMMAND_KEEP, result: kind, used: only, place: cell })
         let lower = sim.craft.downgraded(g, cell)
-        if lower != NONE { all.push(Offer { command: sim.COMMAND_DOWNGRADE, result: lower, used: only }) }
+        if lower != NONE { all.push(Offer { command: sim.COMMAND_DOWNGRADE, result: lower, used: only, place: cell }) }
         return all
     }
     for i in 0..cells.len() {
@@ -67,6 +70,22 @@ pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
         if !seen { push_combine(g, mut all, cell, cells) }
     }
     all
+}
+
+/// Adds the slates that can be made, combined ones first: with one gem or slate and whatever else it needs, or only among
+/// several.
+priv fn push_slates(g: sim.game.Game, mut all: Vec<Offer>, cells: [u32]) {
+    let everything = sim.slates.pool(g)
+    for combined in [true, false] {
+        for number in 0..sim.content.SLATES.len() {
+            if (sim.content.SLATES[number].parts[0] != NONE) != combined { continue }
+            let used = if cells.len() == 1 { sim.slates.gather(g, number, everything, cells[0].to_u64()) } else { sim.slates.gather(g, number, cells, NONE) }
+            if used[0] == NONE { continue }
+            let place = sim.slates.place_of(g, number, used)
+            if place == NONE { continue }
+            all.push(Offer { command: sim.COMMAND_SLATE, arg: number.to_u32(), result: sim.content.SLATES[number].result, used, place })
+        }
+    }
 }
 
 /// Adds the combination of the drafted gem at `cell` with those like it among `cells`: four if there are, else two.
@@ -84,7 +103,7 @@ priv fn push_combine(g: sim.game.Game, mut all: Vec<Offer>, cell: u64, cells: [u
         count = 2
     }
     if count < 2 { return }
-    all.push(Offer { command: sim.COMMAND_COMBINE, result: sim.craft.grown(g.kinds[cell], count), used })
+    all.push(Offer { command: sim.COMMAND_COMBINE, result: sim.craft.grown(g.kinds[cell], count), used, place: cell })
 }
 
 /// The recipes that every one of these gems has a place in, whether the others are there or not.
@@ -93,7 +112,7 @@ pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
     // No recipe takes more.
     if cells.len() == 0 || cells.len() > 4 { return all }
     for one in cells {
-        if !sim.craft.is_gem(g, one.to_u64()) { return all }
+        if !sim.craft.is_piece(g, one.to_u64()) { return all }
     }
     for number in 0..sim.content.RECIPES.len() {
         let used = place(g, cells, number)
@@ -106,7 +125,37 @@ pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
         }
         if count == cells.len() { all.push(Fit { number, chosen, gems: sim.craft.complete(g, number, used) }) }
     }
+    if sim.game.has_slates(g) {
+        for number in 0..sim.content.SLATES.len() { push_slate_fit(g, mut all, cells, number) }
+    }
     all
+}
+
+/// Adds a slate that these belong to: its gem and a flawed one from the draft, or its two slates.
+priv fn push_slate_fit(g: sim.game.Game, mut all: Vec<Fit>, cells: [u32], number: u64) {
+    let gems: [u64; 4] = [NONE; 4]
+    let chosen: u32 = 0
+    for one in cells {
+        let slot = slate_slot(g, one.to_u64(), number)
+        if slot == NONE || gems[slot] != NONE || sim.craft.among(gems, one.to_u64()) { return }
+        gems[slot] = one.to_u64()
+        chosen |= 1u32 << slot.to_u32()
+    }
+    for one in sim.slates.pool(g) {
+        let slot = slate_slot(g, one.to_u64(), number)
+        if slot != NONE && gems[slot] == NONE { gems[slot] = one.to_u64() }
+    }
+    all.push(Fit { number: sim.content.RECIPES.len() + number, chosen, gems })
+}
+
+/// Which of the two ingredients of a slate this is, or `NONE`.
+priv fn slate_slot(g: sim.game.Game, cell: u64, number: u64) -> u64 {
+    let recipe = sim.content.SLATES[number]
+    let kind = sim.game.kind_at(g, cell)
+    if recipe.gem != NONE && !sim.craft.is_drafted(g, cell) { return NONE }
+    if kind == recipe.gem || kind == recipe.parts[0] { return 0 }
+    if kind == recipe.parts[1] || sim.craft.among(recipe.with, kind) { return 1 }
+    NONE
 }
 
 /// The drafted gems that turn to rock without being used. None do if no gem of the draft is used: it goes on then.

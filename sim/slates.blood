@@ -1,0 +1,266 @@
+/// Slates: plates that lie on the ground and fight like towers. They are rows of `KINDS` and entries of `Game.towers`, but
+/// not on the board's cells, so they stop nobody and the routes don't know them. This file has where they may lie, how they
+/// are made and how they move; `combat.blood` has what they do.
+///
+/// A slate lies on any tile, even a waystone, but not under a gem or a rock, and none can be built over it. Two of a
+/// kind, or one and what it is made with, have to be apart; others may overlap in part.
+namespace sim.slates
+
+const NONE: u64 = sim.content.NONE
+
+@inline
+pub fn is_slate(kind: u64) -> bool { kind >= sim.content.FIRST_SLATE }
+
+/// Whether one of these kinds is made with the other, or both are the same.
+priv fn related(a: u64, b: u64) -> bool { a == b || made_with(a, b) || made_with(b, a) }
+
+priv fn made_with(result: u64, part: u64) -> bool {
+    let parts = sim.content.SLATES[result - sim.content.FIRST_SLATE].parts
+    parts[0] == part || parts[1] == part
+}
+
+/// The index of a slate that lies under any part of the tile anchored at `cell`, or `NONE`.
+pub fn over(g: sim.game.Game, cell: u64) -> u64 {
+    for i in 0..g.towers.len() {
+        if is_slate(g.towers[i].kind) && overlap(g.towers[i].cell, cell) { return i }
+    }
+    NONE
+}
+
+/// Whether the tiles anchored at two cells share a cell.
+priv fn overlap(a: u64, b: u64) -> bool {
+    apart(a % sim.content.WIDTH, b % sim.content.WIDTH) < 2 && apart(a / sim.content.WIDTH, b / sim.content.WIDTH) < 2
+}
+
+priv fn apart(a: u64, b: u64) -> u64 { if a > b { a - b } else { b - a } }
+
+/// The distance between the middles of the tiles anchored at two cells, squared, in cells.
+priv fn between(a: u64, b: u64) -> u64 {
+    let x = apart(a % sim.content.WIDTH, b % sim.content.WIDTH)
+    let y = apart(a / sim.content.WIDTH, b / sim.content.WIDTH)
+    x * x + y * y
+}
+
+/// Whether a slate of a kind may lie on the tile anchored at `cell`. `without` is the anchor of a slate that won't be there
+/// then, or `NONE`.
+pub fn try_lay(g: sim.game.Game, kind: u64, cell: u64, without: u64) -> sim.game.Answer {
+    lies(g, kind, cell, [if sim.craft.is_gem(g, without) { NONE } else { without }, NONE])
+}
+
+/// As `try_lay`, with two anchors that won't count: of slates, or of a gem that goes.
+priv fn lies(g: sim.game.Game, kind: u64, cell: u64, gone: [u64; 2]) -> sim.game.Answer {
+    if !sim.game.fits(cell) { return .OffBoard }
+    for part in sim.game.tile_cells(cell) {
+        if g.what[part] == sim.game.EMPTY { continue }
+        let anchor = part - sim.game.TILE[g.part[part].to_u64()]
+        if anchor != gone[0] && anchor != gone[1] { return .Occupied }
+    }
+    for i in 0..g.towers.len() {
+        let other = g.towers[i].cell
+        if !is_slate(g.towers[i].kind) || other == gone[0] || other == gone[1] { continue }
+        // In cells, two to a tile.
+        if related(kind, g.towers[i].kind) && between(cell, other).to_f32() < 4.0 * sim.content.SLATE_APART * sim.content.SLATE_APART { return .TooNear }
+        if other == cell || (!sim.content.SLATES_OVERLAP && overlap(cell, other)) { return .Occupied }
+    }
+    .Ok
+}
+
+/// The nearest place to `cell` where a slate of a kind may lie: `cell` itself if that will do. The lowest anchor decides
+/// between equals. `NONE` if there is no place at all.
+priv fn landing(g: sim.game.Game, kind: u64, cell: u64, gone: [u64; 2]) -> u64 {
+    if lies(g, kind, cell, gone) == .Ok { return cell }
+    let best = NONE
+    let least = std.u64.MAX
+    for at in 0..sim.content.CELLS {
+        let far = between(at, cell)
+        if far < least && lies(g, kind, at, gone) == .Ok {
+            best = at
+            least = far
+        }
+    }
+    best
+}
+
+/// Where the result of a recipe comes to lie when it is made of these, the first of which it takes the place of.
+pub fn place_of(g: sim.game.Game, number: u64, used: [u64; 4]) -> u64 {
+    // The gems that go into it turn to rock where they are; a second slate goes away.
+    let other = if sim.craft.is_gem(g, used[0]) { NONE } else { used[1] }
+    landing(g, sim.content.SLATES[number].result, used[0], [used[0], other])
+}
+
+/// Whether slates can be made now of what lies on the board, or of drafted gems.
+priv fn can_join(g: sim.game.Game) -> bool { sim.game.has_slates(g) && sim.craft.can_craft(g) }
+
+/// Takes what recipe `number` needs from `pool`, the earliest of each kind, `must` among them unless that is `NONE`.
+/// Drafted gems count, and slates. Answers their anchors, `must` or else the earliest first, or only `NONE`.
+pub fn gather(g: sim.game.Game, number: u64, pool: [u32], must: u64) -> [u64; 4] {
+    let none: [u64; 4] = [NONE; 4]
+    if !can_join(g) { return none }
+    let used = none
+    let parts = sim.content.SLATES[number].parts
+    if parts[0] == NONE {
+        used = gems_for(g, number, pool, must, none)
+    } else {
+        used = slates_for(g, parts, pool, must)
+        // All four gems at once. The one that has to be there may belong to either part.
+        for first in [0u64, 1] {
+            if used[0] != NONE { break }
+            let a = gems_for(g, parts[first] - sim.content.FIRST_SLATE, pool, must, none)
+            if a[0] == NONE { continue }
+            let b = gems_for(g, parts[1 - first] - sim.content.FIRST_SLATE, pool, NONE, a)
+            if b[0] != NONE { used = [a[0], a[1], b[0], b[1]] }
+        }
+    }
+    if used[0] == NONE || must != NONE { return used }
+    // The earliest in front.
+    for one in pool {
+        for i in 0..4 {
+            if used[i] != one.to_u64() { continue }
+            used[i] = used[0]
+            used[0] = one.to_u64()
+            return used
+        }
+    }
+    used
+}
+
+/// The two drafted gems of a base slate from `pool`, with `must` in front if there is one, and none of `taken`.
+priv fn gems_for(g: sim.game.Game, number: u64, pool: [u32], must: u64, taken: [u64; 4]) -> [u64; 4] {
+    if g.phase != .Choose { return [NONE; 4] }
+    let recipe = sim.content.SLATES[number]
+    for a in pool {
+        let gem = a.to_u64()
+        if !sim.craft.is_drafted(g, gem) || g.kinds[gem] != recipe.gem || sim.craft.among(taken, gem) { continue }
+        for b in pool {
+            let flawed = b.to_u64()
+            if !sim.craft.is_drafted(g, flawed) || !sim.craft.among(recipe.with, g.kinds[flawed]) || sim.craft.among(taken, flawed) { continue }
+            if must == NONE || must == gem { return [gem, flawed, NONE, NONE] }
+            if must == flawed { return [flawed, gem, NONE, NONE] }
+        }
+    }
+    [NONE; 4]
+}
+
+/// The two slates of a combined one. Of those that aren't `must`, the one with the least kill credit goes.
+priv fn slates_for(g: sim.game.Game, parts: [u64; 2], pool: [u32], must: u64) -> [u64; 4] {
+    let found: [u64; 4] = [NONE; 4]
+    for i in 0..2 {
+        let credit: f32 = 0.0
+        for one in pool {
+            let index = sim.game.tower_at(g, one.to_u64())
+            if index == NONE || g.towers[index].kind != parts[i] { continue }
+            if found[i] == must && must != NONE { break }
+            if found[i] == NONE || one.to_u64() == must || g.towers[index].credit < credit {
+                found[i] = one.to_u64()
+                credit = g.towers[index].credit
+            }
+        }
+        if found[i] == NONE { return [NONE; 4] }
+    }
+    if must == NONE || found[0] == must { return found }
+    if found[1] == must { return [found[1], found[0], NONE, NONE] }
+    [NONE; 4]
+}
+
+/// Everything a slate can be made of now: the gems of this draft and the slates.
+pub fn pool(g: sim.game.Game) -> Vec<u32> {
+    let all: Vec<u32> = []
+    for cell in g.drafted {
+        if sim.craft.is_drafted(g, cell) { all.push(cell.to_u32()) }
+    }
+    for i in 0..g.towers.len() {
+        if is_slate(g.towers[i].kind) { all.push(g.towers[i].cell.to_u32()) }
+    }
+    all
+}
+
+/// Whether any slate can be made with the gem or slate at `cell` now.
+pub fn makes_any(g: sim.game.Game, all: [u32], cell: u64) -> bool {
+    for number in 0..sim.content.SLATES.len() {
+        if gather(g, number, all, cell)[0] != NONE { return true }
+    }
+    false
+}
+
+/// Makes recipe `number` out of exactly these: gems of this draft, which is then settled, or two slates. The result lies
+/// where the first one was, or if that is too near another slate, at the nearest place that isn't.
+pub fn make_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game.Answer {
+    if !sim.game.has_slates(g) || number >= sim.content.SLATES.len() { return .Unknown }
+    if !can_join(g) { return .WrongPhase }
+    if cells.len() == 0 { return .MissingGems }
+    for i in 0..cells.len() {
+        if cells[i].to_u64() >= sim.content.CELLS { return .OffBoard }
+        if !sim.craft.is_piece(g, cells[i].to_u64()) { return .NoTower }
+        for j in 0..i {
+            if cells[j] == cells[i] { return .WrongGems }
+        }
+    }
+    let used = gather(g, number, cells, cells[0].to_u64())
+    let count: u64 = 0
+    for cell in used {
+        if cell != NONE { count += 1 }
+    }
+    if count == 0 { return .MissingGems }
+    if count != cells.len() { return .WrongGems }
+    let to = place_of(g, number, used)
+    if to == NONE { return .TooNear }
+    if sim.craft.is_gem(g, used[0]) { from_gems(mut g, used, number, to) } else { join(mut g, used, number, to) }
+    sim.combat.refresh(mut g)
+    .Ok
+}
+
+priv fn from_gems(mut g: sim.game.Game, used: [u64; 4], number: u64, to: u64) {
+    // Before the rest of the draft, so that their events tell which gems went into it.
+    for i in 1..4 {
+        if used[i] != NONE { sim.craft.petrify(mut g, used[i]) }
+    }
+    // The first gem leaves its tile open. Taking a wall away can't block the route.
+    let _ = sim.game.try_wall(mut g, used[0], 0)
+    sim.game.commit_wall(mut g, used[0], 0)
+    sim.game.set_tile(mut g, used[0], sim.game.EMPTY, 0)
+    let _ = add(mut g, to, sim.content.SLATES[number].result)
+    sim.craft.close_draft(mut g)
+    sim.game.emit_tile(mut g, sim.game.SLATE_MADE, to, used[0].to_f32())
+}
+
+/// The first slate becomes the result, with the kills of both and all its moves again. The second goes.
+priv fn join(mut g: sim.game.Game, used: [u64; 4], number: u64, to: u64) {
+    sim.game.emit_tile(mut g, sim.game.SLATE_TAKEN, used[1], 0.0)
+    let index = sim.craft.absorb(mut g, sim.game.tower_at(g, used[0]), sim.game.tower_at(g, used[1]))
+    sim.craft.turn_into(mut g, index, sim.content.SLATES[number].result)
+    g.towers[index].moves = sim.content.SLATE_MOVES
+    settle(mut g, index, to)
+    sim.game.emit_tile(mut g, sim.game.SLATE_MADE, to, used[0].to_f32())
+}
+
+/// Adds a slate and answers its index. Call `combat.refresh` afterwards.
+pub fn add(mut g: sim.game.Game, cell: u64, kind: u64) -> u64 {
+    let index = sim.craft.add_tower(mut g, cell, kind)
+    g.towers[index].moves = sim.content.SLATE_MOVES
+    index
+}
+
+priv fn settle(mut g: sim.game.Game, index: u64, cell: u64) {
+    g.towers[index].cell = cell
+    g.towers[index].x = sim.game.middle_x(cell)
+    g.towers[index].y = sim.game.middle_y(cell)
+}
+
+/// Moves the slate at `cell`, whenever the run isn't over.
+pub fn move_to(mut g: sim.game.Game, cell: u64, to: u64) -> sim.game.Answer {
+    if sim.game.ended(g) { return .WrongPhase }
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE || !is_slate(g.towers[index].kind) { return .NoTower }
+    if g.towers[index].moves == 0 { return .NoMoves }
+    if to == cell { return .Occupied }
+    let kind = g.towers[index].kind
+    let answer = try_lay(g, kind, to, cell)
+    if answer != .Ok { return answer }
+    g.towers[index].moves -= 1
+    // Its target may be out of reach now.
+    sim.targeting.aim(mut g, index, NONE)
+    settle(mut g, index, to)
+    sim.game.emit_line(mut g, sim.game.MOVED, kind, sim.game.middle_x(cell), sim.game.middle_y(cell), sim.game.middle_x(to), sim.game.middle_y(to), cell.to_f32(), to)
+    sim.combat.refresh(mut g)
+    .Ok
+}

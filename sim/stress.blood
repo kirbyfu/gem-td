@@ -8,6 +8,11 @@ pub fn fill(mut g: sim.game.Game, towers: u64, creatures: u64, shots: u64) {
     // Rows of gems with a free row between them, so that most of the route has towers beside it.
     for i in start..towers {
         let cell = (4 + 6 * (i / 25)) * sim.content.WIDTH + 14 + 2 * (i % 25)
+        // Every fifth, in a run that has them.
+        if sim.game.has_slates(g) && i % 5 == 0 {
+            let _ = sim.slates.add(mut g, cell, sim.content.FIRST_SLATE + i / 5 % sim.content.SLATES.len())
+            continue
+        }
         sim.game.set_tile(mut g, cell, sim.game.TOWER, kinds[i % 10])
         let _ = sim.craft.add_tower(mut g, cell, kinds[i % 10])
     }

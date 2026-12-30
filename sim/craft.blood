@@ -5,11 +5,11 @@ pub const NONE: u64 = sim.content.NONE
 
 /// How many gems of each kind can be used: drafted ones and towers. As long as `KINDS`.
 pub struct Stock {
-    pub of: [u32; 79]
+    pub of: [u32; 91]
 }
 
 pub fn stock(g: sim.game.Game) -> Stock {
-    let all = Stock { of: [0; 79] }
+    let all = Stock { of: [0; 91] }
     for cell in g.drafted {
         if is_drafted(g, cell) { all.of[g.kinds[cell]] += 1 }
     }
@@ -25,6 +25,9 @@ pub fn is_drafted(g: sim.game.Game, cell: u64) -> bool {
 pub fn is_gem(g: sim.game.Game, cell: u64) -> bool {
     cell < sim.content.CELLS && g.part[cell] == 0 && (g.what[cell] == sim.game.DRAFTED || g.what[cell] == sim.game.TOWER)
 }
+
+/// Whether a gem or a slate is anchored at `cell`.
+pub fn is_piece(g: sim.game.Game, cell: u64) -> bool { is_gem(g, cell) || sim.game.tower_at(g, cell) != NONE }
 
 /// A bit for each ingredient there is, and bit 7 when all are. The same kind twice needs two gems.
 pub fn ingredients(all: Stock, number: u64) -> u32 {
@@ -152,7 +155,7 @@ pub fn close_draft(mut g: sim.game.Game) {
 }
 
 /// A gem becomes a rock where it stands, so the route stays as it is.
-priv fn petrify(mut g: sim.game.Game, cell: u64) {
+pub fn petrify(mut g: sim.game.Game, cell: u64) {
     let kind = g.kinds[cell]
     sim.game.emit_tile(mut g, sim.game.ROCKED, cell, 0.0)
     sim.game.set_tile(mut g, cell, sim.game.ROCK, kind)
@@ -216,7 +219,7 @@ pub fn complete(g: sim.game.Game, number: u64, chosen: [u64; 4]) -> [u64; 4] {
 pub fn slot_for(g: sim.game.Game, cell: u64, number: u64, used: [u64]) -> u64 {
     if among(used, cell) { return NONE }
     for i in 0..4 {
-        if used[i] == NONE && sim.content.RECIPES[number].from[i] == g.kinds[cell] { return i }
+        if used[i] == NONE && sim.content.RECIPES[number].from[i] == sim.game.kind_at(g, cell) { return i }
     }
     NONE
 }
@@ -280,7 +283,7 @@ pub fn among(cells: [u64], cell: u64) -> bool {
 
 /// Takes a tower off the list. What it has earned, and what it still has in flight, goes to the tower at `heir`.
 /// Answers the heir's index afterwards.
-priv fn absorb(mut g: sim.game.Game, heir: u64, old: u64) -> u64 {
+pub fn absorb(mut g: sim.game.Game, heir: u64, old: u64) -> u64 {
     sim.targeting.aim(mut g, old, NONE)
     g.towers[heir].credit += g.towers[old].credit
     g.towers[heir].damage += g.towers[old].damage
@@ -292,6 +295,7 @@ priv fn absorb(mut g: sim.game.Game, heir: u64, old: u64) -> u64 {
     for slot in 0..g.creatures.used {
         g.creatures.poison_tower[slot] = moved(g.creatures.poison_tower[slot], old, last, heir_now)
         g.creatures.storm_tower[slot] = moved(g.creatures.storm_tower[slot], old, last, heir_now)
+        g.creatures.blast_tower[slot] = moved(g.creatures.blast_tower[slot], old, last, heir_now)
     }
     heir_now
 }
@@ -303,12 +307,12 @@ priv fn moved(index: u32, old: u64, last: u64, heir: u64) -> u32 {
 }
 
 /// Changes what a tower is. It keeps its credit, priority and focus, unless it can't hit that any more.
-priv fn turn_into(mut g: sim.game.Game, index: u64, kind: u64) {
-    sim.game.set_tile(mut g, g.towers[index].cell, sim.game.TOWER, kind)
+pub fn turn_into(mut g: sim.game.Game, index: u64, kind: u64) {
+    if !sim.slates.is_slate(kind) { sim.game.set_tile(mut g, g.towers[index].cell, sim.game.TOWER, kind) }
     sim.targeting.aim(mut g, index, NONE)
     g.towers[index].kind = kind
     g.towers[index].cooldown = 0.0
-    g.towers[index].level = sim.combat.level_for(g.towers[index].credit)
+    g.towers[index].level = sim.combat.level_of(kind, g.towers[index].credit)
     let focus = g.towers[index].focus
     if focus != NONE && !sim.combat.can_hit(g, kind, focus) { sim.targeting.forget(mut g, index) }
 }

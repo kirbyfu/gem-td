@@ -60,11 +60,11 @@ priv fn play_wave(mut g: sim.game.Game) {
 }
 
 test "every dev command marks the run, and nothing else does" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert sim.run_command(mut g, sim.COMMAND_PLACE, 0, 0) == .Ok
     assert !g.dev
     for command in 101u32..=113 {
-        let one = sim.game.Game.new(1, 0, 1)
+        let one = sim.game.Game.new(1, 0, 1, 0)
         let _ = sim.run_dev_command(mut one, command, 0, 1)
         assert one.dev
     }
@@ -77,9 +77,9 @@ test "every dev command marks the run, and nothing else does" {
 }
 
 test "a wave's draft has the hand that this seed deals there" {
-    let played = sim.game.Game.new(9, 0, 1)
+    let played = sim.game.Game.new(9, 0, 1, 0)
     for _ in 0..7 { sim.game.deal(mut played) }
-    let g = sim.game.Game.new(9, 0, 1)
+    let g = sim.game.Game.new(9, 0, 1, 0)
     assert draft(mut g, 8) == .Ok
     assert g.wave == 7 && g.phase == .Draft && g.hand == played.hand
     // And goes on like it.
@@ -92,7 +92,7 @@ test "a wave's draft has the hand that this seed deals there" {
 }
 
 test "going to a draft takes back what was begun and ends the wave" {
-    let g = sim.game.Game.new(3, 0, 1)
+    let g = sim.game.Game.new(3, 0, 1, 0)
     let length = g.paths.length
     assert sim.game.place(mut g, tile(10, 4)) == .Ok && sim.game.place(mut g, tile(20, 28)) == .Ok
     assert g.paths.length > length
@@ -115,8 +115,8 @@ test "going to a draft takes back what was begun and ends the wave" {
 }
 
 test "any kind and rocks go where a player could build, and replace what is there" {
-    let g = sim.game.Game.new(1, 0, 1)
-    for kind in 0..sim.content.KIND_COUNT { assert put(mut g, tile(kind % 20, 20 + 2 * (kind / 20)), kind) == .Ok }
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    for kind in 0..sim.content.FIRST_SLATE { assert put(mut g, tile(kind % 20, 20 + 2 * (kind / 20)), kind) == .Ok }
     check_run(mut g)
     let count = g.towers.len()
     let cell = tile(0, 20)
@@ -130,7 +130,7 @@ test "any kind and rocks go where a player could build, and replace what is ther
 }
 
 test "putting is refused on stops, off the board, half on something and where it seals the route" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert put(mut g, sim.content.STOPS[2], 3) == .Unbuildable
     assert put(mut g, sim.content.CELLS - 1, 3) == .OffBoard && put(mut g, NONE, 3) == .OffBoard
     assert put(mut g, tile(5, 28), 79) == .Unknown
@@ -146,7 +146,7 @@ test "putting is refused on stops, off the board, half on something and where it
 }
 
 test "the hand can be changed before and after placing, but only to what a hand can hold" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert set_hand(mut g, 0, 40) == .Ok
     assert sim.game.place(mut g, tile(20, 28)) == .Ok && g.kinds[tile(20, 28)] == 40
     assert set_hand(mut g, 0, 34) == .Ok && put(mut g, tile(20, 28), 28) == .Ok
@@ -157,7 +157,7 @@ test "the hand can be changed before and after placing, but only to what a hand 
 }
 
 test "a drafted gem that is taken back is the next to place" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     for i in 0..5 { assert set_hand(mut g, i, i) == .Ok }
     place_hand(mut g, 28)
     assert g.phase == .Choose && erase(mut g, tile(21, 28)) == .Ok
@@ -169,7 +169,7 @@ test "a drafted gem that is taken back is the next to place" {
 }
 
 test "the draft can be skipped" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert sim.game.place(mut g, tile(20, 28)) == .Ok
     assert settle(mut g) == .Ok
     assert g.phase == .Ready && g.what[tile(20, 28)] == sim.game.ROCK && g.towers.len() == 0
@@ -179,7 +179,7 @@ test "the draft can be skipped" {
 }
 
 test "winning a wave pays as if every creature had been killed" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert win(mut g) == .WrongPhase
     assert draft(mut g, 6) == .Ok && put(mut g, tile(9, 3), 41) == .Ok && settle(mut g) == .Ok
     assert sim.game.start_wave(mut g) == .Ok
@@ -199,7 +199,7 @@ test "winning a wave pays as if every creature had been killed" {
 }
 
 test "endless lives aren't lost, and can be turned off" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert set_lives(mut g, 1) == .Ok && set_lives(mut g, 0) == .Unknown && set_endless(mut g, 1) == .Ok
     assert settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
     play_wave(mut g)
@@ -210,7 +210,7 @@ test "endless lives aren't lost, and can be turned off" {
 }
 
 test "numbers that are set stay in bounds" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert set_gold(mut g, 0xffff_ffff) == .Ok && g.gold == MOST
     assert set_level(mut g, 8) == .Ok && set_level(mut g, 9) == .Unknown && g.level == 8
     assert put(mut g, tile(20, 28), 47) == .Ok
@@ -221,7 +221,7 @@ test "numbers that are set stay in bounds" {
 }
 
 test "the board can't change during a wave" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     assert put(mut g, tile(9, 3), 41) == .Ok && settle(mut g) == .Ok && sim.game.start_wave(mut g) == .Ok
     assert put(mut g, tile(9, 3), 40) == .WrongPhase && erase(mut g, tile(9, 3)) == .WrongPhase
     assert set_hand(mut g, 0, 0) == .WrongPhase && settle(mut g) == .WrongPhase
@@ -230,7 +230,7 @@ test "the board can't change during a wave" {
 test "a run that is built by hand plays on, and twice the same" {
     let ends: [u32; 2] = [0, 0]
     for run in 0..2 {
-        let g = sim.game.Game.new(4, 0, 1)
+        let g = sim.game.Game.new(4, 0, 1, 0)
         assert set_level(mut g, 8) == .Ok && set_gold(mut g, 500) == .Ok
         // A wall beside the first leg with one of each special, and a gem that has seen battle.
         for i in 0..11 { assert put(mut g, tile(3 + i, 2), 48 + i) == .Ok }

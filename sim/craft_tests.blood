@@ -4,7 +4,7 @@ priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + colum
 
 /// A game in which these five gems have been placed along row 28 from column 20.
 priv fn drafted(hand: [u64; 5]) -> sim.game.Game {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     g.hand = hand
     for i in 0..5 { assert sim.game.place(mut g, spot(i)) == .Ok }
     g
@@ -42,7 +42,7 @@ test "every recipe can be made from towers at each of its gems, which uses all o
         let recipe = sim.content.RECIPES[number]
         for at in 0..4 {
             if recipe.from[at] == NONE { continue }
-            let g = sim.game.Game.new(1, 0, 1)
+            let g = sim.game.Game.new(1, 0, 1, 0)
             g.phase = .Ready
             for i in 0..4 {
                 if recipe.from[i] != NONE { build(mut g, spot(i), recipe.from[i], 3.0) }
@@ -107,7 +107,7 @@ test "a special of towers alone leaves the draft open" {
 }
 
 test "specials can be made in a wave but not while drafting" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     build(mut g, tile(3, 28), 6, 0.0)
     build(mut g, tile(5, 28), 24, 0.0)
     build(mut g, tile(7, 28), 18, 0.0)
@@ -150,7 +150,7 @@ test "no gem counts twice" {
 }
 
 test "shots and poison of a tower that was used up count for the special" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     build(mut g, tile(5, 28), 24, 0.0)
     build(mut g, tile(7, 28), 6, 0.0)
     build(mut g, tile(9, 28), OTHER, 0.0)
@@ -203,7 +203,7 @@ test "downgrading keeps the gem one quality lower" {
 }
 
 test "an upgrade costs its price and keeps credit, level, priority and focus" {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     let cell = tile(5, 28)
     build(mut g, cell, 48, 23.0)
     build(mut g, tile(7, 28), 5, 0.0)

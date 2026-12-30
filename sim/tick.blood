@@ -11,6 +11,7 @@ pub fn tick(mut g: sim.game.Game) {
     sim.combat.wither(mut g)
     sim.combat.fire(mut g)
     sim.combat.fly(mut g)
+    sim.combat.explode(mut g)
     if g.creatures.alive == 0 && g.spawners.len() == 0 { end_wave(mut g) }
 }
 
@@ -18,6 +19,7 @@ pub fn tick(mut g: sim.game.Game) {
 pub fn hold_fire(mut g: sim.game.Game) {
     for i in 0..g.shots.len() { g.shots[i].target_serial = 0 }
     g.shots_used = 0
+    g.blasts.clear()
     // Serials start above any that a tower may still refer to, so these are only for tidiness.
     for i in 0..g.towers.len() {
         sim.targeting.aim(mut g, i, sim.game.NONE)
@@ -91,6 +93,8 @@ pub fn add_creature(mut g: sim.game.Game, row: u64) -> u64 {
     g.creatures.stun_rest[slot] = 0
     g.creatures.armour_off_ticks[slot] = 0
     g.creatures.armour_aura[slot] = 0.0
+    g.creatures.drag[slot] = 0.0
+    g.creatures.blast_ticks[slot] = 0
     move_to(mut g, slot, 0)
     sim.game.emit(mut g, sim.game.SPAWNED, wave.look.to_u64(), x, y, if wave.immortal { 0.0 } else { health }, g.creatures.serial[slot].to_u64())
     slot
@@ -132,13 +136,15 @@ priv fn locate(mut g: sim.game.Game, slot: u64) {
     g.creatures.left[slot] = step + (if g.creatures.flies[slot] { g.flight_after[leg + 1] } else { sim.game.left_from(g.paths, leg, to) })
 }
 
-/// Tiles a creature walks in this tick. Of slows the strongest counts, but its wave's floor remains.
+/// Tiles a creature walks in this tick. Of slows the strongest counts, on top of what it has lost for good, but its wave's
+/// floor remains.
 priv fn pace(mut g: sim.game.Game, slot: u64) -> f32 {
-    let share: f32 = 1.0
+    let share: f32 = 1.0 - g.creatures.drag[slot]
     if g.creatures.slow_ticks[slot] > 0 {
         g.creatures.slow_ticks[slot] -= 1
-        share = std.f32.max(1.0 - g.creatures.slow[slot], sim.content.WAVES[g.creatures.row[slot]].floor)
+        share *= 1.0 - g.creatures.slow[slot]
     }
+    share = std.f32.max(share, sim.content.WAVES[g.creatures.row[slot]].floor)
     if g.creatures.stun_ticks[slot] > 0 {
         g.creatures.stun_ticks[slot] -= 1
         return 0.0

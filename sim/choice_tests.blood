@@ -7,7 +7,7 @@ priv fn spot(i: u64) -> u32 { tile(20 + i, 28).to_u32() }
 priv fn old(i: u64) -> u32 { tile(3 + 2 * i, 28).to_u32() }
 
 priv fn drafted(hand: [u64; 5]) -> sim.game.Game {
-    let g = sim.game.Game.new(1, 0, 1)
+    let g = sim.game.Game.new(1, 0, 1, 0)
     g.hand = hand
     for i in 0..5 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
     g
@@ -111,7 +111,7 @@ test "drafted gems and towers go together, in a wave too, and the first one stay
     assert g.phase == .Ready && kind_at(g, old(1)) == 48
     for i in 0..5 { assert is_rock(g, spot(i)) }
 
-    let w = sim.game.Game.new(1, 0, 1)
+    let w = sim.game.Game.new(1, 0, 1, 0)
     build(mut w, old(0), 6, 0.0)
     build(mut w, old(1), 18, 0.0)
     build(mut w, old(2), 24, 0.0)

@@ -3,8 +3,12 @@ import { readFile } from 'node:fs/promises'
 
 export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, OVER: 4, LOST: 5 }
 export const COMMAND = {
-  PLACE: 1, KEEP: 2, COMBINE: 3, CLEAR: 4, START: 5, RAISE_CHANCES: 6, DOWNGRADE: 7, SPECIAL: 8, UPGRADE: 9, PRIORITY: 10, FOCUS: 11,
+  PLACE: 1, KEEP: 2, COMBINE: 3, CLEAR: 4, START: 5, RAISE_CHANCES: 6, DOWNGRADE: 7, SPECIAL: 8, UPGRADE: 9, PRIORITY: 10, FOCUS: 11, SLATE: 12, MOVE: 13,
 }
+/** Bits of the options that a run starts with. */
+export const OPTION = { SLATES: 1 }
+/** Kinds from here on are slates. */
+export const FIRST_SLATE = 79
 export const DIFFICULTY = ['Easy', 'Normal', 'Hard', 'Extreme', 'Insane', 'Absurd']
 /** In cells, which are half a tile. */
 export const WIDTH = 80
@@ -28,16 +32,17 @@ export async function load() {
   const cells = buffer(Uint32Array, CELLS)
   const options = buffer(Uint32Array, 32)
   const recipes = buffer(Uint32Array, 32 * 5)
+  const slates = buffer(Uint32Array, 32 * 7)
   const recipeState = buffer(Uint32Array, 32)
   const route = buffer(Uint32Array, 1 + LEGS + (CELLS + 2) * LEGS)
   const coverage = buffer(Float32Array, (CELLS + 2) * LEGS)
   const events = buffer(Float32Array, 4096 * 8)
-  const towers = buffer(Float32Array, 1280 * 10)
+  const towers = buffer(Float32Array, 2560 * 12)
   const creatures = buffer(Float32Array, 1024 * 10)
   const shots = buffer(Float32Array, 2048 * 5)
-  const row = buffer(Float32Array, 40)
+  const row = buffer(Float32Array, 64)
   const chosen = buffer(Uint32Array, 1280)
-  const offers = buffer(Uint32Array, 32 * 12)
+  const offers = buffer(Uint32Array, 64 * 13)
 
   /** Splits the first `count` records of a buffer into objects with these names. */
   const records = (view, count, names) => Array.from({ length: count }, (_, i) =>
@@ -51,13 +56,19 @@ export async function load() {
       const view = recipes.read()
       return Array.from({ length: count }, (_, i) => ({ result: view[i * 5], from: [...view.slice(i * 5 + 1, i * 5 + 5)].filter((kind) => kind !== NONE) }))
     },
+    /** Each slate's gem with the flawed ones that go with it, or the two slates it is combined from. */
+    slates() {
+      const count = sim.sim_slates(...slates.args) >>> 0
+      const real = (list) => [...list].filter((kind) => kind !== NONE)
+      return Array.from({ length: count }, (_, i) => slates.read().slice(i * 7, i * 7 + 7)).map((s) => ({ result: s[0], gem: s[1], with: real(s.slice(2, 5)), parts: real(s.slice(5, 7)) }))
+    },
     /** The columns, in the order listed at `sim_kind` in sim/exports.blood. */
     kind(kind) {
       sim.sim_kind(kind, ...row.args)
-      return [...row.read().slice(0, 33)]
+      return [...row.read().slice(0, 51)]
     },
-    start(seed, { mode = 0, difficulty = 1 } = {}) {
-      const handle = sim.sim_new(seed, mode, difficulty)
+    start(seed, { mode = 0, difficulty = 1, extras = 0 } = {}) {
+      const handle = sim.sim_new(seed, mode, difficulty, extras)
       return {
         command: (kind, cell = 0, arg = 0) => sim.sim_command(handle, kind, cell, arg) >>> 0,
         /** Commands of the dev mode, listed as `Dev` in web/src/save.ts. */
@@ -71,7 +82,7 @@ export async function load() {
           return {
             phase: s[0], wave: s[1], waves: s[2], lives: s[3], gold: s[5], level: s[6], levelPrice: s[7],
             kills: s[8], alive: s[9], length: s[10], tick: s[11], placed: s[12], hand: [...s.slice(13, 18)],
-            mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)],
+            mode: s[18], difficulty: s[19], score: s[20], dev: s[21] === 1, endless: s[22] === 1, drafted: [...s.slice(23, 28)], extras: s[28],
           }
         },
         cells() {
@@ -83,7 +94,9 @@ export async function load() {
           const o = options.read()
           return { keep: o[0] === 1, combine: o[1], downgrade: o[2], upgrade: o[3], price: o[4], recipes: [...o.slice(6, 6 + o[5])] }
         },
-        /** Combines or makes special `arg` out of exactly these gems. */
+        /** Whether a slate of a kind may lie somewhere, as an answer code. */
+        lay: (kind, cell, without = NONE) => sim.sim_lay(handle, kind, cell, without) >>> 0,
+        /** Combines, or makes special or slate `arg` out of exactly these gems. */
         make: (kind, cells, arg = 0) => {
           chosen.read().set(cells)
           return sim.sim_make(handle, kind, chosen.args[0], cells.length, arg) >>> 0
@@ -93,8 +106,8 @@ export async function load() {
           chosen.read().set(cells)
           const count = sim.sim_offers(handle, chosen.args[0], cells.length, ...offers.args) >>> 0
           const real = (list) => [...list].filter((cell) => cell !== NONE)
-          return Array.from({ length: count }, (_, i) => offers.read().slice(i * 12, i * 12 + 12))
-            .map((o) => ({ command: o[0], arg: o[1], result: o[2], used: real(o.slice(3, 7)), rest: real(o.slice(7, 12)) }))
+          return Array.from({ length: count }, (_, i) => offers.read().slice(i * 13, i * 13 + 13))
+            .map((o) => ({ command: o[0], arg: o[1], result: o[2], used: real(o.slice(3, 7)), rest: real(o.slice(7, 12)), place: o[12] }))
         },
         recipeState() {
           const count = sim.sim_recipe_state(handle, ...recipeState.args) >>> 0
@@ -117,7 +130,7 @@ export async function load() {
         },
         towers() {
           const count = sim.sim_towers(handle, ...towers.args) >>> 0
-          return records(towers.read(), count, ['cell', 'kind', 'cooldown', 'targetX', 'targetY', 'damage', 'kills', 'level', 'priority', 'focus'])
+          return records(towers.read(), count, ['cell', 'kind', 'cooldown', 'targetX', 'targetY', 'damage', 'kills', 'level', 'priority', 'focus', 'moves', 'ready'])
         },
         creatures() {
           const count = sim.sim_creatures(handle, ...creatures.args) >>> 0

@@ -98,13 +98,14 @@ pub fn try_put(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
 pub fn try_erase(mut g: sim.game.Game, cell: u64) -> sim.game.Answer {
     if !building(g) { return .WrongPhase }
     if cell >= sim.content.CELLS { return .OffBoard }
-    if !stands(g, cell) { return .NoTower }
+    if !stands(g, cell) && sim.game.tower_at(g, cell) == NONE { return .NoTower }
     sim.game.try_wall(mut g, cell, 0)
 }
 
 /// Puts a tower of `kind`, or with `NONE` a rock, in place of what is there. A drafted gem only changes its kind.
 pub fn put(mut g: sim.game.Game, cell: u64, kind: u64) -> sim.game.Answer {
     if kind >= sim.content.KIND_COUNT && kind != NONE { return .Unknown }
+    if kind != NONE && sim.slates.is_slate(kind) { return lay(mut g, cell, kind) }
     let answer = try_put(mut g, cell)
     if answer != .Ok { return answer }
     let slot = slot_of(g, cell)
@@ -121,6 +122,20 @@ pub fn put(mut g: sim.game.Game, cell: u64, kind: u64) -> sim.game.Answer {
         let _ = sim.craft.add_tower(mut g, cell, kind)
         sim.game.emit_tile(mut g, sim.game.KEPT, cell, 0.0)
     }
+    sim.combat.refresh(mut g)
+    .Ok
+}
+
+/// Lays a slate where one may lie, or in place of the one there. Only in a run with slates.
+priv fn lay(mut g: sim.game.Game, cell: u64, kind: u64) -> sim.game.Answer {
+    if !sim.game.has_slates(g) { return .Unknown }
+    if !building(g) { return .WrongPhase }
+    let answer = sim.slates.try_lay(g, kind, cell, cell)
+    if answer != .Ok { return answer }
+    let old = sim.game.tower_at(g, cell)
+    if old != NONE { drop_tower(mut g, old) }
+    let _ = sim.slates.add(mut g, cell, kind)
+    sim.game.emit_tile(mut g, sim.game.SLATE_MADE, cell, cell.to_f32())
     sim.combat.refresh(mut g)
     .Ok
 }
@@ -197,7 +212,7 @@ pub fn set_tower_kills(mut g: sim.game.Game, cell: u64, kills: u32) -> sim.game.
     let index = sim.game.tower_at(g, cell)
     if index == NONE { return .NoTower }
     g.towers[index].credit = std.num.min(kills, MOST).to_f32()
-    g.towers[index].level = sim.combat.level_for(g.towers[index].credit)
+    g.towers[index].level = sim.combat.level_of(g.towers[index].kind, g.towers[index].credit)
     sim.combat.refresh(mut g)
     .Ok
 }
@@ -207,5 +222,13 @@ pub fn set_tower_damage(mut g: sim.game.Game, cell: u64, damage: u32) -> sim.gam
     let index = sim.game.tower_at(g, cell)
     if index == NONE { return .NoTower }
     g.towers[index].damage = damage.to_f32()
+    .Ok
+}
+
+/// How often a slate can still be moved.
+pub fn set_moves(mut g: sim.game.Game, cell: u64, moves: u32) -> sim.game.Answer {
+    let index = sim.game.tower_at(g, cell)
+    if index == NONE || !sim.slates.is_slate(g.towers[index].kind) { return .NoTower }
+    g.towers[index].moves = std.num.min(moves, MOST)
     .Ok
 }

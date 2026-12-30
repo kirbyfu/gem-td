@@ -3,18 +3,17 @@ namespace sim.buffs
 
 const NONE: u64 = sim.content.NONE
 
-@derive(Copy)
 pub struct Now {
     pub auras: sim.combat.Auras
     pub level: u32
     pub power: f32
 }
 
-/// The buffs of the gem anchored at `cell`. A drafted one has those it would have as a tower, its own aura too.
+/// The buffs of the gem or slate anchored at `cell`. A drafted one has those it would have as a tower, its own aura too.
 pub fn on(g: sim.game.Game, cell: u64) -> Now
-requires sim.craft.is_gem(g, cell)
+requires sim.craft.is_piece(g, cell)
 {
-    let kind = g.kinds[cell]
+    let kind = sim.game.kind_at(g, cell)
     let auras = sim.combat.auras_at(g, sim.game.middle_x(cell), sim.game.middle_y(cell), NONE)
     let level: u32 = 0
     let index = sim.game.tower_at(g, cell)
@@ -36,15 +35,17 @@ requires sim.craft.is_gem(g, cell)
     if sim.content.KINDS[kind].cooldown == 0.0 {
         auras.haste = 0.0
         auras.haste_from = NONE
+        auras.slate_haste = 0.0
+        auras.slate_haste_from = NONE
     }
-    Now { auras, level, power: sim.combat.power_of(level, auras.might) }
+    Now { auras, level, power: sim.combat.power_of(kind, level, auras) }
 }
 
-/// Attacks per second of a kind with a speed aura on it.
-pub fn attacks(kind: u64, haste: f32) -> f32 {
+/// Attacks per second of a kind with speed auras on it.
+pub fn attacks(kind: u64, auras: sim.combat.Auras) -> f32 {
     if sim.content.KINDS[kind].cooldown == 0.0 { return 0.0 }
     // A tower attacks at most once a tick.
-    sim.content.TICKS_PER_SECOND.to_f32() / std.f32.max(sim.combat.wait_of(kind, haste), 1.0)
+    sim.content.TICKS_PER_SECOND.to_f32() / std.f32.max(sim.combat.wait_of(kind, auras), 1.0)
 }
 
 /// The share that a speed aura adds to attacks per second: half the wait is twice as many.
@@ -59,14 +60,20 @@ pub fn reach(g: sim.game.Game, cell: u64, kind: u64, index: u64) -> u32 {
     let from_x = sim.game.middle_x(cell)
     let from_y = sim.game.middle_y(cell)
     let haste = sim.content.KINDS[kind].haste
-    let might = sim.content.KINDS[kind].might
+    // One that lies there already may have grown.
+    let source = sim.game.tower_at(g, cell)
+    let might = sim.combat.might_of(kind, if source != NONE && g.towers[source].kind == kind { g.towers[source].level } else { 0 })
     let hastens = haste > 0.0 && sim.content.KINDS[g.towers[index].kind].cooldown > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].haste_radius)
     let strengthens = might > 0.0 && sim.combat.near(from_x, from_y, x, y, sim.content.KINDS[kind].might_radius)
     if !hastens && !strengthens { return 0 }
     let others = sim.combat.auras_at(g, x, y, cell)
+    // Slates only make up for slates.
+    let slate = sim.slates.is_slate(kind)
+    let other_haste = if slate { others.slate_haste } else { others.haste }
+    let other_might = if slate { others.slate_might } else { others.might }
     let bits: u32 = 0
     if hastens { bits |= 1 }
     if strengthens { bits |= 2 }
-    if (!hastens || others.haste >= haste) && (!strengthens || others.might >= might) { bits |= 4 }
+    if (!hastens || other_haste >= haste) && (!strengthens || other_might >= might) { bits |= 4 }
     bits
 }

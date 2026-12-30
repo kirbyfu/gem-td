@@ -1,0 +1,495 @@
+namespace sim.slates
+
+const HOLD: u64 = 79
+const AIR: u64 = 80
+const ANCIENT: u64 = 81
+const OPAL_VEIN: u64 = 82
+const SLOW: u64 = 83
+const WRAITH: u64 = 84
+const SPELL: u64 = 85
+const POISON: u64 = 86
+const ELDER: u64 = 87
+const DAMAGE: u64 = 88
+const RANGE: u64 = 89
+const VIPER: u64 = 90
+const WALKERS: u64 = 0
+const FLIERS: u64 = 3
+
+priv fn tile(column: u64, row: u64) -> u64 { row * 2 * sim.content.WIDTH + column * 2 }
+priv fn spot(i: u64) -> u64 { tile(20 + i, 28) }
+priv fn close(a: f32, b: f32) -> bool { (a - b).abs() < 0.001 * std.f32.max(1.0, b.abs()) }
+
+priv fn new() -> sim.game.Game { sim.game.Game.new(1, 0, 1, sim.game.WITH_SLATES) }
+
+/// A run with slates whose hand has been placed along row 28 from column 20.
+priv fn drafted(hand: [u64; 5]) -> sim.game.Game {
+    let g = new()
+    g.hand = hand
+    for i in 0..5 { assert sim.game.place(mut g, spot(i)) == .Ok }
+    g
+}
+
+/// The gem and the flawed gem of a base slate, then others that go with nothing.
+priv fn hand_for(number: u64, with: u64) -> [u64; 5] {
+    [sim.content.SLATES[number].gem, sim.content.SLATES[number].with[with], 5, 11, 17]
+}
+
+/// A wave with these towers and slates in a row from (10, 10), a tile apart.
+priv fn with(kinds: [u64]) -> sim.game.Game {
+    let g = new()
+    g.phase = .Wave
+    g.wave = 1
+    for i in 0..kinds.len() {
+        let cell = tile(10 + i, 10)
+        if is_slate(kinds[i]) {
+            let _ = add(mut g, cell, kinds[i])
+        } else {
+            sim.game.set_tile(mut g, cell, sim.game.TOWER, kinds[i])
+            let _ = sim.craft.add_tower(mut g, cell, kinds[i])
+        }
+    }
+    sim.combat.refresh(mut g)
+    g
+}
+
+/// A creature at (x, 10) that has no armour.
+priv fn stand(mut g: sim.game.Game, row: u64, x: f32, health: f32) -> u64 {
+    let slot = sim.tick.add_creature(mut g, row)
+    g.creatures.x[slot] = x
+    g.creatures.y[slot] = 10.0
+    g.creatures.health[slot] = health
+    g.creatures.full_health[slot] = health
+    g.creatures.armour[slot] = 0.0
+    g.creatures.colour[slot] = sim.content.PLAIN
+    slot
+}
+
+priv fn events(g: sim.game.Game, event: u32) -> u64 {
+    let count: u64 = 0
+    for i in 0..g.events.len() / sim.game.EVENT_SIZE {
+        if g.events[i * sim.game.EVENT_SIZE] == event.to_f32() { count += 1 }
+    }
+    count
+}
+
+test "the table has twelve slates by kind, and combined ones are of two base ones" {
+    assert sim.content.SLATES.len() == sim.content.KIND_COUNT - sim.content.FIRST_SLATE
+    for i in 0..sim.content.SLATES.len() {
+        let recipe = sim.content.SLATES[i]
+        assert recipe.result == sim.content.FIRST_SLATE + i
+        assert (recipe.gem == NONE) == (recipe.parts[0] != NONE)
+        if recipe.gem != NONE {
+            assert recipe.gem % sim.content.QUALITIES == 2 && recipe.with[0] != NONE
+            for kind in recipe.with { assert kind == NONE || kind % sim.content.QUALITIES == 1 }
+        } else {
+            for part in recipe.parts { assert sim.content.SLATES[part - sim.content.FIRST_SLATE].gem != NONE }
+        }
+    }
+}
+
+test "without the option nothing about slates works, and hands and routes are the same" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    let s = new()
+    assert g.hand == s.hand && g.paths.route == s.paths.route
+    g.hand = hand_for(0, 0)
+    for i in 0..5 { assert sim.game.place(mut g, spot(i)) == .Ok }
+    let two: [u32; 2] = [spot(0).to_u32(), spot(1).to_u32()]
+    assert sim.run_make(mut g, 12, two, 0) == .Unknown
+    assert sim.run_dev_command(mut g, 105, tile(3, 28), HOLD.to_u32()) == .Unknown
+    for offer in sim.choice.offers(g, two) { assert offer.command != 12 }
+    assert sim.choice.fits(g, two).len() == 0
+}
+
+test "every base slate is made of its gem with each of its flawed ones, and is the keep" {
+    for number in 0..sim.content.SLATES.len() {
+        if sim.content.SLATES[number].gem == NONE { continue }
+        for i in 0..3 {
+            if sim.content.SLATES[number].with[i] == NONE { continue }
+            let g = drafted(hand_for(number, i))
+            let before = g.paths.length
+            let two: [u32; 2] = [spot(0).to_u32(), spot(1).to_u32()]
+            assert sim.run_make(mut g, 12, two, number.to_u32()) == .Ok
+            assert g.phase == .Ready && g.towers.len() == 1
+            assert g.towers[0].kind == sim.content.FIRST_SLATE + number && g.towers[0].cell == spot(0) && g.towers[0].moves == 1
+            // Its gem is gone and the rest is rock.
+            assert g.what[spot(0)] == sim.game.EMPTY && g.walls[spot(0)] == 0 && g.paths.length <= before
+            for j in 1..5 { assert g.what[spot(j)] == sim.game.ROCK }
+        }
+    }
+}
+
+test "the flawed gem can be the one whose place it takes" {
+    let g = drafted(hand_for(0, 1))
+    let two: [u32; 2] = [spot(1).to_u32(), spot(0).to_u32()]
+    assert sim.run_make(mut g, 12, two, 0) == .Ok
+    assert g.towers[0].cell == spot(1) && g.what[spot(0)] == sim.game.ROCK
+}
+
+test "gems that don't belong together, older gems, one twice and the wrong time are refused" {
+    let g = drafted(hand_for(0, 0))
+    let a = spot(0).to_u32()
+    let b = spot(1).to_u32()
+    let wrong: [u32; 2] = [a, spot(2).to_u32()]
+    let twice: [u32; 2] = [a, a]
+    let three: [u32; 3] = [a, b, spot(2).to_u32()]
+    let two: [u32; 2] = [a, b]
+    let one: [u32; 1] = [a]
+    let bare: [u32; 2] = [a, tile(3, 3).to_u32()]
+    assert sim.run_make(mut g, 12, wrong, 0) == .MissingGems
+    assert sim.run_make(mut g, 12, twice, 0) == .WrongGems
+    assert sim.run_make(mut g, 12, three, 0) == .WrongGems
+    assert sim.run_make(mut g, 12, one, 0) == .MissingGems
+    assert sim.run_make(mut g, 12, bare, 0) == .NoTower
+    assert sim.run_make(mut g, 12, two, 1) == .MissingGems
+    assert sim.run_make(mut g, 12, two, 12) == .Unknown
+    // A tower of the right kind doesn't count: both have to be from this draft.
+    assert sim.craft.keep(mut g, spot(0)) == .Ok && g.towers.len() == 1
+    assert sim.run_make(mut g, 12, two, 0) == .NoTower
+    let h = new()
+    assert sim.run_make(mut h, 12, two, 0) == .WrongPhase
+}
+
+test "four gems of one draft make a combined slate at once" {
+    // Normal topaz, flawed amethyst, normal amethyst, flawed ruby.
+    let g = drafted([44, 1, 2, 31, 17])
+    let four: [u32; 4] = [spot(3).to_u32(), spot(0).to_u32(), spot(1).to_u32(), spot(2).to_u32()]
+    let all = sim.choice.offers(g, four)
+    assert all[0].result == ANCIENT && all[0].used[0] == spot(3) && all[0].place == spot(3)
+    assert sim.run_make(mut g, 12, four, 2) == .Ok
+    assert g.towers.len() == 1 && g.towers[0].kind == ANCIENT && g.towers[0].cell == spot(3)
+    assert g.what[spot(0)] == sim.game.ROCK && g.what[spot(3)] == sim.game.EMPTY
+}
+
+test "one gem is offered every slate it can go into, with the others that takes" {
+    let g = drafted([44, 1, 2, 31, 17])
+    let one: [u32; 1] = [spot(1).to_u32()]
+    let kinds: [bool; 91] = [false; 91]
+    for offer in sim.choice.offers(g, one) {
+        if offer.command != 12 { continue }
+        kinds[offer.result] = true
+        assert offer.used[0] == spot(1) && offer.place == spot(1)
+    }
+    assert kinds[HOLD] && kinds[ANCIENT] && !kinds[AIR]
+}
+
+test "two stored slates combine at the first, any time but in the draft, without a rock" {
+    for phase in [sim.game.Phase.Choose, .Ready, .Wave] {
+        let g = new()
+        g.phase = phase
+        let a = add(mut g, tile(5, 20), HOLD)
+        let b = add(mut g, tile(9, 20), AIR)
+        g.towers[a].moves = 0
+        g.towers[a].credit = 12.0
+        g.towers[b].credit = 5.5
+        let two: [u32; 2] = [tile(5, 20).to_u32(), tile(9, 20).to_u32()]
+        let one: [u32; 1] = [tile(9, 20).to_u32()]
+        assert sim.choice.offers(g, one)[0].used[1] == tile(5, 20)
+        assert sim.run_make(mut g, 12, two, 2) == .Ok
+        assert g.towers.len() == 1 && g.towers[0].kind == ANCIENT && g.towers[0].cell == tile(5, 20)
+        assert g.towers[0].moves == 1 && close(g.towers[0].credit, 17.5) && g.phase == phase
+        assert g.what[tile(9, 20)] == sim.game.EMPTY
+    }
+    let g = new()
+    let _ = add(mut g, tile(5, 20), HOLD)
+    let _ = add(mut g, tile(9, 20), AIR)
+    let two: [u32; 2] = [tile(5, 20).to_u32(), tile(9, 20).to_u32()]
+    assert sim.run_make(mut g, 12, two, 2) == .WrongPhase
+}
+
+test "a slate lies anywhere but on gems and rocks, and away from its own kind and family" {
+    let g = new()
+    let _ = add(mut g, tile(5, 20), HOLD)
+    sim.game.set_tile(mut g, tile(8, 20), sim.game.ROCK, 0)
+    let free = try_lay(g, HOLD, tile(15, 20), NONE)
+    assert free == .Ok
+    // On a waystone and on the clear ground at the start.
+    assert try_lay(g, HOLD, sim.content.STOPS[1], NONE) == .Ok && try_lay(g, HOLD, sim.content.STOPS[0], NONE) == .Ok
+    assert try_lay(g, SLOW, tile(8, 20), NONE) == .Occupied && try_lay(g, SLOW, tile(8, 20) + 1, NONE) == .Occupied
+    assert try_lay(g, SLOW, sim.content.CELLS, NONE) == .OffBoard && try_lay(g, SLOW, sim.content.WIDTH - 1, NONE) == .OffBoard
+    // Three cells are 1.5 tiles, four are two.
+    assert try_lay(g, HOLD, tile(5, 20) + 3, NONE) == .TooNear && try_lay(g, HOLD, tile(5, 20) + 4, NONE) == .Ok
+    assert try_lay(g, ANCIENT, tile(5, 20) + 3, NONE) == .TooNear
+    // Hold and Air aren't made of each other, so they may overlap, but not share a place.
+    assert try_lay(g, AIR, tile(5, 20) + 1, NONE) == .Ok && try_lay(g, AIR, tile(5, 20), NONE) == .Occupied
+    assert try_lay(g, HOLD, tile(5, 20) + 1, tile(5, 20)) == .Ok
+}
+
+test "gems and rocks can't be built over a slate, and walking doesn't notice it" {
+    let g = new()
+    let before = g.paths.length
+    let _ = add(mut g, tile(10, 4), HOLD)
+    for step in [0u64, 1, sim.content.WIDTH] { assert sim.game.try_place(mut g, tile(10, 4) + step) == .Occupied }
+    assert sim.game.try_place(mut g, tile(11, 4)) == .Ok && g.paths.length == before
+    for wall in g.walls { assert wall == 0 }
+}
+
+test "a slate made too near its family comes to lie at the nearest free place, as offered" {
+    let g = drafted(hand_for(0, 0))
+    let _ = add(mut g, tile(20, 27), HOLD)
+    let two: [u32; 2] = [spot(0).to_u32(), spot(1).to_u32()]
+    let offer = sim.choice.offers(g, two)[0]
+    assert offer.command == 12 && offer.place != spot(0) && try_lay(g, HOLD, offer.place, NONE) == .Ok
+    assert sim.run_make(mut g, 12, two, 0) == .Ok
+    assert g.towers[1].cell == offer.place && g.what[spot(0)] == sim.game.EMPTY
+    assert between(offer.place, spot(0)) <= 16
+}
+
+test "a slate moves as often as it may, also in a wave, and keeps what it has earned" {
+    let g = with([SLOW, RANGE])
+    g.towers[0].credit = 12.0
+    let from = tile(10, 10)
+    let to = tile(30, 10)
+    assert move_to(mut g, from, from) == .Occupied && move_to(mut g, tile(1, 1), to) == .NoTower
+    assert sim.run_command(mut g, 13, from, to.to_u32()) == .Ok
+    assert g.towers[0].cell == to && close(g.towers[0].x, 30.0) && g.towers[0].moves == 0 && g.towers[0].credit == 12.0
+    assert move_to(mut g, to, from) == .NoMoves && events(g, sim.game.MOVED) == 1
+    g.phase = .Lost
+    assert move_to(mut g, tile(11, 10), from) == .WrongPhase
+    // Gems stay where they are.
+    let h = with([30])
+    assert move_to(mut h, from, to) == .NoTower
+}
+
+test "slate auras add to those of gems, but not to each other" {
+    // Ruby, Perfect Opal, Black Opal, Opal Vein, Wraith.
+    let g = with([30, 28, 65, OPAL_VEIN, WRAITH])
+    assert close(g.towers[0].wait, 30.0 * 0.65 * 0.9)
+    g = with([30, DAMAGE, 65])
+    assert close(g.towers[0].power, 1.4)
+    // A Viper's grows with its level. Its reach is three tiles.
+    g = with([30, DAMAGE, VIPER])
+    g.towers[2].level = 10
+    sim.combat.refresh(mut g)
+    assert close(g.towers[0].power, 1.4) && close(g.towers[2].power, 1.4 * 2.0)
+    assert sim.buffs.reach(g, tile(11, 10), DAMAGE, 0) == 2 | 4 && sim.buffs.reach(g, tile(12, 10), VIPER, 0) == 2
+    let now = sim.buffs.on(g, tile(10, 10))
+    assert now.auras.slate_might_from == tile(12, 10) && now.auras.might_from == NONE && close(now.power, 1.4)
+}
+
+test "a Hold only takes what it can stun, and towers nearby turn to that" {
+    // A ruby beside it with another target.
+    let g = with([HOLD, 30])
+    let far = stand(mut g, WALKERS, 14.0, 100000.0)
+    let near = stand(mut g, WALKERS, 10.5, 100000.0)
+    sim.targeting.aim(mut g, 1, far)
+    sim.combat.fire(mut g)
+    assert close(g.creatures.health[near], 100000.0 - 160.0) && g.creatures.stun_ticks[near] == 45
+    assert sim.targeting.held(g, 1) == near
+    // It waits until that one can be stunned again, though it is ready.
+    g.towers[0].cooldown = 0.0
+    sim.combat.fire(mut g)
+    assert events(g, sim.game.STUNNED) == 1 && close(g.creatures.health[near], 100000.0 - 160.0)
+    let next = stand(mut g, WALKERS, 10.2, 100000.0)
+    sim.combat.fire(mut g)
+    assert g.creatures.stun_ticks[next] == 45
+}
+
+test "an order of the player goes before a taunt" {
+    let g = with([HOLD, 30])
+    let far = stand(mut g, WALKERS, 14.0, 100000.0)
+    let near = stand(mut g, WALKERS, 10.5, 100000.0)
+    g.towers[1].focus = far
+    g.towers[1].focus_serial = g.creatures.serial[far]
+    sim.combat.fire(mut g)
+    assert g.creatures.stun_ticks[near] > 0 && sim.targeting.held(g, 1) == far
+}
+
+test "kills make Hold, Ancient and Damage stronger, by a fixed amount" {
+    let g = with([HOLD])
+    g.towers[0].credit = 3.4
+    let slot = stand(mut g, WALKERS, 10.5, 100000.0)
+    sim.combat.fire(mut g)
+    assert close(g.creatures.health[slot], 100000.0 - 220.0)
+    g.towers[0].credit = 50.0
+    assert sim.combat.level_of(HOLD, 50.0) == 0 && sim.combat.level_of(POISON, 500.0) == 10
+}
+
+test "an Ancient takes armour for as long as it stuns, more with each other one" {
+    let g = with([ANCIENT])
+    let slot = stand(mut g, WALKERS, 10.5, 100000.0)
+    sim.combat.fire(mut g)
+    let stun = g.creatures.stun_ticks[slot]
+    assert stun >= 90 && stun <= 210 && g.creatures.armour_off_ticks[slot] == stun && close(g.creatures.armour_off[slot], 6.0)
+    let h = with([ANCIENT])
+    let _ = add(mut h, tile(30, 20), ANCIENT)
+    let bird = stand(mut h, FLIERS, 10.5, 100000.0)
+    sim.combat.fire(mut h)
+    assert close(h.creatures.armour_off[bird], 4.0)
+}
+
+test "a Slow slate takes speed for good, and other slows come on top" {
+    let g = with([SLOW])
+    let slot = stand(mut g, WALKERS, 10.5, 100000.0)
+    sim.combat.fire(mut g)
+    g.towers[0].cooldown = 0.0
+    sim.combat.fire(mut g)
+    assert close(g.creatures.drag[slot], 0.15)
+}
+
+test "what a Slow slate has hit walks slower for the rest of its way" {
+    let g = new()
+    g.phase = .Wave
+    g.wave = 1
+    let slow = sim.tick.add_creature(mut g, WALKERS)
+    let quick = sim.tick.add_creature(mut g, WALKERS)
+    let start = g.creatures.left[quick]
+    g.creatures.drag[slow] = 0.15
+    for _ in 0..60 { sim.tick.tick(mut g) }
+    assert close(start - g.creatures.left[slow], (start - g.creatures.left[quick]) * 0.85)
+}
+
+test "a Wraith's prey explodes when it dies, and may set off others" {
+    let g = with([WRAITH])
+    let prey = stand(mut g, WALKERS, 10.5, 100.0)
+    let beside = stand(mut g, WALKERS, 12.0, 100000.0)
+    let further = stand(mut g, WALKERS, 15.0, 100000.0)
+    let bird = stand(mut g, FLIERS, 12.0, 100000.0)
+    let out = stand(mut g, WALKERS, 17.0, 100000.0)
+    sim.combat.fire(mut g)
+    assert g.creatures.serial[prey] == 0 && g.blasts.len() == 1
+    sim.combat.explode(mut g)
+    assert close(g.creatures.health[beside], 99500.0) && close(g.creatures.health[further], 99750.0)
+    assert g.creatures.health[bird] == 100000.0 && g.creatures.health[out] == 100000.0 && g.blasts.len() == 0
+    // Two marked ones, of which the first kills the second.
+    g.creatures.health[beside] = 10.0
+    g.creatures.health[further] = 10.0
+    for slot in [beside, further] {
+        g.creatures.blast[slot] = 500.0
+        g.creatures.blast_ticks[slot] = 10
+        g.creatures.blast_kind[slot] = WRAITH.to_u32()
+        g.creatures.blast_tower[slot] = 0
+    }
+    sim.combat.wound(mut g, beside, 10.0, 0)
+    sim.combat.explode(mut g)
+    assert g.creatures.serial[further] == 0 && close(g.creatures.health[out], 99500.0)
+}
+
+test "a mark wears off" {
+    let g = with([WRAITH])
+    let slot = stand(mut g, WALKERS, 10.5, 100000.0)
+    sim.combat.fire(mut g)
+    assert g.creatures.blast_ticks[slot] == 150
+    for _ in 0..150 { sim.combat.wither(mut g) }
+    sim.combat.wound(mut g, slot, 1_000_000.0, 0)
+    assert g.blasts.len() == 0
+}
+
+test "spells reach whom their shape covers" {
+    // The swarm: a strip to the right.
+    assert sim.combat.covers(0, 6.0, 0.7) && !sim.combat.covers(0, 6.0, 0.9) && !sim.combat.covers(0, -0.1, 0.0) && !sim.combat.covers(0, 6.3, 0.0)
+    // All round.
+    assert sim.combat.covers(1, -3.0, 2.0) && !sim.combat.covers(1, -3.0, 3.0)
+    // Forked lightning: a quarter turn.
+    assert sim.combat.covers(2, 2.0, 1.9) && !sim.combat.covers(2, 1.9, 2.0) && !sim.combat.covers(2, 4.5, 2.0)
+}
+
+test "Spell and Elder cast about as often as they should, each spell alike, by the seed" {
+    for kind in [SPELL, ELDER] {
+        let sums: [u64; 7] = [0; 7]
+        let g = with([kind])
+        let _ = stand(mut g, WALKERS, 10.5, 1_000_000_000.0)
+        let _ = stand(mut g, WALKERS, 10.8, 1_000_000_000.0)
+        let attacks: u64 = 0
+        for _ in 0..30000 {
+            g.events.clear()
+            sim.combat.fire(mut g)
+            attacks += events(g, sim.game.FIRED)
+            for i in 0..g.events.len() / sim.game.EVENT_SIZE {
+                if g.events[i * 8] == sim.game.CAST.to_f32() { sums[g.events[i * 8 + 6].to_u64()] += 1 }
+            }
+        }
+        let total: u64 = 0
+        for sum in sums { total += sum }
+        let casts = sim.content.KINDS[kind].casts
+        let wanted = attacks * sim.content.KINDS[kind].cast_chance.to_u64() / 1000
+        assert total * 10 > wanted * 9 && total * 9 < wanted * 10
+        for i in 0..7 {
+            let own = i >= sim.content.KINDS[kind].spell && i < sim.content.KINDS[kind].spell + casts
+            assert own == (sums[i] > 0) && (!own || sums[i] * casts * 10 > total * 8)
+        }
+    }
+}
+
+test "forked lightning reaches nine at most, and a clap leaves fliers alone" {
+    let g = with([SPELL])
+    for _ in 0..12 { let _ = stand(mut g, WALKERS, 12.0, 1000.0) }
+    sim.combat.bewitch(mut g, 0, 4, 0)
+    assert close(g.creatures.health[0], 850.0) && close(g.creatures.slow[0], 0.5) && g.creatures.slow_ticks[0] == 150
+    sim.combat.bewitch(mut g, 1, 5, 0)
+    assert close(g.creatures.armour_off[1], 7.0) && g.creatures.armour_off_ticks[1] == 750 && g.creatures.health[1] == 1000.0
+}
+
+test "a Poison slate goes from one creature to the next" {
+    let g = with([POISON])
+    let a = stand(mut g, WALKERS, 10.4, 100000.0)
+    let b = stand(mut g, FLIERS, 10.6, 100000.0)
+    for _ in 0..45 { sim.combat.fire(mut g) }
+    assert g.creatures.poison_ticks[a] > 0 && g.creatures.poison_ticks[b] > 0 && close(g.creatures.slow[a], 0.25)
+}
+
+test "a Viper burns less far than it strikes" {
+    let g = with([VIPER])
+    let near = stand(mut g, WALKERS, 12.5, 100000.0)
+    let far = stand(mut g, WALKERS, 14.5, 100000.0)
+    for _ in 0..30 { sim.combat.radiate(mut g) }
+    // Its own aura adds a tenth.
+    assert close(g.creatures.health[near], 100000.0 - 55.0) && g.creatures.health[far] == 100000.0
+    sim.combat.fire(mut g)
+    assert g.creatures.health[far] < 100000.0
+}
+
+test "Air only sees fliers and most of the others only walkers" {
+    for kind in sim.content.FIRST_SLATE..sim.content.KIND_COUNT {
+        let ground = kind != AIR
+        let air = kind == AIR || kind == ANCIENT || kind == SPELL || kind == POISON || kind == ELDER || kind == RANGE || kind == VIPER
+        assert sim.content.KINDS[kind].ground == ground && sim.content.KINDS[kind].air == air
+    }
+}
+
+test "fits name what a slate still needs" {
+    let g = drafted(hand_for(0, 0))
+    let one: [u32; 1] = [spot(0).to_u32()]
+    let found = false
+    for fit in sim.choice.fits(g, one) {
+        if fit.number != sim.content.RECIPES.len() { continue }
+        found = true
+        assert fit.chosen == 1 && fit.gems[0] == spot(0) && fit.gems[1] == spot(1)
+    }
+    assert found
+    let h = new()
+    let _ = add(mut h, tile(5, 20), SPELL)
+    let slate: [u32; 1] = [tile(5, 20).to_u32()]
+    let all = sim.choice.fits(h, slate)
+    assert all.len() == 1 && all[0].number == sim.content.RECIPES.len() + 8 && all[0].gems[1] == NONE
+}
+
+test "the dev mode lays, replaces, takes away and restores slates" {
+    let g = new()
+    let cell = tile(5, 20)
+    assert sim.dev.put(mut g, cell, HOLD) == .Ok && sim.dev.put(mut g, cell, SLOW) == .Ok && g.towers.len() == 1
+    assert g.towers[0].kind == SLOW && sim.dev.set_moves(mut g, cell, 0) == .Ok && g.towers[0].moves == 0
+    assert sim.dev.put(mut g, cell + 1, SLOW) == .TooNear && sim.dev.put(mut g, cell + 1, 30) == .Occupied
+    assert sim.dev.put(mut g, tile(9, 20), 30) == .Ok && sim.dev.put(mut g, tile(9, 20), SLOW) == .Occupied
+    assert sim.dev.set_moves(mut g, tile(9, 20), 1) == .NoTower
+    assert sim.dev.erase(mut g, cell) == .Ok && g.towers.len() == 1 && sim.dev.erase(mut g, cell) == .NoTower
+    for part in sim.game.tile_cells(cell) { assert g.walls[part] == 0 && g.what[part] == sim.game.EMPTY }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run(mut g: sim.game.Game, ticks: u64) { for _ in 0..ticks { sim.tick.tick(mut g) } }
+
+priv fn battle() -> sim.game.Game {
+    let g = new()
+    for i in 0..12 { let _ = add(mut g, tile(4 + 2 * i, if i % 2 == 0 { 4 } else { 5 }), sim.content.FIRST_SLATE + i) }
+    sim.combat.refresh(mut g)
+    g.phase = .Ready
+    assert sim.game.start_wave(mut g) == .Ok
+    run(mut g, 900)
+    g
+}
+
+test "a wave over every slate goes the same way each time and takes no memory" {
+    let a = battle()
+    let b = battle()
+    assert a.kills > 0 && a.kills == b.kills && a.combat_rng == b.combat_rng && a.gold == b.gold && a.events == b.events
+}

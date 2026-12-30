@@ -70,10 +70,17 @@ priv fn doomed(g: sim.game.Game, slot: u64) -> bool {
 
 /// Whether a kind has effects that last, and the creature already carries all of them at least as strongly.
 priv fn affected(g: sim.game.Game, slot: u64, kind: sim.content.Kind) -> bool {
-    if kind.slow == 0.0 && kind.poison == 0.0 && kind.armour_hit == 0.0 { return false }
+    if kind.grabs || (kind.slow == 0.0 && kind.poison == 0.0 && kind.armour_hit == 0.0 && kind.drag == 0.0) { return false }
     (kind.slow == 0.0 || (g.creatures.slow_ticks[slot] > 0 && g.creatures.slow[slot] >= kind.slow))
         && (kind.poison == 0.0 || (g.creatures.poison_ticks[slot] > 0 && g.creatures.poison[slot] >= kind.poison))
         && (kind.armour_hit == 0.0 || (g.creatures.armour_off_ticks[slot] > 0 && g.creatures.armour_off[slot] >= kind.armour_hit))
+        && g.creatures.drag[slot] >= kind.drag
+}
+
+/// Whether a kind can attack a creature now, wherever it is.
+@inline
+priv fn suits(g: sim.game.Game, kind: u64, slot: u64) -> bool {
+    sim.combat.can_hit(g, kind, slot) && (!sim.content.KINDS[kind].grabs || (g.creatures.stun_ticks[slot] == 0 && g.creatures.stun_rest[slot] == 0))
 }
 
 /// How well a creature suits a tower; less is better, compared from the first field to the last.
@@ -115,12 +122,12 @@ priv fn settled(mut g: sim.game.Game, index: u64) -> u64 {
     if focus != NONE {
         if g.creatures.serial[focus] != g.towers[index].focus_serial {
             forget(mut g, index)
-        } else if sim.combat.in_reach(g, index, focus) {
+        } else if sim.combat.in_reach(g, index, focus) && suits(g, kind, focus) {
             return focus
         }
     }
     let old = held(g, index)
-    if old == NONE || !sim.combat.in_reach(g, index, old) || !sim.combat.can_hit(g, kind, old) { return NONE }
+    if old == NONE || !sim.combat.in_reach(g, index, old) || !suits(g, kind, old) { return NONE }
     if doomed(g, old) || affected(g, old, sim.content.KINDS[kind]) { NONE } else { old }
 }
 
@@ -141,7 +148,7 @@ requires picks.len() >= MOST
     let ranks: [Rank; 8] = [Rank { misfit: 0, key: 0.0, left: 0.0 }; 8]
     for slot in 0..g.creatures.used {
         if g.creatures.serial[slot] == 0 || slot == first { continue }
-        if !sim.combat.in_reach(g, index, slot) || !sim.combat.can_hit(g, kind, slot) { continue }
+        if !sim.combat.in_reach(g, index, slot) || !suits(g, kind, slot) { continue }
         let its = rank(g, index, slot)
         let at = count
         while at > fixed && better(its, ranks[at - 1]) { at -= 1 }

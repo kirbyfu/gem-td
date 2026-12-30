@@ -1,6 +1,6 @@
 // Times the simulation through wasm at the design's limits: a tick with 150 towers, 500 creatures and 1000 shots in
 // flight, and working out the route. Usage: node scripts/bench.mjs [ticks]
-import { load, COMMAND } from './sim.mjs'
+import { load, COMMAND, OPTION } from './sim.mjs'
 import { PLAN, playGame } from './bot.mjs'
 
 const BUDGET = 1
@@ -25,15 +25,17 @@ const time = (count, warmUp, work, before = () => {}) => {
   return times
 }
 
-const run = sim.start(1)
-// Topping up isn't timed; it replaces the shots and creatures that the last tick used up.
-const tick = time(ticks, 300, () => run.tick(1), () => {
-  run.events()
-  run.stress(150, 500, 1000)
-})
-console.log(`stress: ${run.towers().length} towers, ${run.state().alive} creatures, ${run.shots().length} shots after the last tick`)
-report('tick', tick)
-run.free()
+for (const [name, extras] of [['tick', 0], ['tick with 30 slates among the towers', OPTION.SLATES]]) {
+  const run = sim.start(1, { extras })
+  // Topping up isn't timed; it replaces the shots and creatures that the last tick used up.
+  const tick = time(ticks, 300, () => run.tick(1), () => {
+    run.events()
+    run.stress(150, 500, 1000)
+  })
+  console.log(`stress: ${run.towers().length} towers, ${run.state().alive} creatures, ${run.shots().length} shots after the last tick`)
+  report(name, tick)
+  run.free()
+}
 
 const empty = sim.start(1)
 const straight = empty.route().points[12]

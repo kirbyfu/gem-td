@@ -1,7 +1,7 @@
 namespace sim.tick
 
 priv fn in_wave() -> sim.game.Game {
-    let g = sim.game.Game.new(3, 0, 1)
+    let g = sim.game.Game.new(3, 0, 1, 0)
     g.phase = .Wave
     g.wave = 1
     g
@@ -117,7 +117,7 @@ test "fliers go straight from stop to stop, whatever is built" {
 
 /// Plays a wave with nothing to stop it and answers how many creatures came, and after how many ticks the last did.
 priv fn send(wave: u32) -> (u64, u64) {
-    let g = sim.game.Game.new(3, 0, 1)
+    let g = sim.game.Game.new(3, 0, 1, 0)
     g.lives = 1000
     g.wave = wave - 1
     g.phase = .Ready
@@ -162,7 +162,7 @@ test "a leak tells what is left of the creature and where it was last hurt" {
 
 /// The finale with one tower at the start of the route, on some difficulty.
 priv fn finale(kind: u64, difficulty: u64) -> sim.game.Game {
-    let g = sim.game.Game.new(3, 0, difficulty)
+    let g = sim.game.Game.new(3, 0, difficulty, 0)
     let cell = sim.content.STOPS[0] + 4 * sim.content.WIDTH + 4
     sim.game.set_tile(mut g, cell, sim.game.TOWER, kind)
     let _ = sim.craft.add_tower(mut g, cell, kind)
@@ -206,7 +206,7 @@ test "wave 50 leads to one more draft, for the finale" {
 
 /// Drafts along the route, keeps the first gem and plays the wave out.
 priv fn play(seed: u32, waves: u32) -> sim.game.Game {
-    let g = sim.game.Game.new(seed, 0, 1)
+    let g = sim.game.Game.new(seed, 0, 1, 0)
     while g.wave < waves && g.phase != .Lost {
         let kept: u64 = sim.game.NONE
         let at: u64 = 60

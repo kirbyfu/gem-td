@@ -9,7 +9,7 @@ priv fn close(a: f32, b: f32) -> bool { (a - b).abs() < 0.001 * std.f32.max(1.0,
 
 /// A wave with towers of these kinds in a row from (10, 10), a tile apart.
 priv fn with(kinds: [u64]) -> sim.game.Game {
-    let g = sim.game.Game.new(3, 0, 1)
+    let g = sim.game.Game.new(3, 0, 1, 0)
     g.phase = .Wave
     g.wave = 1
     for i in 0..kinds.len() {
@@ -64,7 +64,7 @@ test "a hit counts its colour, the armour and what has been taken off that" {
 
 test "difficulty adds armour and can change health" {
     for difficulty in 0..sim.content.DIFFICULTIES.len() {
-        let g = sim.game.Game.new(1, 0, difficulty)
+        let g = sim.game.Game.new(1, 0, difficulty, 0)
         let slot = sim.tick.add_creature(mut g, 9)
         let row = sim.content.DIFFICULTIES[difficulty]
         assert g.creatures.armour[slot] == sim.content.WAVES[9].armour + row.armour
