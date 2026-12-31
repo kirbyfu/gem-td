@@ -227,8 +227,8 @@ export class NexusPicture implements Picture {
     const tile = (innerHeight * this.ratio) / high
     const far = tile < CLOSE
     towers.far = this.beasts.far = board.far = far
-    // From far the wells tell what a gem is; close by they are only a glow in the socket.
-    towers.deep = 0.75 + 0.85 * Math.min(1, Math.max(0, (90 - tile) / 55))
+    // The wells are a glow in the socket that hints at the type, a little stronger from far.
+    towers.deep = 0.75 + 0.45 * Math.min(1, Math.max(0, (90 - tile) / 55))
     this.crystals.tone.value = 1 + 0.45 * Math.min(1, Math.max(0, (70 - tile) / 40))
     this.crystals.edge.value = Math.min(0.05, Math.max(0.013, 0.7 / tile))
     this.beasts.thick.value = Math.min(2, Math.max(1, 46 / tile))
@@ -381,7 +381,7 @@ export class NexusPicture implements Picture {
       } else if (rock) signs.brackets(worldX(x), worldZ(y), 0.54 + beat, BONE, 1, 0.045)
       else {
         const kind = kindOf(view.cells[anchor]!)
-        const wide = looks[kind]!.tier === 7 ? 1.02 : looks[kind]!.tier === 6 ? 0.80 : 0.70
+        const wide = looks[kind]!.tier === 7 ? 1.02 : looks[kind]!.tier === 6 ? 0.80 : looks[kind]!.tier === 5 ? 0.76 : 0.70
         this.ringAt(anchor, wide + beat, BONE, 1, 0.045)
         this.ringAt(anchor, wide + 0.11 + beat, KINDS[kind]!, 0.8, 0.02)
       }

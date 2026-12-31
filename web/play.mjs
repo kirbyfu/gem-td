@@ -20,6 +20,7 @@ import { afflictions } from './play-afflictions.mjs'
 import { looks } from './play-looks.mjs'
 import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, readSigns, sim } from './page.mjs'
 import { results } from './play-results.mjs'
+import { blacken, compare, shapes } from './silhouettes.mjs'
 
 const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
 const PAGES = 3
@@ -845,8 +846,8 @@ const scenarios = {
   },
 
   /**
-   * All 48 basic gems from the usual distance, in order and shuffled, then the specials. The tier has to be plain from the
-   * shape. The order of the shuffled ones goes to tiers.txt.
+   * All 48 basic gems from the usual distance, in order and shuffled, then the specials, then the gems as black silhouettes.
+   * The tier has to be plain from the shape alone, which in Nexus is measured. The order of the shuffled ones goes to tiers.txt.
    */
   async tiers(open) {
     const game = await open({ query: '?seed=1&difficulty=0' })
@@ -891,6 +892,19 @@ const scenarios = {
     // The two tiers that are most like specials, first, then all specials.
     await lay([4, 5].flatMap((tier) => all.filter((kind) => kind % 6 === tier)).concat(Array.from({ length: 31 }, (_, i) => 48 + i)), 8)
     await both('specials')
+    if (LOOK === 'plain') return
+    await blacken(game)
+    await lay(mixed, 8)
+    await both('silhouettes-shuffled')
+    await lay(all, 6)
+    await both('silhouettes')
+    const { areas, step, next, any, nextForm, anyForm } = compare(await shapes(game))
+    const pair = ({ type, low, high, stands, form }) => `${stands} as they stand and ${form} in form (type ${type}, tiers ${low + 1} and ${high + 1})`
+    console.log(`     areas in tiles: ${areas.join(' ')}, least step ${step.step} (type ${step.type}, from tier ${step.low + 1})\n     least difference of neighbours: ${pair(next)}, ${pair(nextForm)}\n     of any two: ${pair(any)}, ${pair(anyForm)}`)
+    if (LOOK !== 'nexus') return
+    assert.ok(step.step >= 1.04, 'a tier covers no more than the one before')
+    assert.ok(next.stands >= 0.5 && nextForm.form >= 0.45, 'two tiers in a row look alike')
+    assert.ok(any.stands >= 0.45 && anyForm.form >= 0.25, 'two tiers look alike')
   },
 
   /** The big moments, frame by frame: a gem placed, a combination, a special and its upgrade, the boss and the finale. */

@@ -46,8 +46,8 @@ export async function paintIcons(stage: Stage, towers: Towers, plates: Plates, b
     else {
       const { tier } = looks[kind]!
       towers.single(kind, AWAY)
-      const far = [3.7, 3.9, 4.5, 4.7, 5.5, 5.7, 5.2, 8.8][tier]!
-      high = [0.24, 0.28, 0.40, 0.42, 0.52, 0.52, 0.46, 0.86][tier]!
+      const far = [3.6, 4.1, 4.2, 4.6, 5.4, 5.3, 5.2, 8.8][tier]!
+      high = [0.20, 0.26, 0.36, 0.28, 0.54, 0.46, 0.46, 0.86][tier]!
       height = high + far * 0.80
       deep = far * 0.62
     }
