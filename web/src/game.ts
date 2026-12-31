@@ -1,16 +1,19 @@
-// The run being played: the one simulation and view, and the way every command goes to the simulation.
-import { play } from './audio'
+// The run being played: the one simulation, view and look, and the way every command goes to the simulation.
+import { play, use } from './audio'
 import { refusal } from './content'
 import { $, toast } from './dom'
-import { loadModels } from './models'
+import { loading } from './look'
 import { Dev } from './save'
 import { Command, FIRST_SLATE, kindOf, KINDS, NONE, Option, Phase, Sim, What, whatOf, type State } from './sim'
 import { View } from './view'
 
-const [loaded, models] = await Promise.all([Sim.load(), loadModels()])
+const [loaded, chosen] = await Promise.all([Sim.load(), loading])
 export const sim = loaded
-export const view = new View($<HTMLCanvasElement>('view'), sim, models)
-await view.renderer.init()
+export const view = new View(sim)
+/** What the run looks and sounds like. */
+export const look = await chosen.open({ canvas: $<HTMLCanvasElement>('view'), sim, view })
+view.use(look)
+use(look.sound)
 
 export const NO_BRUSH = -1
 export const ERASER = -2
@@ -104,8 +107,8 @@ export function refresh(): void {
   view.slates.read(sim)
   if ((view.slates.all.get(game.moving)?.moves ?? 0) === 0 || ended()) game.moving = -1
   view.waving = !building() && !ended()
+  view.lives = game.state.lives / game.state.fullLives
   view.setCells(game.cells)
-  view.setLives(game.state.lives / game.state.fullLives)
   tell('refresh')
 }
 
@@ -116,6 +119,7 @@ export function advance(count: number): void {
   sim.readMoving()
   sim.readTowers()
   game.state = sim.state()
+  view.speed = game.speed
   tell('events')
   if (game.state.phase !== phase) refresh()
 }
@@ -164,7 +168,7 @@ function refuse(code: number): void {
     tell('blocked')
   }
   set(code >> 8)
-  view.jolt(0.06)
+  look.picture.jolt(0.06)
   clearTimeout(flash)
   flash = window.setTimeout(set, 900, -1)
 }

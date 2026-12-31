@@ -14,8 +14,8 @@ const SIZES = [['', 1600, 900], ['-1440', 2560, 1440], ['-720', 1280, 720]]
 
 /** Puts creatures of our own making in the buffer that the page draws, walking a little, and draws for so many frames. */
 const chart = async ({ columns, looks, apart = [3, 5], plate, frames, beads, size = 10 }) => {
-  const { sim, view } = window.gemtd
-  view.renderer.setAnimationLoop(null)
+  const { picture, sim, view } = window.gemtd
+  view.loop(null)
   await new Promise(requestAnimationFrame)
   const all = new Float32Array(columns.length * looks.length * size)
   window.walked ??= 0
@@ -32,7 +32,7 @@ const chart = async ({ columns, looks, apart = [3, 5], plate, frames, beads, siz
     }))
     sim.creatures = all
     sim.creatureCount = columns.length * looks.length
-    view.creatures.bars.mesh.material.visible = beads
+    picture.creatures.bars.mesh.material.visible = beads
     view.render(sim, 0, 1 / 60)
     // Copies are sent once a frame of the browser.
     await new Promise(requestAnimationFrame)
@@ -66,8 +66,8 @@ export const afflictions = ({ OUT }) => ({
     const game = await open()
     const { page } = game
     const stage = (id) => game.ask(async ([id, put, settle, great]) => {
-      const { dev, sim, game, command, advance, view } = window.gemtd
-      view.renderer.setAnimationLoop(null)
+      const { dev, sim, game, command, advance, picture, view } = window.gemtd
+      view.loop(null)
       await new Promise(requestAnimationFrame)
       dev.openScenario(id)
       dev.send(settle)
@@ -77,7 +77,7 @@ export const afflictions = ({ OUT }) => ({
       rocks.forEach((cell, i) => dev.send(put, cell, kinds[i % kinds.length]))
       command(window.gemtd.Command.Start)
       const seen = new Map()
-      const shapes = view.creatures.afflictions.shapes
+      const shapes = picture.creatures.afflictions.shapes
       let wrong = 0
       let best = 0
       for (let i = 0; i < 1500 && game.state.phase === 3; i++) {
@@ -104,7 +104,7 @@ export const afflictions = ({ OUT }) => ({
       for (const bit of [SLOW, POISON, BURN, WEAK]) assert.ok(said.seen[bit] > 0, `nothing had effect ${bit}`)
       await page.screenshot({ path: `${OUT}afflicted-${id}.png` })
       await game.ask(async () => {
-        const { sim, view } = window.gemtd
+        const { picture, sim, view } = window.gemtd
         const at = Math.floor(sim.creatureCount / 2) * 10
         view.lookAt(sim.creatures[at + 4] - 19.5, sim.creatures[at + 5] - 15.5)
         view.zoom(0.45)
@@ -124,6 +124,6 @@ export const afflictions = ({ OUT }) => ({
     await game.ask(chart, { columns: COLUMNS, looks: LOOKS, plate: -1, frames: 30, beads: true })
     await page.screenshot({ path: `${OUT}effects-still.png` })
     const each = COLUMNS.reduce((sum, bits) => sum + [...bits.toString(2)].filter((bit) => bit === '1').length, 0)
-    assert.equal(await game.ask(() => window.gemtd.view.creatures.afflictions.shapes.n), each * LOOKS.length)
+    assert.equal(await game.ask(() => window.gemtd.picture.creatures.afflictions.shapes.n), each * LOOKS.length)
   },
 })

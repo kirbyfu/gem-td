@@ -1,5 +1,4 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
-import * as THREE from 'three/webgpu'
 import { play } from './audio'
 import { aimAura } from './auras'
 import { $, signed } from './dom'
@@ -8,11 +7,9 @@ import { fillings } from './fill'
 import { hoverRoute } from './route'
 import { isAdding, only, selectedGems } from './selection'
 import { Command, KINDS, NONE, Phase, What, whatOf } from './sim'
-import { kindColors } from './towers'
 import type { Range } from './view'
 
 const pointer = { x: 0, y: 0, over: false }
-const AURA = new THREE.Color('#d9c7a4')
 /** The answer that two slates of a family would lie too close together. */
 const TOO_NEAR = 18
 /** Pixels at the right in which the words by the pointer go to its left. */
@@ -28,9 +25,9 @@ function tag(text: string, bad = false): void {
 /** The circles of a kind: how far it attacks, then how far its aura goes if that differs. */
 function circles(anchor: number, kind: number, auras: boolean): Range[] {
   const k = sim.kinds[kind]!
-  const all: Range[] = [{ anchor, radius: k.range, color: kindColors[kind]! }]
+  const all: Range[] = [{ anchor, radius: k.range, kind, aura: false }]
   const aura = Math.max(k.hasteRadius, k.mightRadius, k.weakenRadius, k.taunt)
-  if (auras && aura > 0 && aura !== k.range) all.push({ anchor, radius: aura, color: AURA })
+  if (auras && aura > 0 && aura !== k.range) all.push({ anchor, radius: aura, kind, aura: true })
   return all
 }
 
@@ -56,7 +53,7 @@ function hoverLaying(cell: number): Range[] {
   const code = sim.lay(kind, cell, from >= 0 ? from : NONE)
   const bad = code !== 0
   view.hoverBad = bad
-  view.slates.ghost = { anchor: cell, kind, bad }
+  view.ghost = { anchor: cell, kind, bad }
   const reaches = aimAura(bad ? -1 : cell, bad ? -1 : kind)
   tag(bad ? (code === TOO_NEAR ? 'Too near one like it' : 'No room here') : `${from >= 0 ? 'Move it here' : 'Lay it here'}${reaches}`, bad)
   return circles(cell, kind, true)
@@ -70,7 +67,7 @@ export function hoverChanged(): void {
     // What is under the pointer is another thing now, or another slate lies there.
     if (pointer.over) view.pointAt(pointer.x, pointer.y)
   }
-  view.slates.ghost = undefined
+  view.ghost = undefined
   const cell = pointer.over ? view.target : -1
   const under = pointer.over ? standing() : What.Empty
   const onGem = under === What.Drafted || under === What.Tower

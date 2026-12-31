@@ -1,6 +1,6 @@
 // After each wave: where creatures got through, and which gem did the most.
 import { $, button, make, number } from './dom'
-import { isTower, on, RoundName, sim, view } from './game'
+import { isTower, look, on, RoundName, sim, view } from './game'
 import { named } from './icons'
 import { select } from './selection'
 import { TOWER } from './sim'
@@ -83,6 +83,7 @@ export function show(wave: number): void {
   close.title = 'Hide the report and its marks'
   report.append(close)
   report.hidden = false
+  look.dress?.('report', report)
   marks = leaks.filter((leak) => leak.x >= 0).map(({ x, y, health, count }) => {
     const element = make('div', 'leak', `${count > 1 ? `${count} × ` : ''}${Math.max(1, Math.round(health * 100))}%`)
     element.title = 'Creatures that got through took their last damage here, with this much health left'

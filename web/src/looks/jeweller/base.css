@@ -1,0 +1,259 @@
+/* The page as Jeweller shows it: ebony with a thin line of brass let in, velvet for what lies in it, plates of brass for what is to be
+   done. No corner is round and nothing glows. What any look needs is in web/src/style.css.
+   This file: the materials, the header and the left column. */
+
+@font-face { font-family: 'Jeweller Serif'; src: url(./fonts/cormorant.woff2) format('woff2'); font-weight: 500 700; font-display: block; }
+@font-face { font-family: 'Jeweller Serif'; src: url(./fonts/cormorant-italic.woff2) format('woff2'); font-weight: 500 600; font-style: italic; font-display: block; }
+@font-face { font-family: 'Jeweller Capitals'; src: url(./fonts/cormorant-sc.woff2) format('woff2'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Jeweller Sans'; src: url(./fonts/sans.woff2) format('woff2'); font-weight: 400 700; font-display: block; }
+
+:root {
+  --serif: 'Jeweller Serif', Georgia, serif;
+  --capitals: 'Jeweller Capitals', 'Jeweller Serif', Georgia, serif;
+  --ink: #f0e4cb;
+  --soft: #d3c1a0;
+  --dim: #ab9a7d;
+  --brass: #d3ab6b;
+  --line: rgb(171 134 78 / 42%);
+  --hair: rgb(171 134 78 / 24%);
+  --dark: #0d0907;
+  --good: #9ed6a4;
+  --bad: #ff9a88;
+  --wood: linear-gradient(rgb(255 238 210 / 4%), transparent 90px), linear-gradient(rgb(13 9 7 / 74%), rgb(13 9 7 / 74%)), url(./tex/ebony.webp) 0 0 / 420px;
+  --velvet: linear-gradient(rgb(255 255 255 / 5%), rgb(0 0 0 / 34%)), url(./tex/velvet.webp) 0 0 / 130px;
+  --plate: repeating-linear-gradient(91deg, rgb(255 255 255 / 7%) 0 1px, transparent 1px 3px), linear-gradient(174deg, #f3dcaa, #cda564 42%, #b0874a 60%, #d7b474);
+  --sunk: inset 0 2px 5px rgb(0 0 0 / 75%), inset 0 0 0 1px rgb(0 0 0 / 80%), 0 1px rgb(255 238 210 / 9%);
+  --cast: 0 10px 26px rgb(0 0 0 / 55%), 0 2px 5px rgb(0 0 0 / 60%);
+  color-scheme: dark;
+  font: 500 14px/1.35 'Jeweller Sans', system-ui, sans-serif;
+  font-variant-numeric: lining-nums;
+  color: var(--ink);
+}
+html, body { background: var(--dark); }
+#loading { background: radial-gradient(#1d1410, #0a0706 70%); font: 600 64px/1 var(--capitals); letter-spacing: 0.05em; color: var(--brass); }
+
+/* Wood with the brass line. The border holds the picture of the line, so that what scrolls inside never runs over it. */
+header, #controls, #round, #panel, #book, #settings, #dev, .dialog, #groups.editing {
+  background: var(--wood); border: 7px solid transparent; border-image: url(./tex/frame.svg) 16 / 16px; background-clip: border-box; background-origin: border-box; box-shadow: var(--cast);
+}
+
+/* ---------- Buttons ---------- */
+button {
+  font: 600 16px/1.2 var(--serif); font-variant-numeric: lining-nums; letter-spacing: 0.01em; color: var(--soft); background: rgb(255 226 176 / 4%); border: 1px solid var(--line); border-radius: 0;
+  padding: 6px 12px; cursor: pointer; transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+}
+button:hover:not(:disabled) { color: #fff4dc; border-color: var(--brass); background-color: rgb(255 226 176 / 9%); }
+button:active:not(:disabled) { translate: 0 1px; background-color: rgb(0 0 0 / 35%); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #ffe3a8; outline-offset: 2px; }
+button:disabled { color: rgb(211 193 160 / 64%); border-color: var(--hair); background: none; cursor: default; }
+button.on { color: #ffe9bd; border-color: var(--brass); background: linear-gradient(rgb(211 171 107 / 24%), rgb(211 171 107 / 12%)); }
+/* The one thing to do now: a plate of brushed brass, engraved. */
+button.go {
+  color: #241606; border: 1px solid #2a1c0c; background: var(--plate); text-shadow: 0 1px rgb(255 246 220 / 45%); font-weight: 700;
+  box-shadow: inset 0 1px rgb(255 255 255 / 60%), inset 0 -1px rgb(0 0 0 / 30%), 0 2px 5px rgb(0 0 0 / 65%); transition: filter 0.12s;
+}
+button.go:hover:not(:disabled) { color: #170c02; border-color: #2a1c0c; background: var(--plate); filter: brightness(1.13); }
+button.go:active:not(:disabled) { background: var(--plate); filter: brightness(0.9); box-shadow: inset 0 2px 5px rgb(0 0 0 / 55%); }
+button.go:disabled { color: var(--dim); background: rgb(211 171 107 / 8%); border-color: var(--hair); box-shadow: none; text-shadow: none; }
+kbd { font: 600 12px/1 'Jeweller Sans', sans-serif; letter-spacing: 0; opacity: 0.78; margin-left: 6px; }
+button.go:focus-visible { outline-width: 1px; outline-offset: 3px; }
+button svg { display: block; margin: auto; }
+.joined { display: flex; }
+.joined button + button { margin-left: -1px; }
+.joined button.on { z-index: 1; }
+.close { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; padding: 0 !important; border-color: transparent; background: none; font: 400 22px/1 'Jeweller Sans', sans-serif; color: var(--dim); }
+
+.icon { display: inline-block; flex: none; width: 24px; height: 24px; margin: -6px 4px -4px 0; vertical-align: -5px; }
+.icon.stone { background: linear-gradient(160deg, #8f8a83 0 38%, #64605b 38% 66%, #423f3c 66%); clip-path: polygon(22% 14%, 66% 8%, 92% 40%, 86% 82%, 44% 94%, 8% 72%, 6% 38%); }
+.named { display: inline-block; white-space: nowrap; }
+.dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 0 2px; rotate: 45deg; background: var(--tint); vertical-align: 1px; }
+.good { color: var(--good) !important; }
+.bad { color: var(--bad) !important; }
+small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+
+/* ---------- Header: a plate for the figures at the left, one for the controls at the right ---------- */
+header { position: absolute; isolation: isolate; left: 12px; top: 10px; display: flex; align-items: center; width: fit-content; height: 54px; padding: 0 2px 0 14px; }
+h1 { display: flex; align-items: center; font: 600 27px/1 var(--capitals); letter-spacing: 0.04em; color: var(--brass); white-space: nowrap; }
+#stats { display: flex; margin-left: 16px; }
+#stats > div { min-width: 66px; padding: 0 12px; border-left: 1px solid var(--hair); }
+#stats dt { font: italic 500 15px/1 var(--serif); color: var(--dim); }
+#stats dd { font-size: 18px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; transform-origin: 0 60%; }
+#stats #gold { color: #f7cf85; }
+#stats dd.bump { animation: bump 0.3s ease-out; }
+#stats dd.low { color: var(--bad); }
+@keyframes bump { 35% { transform: scale(1.12); color: #fff3cf; } }
+#dev-run, #slate-run { margin-left: 14px; padding: 1px 7px 2px; border: 1px solid var(--line); font: italic 600 14px/1.2 var(--serif); color: var(--soft); }
+#dev-run { color: #ffc3a0; border-color: rgb(214 140 100 / 60%); }
+#dev-run + #slate-run:not([hidden]) { margin-left: 6px; }
+
+#controls { position: fixed; right: 12px; top: 10px; height: 54px; display: flex; align-items: center; padding: 0 4px; }
+#controls button { position: relative; height: 34px; padding: 0 9px; border: 0; background: none; font-size: 16.5px; line-height: 34px; white-space: nowrap; }
+#controls .joined { margin-right: 8px; padding-right: 8px; border-right: 1px solid var(--hair); }
+#controls .joined button { min-width: 34px; margin: 0; padding: 0 6px; font: 600 14px/34px 'Jeweller Sans', sans-serif; }
+/* What is on is underlined, as if engraved. */
+#controls button::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 3px; height: 2px; background: var(--brass); scale: 0 1; transition: scale 0.18s; }
+#controls button:hover::after { scale: 0.4 1; }
+#controls button.on { color: #ffe6b4; }
+#controls button.on::after { scale: 1 1; }
+/* As wide as its longest text: the first press changes it, and must not move the button being pressed. */
+#controls #mute { width: 100px; }
+#controls #settings-toggle { width: 38px; padding: 0; }
+#controls #settings-toggle svg { stroke-width: 1.6; }
+
+/* ---------- Left column ---------- */
+#round { position: absolute; isolation: isolate; left: 12px; top: 72px; width: 220px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 7px 10px 9px; }
+#round > button { width: 100%; }
+#next { display: grid; gap: 1px; padding-bottom: 8px; border-bottom: 1px solid var(--hair); font-size: 13px; line-height: 1.3; }
+#next h2 { font: 600 25px/1.05 var(--serif); color: #f8e8c6; }
+#next p { color: var(--soft); }
+#next p b { font: italic 600 17px/1.15 var(--serif); color: var(--ink); }
+#next .weak { display: flex; align-items: center; margin: 2px 0; line-height: 1.2; }
+#next .weak .icon { width: 42px; height: 42px; margin: -5px 7px -5px -5px; }
+#next .weak b { display: block; font: 600 19px/1 var(--serif); color: color-mix(in oklab, var(--tint) 60%, white); }
+#next .dim { color: var(--dim); font-size: 12.5px; }
+
+/* The hand: five trays of velvet in the colour of their gem. */
+#hand { display: grid; gap: 4px; }
+#hand .gem {
+  position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; height: 44px; padding: 0 9px 0 2px; border: 1px solid transparent; text-align: left; color: var(--ink);
+  background: linear-gradient(100deg, transparent 30%, rgb(13 9 7 / 62%)), var(--velvet), color-mix(in oklab, var(--tint) 34%, #1a0f0e); background-blend-mode: normal, soft-light, soft-light, normal; box-shadow: var(--sunk);
+  transition: translate 0.16s, border-color 0.12s, filter 0.12s, opacity 0.12s;
+}
+#hand .gem > .icon { grid-row: 1 / 3; width: 50px; height: 50px; margin: -6px 0; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 60%)); transition: scale 0.18s; }
+#hand .gem b { grid-column: 2; display: flex; flex-direction: column-reverse; padding-left: 5px; font: 600 18px/0.98 var(--serif); white-space: nowrap; }
+#hand .gem b span { font: 500 12.5px/1.15 'Jeweller Sans', sans-serif; letter-spacing: 0; color: var(--soft); }
+#hand .gem::after { content: attr(data-grade); grid-column: 3; grid-row: 1 / 3; font: 600 14px/1 var(--capitals); color: var(--brass); }
+#hand .gem em { grid-column: 2; padding-left: 5px; font: 600 12.5px/1.2 'Jeweller Sans', sans-serif; color: var(--good); white-space: nowrap; }
+#hand .gem em .icon { width: 19px; height: 19px; margin: -5px 2px -4px 0; }
+#hand .better b { font-size: 15.5px; flex-direction: row; gap: 4px; align-items: baseline; }
+#hand .better b span { display: none; }
+#hand .gem:hover:not(:disabled) { filter: brightness(1.22); }
+#hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
+#hand .gem.waiting { opacity: 0.72; }
+#hand .gem.used { opacity: 0.36; }
+/* The next to be placed, or the one chosen, is framed. */
+#hand .gem.next, #hand .gem.chosen, #hand .gem.pick:hover { translate: 2px 0; opacity: 1; }
+#hand .gem.next, #hand .gem.chosen { border-color: #f1cf93; }
+#hand .gem.next::before { content: ''; position: absolute; left: -9px; top: 50%; width: 7px; height: 7px; translate: 0 -50%; rotate: 45deg; background: #f1cf93; }
+#hand .gem.better { box-shadow: var(--sunk), inset 3px 0 var(--good); }
+#hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 2px 0; border-color: #fff6e0; }
+#hand .gem.swap { cursor: copy; outline: 1px dashed var(--brass); }
+
+#ready:empty { display: none; }
+/* A board with every gem has thirteen, which would push the buttons below out of the window. */
+#ready { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 3px; max-height: 118px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #7d6137 transparent; pointer-events: auto; }
+.chip { display: flex; align-items: center; gap: 0.3em; min-height: 28px; padding: 1px 7px; font-size: 16px; white-space: nowrap; color: var(--good); border-color: rgb(158 214 164 / 45%); }
+.chip:disabled { font: 500 12.5px/1 'Jeweller Sans', sans-serif; letter-spacing: 0; }
+.chip:hover:not(:disabled) { color: #d3f5d6; border-color: var(--good); }
+
+#main { position: relative; min-height: 42px; padding: 5px 50px 6px 12px; font-size: 18.5px; line-height: 1.1; text-align: left; }
+#main kbd, .go kbd, :disabled > kbd { opacity: 1; }
+#main kbd { position: absolute; right: 12px; top: 50%; translate: 0 -50%; }
+/* What it makes stands before the words, however many lines they take. */
+#main:has(.icon) { padding-left: 43px; padding-right: 6px; font-size: 16.5px; }
+#main:has(.icon) kbd { right: 7px; top: 12px; }
+#main .icon { position: absolute; left: 4px; top: 50%; translate: 0 -50%; width: 36px; height: 36px; margin: 0; }
+/* While there is nothing to press it only says what is missing. */
+#main:disabled { min-height: 0; padding: 2px 0 3px; border: 0; font: italic 600 18px/1.2 var(--serif); color: var(--ink); }
+#note { font-size: 12.5px; line-height: 1.35; color: var(--brass); }
+#rocks, #level { display: flex; justify-content: space-between; align-items: center; min-height: 27px; padding: 2px 0; border-width: 0 0 1px; border-color: var(--hair); background: none; text-align: left; white-space: nowrap; }
+#rocks:hover:not(:disabled), #level:hover:not(:disabled) { background: linear-gradient(90deg, rgb(255 226 176 / 10%), transparent); }
+#rocks { order: 1; }
+#level { order: 2; }
+#odds { order: 3; }
+#hint { order: 4; }
+#rocks.on { padding: 2px 8px; color: #1d0f06; background: #d99065; border-color: transparent; }
+#hint { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+#hint b { color: var(--soft); }
+#hint span { display: inline-block; white-space: nowrap; margin-right: 6px; }
+#odds { font: 600 15px/1.2 var(--serif); color: var(--brass); }
+#odds div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 1px -4px 0; font: 600 12px/1.2 'Jeweller Sans', sans-serif; color: var(--ink); text-align: center; font-variant-numeric: tabular-nums lining-nums; }
+#odds .icon { display: block; width: 33px; height: 33px; margin: 0 auto -2px; }
+#odds .never { color: var(--dim); }
+#odds .never .icon { opacity: 0.28; }
+#odds .made { color: var(--dim); }
+#odds .made .icon { opacity: 0.6; }
+#odds p { margin-top: 4px; font: 500 12.5px/1.3 'Jeweller Sans', sans-serif; color: var(--soft); }
+
+/* Lucky Chance: the types to choose from, and the one chosen. */
+#luck { display: grid; gap: 4px; padding: 7px 0 8px; border: solid var(--hair); border-width: 1px 0; pointer-events: auto; }
+#luck h3 { display: flex; justify-content: space-between; align-items: baseline; font: 600 17px/1 var(--serif); color: var(--brass); }
+#luck h3 b { font: 600 13px/1 'Jeweller Sans', sans-serif; }
+#luck p { font-size: 12.5px; line-height: 1.25; color: var(--soft); }
+#luck .types { display: grid; grid-template-columns: 7fr 8fr; gap: 3px; }
+#luck .types button {
+  display: flex; align-items: center; height: 27px; padding: 0 2px; overflow: hidden; border-color: transparent; font: 500 13px/1 'Jeweller Sans', sans-serif; letter-spacing: 0; white-space: nowrap; color: var(--ink); box-shadow: var(--sunk);
+  background: linear-gradient(90deg, transparent 20%, rgb(13 9 7 / 55%)), color-mix(in oklab, var(--tint) 30%, #1a0f0e);
+}
+#luck .types button:hover:not(:disabled) { border-color: #f1cf93; }
+#luck .types button:disabled { color: var(--dim); }
+#luck .types button:disabled .icon { opacity: 0.45; }
+#luck .types .icon { width: 25px; height: 25px; margin: -2px 0; }
+#luck .wished { display: grid; grid-template-columns: 48px 1fr; align-items: center; column-gap: 7px; }
+#luck .wished .icon { grid-row: 1 / 3; width: 48px; height: 48px; margin: -4px 0; }
+#luck .wished b { align-self: end; font: 600 18px/1 var(--serif); color: var(--ink); }
+#luck .wished span { align-self: start; }
+#luck .wished.open .icon { animation: hope 1.8s ease-in-out infinite alternate; }
+#luck .wished.came span { color: var(--good); }
+#luck .wished.lost { opacity: 0.65; }
+@keyframes hope { from { filter: brightness(1.25); } to { filter: brightness(0.8); } }
+
+/* ---------- Sizes ---------- */
+@media (max-width: 1400px) {
+  header { left: 8px; top: 6px; height: 50px; padding-left: 9px; }
+  h1 { font-size: 23px; }
+  #stats { margin-left: 11px; }
+  #stats > div { min-width: 56px; padding: 0 9px; }
+  #stats dd { font-size: 17px; }
+  #controls { right: 8px; top: 6px; height: 50px; padding: 0 1px; }
+  #controls button { padding: 0 7px; font-size: 16px; }
+  #controls button::after { left: 7px; right: 7px; }
+  #controls #mute { width: 92px; }
+  /* What the camera leaves free: framing.ts. */
+  #round { left: 8px; top: 62px; width: 200px; gap: 5px; padding: 4px 7px 5px; }
+  #next { padding-bottom: 5px; font-size: 12.5px; }
+  #next h2 { font-size: 22px; }
+  #next .dim { font-size: 12px; }
+  #hand { gap: 3px; }
+  #hand .gem { grid-template-columns: 42px minmax(0, 1fr) auto; height: 37px; }
+  #hand .gem > .icon { width: 43px; height: 43px; }
+  #hand .gem b { font-size: 16.5px; }
+  #hand .gem b span { font-size: 12px; }
+  #hand .gem em { font-size: 12px; }
+  #hand .better b { font-size: 14.5px; gap: 3px; }
+  #ready { max-height: 92px; }
+  .chip:disabled { font-size: 12px; gap: 0.25em; }
+  .chip { font-size: 15px; min-height: 26px; padding-inline: 5px; overflow: hidden; }
+  #main { min-height: 38px; padding: 3px 44px 4px 9px; font-size: 17px; }
+  #main kbd { right: 8px; }
+  #main:has(.icon) { padding-left: 37px; padding-right: 4px; font-size: 16px; }
+  #main:has(.icon) kbd { right: 6px; top: 11px; }
+  #main .icon { left: 3px; width: 31px; height: 31px; }
+  #rocks, #level { font-size: 15.5px; min-height: 25px; }
+  #odds .icon { width: 29px; height: 29px; }
+  #hint, #note { font-size: 12px; }
+  #luck { gap: 3px; padding: 5px 0 6px; }
+  #luck .types button { height: 25px; padding: 0; font: 500 12px/1 'Jeweller Sans', sans-serif; letter-spacing: 0; }
+  #luck .types .icon { width: 22px; height: 22px; margin-right: 0; }
+}
+/* In a low window the picker takes the place of what whoever has luck knows by now: the hint, and the odds, which no longer change. */
+@media (max-height: 940px) {
+  #luck:not([hidden]) ~ #hint { display: none; }
+  #luck.choosing ~ #ready { max-height: 58px; }
+}
+@media (max-height: 800px) { #round:has(#hand:not([hidden])) #hint { display: none; } }
+@media (max-height: 860px) { #luck.choosing ~ #odds { display: none; } }
+@media (pointer: coarse) { #luck .types button { height: 30px; } }
+@media (max-height: 760px) and (pointer: coarse) { #luck .types button { height: 27px; } }
+@media (max-width: 1020px) {
+  h1 { display: none; }
+  header { left: 0; right: 0; top: 0; width: 100%; padding-left: 0; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  #stats { margin-left: 0; }
+  #controls { position: static; margin-left: auto; height: auto; background: none; border: 0; box-shadow: none; }
+  #round { top: 56px; width: 184px; }
+  #main:has(.icon) kbd { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stats dd.bump, #luck .wished.open .icon { animation: none; }
+  *, ::before, ::after { transition: none !important; }
+}

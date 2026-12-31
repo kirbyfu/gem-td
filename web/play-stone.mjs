@@ -40,6 +40,7 @@ export const stone = ({ placeHand, SMALL }) => ({
     await page.waitForTimeout(200)
     await game.shot('stone-progress-720')
     await page.setViewportSize({ width: 1600, height: 900 })
+    await page.waitForTimeout(100)
 
     // The fifth is in the hand. With it the stone can be made where any of them stands.
     await page.keyboard.press('Escape')

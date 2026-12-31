@@ -1,6 +1,6 @@
 """The twelve slates: square plates of engraved stone that lie in the floor, each with a glowing sign.
 
-Creatures and the route go over them, so the game presses them flat (web/src/slates.ts). They are modelled with full
+Creatures and the route go over them, so the game presses them flat (web/src/looks/classic/slates.ts). They are modelled with full
 relief all the same: the slopes give each plate its light and shade. A board shows a tile some 25 to 35 pixels wide, so
 a sign is a few broad strokes. Plates combined from two others have a gold rim and studs.
 """

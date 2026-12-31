@@ -2,7 +2,7 @@
 import { play } from './audio'
 import { KIND_LOOKS } from './content'
 import { $, button, make } from './dom'
-import { on, view, withSlates } from './game'
+import { look, on, view, withSlates } from './game'
 import { slates, specials, type Recipe } from './actions'
 import { named } from './icons'
 import { ingredients } from './panel'
@@ -46,6 +46,7 @@ function rowOf(recipe: Recipe): HTMLElement {
   const whole = offer !== undefined || missing(recipe) === 0
   const row = make('div', whole ? 'recipe ready' : 'recipe', `<h3>${named(result)}</h3>${ingredients(recipe)}`)
   row.dataset.recipe = String(number)
+  row.dataset.kind = String(result)
   row.title = KIND_LOOKS[result]!.about
   // A touch counts as hovering too.
   row.onpointerenter = () => (view.highlight = new Set([...slots.flat(), result]))
@@ -56,6 +57,7 @@ function rowOf(recipe: Recipe): HTMLElement {
     pointsTo(row, offer)
   }
   if (whole) row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'All here. Make it once the hand is placed.'))
+  look.dress?.('recipe', row)
   return row
 }
 

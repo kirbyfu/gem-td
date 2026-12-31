@@ -18,6 +18,13 @@ run = "blender --background --factory-startup --python-exit-code 1 --python tool
 sources = ["tools/art/*.py"]
 outputs = ["build/art/gems.glb", "build/art/specials.glb", "build/art/slates.glb", "build/art/creatures.glb", "build/art/props.glb"]
 
+[tasks."art:jeweller"]
+description = "Build the models of the look Jeweller and put its pictures beside them, in build/art/jeweller; skipped while tools/art/jeweller is unchanged"
+dir = "{{config_root}}"
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/jeweller/build.py --"
+sources = ["tools/art/jeweller/*.py", "tools/art/jeweller/sources/*"]
+outputs = ["build/art/jeweller/cuts.json", "build/art/jeweller/*.pack"]
+
 [tasks."art:sheet"]
 description = "Render all models of a GLB on one sheet, to look them over"
 dir = "{{config_root}}"
@@ -30,6 +37,13 @@ dir = "{{config_root}}"
 run = "uv run --locked --script tools/audio/synth.py"
 sources = ["tools/audio/*.py", "tools/audio/*.lock"]
 outputs = ["build/audio/clips.json"]
+
+[tasks."audio:jeweller"]
+description = "Mix the sounds of the look Jeweller from its recordings to build/audio-jeweller, and check them; skipped while the scripts and recordings are unchanged"
+dir = "{{config_root}}"
+run = "uv run --locked --script tools/audio/jeweller/build.py"
+sources = ["tools/audio/dsp.py", "tools/audio/jeweller/*.py", "tools/audio/jeweller/*.lock", "tools/audio/jeweller/sources.json", "tools/audio/jeweller/sources/*.ogg"]
+outputs = ["build/audio-jeweller/clips.json"]
 
 [tasks."audio:look"]
 description = "Spectrograms and WAVs of the named sounds, in build/audio/look"

@@ -1,6 +1,7 @@
 // Times frames of the real page at the design's limits (150 towers, 500 creatures, 1000 shots) at 1440p on the real
 // GPU. Needs `mise run dev` running and nothing else, or the numbers mean little.
-// Usage: node frames.mjs [frames] [slates]     (with `slates` every fifth tower is one)
+// Usage: node frames.mjs [frames] [slates]     (with `slates` every fifth tower is one; `LOOK=...` for another look, whose
+// picture has to have its `renderer`)
 import { launch, openPage } from './page.mjs'
 
 const BUDGET = 1000 / 60
@@ -11,7 +12,7 @@ const browser = await launch()
 const { page, ask, problems } = await openPage(browser, { size: [2560, 1440], query: `?seed=1&difficulty=1${process.argv[3] === 'slates' ? '&slates' : ''}` })
 const gpu = await ask(async () => {
   const { vendor, architecture, description } = (await navigator.gpu?.requestAdapter())?.info ?? {}
-  return { backend: window.gemtd.view.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2', name: [vendor, architecture, description].filter(Boolean).join(' ') }
+  return { backend: window.gemtd.picture.renderer.backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL2', name: [vendor, architecture, description].filter(Boolean).join(' ') }
 })
 // With sound, which costs time too.
 await page.click('[data-speed="1"]')
@@ -19,7 +20,7 @@ console.log(`${gpu.backend}, ${gpu.name || 'unknown GPU'}`)
 if (/swiftshader|llvmpipe|software/i.test(gpu.name)) throw new Error('this is not a real GPU')
 
 const times = await ask(async ({ frames, load }) => {
-  const { sim, view, refresh, advance } = window.gemtd
+  const { picture, sim, view, refresh, advance } = window.gemtd
   const tick = sim.tick.bind(sim)
   sim.tick = (count) => {
     tick(count)
@@ -38,8 +39,15 @@ const times = await ask(async ({ frames, load }) => {
   }
 
   // One frame at a time, with nothing overlapping: the script's work, then the GPU until it is done.
-  view.renderer.setAnimationLoop(null)
-  const { device } = view.renderer.backend
+  view.loop(null)
+  const { renderer } = picture
+  const pixel = new Uint8Array(4)
+  /** Waits for the GPU: with WebGL by asking for a pixel. */
+  const done = async () => {
+    if (renderer.backend?.device) return renderer.backend.device.queue.onSubmittedWorkDone()
+    const gl = renderer.getContext()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+  }
   const script = []
   const whole = []
   for (let i = 0; i < frames; i++) {
@@ -50,7 +58,7 @@ const times = await ask(async ({ frames, load }) => {
     if (Math.floor(now) > Math.floor(now - 0.7)) advance(1)
     view.render(sim, now % 1, 1 / 60)
     script.push(performance.now() - start)
-    await device.queue.onSubmittedWorkDone()
+    await done()
     whole.push(performance.now() - start)
   }
   return { played, script, whole, loads: [sim.towerCount, sim.creatureCount, sim.shotCount] }

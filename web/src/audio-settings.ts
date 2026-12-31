@@ -1,7 +1,7 @@
 // The volumes of music and effects, in the settings panel.
-import { play, setVolume, volume, type Volume } from './audio'
-import './audio-settings.css'
+import { play, setVolume, volume } from './audio'
 import { $, make } from './dom'
+import type { Volume } from './look'
 
 const NAMES: Record<Volume, string> = { music: 'Music', effects: 'Effects' }
 

@@ -45,25 +45,22 @@ function same(a: Route, b: Route, leg: number): boolean {
 
 function draw(): void {
   const now = sim.route()
-  const { where } = view
   const stop = pointed >= 0 ? pointed : pinned
   const focused = stop >= 0
+  const visible = shown && !game.coverage
   // A new course is only news without a leg in focus.
-  const news = shown && !focused && !game.coverage ? trial : undefined
+  const news = visible && !focused ? trial : undefined
   const changed = LEGS.map((_, leg) => news !== undefined && !same(now, news, leg))
-  const next = changed.includes(true) ? news : undefined
-  view.route.set(now, where, (leg) => !changed[leg] && leg !== (focused ? legOf(stop) : -1))
-  view.route.grey.value = focused ? 1 : 0
-  view.route.strength.value = !shown || game.coverage ? 0 : focused ? 0.28 : next ? 0.3 : building() ? 0.62 : 0.34
-  if (next) view.trial.set(next, where, (leg) => changed[leg]!)
-  view.trial.strength.value = next ? 0.95 : 0
-  const alarm = blocked >= 0 ? blocked : game.blocked
-  view.lit.alarm.value = alarm >= 0 ? 1 : 0
-  const one = alarm >= 0 ? alarm : focused ? legOf(stop) : -1
-  if (one >= 0) view.lit.set(now, where, (leg) => leg === one)
-  view.lit.strength.value = one >= 0 ? 1 : 0
-  for (const ribbon of [view.route, view.trial, view.lit]) ribbon.mesh.visible &&= ribbon.strength.value > 0
-  view.coverage.strength.value = focused || trial ? 0.4 : 1
+  view.setRoute({
+    now,
+    shown: visible,
+    focus: focused ? legOf(stop) : -1,
+    blocked: blocked >= 0 ? blocked : game.blocked,
+    next: changed.includes(true) ? news : undefined,
+    changed,
+    considering: focused || trial !== undefined,
+    building: building(),
+  })
   view.pinned = pinned
 
   const label = $('leg')

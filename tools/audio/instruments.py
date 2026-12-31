@@ -1,4 +1,4 @@
-"""The instruments the game's own composer (web/src/audio-composer.ts) plays: a few notes each, shifted to the
+"""The instruments the game's own composer (web/src/looks/classic/audio-composer.ts) plays: a few notes each, shifted to the
 rest. Struck ones carry their room with them. Held ones are loops that the game fades in and out.
 """
 

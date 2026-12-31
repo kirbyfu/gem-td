@@ -5,7 +5,6 @@ import { command, ended, game, on, view } from './game'
 import { iconOf, named } from './icons'
 import { onSelect, postpone, selectedRocks } from './selection'
 import { Command, HAND, middle, Phase } from './sim'
-import { kindColors } from './towers'
 
 export interface Filling { anchor: number; kind: number }
 /** The rocks that the gems left in the hand go on, in order. Empty outside the draft. */
@@ -26,7 +25,7 @@ export function fillNext(): void {
 let labels: { element: HTMLElement; anchor: number }[] = []
 function draw(): void {
   const all = fillings()
-  view.filling = all[0] && { anchor: all[0].anchor, color: kindColors[all[0].kind]! }
+  view.filling = all[0]
   labels = all.map(({ anchor, kind }, i) => ({ anchor, element: i === 0 ? make('div', 'first', `${named(kind)} <kbd>G</kbd>`) : make('div', '', iconOf(kind)) }))
   // The first one last, so that it lies over the others.
   $('filling').replaceChildren(...labels.map(({ element }) => element).reverse())

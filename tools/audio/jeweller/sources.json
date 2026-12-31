@@ -1,0 +1,952 @@
+{
+ "harp-45": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A2_mf1.wav",
+  "sha256": "1df9f4d138ca3931fcb458bcdf01304cadf2e5f4eef67bbc17b0e42c0e60fce6",
+  "start": 0.0345,
+  "length": 3.2,
+  "midi": 44.921,
+  "title": "harp A2 mf1"
+ },
+ "harp-48": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C3_mf3.wav",
+  "sha256": "18e6222e8fc11a8106e8d7a875d208835eb5b45598f010b21c786b1482e09869",
+  "start": 0.0007,
+  "length": 3.2,
+  "midi": 47.966,
+  "title": "harp C3 mf3"
+ },
+ "harp-52": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E3_mf1.wav",
+  "sha256": "aafa9d41ec0f77da8f2891055af8b3f9557e0ba1f1df93d53ae6e1fda07afae5",
+  "start": 0.0495,
+  "length": 3.0,
+  "midi": 51.94,
+  "title": "harp E3 mf1"
+ },
+ "harp-55": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G3_mf1.wav",
+  "sha256": "62600eb1b37bc2829ca65351f7ca7e506c9ae472abd5bea0765a8b8fa7df2772",
+  "start": 0.0638,
+  "length": 3.0,
+  "midi": 54.912,
+  "title": "harp G3 mf1"
+ },
+ "harp-59": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B3_mf1.wav",
+  "sha256": "f6f71be8c640822ef48a448b245585659acdfcc7ed5774e10f37be2fc02fcab4",
+  "start": 0.0309,
+  "length": 2.8,
+  "midi": 58.863,
+  "title": "harp B3 mf1"
+ },
+ "harp-62": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D4_mf1.wav",
+  "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7",
+  "start": 0.0221,
+  "length": 2.6,
+  "midi": 61.861,
+  "title": "harp D4 mf1"
+ },
+ "harp-65": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_F4_mf1.wav",
+  "sha256": "db27ebbb37334c10e06f2ae63f4d9ff555e4d11704fcc6f0bcf503863867e577",
+  "start": 0.0105,
+  "length": 2.4,
+  "midi": 64.998,
+  "title": "harp F4 mf1"
+ },
+ "harp-69": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_A4_mf1.wav",
+  "sha256": "3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23",
+  "start": 0.0173,
+  "length": 2.2,
+  "midi": 68.884,
+  "title": "harp A4 mf1"
+ },
+ "harp-72": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_C5_mf1.wav",
+  "sha256": "7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517",
+  "start": 0.0219,
+  "length": 2.0,
+  "midi": 71.887,
+  "title": "harp C5 mf1"
+ },
+ "harp-76": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_E5_mf1.wav",
+  "sha256": "95dd9ddb0bd15bee7687906e00f25aafcaa43020cc9501f0e8b6cabf0e9a53ec",
+  "start": 0.021,
+  "length": 2.0,
+  "midi": 75.921,
+  "title": "harp E5 mf1"
+ },
+ "harp-79": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_G5_mf1.wav",
+  "sha256": "f2004dfc617997fbabc6f849add2af06f4f859361c44a8fca0f993dc7f999540",
+  "start": 0.0178,
+  "length": 1.6,
+  "midi": 78.961,
+  "title": "harp G5 mf1"
+ },
+ "harp-83": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B5_mf1.wav",
+  "sha256": "f2757b674c6b7301bed52e17a1ae3e3d34d628b3f7edc5773ebb25798d2541f7",
+  "start": 0.0178,
+  "length": 1.4,
+  "midi": 82.915,
+  "title": "harp B5 mf1"
+ },
+ "harp-86": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D6_mf1.wav",
+  "sha256": "b040b61fb279efa1a9b9c60dcbd8626a37f57ffb30f3b50747a2123ee4db5bd2",
+  "start": 0.017,
+  "length": 1.2,
+  "midi": 85.929,
+  "title": "harp D6 mf1"
+ },
+ "box-74": {
+  "url": "https://cdn.freesound.org/previews/347/347414_4551235-hq.mp3",
+  "sha256": "d77286c54bfcfaf302480bbe08c763cc81d26c0651a07790ab2be0171b3fc73a",
+  "start": 0.0,
+  "length": 1.45,
+  "midi": 73.916,
+  "title": "00_d5.flac by rbnuser"
+ },
+ "box-79": {
+  "url": "https://cdn.freesound.org/previews/347/347413_4551235-hq.mp3",
+  "sha256": "f20e21121f55d27cb864313cae792bcd15a062e0cb420513c3ffebb96ba54fd1",
+  "start": 0.0,
+  "length": 1.0,
+  "midi": 78.961,
+  "title": "01-g5.flac by rbnuser"
+ },
+ "box-81": {
+  "url": "https://cdn.freesound.org/previews/347/347412_4551235-hq.mp3",
+  "sha256": "7eee1a1320aea2dc8e8078004c1f2bcd60e1c4a71d4b0cc475663a1015dbc451",
+  "start": 0.0,
+  "length": 1.25,
+  "midi": 81.014,
+  "title": "02_a5.flac by rbnuser"
+ },
+ "box-84": {
+  "url": "https://cdn.freesound.org/previews/347/347418_4551235-hq.mp3",
+  "sha256": "1bcfc87f2463a21e37548c53c1e9d1a8b59b1d9304ae865e5cb5070ab05c5497",
+  "start": 0.0,
+  "length": 1.5,
+  "midi": 83.932,
+  "title": "04_c6.flac by rbnuser"
+ },
+ "box-86": {
+  "url": "https://cdn.freesound.org/previews/347/347417_4551235-hq.mp3",
+  "sha256": "e54aa37b3926c9fbc43168142c6bccc52b85fdee4fb4a513508e66ac5ce67a3a",
+  "start": 0.0,
+  "length": 1.344,
+  "midi": 85.848,
+  "title": "05_d6.flac by rbnuser"
+ },
+ "box-93": {
+  "url": "https://cdn.freesound.org/previews/347/347416_4551235-hq.mp3",
+  "sha256": "8a68c626ba2d3dc4bee6a7e626fef221c2bb522774d9b71822652d48fb776f91",
+  "start": 0.0,
+  "length": 1.467,
+  "midi": 92.959,
+  "title": "06_a6.flac by rbnuser"
+ },
+ "box-95": {
+  "url": "https://cdn.freesound.org/previews/347/347415_4551235-hq.mp3",
+  "sha256": "e59eeb47c82fe8074a21a4cc6a3c4718ac514a6140e1ceba6499728724cadc7c",
+  "start": 0.0,
+  "length": 1.25,
+  "midi": 94.94,
+  "title": "07_b6.flac by rbnuser"
+ },
+ "box-98": {
+  "url": "https://cdn.freesound.org/previews/347/347419_4551235-hq.mp3",
+  "sha256": "56db43c15003d7db00c84480adb95b778b40ba4ca107c36749e77ac08273dcd0",
+  "start": 0.0,
+  "length": 0.807,
+  "midi": 97.882,
+  "title": "09_d7.flac by rbnuser"
+ },
+ "box-102": {
+  "url": "https://cdn.freesound.org/previews/347/347421_4551235-hq.mp3",
+  "sha256": "99d987c6e00f4faacdf6cc5e79cf4d2339eb1a94983c5b2380fd51e1797c5801",
+  "start": 0.0,
+  "length": 0.499,
+  "midi": 101.941,
+  "title": "11_fs7.flac by rbnuser"
+ },
+ "chime-62": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D3_r01_main.wav",
+  "sha256": "fc9e1ee181909bf8b1d82b31e26af6379c3a84def609befd98db1752e260a561",
+  "start": 0.0,
+  "length": 4.0,
+  "midi": 62.12,
+  "title": "chime D3"
+ },
+ "chime-66": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_F%233_r01_main.wav",
+  "sha256": "729347d799fd5e4d09d83033719caa4c24e5ebdfa8a74fd6983e20aa62941de0",
+  "start": 0.0,
+  "length": 4.0,
+  "midi": 66.122,
+  "title": "chime F#3"
+ },
+ "chime-74": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D4_r01_main.wav",
+  "sha256": "ab6598ca5d49f8d19f14b9e5fdfbdb35353ca7cc83e7d4f78946b6faa9371c67",
+  "start": 0.0,
+  "length": 3.5,
+  "midi": 74.002,
+  "title": "chime D4"
+ },
+ "chime-76": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_E4_r01_main.wav",
+  "sha256": "7196b23009e1acc8e03591c35e54144487991c75cfe22413e84e0bbfeb478caf",
+  "start": 0.003,
+  "length": 3.0,
+  "midi": 76.027,
+  "title": "chime E4"
+ },
+ "chime-81": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_A4_r01_main.wav",
+  "sha256": "43604b3b049f3d7c60c6e5c8601d7027045ded1f124debcd65c2ccef723daaa1",
+  "start": 0.0,
+  "length": 3.0,
+  "midi": 81.014,
+  "title": "chime A4"
+ },
+ "chime-86": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_D5_r01_main.wav",
+  "sha256": "d3c2f3b6bd954993f6a45db8860c4a37d0c3468770d775c743bd10842191e486",
+  "start": 0.0027,
+  "length": 2.6,
+  "midi": 85.978,
+  "title": "chime D5"
+ },
+ "glock-79": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G4_01.wav",
+  "sha256": "cd92f9402c28d3e951dc8d575ce61f0a550b7e316cb6427b1b455ac3aab09000",
+  "start": 0.0,
+  "length": 2.0,
+  "midi": 79.082,
+  "title": "glock soft G4 01"
+ },
+ "glock-84": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_C5_02.wav",
+  "sha256": "4fa149e6f224557df5fab98ad660a8f192bc6fbf2556077dd1089509bf4424e2",
+  "start": 0.0,
+  "length": 2.0,
+  "midi": 84.123,
+  "title": "glock soft C5 02"
+ },
+ "glock-91": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_G5_01.wav",
+  "sha256": "7045c0ef7260e2f1ad11a64406cf7575ed898d1207a91104d33d78caefac63e4",
+  "start": 0.0028,
+  "length": 1.6,
+  "midi": 91.118,
+  "title": "glock medium G5 01"
+ },
+ "glock-96": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_C6_01.wav",
+  "sha256": "e942cbf502cf6731df2925945fe3234c876cb63f047d91007b6929887f9e4904",
+  "start": 0.0028,
+  "length": 1.4,
+  "midi": 96.154,
+  "title": "glock medium C6 01"
+ },
+ "glock-103": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Glockenspiel/glock_medium_G6_01.wav",
+  "sha256": "a2ba94e59119cd5272c1161fc8b8fbfb94c7b44de45a9a6cc5973b1c332103af",
+  "start": 0.0028,
+  "length": 1.2,
+  "midi": 103.157,
+  "title": "glock medium G6 01"
+ },
+ "pizz-43": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_G1_v1_RR1.wav",
+  "sha256": "4bfeddd80e7dd07d71f627d16b7458231c6b14118b8b8b3fe039ba8b73d88236",
+  "start": 0.0043,
+  "length": 2.0,
+  "midi": 42.993,
+  "title": "cellopizz G1"
+ },
+ "pizz-47": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_B1_v1_RR1.wav",
+  "sha256": "33bbfc9664e8536e8931fba5c53ab4e06abeb6f75fc3b6186bcdb159d6000604",
+  "start": 0.0,
+  "length": 1.8,
+  "midi": 46.863,
+  "title": "cellopizz B1"
+ },
+ "pizz-53": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_F2_v1_RR1.wav",
+  "sha256": "ff44e135372083b7c7989fc741c2ebc97bf91f11c5ba7d3c99bcf2c967f6c4e8",
+  "start": 0.0035,
+  "length": 1.6,
+  "midi": 53.025,
+  "title": "cellopizz F2"
+ },
+ "pizz-57": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_A2_v1_RR1.wav",
+  "sha256": "3ef328e9c07e58797bb65831edef89b1fc946013a736826b6e380776c91b1f83",
+  "start": 0.001,
+  "length": 1.4,
+  "midi": 56.978,
+  "title": "cellopizz A2"
+ },
+ "pizz-60": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/pizzT/pizzT_C3_v1_RR1.wav",
+  "sha256": "63353870ad00cebe9882b96abcceae12480d37b78b62ded6228fb638871e8a81",
+  "start": 0.004,
+  "length": 1.2,
+  "midi": 60.063,
+  "title": "cellopizz C3"
+ },
+ "bass-38": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_D1_v1_rr1.wav",
+  "sha256": "c4db29ae6949cb6c0d24201bb444c1d5b3806505bae47785cb199f5f0f4f02d2",
+  "start": 0.0026,
+  "length": 2.6,
+  "midi": 38.088,
+  "title": "bass D1"
+ },
+ "bass-45": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Solo%20Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr1.wav",
+  "sha256": "c88e632ac4f716d4e85112d6ea5bbe2d27d67019296787c25d27178a9e5f18ac",
+  "start": 0.0,
+  "length": 2.0,
+  "midi": 45.065,
+  "title": "bass A1"
+ },
+ "strings-43": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_G1_v1_1.wav",
+  "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 42.961,
+  "title": "cellos G1"
+ },
+ "strings-50": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav",
+  "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 50.024,
+  "title": "cellos D2"
+ },
+ "strings-55": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_G2_v1_1.wav",
+  "sha256": "557c2e033951015c30765bf18266bce0dd0412e3ca646dd1a225c32422c60662",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 55.026,
+  "title": "violas G2"
+ },
+ "strings-59": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_B2_v1_1.wav",
+  "sha256": "ad96d747c5125adec8f069c49091ee3ba937efd4a5b909d3c4938f17e3c8513d",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 59.018,
+  "title": "violas B2"
+ },
+ "strings-62": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Viola%20Section/susvib/ViolaEns_susvib_D3_v1_1.wav",
+  "sha256": "61ab4cfc0ea90c683433a7c50b3bb4fa86a81c9d4854589562707d54ed028349",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 61.937,
+  "title": "violas D3"
+ },
+ "strings-66": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/susVib/VlnEns_susVib_F%233_v1.wav",
+  "sha256": "8dc13d197373f0d1fe1b0744de57796800bde372906d3667398c55d473a383ea",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 65.994,
+  "title": "violins F#3"
+ },
+ "strings-69": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/susVib/VlnEns_susVib_A3_v1.wav",
+  "sha256": "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 68.95,
+  "title": "violins A3"
+ },
+ "strings-76": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Strings/Violin%20Section/susVib/VlnEns_susVib_E4_v1.wav",
+  "sha256": "787fb4bcfb47d5c88ee1573c8db15f32d345386301be4a8eea6a825847413ae2",
+  "start": 1.2,
+  "length": 6.0,
+  "midi": 76.032,
+  "title": "violins E4"
+ },
+ "bowed-64": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_E3_rr1_Main.wav",
+  "sha256": "bd41a203f16bf090677d8cc3ec0778c0f8865ae965cb0e5fe37c0a08ece8e09f",
+  "start": 0.6774,
+  "length": 6.0,
+  "midi": 63.988,
+  "title": "vibow E3"
+ },
+ "bowed-74": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav",
+  "sha256": "b5a6ab0a6c51b446832bc3686e27a62489f3169182ad4c872698912536d1ece6",
+  "start": 0.8424,
+  "length": 6.0,
+  "midi": 73.997,
+  "title": "vibow D4"
+ },
+ "bowed-81": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav",
+  "sha256": "78be0c9d01f464cb76a46a398b3ae7ed412e9ae3d573f76c99a6821a1a04279f",
+  "start": 0.4801,
+  "length": 5.5,
+  "midi": 80.996,
+  "title": "vibow A4"
+ },
+ "horn-50": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_D2_v1_1.wav",
+  "sha256": "c8a320cff7c6d19f7089c374e3041b1cbbc73718ba9de37149a82a1117866015",
+  "start": 0.6,
+  "length": 6.0,
+  "midi": 49.981,
+  "title": "horn D2"
+ },
+ "horn-57": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_A2_v1_1.wav",
+  "sha256": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f",
+  "start": 0.6,
+  "length": 6.0,
+  "midi": 56.978,
+  "title": "horn A2"
+ },
+ "horn-53": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_F2_v1_1.wav",
+  "sha256": "d3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b",
+  "start": 0.6,
+  "length": 6.0,
+  "midi": 53.007,
+  "title": "horn F2"
+ },
+ "horn-60": {
+  "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/52ceb8232052f43e60090dbdccc6eff7d0252ac2/Brass/F%20Horn/sus/MOHorn_sus_C3_v1_1.wav",
+  "sha256": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da",
+  "start": 0.6,
+  "length": 6.0,
+  "midi": 60.014,
+  "title": "horn C3"
+ },
+ "glass-75": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass1_D%234_Slow_1_Main.wav",
+  "sha256": "6cdc2f602fac912a768561b3831ebb9099c884cb5ea76c88befedf545bab1997",
+  "start": 3.0,
+  "length": 6.5,
+  "midi": 75.286,
+  "title": "glass1 D#4 Slow 1"
+ },
+ "glass-78": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass2_F%234_Slow_1_Main.wav",
+  "sha256": "a6dea146ee3b11fb1d667742ac4a3c16f0bdb567103ef5602cdf3df163b52080",
+  "start": 3.0,
+  "length": 6.5,
+  "midi": 77.887,
+  "title": "glass2 F#4 Slow 1"
+ },
+ "glass-86": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass4_D5_Slow_2_Main.wav",
+  "sha256": "ffb776b67e6d43f6eeb8ff2b73d9a45e233919a83d4cb104c5dad2807f681322",
+  "start": 3.0,
+  "length": 6.5,
+  "midi": 86.048,
+  "title": "glass4 D5 Slow 2"
+ },
+ "tubular-74": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Tubular%20Bells%201/chimes_D3_ff_rr1.wav",
+  "sha256": "ca1c64961ce8e96f6ea3ed3bf67bde09c0beb723b0fe346881b317695b1ce84f",
+  "start": 0.0,
+  "length": 6.0,
+  "midi": 74.018,
+  "title": "tubular D3 ff rr1"
+ },
+ "tubular-86": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Tubular%20Bells%201/chimes_D4_p_rr1.wav",
+  "sha256": "7cae9c07be76951f643ae92370c6af0735dfdd776508b2b0ae76ae7ea3ebcd9d",
+  "start": 0.0,
+  "length": 5.0,
+  "midi": 86.067,
+  "title": "tubular D4 p rr1"
+ },
+ "gong": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Gong%201/gong_mf.wav",
+  "sha256": "7e520ad14acda55db7906984f7efc2430961419435d951f55c8cdd9cd7a71108",
+  "start": 0.0289,
+  "length": 9.0,
+  "title": "gong mf"
+ },
+ "gong-soft": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Gong%201/gong_p.wav",
+  "sha256": "3d103e1a7af12eeb17e0c5488f11933ca92b9fbdefa39b8020b64238da2db0d0",
+  "start": 0.0018,
+  "length": 8.0,
+  "title": "gong p"
+ },
+ "marktree": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Mark%20Trees/Legacy/windchimes_fastAsc1.wav",
+  "sha256": "d10e39040e0a038d15409760b02892d7ce65c1879b8098d0a8dac92820688b49",
+  "start": 0.109,
+  "length": 6.5,
+  "title": "marktree fastAsc1"
+ },
+ "cymbal": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Suspended%20Cymbal%201/susCymb1_cresc_2s.wav",
+  "sha256": "a5507bf116b33ee220f4eff54506be56fd455e908c8d53903f217590341e5008",
+  "start": 0.1464,
+  "length": 5.5,
+  "title": "cymbal cresc 2s"
+ },
+ "triangle": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Triangles/Triangle1_Hit_v2_rr1_Mid.wav",
+  "sha256": "bec62db48c6a052bff1b54f88c11fc6cb6131b9633da2afb35636291754971af",
+  "start": 0.0045,
+  "length": 2.5,
+  "title": "Triangle1 Hit v2 rr1"
+ },
+ "triangle-short": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Triangles/Triangle1_HitM_v1_rr4_Mid.wav",
+  "sha256": "6e4f8cad1b1ee2c352988067ab541dd53758195af8a10f2d1107dd7076ef9d8a",
+  "start": 0.0046,
+  "length": 0.5,
+  "title": "Triangle1 HitM v1 rr4"
+ },
+ "bassdrum": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v5_rr1_Sum.wav",
+  "sha256": "642aaf3375eaff1307973f7de3ccbf74d18e71fb3cf9412e021b08fc3bf1981c",
+  "start": 0.0,
+  "length": 1.8,
+  "title": "bassdrum v5 rr1"
+ },
+ "bassdrum-soft": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v2_rr1_Sum.wav",
+  "sha256": "56827fe9b55f282a0db851e242bc24660d339a0e358b182966aea047240c1136",
+  "start": 0.0,
+  "length": 1.2,
+  "title": "bassdrum v2 rr1"
+ },
+ "frame": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumL_Hit_v2_rr1_Sum.wav",
+  "sha256": "ebef530c488aa67df18dc2449eaa0311fa4ebec170a1182e35737fc84a70e7b6",
+  "start": 0.0,
+  "length": 1.6,
+  "title": "HDrumL Hit v2 rr1"
+ },
+ "frame-2": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumL_Hit_v2_rr2_Sum.wav",
+  "sha256": "24155a8b4cbfb69f6d7b1bfef9b331b09c0695a033e8e8e1b518eb18fbdead55",
+  "start": 0.0,
+  "length": 1.6,
+  "title": "HDrumL Hit v2 rr2"
+ },
+ "frame-muted": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Frame%20Drum/HDrumS_HitMuted_v2_rr2_Sum.wav",
+  "sha256": "5955c77d2f7124be528030a71437c352e551ba232c6ddde6e4e78ad48129198e",
+  "start": 0.0,
+  "length": 0.6,
+  "title": "HDrumS HitMuted v2 rr2"
+ },
+ "timpani": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Timpani%201/Hit/Timpani1_Hit_v3_rr3_Sum.wav",
+  "sha256": "25455f78f6a4dbbc9b26dad2e1896a4707f87eab458a55334b66e85bf05d0556",
+  "start": 0.0,
+  "length": 3.0,
+  "midi": 41.5,
+  "title": "Timpani1 Hit v3 rr3"
+ },
+ "wood-1": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Woodblock/wood_click_mp.wav",
+  "sha256": "00b76f9fe96c118f29dfc69866c12ec11f2e1264f6cb9c0b36912c2210b015fe",
+  "start": 0.0205,
+  "length": 0.3,
+  "title": "wood click mp"
+ },
+ "wood-2": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Woodblock/wood_click_pp_rr2.wav",
+  "sha256": "94db112d562381852c6f7356a85090db25980ec6c9f1dbda0615bafac0fad7db",
+  "start": 0.0306,
+  "length": 0.3,
+  "title": "wood click pp rr2"
+ },
+ "shaker-1": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Down_rr1.wav",
+  "sha256": "cf4cb388ffcff5a042149e0645123b089ae85e8342876421e817dce55ce66a5a",
+  "start": 0.0,
+  "length": 0.179,
+  "title": "ShakerHighFaster Down rr1"
+ },
+ "shaker-2": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Up_rr1.wav",
+  "sha256": "45ae715ce4f64280c9d8fa7eacb4e7003127b93c59c08e95125b67b173cf98e0",
+  "start": 0.0,
+  "length": 0.18,
+  "title": "ShakerHighFaster Up rr1"
+ },
+ "anvil": {
+  "url": "https://raw.githubusercontent.com/sgossner/VCSL/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Idiophones/Struck%20Idiophones/Anvil/Anvil_Hit3_v1_rr1_Mid.wav",
+  "sha256": "89c1d10e50cbff69af8a9f717c4bbceec4e3dc29dd06b59c765131af6c37502b",
+  "start": 0.0063,
+  "length": 1.0,
+  "title": "Anvil Hit3 v1 rr1"
+ },
+ "crystal": {
+  "url": "https://cdn.freesound.org/previews/614/614832_1951924-hq.mp3",
+  "sha256": "6c1fc1d0d685aefd5a01f4a287c9237859935e497c7ece78f298b7ff3240fb05",
+  "start": 0.0,
+  "length": 1.3,
+  "midi": 98.858,
+  "title": "2022-01-14-crystal-bell-08.flac by arseniiv"
+ },
+ "ping": {
+  "url": "https://cdn.freesound.org/previews/865/865789_17675683-hq.mp3",
+  "sha256": "f49386fdf6904ab34ca3e48d7da648aa8f453d9d485dab49f1e85f9a09ff8b74",
+  "start": 0.0,
+  "length": 0.99,
+  "midi": 96.001,
+  "title": "Classic Glass Hit-C6 by CAT-FOX_ALEX"
+ },
+ "clink": {
+  "url": "https://cdn.freesound.org/previews/842/842180_13307919-hq.mp3",
+  "sha256": "c9151cdc996b764b23ae0b0fc0ea527c5b4315af4d74f89052c1ecfc38fc0a24",
+  "start": 0.7013,
+  "length": 0.45,
+  "title": "Glass Clink Free by AardsReal"
+ },
+ "glass-low": {
+  "url": "https://cdn.freesound.org/previews/198/198401_3008343-hq.mp3",
+  "sha256": "5067193ae73a21fce2bf5ade0f1633773f5193d7b8f278626b2bf67a501a43e8",
+  "start": 0.0,
+  "length": 1.0,
+  "midi": 77.366,
+  "title": "ANI - Wine Glass - Hard by ani_music"
+ },
+ "glass-high": {
+  "url": "https://cdn.freesound.org/previews/787/787899_15193258-hq.mp3",
+  "sha256": "ba545e133998c68769ed7b1cee48790577473a84b8e6a63ae63ae8bdbe01d1e3",
+  "start": 0.0,
+  "length": 1.2,
+  "midi": 89.201,
+  "title": "glass high by platomica"
+ },
+ "glass-dull": {
+  "url": "https://cdn.freesound.org/previews/198/198402_3008343-hq.mp3",
+  "sha256": "1a20cfe2341a3da128537acd879d056f6f3ec9253ab69f3852423ba0b222e367",
+  "start": 0.0,
+  "length": 0.8,
+  "title": "ANI - Pint Glass - Hard by ani_music"
+ },
+ "glass-hard": {
+  "url": "https://cdn.freesound.org/previews/418/418194_3656686-hq.mp3",
+  "sha256": "688768d3d7c3bd081b28e28fbd116e80bde4b9ad39731c89e2f9cf173f44c682",
+  "start": 0.0,
+  "length": 0.6,
+  "title": "Hard Glass Impact by deleted_user_3656686"
+ },
+ "bell": {
+  "url": "https://cdn.freesound.org/previews/452/452379_1844073-hq.mp3",
+  "sha256": "25a80be065cddd124ef8a7d50a180867439227cff6dcfb6c1f4c0c0300b4e077",
+  "start": 0.0,
+  "length": 1.2,
+  "midi": 107.352,
+  "title": "Small Bell #2 by steffcaffrey"
+ },
+ "bowl": {
+  "url": "https://cdn.freesound.org/previews/879/879800_19512113-hq.mp3",
+  "sha256": "f206bab54673bbecaa1e116074504fd9068719cee4d7aca1fd94d09642fe3bed",
+  "start": 0.0,
+  "length": 7.0,
+  "midi": 59.99,
+  "title": "Singing Bowl Strike by Qvantor"
+ },
+ "rub": {
+  "url": "https://cdn.freesound.org/previews/198/198403_3008343-hq.mp3",
+  "sha256": "3f56f86b91369de6c32aab1442df1a5096341beddb434e5ebe8882cdb9d616c1",
+  "start": 0.0,
+  "length": 3.1,
+  "midi": 77.96,
+  "title": "ANI - Wine glass - Rubbing 1a by ani_music"
+ },
+ "ice-1": {
+  "url": "https://cdn.freesound.org/previews/624/624163_13582756-hq.mp3",
+  "sha256": "2353a571289d429c13d41adc1b9a27a7f836cd46a91959b6087402aab9a3112e",
+  "start": 0.0,
+  "length": 0.699,
+  "title": "ice_cracking_01.flac by wwstudioswastaken"
+ },
+ "ice-2": {
+  "url": "https://cdn.freesound.org/previews/719/719973_14083205-hq.mp3",
+  "sha256": "2afc6eca5b33062fe02383bd952dba666cf3ffda5f0a521d19241ce982bb3a6c",
+  "start": 0.0276,
+  "length": 0.7,
+  "title": "ICEBrk_Break04_InMotionAudio_FREESampleSunday by InMotionAudio"
+ },
+ "drop-1": {
+  "url": "https://cdn.freesound.org/previews/166/166325_2104797-hq.mp3",
+  "sha256": "0d24064886fd9d8e65daf5c1618a15ec6b59c408be02ef4100458cffc06d74d4",
+  "start": 0.22,
+  "length": 0.3,
+  "title": "Water_drop_9.wav by deleted_user_2104797"
+ },
+ "drop-2": {
+  "url": "https://cdn.freesound.org/previews/174/174718_1850811-hq.mp3",
+  "sha256": "fb0e416387b3d0cb23f7595d143edcc9eb4ba5906ebcaf61e33ddd14695e6d9e",
+  "start": 0.0246,
+  "length": 0.35,
+  "title": "Single Water Drop by paespedro"
+ },
+ "drop-3": {
+  "url": "https://cdn.freesound.org/previews/667/667386_14357477-hq.mp3",
+  "sha256": "16b5d431e9cd1a335f45f1aab560038f91505b1798c1ee89e3d4a717e5b27fa0",
+  "start": 0.0043,
+  "length": 0.321,
+  "title": "droplet by MasterSuite"
+ },
+ "sizzle": {
+  "url": "https://cdn.freesound.org/previews/237/237407_1502374-hq.mp3",
+  "sha256": "5b3423e8940277796adc563c9347926521e488187e0531c9e161da4224fc6025",
+  "start": 0.0702,
+  "length": 1.2,
+  "title": "Match Sizzle 02 by squareal"
+ },
+ "quench": {
+  "url": "https://cdn.freesound.org/previews/155/155660_60744-hq.mp3",
+  "sha256": "1ef31fb8529551860b9a8ca3085b939ed182cd657c235fb9bb892ac72e45f9fe",
+  "start": 0.0235,
+  "length": 1.0,
+  "title": "cig_extinguish.wav by the_semen_incident"
+ },
+ "hiss": {
+  "url": "https://cdn.freesound.org/previews/211/211096_1038806-hq.mp3",
+  "sha256": "52a44ebb1f814b5cb16446326d852cadaa9134b2d7fa48ea985f06313d5f345c",
+  "start": 1.0,
+  "length": 1.5,
+  "title": "Pressure Hiss by unfa"
+ },
+ "metal-1": {
+  "url": "https://cdn.freesound.org/previews/259/259553_2316086-hq.mp3",
+  "sha256": "2e026fe115bec79c2f15075f75218d5d2d1d7d511d1bfc91ebbbb48364911355",
+  "start": 0.1566,
+  "length": 1.0,
+  "title": "small metal object fall  by nicktermer"
+ },
+ "metal-2": {
+  "url": "https://cdn.freesound.org/previews/489/489767_9555568-hq.mp3",
+  "sha256": "b6d519d916460c2b04cce528358fac65818369a6a1e0e8aabee1233a28d39a91",
+  "start": 0.1825,
+  "length": 1.1,
+  "title": "MetalDrop.wav by nickronk123"
+ },
+ "coin": {
+  "url": "https://cdn.freesound.org/previews/400/400116_685248-hq.mp3",
+  "sha256": "871bc6521f3da9a359b96da1faaf5557121750edf75fe15d238557b6acc544d8",
+  "start": 0.0261,
+  "length": 1.2,
+  "title": "Natural Metal Coin Sound 5.wav by The-Sacha-Rush"
+ },
+ "coins": {
+  "url": "https://cdn.freesound.org/previews/558/558992_556505-hq.mp3",
+  "sha256": "ec63be1719b1f1d929365c1628c0881b1e8962a737a3cc08a99efa753e8847f5",
+  "start": 0.2588,
+  "length": 0.4,
+  "title": "coins-falling-013.wav by Gerent"
+ },
+ "wind": {
+  "url": "https://cdn.freesound.org/previews/734/734580_14078153-hq.mp3",
+  "sha256": "844639547199093ae4d35643a070eb938ef49f12a1f2bf255972928e8a079cf5",
+  "start": 0.75,
+  "length": 1.5,
+  "title": "Single Medium-Length Wind-up by horraceradishh"
+ },
+ "winding": {
+  "url": "https://cdn.freesound.org/previews/414/414260_2422703-hq.mp3",
+  "sha256": "ccbe83792f8b0711cb62eb61144f605726964b5d2dfd4564cbde53bfb97f1836",
+  "start": 0.4,
+  "length": 4.0,
+  "title": "windingOldAlarmClock.wav by tenkism"
+ },
+ "ratchet": {
+  "url": "https://cdn.freesound.org/previews/551/551497_1282865-hq.mp3",
+  "sha256": "d8cb545a0c07a79c838d3a482b178c4cdc5011b9b79e1599a6265ec4a11549cb",
+  "start": 0.0645,
+  "length": 1.2,
+  "title": "ratchet socket wrench tool by AlaskaRobotics"
+ },
+ "tick": {
+  "url": "https://cdn.freesound.org/previews/361/361783_5450487-hq.mp3",
+  "sha256": "c4d61aa8bbf915fa5cc6879124eca25432f445ceef0af2a5d6269b6fec7a84f4",
+  "start": 0.0121,
+  "length": 0.168,
+  "title": "Wall clock snippet 01 by cabled_mess"
+ },
+ "clack": {
+  "url": "https://cdn.freesound.org/previews/745/745291_5487341-hq.mp3",
+  "sha256": "326fb0f3b1cb9db48d3db9c6b6a0b5adbd93f6a0143c262b90f83f223b3a0b65",
+  "start": 0.0003,
+  "length": 0.35,
+  "title": "Ceramic clack / glass hit by SamsterBirdies"
+ },
+ "piece": {
+  "url": "https://cdn.freesound.org/previews/546/546119_9129912-hq.mp3",
+  "sha256": "f7f22fb32c610b525813ac5fc913f2da5d2548eb68c949cac1c4ed79c17880e3",
+  "start": 0.0036,
+  "length": 0.108,
+  "title": "Piece Placement.mp3 by el_boss"
+ },
+ "plonk": {
+  "url": "https://cdn.freesound.org/previews/209/209010_140737-hq.mp3",
+  "sha256": "6b923733122ab28c9e4add42ff396ebd6231a91c6a324ff95c9d7a0cfe154cae",
+  "start": 0.0705,
+  "length": 0.5,
+  "title": "Ker-plonk by OwlStorm"
+ },
+ "swish": {
+  "url": "https://cdn.freesound.org/previews/878/878248_19512113-hq.mp3",
+  "sha256": "139400a14b62ba2dc238edfd7c8eed5e7710861cdbe8b1288670d8fb0b93a6b8",
+  "start": 0.0058,
+  "length": 0.2,
+  "title": "UI Hover Micro Swish by Qvantor"
+ },
+ "shatter-1": {
+  "url": "https://cdn.freesound.org/previews/444/444135_1744434-hq.mp3",
+  "sha256": "c8d4fdcb9e5a854aa1589d7c9f675d0d7d46890b3178ed1c9cf4e1f665f3187d",
+  "start": 0.0,
+  "length": 0.7,
+  "title": "Glass Shatter 2 by lurpsis"
+ },
+ "shatter-2": {
+  "url": "https://cdn.freesound.org/previews/554/554566_8198141-hq.mp3",
+  "sha256": "2bdf07e446932532fc4155631bf405c9aaebad2c8b7a66d9a1292197f00f17b1",
+  "start": 0.0033,
+  "length": 1.0,
+  "title": "Glass Shatter  4.wav by Greg_Surr"
+ },
+ "beads": {
+  "url": "https://cdn.freesound.org/previews/399/399002_5923045-hq.mp3",
+  "sha256": "0d5944e38a0d8f1c74669d8733e7359d9a47a5c227ffe78bb9dcf60e364adc42",
+  "start": 0.1174,
+  "length": 4.0,
+  "title": "glass beads 01.wav by Anthousai"
+ },
+ "pebble": {
+  "url": "https://cdn.freesound.org/previews/240/240313_3624044-hq.mp3",
+  "sha256": "b8ae3cf0bbd811c16d2d1402b80bfec9015317cae1dd9e86d8945eceabefa37a",
+  "start": 0.0,
+  "length": 0.28,
+  "title": "marble drop by D.S.G."
+ },
+ "rock-1": {
+  "url": "https://cdn.freesound.org/previews/232/232137_3249786-hq.mp3",
+  "sha256": "2f27aad2e919dced3eb738d45d498d192e3a77a6e41af0d57bc0a3fc8bbef942",
+  "start": 0.0175,
+  "length": 0.7,
+  "title": "rock falling 010.wav by yottasounds"
+ },
+ "rock-2": {
+  "url": "https://cdn.freesound.org/previews/389/389618_6068748-hq.mp3",
+  "sha256": "199521191be552261d6e604c8d34e40cfeac4b3d7f3075906dd27182c73adb4a",
+  "start": 0.0696,
+  "length": 0.9,
+  "title": "Rock Tumble 2.wav by _stubb"
+ },
+ "rocks": {
+  "url": "https://cdn.freesound.org/previews/567/567250_7108319-hq.mp3",
+  "sha256": "5f6314d83aec5e4d7a11a7be3749487e0076a20b159ceac7e52f59ac2b32f654",
+  "start": 0.0,
+  "length": 3.8,
+  "title": "Dropping Rocks by iwanPlays"
+ },
+ "stone-wood-1": {
+  "url": "https://cdn.freesound.org/previews/319/319226_3443504-hq.mp3",
+  "sha256": "11644f060e7587435e97b29681170999c532f719fc2bbe8d18148909d88a8d5d",
+  "start": 0.1689,
+  "length": 0.2,
+  "title": "Single rock hitting wood.wav by worthahep88"
+ },
+ "stone-wood-2": {
+  "url": "https://cdn.freesound.org/previews/319/319228_3443504-hq.mp3",
+  "sha256": "5185497818496fdbcb4c64bfd4eff7d809e06024adda4efac4fbcc4fcc16d4ff",
+  "start": 0.0898,
+  "length": 0.177,
+  "title": "Single Rock hitting wood 2.wav by worthahep88"
+ },
+ "stone-wood-3": {
+  "url": "https://cdn.freesound.org/previews/319/319227_3443504-hq.mp3",
+  "sha256": "5edd67c89260afd952ac06daf093393870e3132d2b4b1be07c58d456a1eff71a",
+  "start": 0.0654,
+  "length": 0.3,
+  "title": "Single Rock hitting wood 4.wav by worthahep88"
+ },
+ "push": {
+  "url": "https://cdn.freesound.org/previews/558/558254_10531612-hq.mp3",
+  "sha256": "caf9a7179383b96bdcf4045527d819c3bdd80822a792058e27d3b5ff6a5ed68b",
+  "start": 0.0358,
+  "length": 1.098,
+  "title": "Heavy Stone Push by msavioti"
+ },
+ "case-1": {
+  "url": "https://cdn.freesound.org/previews/607/607575_3004743-hq.mp3",
+  "sha256": "6ea214992c4005515caa2e153c6da2be0f5c2dfe8c4456a383fa925a7bd0b998",
+  "start": 0.0022,
+  "length": 0.289,
+  "title": "Jewelry Box 06 by Dreadwolf910"
+ },
+ "case-2": {
+  "url": "https://cdn.freesound.org/previews/607/607576_3004743-hq.mp3",
+  "sha256": "246d1dc5efdf1b306757cd19ee82c6289e5aed38f1e5bc4c3c415300dfbbef1f",
+  "start": 0.0149,
+  "length": 0.3,
+  "title": "Jewelry Box 07 by Dreadwolf910"
+ },
+ "case-3": {
+  "url": "https://cdn.freesound.org/previews/607/607580_3004743-hq.mp3",
+  "sha256": "010505676932b915a3b2e8a1ac5b795e6e0299f2fc66bf64e9fa8ebb0e42342e",
+  "start": 0.0074,
+  "length": 0.3,
+  "title": "Jewelry Box 11 by Dreadwolf910"
+ },
+ "case-4": {
+  "url": "https://cdn.freesound.org/previews/607/607583_3004743-hq.mp3",
+  "sha256": "2dc91e9238197a3c4025da6a25e6af9feaad85f4014fb01bd17afe81f63fb773",
+  "start": 0.0,
+  "length": 0.252,
+  "title": "Jewelry Box 14 by Dreadwolf910"
+ },
+ "case-5": {
+  "url": "https://cdn.freesound.org/previews/607/607586_3004743-hq.mp3",
+  "sha256": "e07e1d940eef07fe818485e1b43692b91f784becb085772ccce0d6b385feba97",
+  "start": 0.0255,
+  "length": 0.3,
+  "title": "Jewelry Box 17 by Dreadwolf910"
+ },
+ "latch": {
+  "url": "https://cdn.freesound.org/previews/107/107806_367313-hq.mp3",
+  "sha256": "02b81d37b59c062e8ac556a558b6301c79ecdaa41be72af318eef097db81df51",
+  "start": 0.0024,
+  "length": 0.13,
+  "title": "metallicclick.wav by j1987"
+ },
+ "bracelet": {
+  "url": "https://cdn.freesound.org/previews/740/740542_14631530-hq.mp3",
+  "sha256": "66ff5127c077ba566e066bcb9327329c4f0cf07d9d65a0c864e33d6b619edf02",
+  "start": 0.0023,
+  "length": 2.0,
+  "title": "beaded gemstone bracelet 1 by FOSSarts"
+ },
+ "room": {
+  "url": "https://cdn.freesound.org/previews/751/751316_9616576-hq.mp3",
+  "sha256": "3adfe4a97460a9736a508ccb81ace1dba7606eecb8e032f1da6b5fbf1409085d",
+  "start": 1.0,
+  "length": 18.0,
+  "title": "Generic Indoor Roomtone by IENBA"
+ }
+}

@@ -10,8 +10,8 @@ export const coins = ({ SMALL }) => ({
     const { page } = game
     /** Adds up in the page what the events pay and what the numbers have shown when they are drawn. */
     const watch = () => game.ask(([died, found]) => {
-      const { sim, view } = window.gemtd
-      const { coins } = view
+      const { picture, sim, view } = window.gemtd
+      const { coins } = picture
       const book = (window.book = { paid: 0, kills: 0, found: 0, most: 0, sums: new Map() })
       const take = sim.takeEvents.bind(sim)
       sim.takeEvents = () => {
@@ -25,7 +25,7 @@ export const coins = ({ SMALL }) => ({
       const draw = coins.draw.bind(coins)
       coins.draw = () => {
         draw()
-        const now = view.numbers.clock.value
+        const now = picture.numbers.clock.value
         const live = coins.shown.filter((one) => one.until > now)
         for (const one of live) book.sums.set(`${coins.shown.indexOf(one)} ${one.since}`, one.value)
         book.most = Math.max(book.most, live.length)
@@ -60,7 +60,7 @@ export const coins = ({ SMALL }) => ({
     await watch()
     /** Until so many numbers are on their way up. */
     const rising = (count) => page.waitForFunction((count) => {
-      const { coins, numbers } = window.gemtd.view
+      const { coins, numbers } = window.gemtd.picture
       return coins.shown.filter((one) => one.until > numbers.clock.value + 0.25 && numbers.clock.value - one.since > 0.1).length >= count
     }, count, { polling: 'raf', timeout: 60000 })
 
@@ -99,13 +99,13 @@ export const coins = ({ SMALL }) => ({
 
     // All at once from all over the board, more than there is room for.
     const heap = await game.ask(() => {
-      const { view, sim } = window.gemtd
-      view.renderer.setAnimationLoop(null)
-      view.coins.clear()
+      const { picture, view, sim } = window.gemtd
+      view.loop(null)
+      picture.coins.clear()
       let paid = 0
-      for (let i = 0; i < 300; i++) (paid += 1 + i % 4, view.coins.add((i * 7) % 38 - 19, 0.5, (i * 11) % 30 - 15, 1 + i % 4, 0.38))
+      for (let i = 0; i < 300; i++) (paid += 1 + i % 4, picture.coins.add((i * 7) % 38 - 19, 0.5, (i * 11) % 30 - 15, 1 + i % 4, 0.38))
       view.render(sim, 1, 0)
-      return [paid, view.coins.shown.reduce((sum, one) => sum + one.value, 0)]
+      return [paid, picture.coins.shown.reduce((sum, one) => sum + one.value, 0)]
     })
     assert.equal(heap[1], heap[0])
 
@@ -115,19 +115,19 @@ export const coins = ({ SMALL }) => ({
     await watch()
     await start('early', 1)
     const at = await game.ask(() => {
-      const { advance, game, sim, view } = window.gemtd
-      view.renderer.setAnimationLoop(null)
+      const { advance, game, picture, sim, view } = window.gemtd
+      view.loop(null)
       for (let i = 0; i < 20000 && game.state.phase === 3; i++) {
         advance(1)
         view.render(sim, 1, 1 / 60)
-        const one = view.coins.shown.find((one) => one.until > view.numbers.clock.value)
+        const one = picture.coins.shown.find((one) => one.until > picture.numbers.clock.value)
         if (one) return view.projectTile(one.x + 19.5, one.z + 15.5)
       }
       throw new Error('nobody died')
     })
     for (const [i, frames] of [0, 4, 8, 14, 20].entries()) {
       await game.ask((frames) => {
-        const { advance, sim, view } = window.gemtd
+        const { advance, picture, sim, view } = window.gemtd
         for (let i = 0; i < frames; i++) (i % 2 && advance(1), view.render(sim, 1, 1 / 60))
         view.render(sim, 1, 0)
       }, frames)
@@ -141,6 +141,6 @@ export const coins = ({ SMALL }) => ({
     assert.match(await game.text('#numbers'), /Crits/)
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
-    assert.deepEqual(await game.ask(() => [window.gemtd.view.coins.on, window.gemtd.view.numbers.on]), [false, true])
+    assert.deepEqual(await game.ask(() => [window.gemtd.picture.coins.on, window.gemtd.picture.numbers.on]), [false, true])
   },
 })

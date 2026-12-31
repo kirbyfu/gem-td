@@ -1,11 +1,10 @@
 // The header and the left column.
 import { play } from './audio'
 import { canRaise, likelyFor, mainAction, slates, specials } from './actions'
-import { EFFECT_MARKS } from './creatures'
 import { dev } from './dev'
-import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
+import { COLOURS, CREATURES, EFFECT_MARKS, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { brushing, building, command, ended, ERASER, game, isSlateKind, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
+import { brushing, building, command, ended, ERASER, game, isSlateKind, look, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { luckOf } from './luck'
 import { pointsTo } from './preview'
@@ -54,8 +53,8 @@ function drawNext(): void {
   const { state } = game
   const now = state.phase >= Phase.Wave
   const wave = now ? state.wave : state.wave + 1
-  const { look, count, health, colour, flies, boss, speed, toll, taken } = sim.wave(wave)
-  const { name, plural, trait } = CREATURES[look]!
+  const { look: who, count, health, colour, flies, boss, speed, toll, taken } = sim.wave(wave)
+  const { name, plural, trait } = CREATURES[who]!
   const { name: weak, color } = COLOURS[colour]!
   const types = TYPES.filter((_, type) => sim.kinds[type * QUALITIES]!.damageType === colour).map((type) => type.name)
   const finale = wave > state.waves
@@ -67,6 +66,7 @@ function drawNext(): void {
     <p><b>${count === 1 ? name : `${count} ${plural}`}</b>${traits ? `, ${traits}` : ''}</p>
     <p>${dot(color)}${types.length ? `weak to ${weak}: ${types.join(', ')}` : 'weak to nothing'}</p>
     <p class="dim">${health > 0 ? `health ${number(health)}, speed ${Math.round(speed * 100) / 100}` : 'All damage before the end is your score'}${taken === 1 ? '' : `, takes ${Math.round(taken * 100)}% damage`}</p>`
+  look.dress?.('next', $('next'))
 }
 
 /** Makes a card of the hand change to the gem of the dev mode's tool. */
@@ -85,10 +85,11 @@ function drawHand(): void {
   if (hand.hidden) return
   // With a gem of the dev mode's palette in hand, a click here swaps it in.
   const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK && !isSlateKind(game.brush)
-  hand.replaceChildren(...state.hand.map((kind, i) => {
+  const cards = state.hand.map((kind, i) => {
     const { color, about, name } = KIND_LOOKS[kind]!
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
     card.style.setProperty('--tint', color)
+    card.dataset.kind = String(kind)
     card.title = about
     card.onpointerenter = () => (view.spotlight = game.drafted[i] ?? -1)
     card.onpointerleave = () => (view.spotlight = -1)
@@ -108,7 +109,9 @@ function drawHand(): void {
     card.onclick = (event) => (event.shiftKey || isAdding() ? toggle(cell) : select([cell]))
     pointsTo(card, best)
     return swap ? swapping(card, i) : card
-  }))
+  })
+  hand.replaceChildren(...cards)
+  for (const card of cards) look.dress?.('card', card)
 }
 
 const HINTS: Record<number, string> = {

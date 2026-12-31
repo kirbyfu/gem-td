@@ -1,5 +1,4 @@
 // The bar under the board: control groups for mouse and fingers, and the switch that lets a tap add to the selection.
-import './select.css'
 import { play } from './audio'
 import { kindName } from './content'
 import { $, button, make } from './dom'

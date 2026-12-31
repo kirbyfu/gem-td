@@ -2,9 +2,10 @@
 import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, forget, make, number, recall, remember, toast } from './dom'
-import { game, newSeed, on, roundName, startRun } from './game'
+import { ended, game, look, newSeed, on, roundName, startRun } from './game'
+import type { LookEntry } from './look'
 import { arrive, results } from './results'
-import { flush, isHere, kept, resume } from './saved'
+import { flush, handOver, isHere, kept, resume } from './saved'
 import { Option, Phase } from './sim'
 
 const DIALOGS = ['start', 'ask', 'end']
@@ -36,6 +37,7 @@ export function showStart(seed = ''): void {
   flush()
   drawStart()
   drawOffer()
+  look.dress?.('start', $('start'))
   $<HTMLInputElement>('seed').value = seed
   open('start')
 }
@@ -87,9 +89,14 @@ $('continue').onclick = () => {
     $('play').focus()
     return
   }
-  play.keep(2)
+  play.begin()
   // From Restart: it is still there behind this screen, even in the middle of a wave.
   if (isHere()) return close()
+  goOn(run)
+}
+
+/** Goes on with a run, and says what no longer fits. */
+export function goOn(run: Parameters<typeof resume>[0]): void {
   let lost: string[]
   try { lost = resume(run) } catch (error) {
     if (!(error instanceof WebAssembly.RuntimeError)) throw error
@@ -117,7 +124,7 @@ function seedFrom(text: string): number {
 
 $<HTMLFormElement>('start').onsubmit = (event) => {
   event.preventDefault()
-  play.keep(2)
+  play.begin()
   begin(seedFrom($<HTMLInputElement>('seed').value.trim()), difficulty, options)
 }
 
@@ -147,13 +154,34 @@ const runName = (difficulty = game.difficulty, options = game.options): string =
 export function askRestart(): void {
   if (waiting()) return
   play.click()
-  const ask = $('ask')
-  ask.replaceChildren(
-    make('h2', '', 'Start over?'), make('p', '', `This run on ${runName()} ends here. Its seed is ${game.seed}.`),
-    choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Keep playing <kbd>Esc</kbd>', close)),
-  )
+  ask('Start over?', `This run on ${runName()} ends here. Its seed is ${game.seed}.`,
+    button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Keep playing <kbd>Esc</kbd>', close))
+}
+/** Asks something before it is done, with the likeliest answer first. */
+function ask(title: string, text: string, ...answers: HTMLElement[]): void {
+  $('ask').replaceChildren(make('h2', '', title), make('p', '', text), choices(...answers))
   open('ask')
 }
+
+/** Changes how the game looks, which takes a new page. The run goes on there, but not a wave or the results. */
+export function changeLook({ id, name }: LookEntry): void {
+  play.click()
+  const change = (): void => {
+    handOver()
+    const to = new URL(location.href)
+    to.searchParams.delete('look')
+    // A browser that keeps nothing has to be told by the address.
+    if (!remember('look', id)) to.searchParams.set('look', id)
+    history.replaceState(null, '', to)
+    location.reload()
+  }
+  const back = button('Keep playing <kbd>Esc</kbd>', close)
+  if (!$('start').hidden) change()
+  else if (game.state.phase === Phase.Wave) ask(`Change to ${name}?`, 'The page loads anew and this wave starts over. All from before it stays.', button(`Change to ${name}`, change, 'go'), back)
+  else if (ended()) ask(`Change to ${name}?`, 'The page loads anew. This run is over, so its results and board are gone then.', button(`Change to ${name}`, change, 'go'), back)
+  else change()
+}
+
 /** Closes the question or the results. The start screen needs an answer. */
 export function cancel(): boolean {
   if ($('ask').hidden && $('end').hidden) return false
@@ -190,6 +218,7 @@ export function showEnd(): void {
   )
   // The name of the finale would come up again once this is closed.
   $('title').classList.remove('show')
+  look.dress?.('end', $('end'))
   open('end')
   arrive()
 }

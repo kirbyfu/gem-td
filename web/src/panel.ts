@@ -1,10 +1,10 @@
 // The panel on the right: the selected gem, rock or group.
 import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
-import { DAMAGE, reachWords, SPEED } from './auras'
+import { reachWords } from './auras'
 import { KIND_LOOKS, PRIORITIES, TYPES } from './content'
 import { $, button, make, number } from './dom'
 import { fillings, fillNext } from './fill'
-import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, on, removeRocks, setMoving, sim, view, withSlates } from './game'
+import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, look, on, removeRocks, setMoving, sim, view, withSlates } from './game'
 import { iconOf, named, ROCK_ICON } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
 import { add, isCounting, only, onSelect, putFirst, sameKind, select, selectedGems, selectedRocks, selectedTowers } from './selection'
@@ -90,6 +90,7 @@ export function drawPanel(): void {
   const rocks = selectedRocks()
   panel.hidden = false
   panel.style.setProperty('--tint', 'var(--ink)')
+  delete panel.dataset.kind
   if (gems.length > 1) drawMany(panel, gems)
   else if (gems.length === 1) drawOne(panel, anchor)
   else {
@@ -99,6 +100,7 @@ export function drawPanel(): void {
   if (rocks.length > 0) panel.append(...rockParts(rocks, gems.length > 0))
   drawLive()
   markShown()
+  look.dress?.('panel', panel)
 }
 
 /** The selected rocks, and what can go in their place. */
@@ -187,6 +189,7 @@ function drawOne(panel: HTMLElement, anchor: number): void {
   const kind = kindAt(anchor)
   const { color, name, about } = KIND_LOOKS[kind]!
   panel.style.setProperty('--tint', color)
+  panel.dataset.kind = String(kind)
   // Asked how many there are, it answers that also for one.
   const alone = isCounting() && sameKind(anchor).length === 1
   const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${alone ? countedAs(1, kind) : name}</span>`), make('p', '', alone ? `The only one on the board. ${about}` : about), ...actionRows(actions())]
@@ -250,7 +253,10 @@ function drawMany(panel: HTMLElement, gems: number[]): void {
   const towers = gems.filter(isTower)
   const [kind] = kinds.keys()
   const alike = kinds.size === 1
-  if (alike) panel.style.setProperty('--tint', KIND_LOOKS[kind!]!.color)
+  if (alike) {
+    panel.style.setProperty('--tint', KIND_LOOKS[kind!]!.color)
+    panel.dataset.kind = String(kind)
+  }
   const heading = alike ? make('h2', 'gem-name', `${iconOf(kind!)}<span>${countedAs(gems.length, kind!)}</span>`) : make('h2', '', gems.some(isSlate) ? `${gems.length} selected` : `${gems.length} gems`)
   const parts = [heading, ...actionRows(all)]
   if (all.length > 0) parts.push(...placeRow(all[0]!.offer, gems))
@@ -293,4 +299,3 @@ export function drawLive(): void {
 on('refresh', drawPanel)
 onSelect(drawPanel)
 onPreview(markShown)
-for (const [name, color] of [['speed', SPEED], ['damage', DAMAGE]] as const) $('panel').style.setProperty(`--${name}`, `#${color.getHexString()}`)

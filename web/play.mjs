@@ -1,6 +1,7 @@
 // Plays the real page in a headless browser with mouse, keyboard and fingers, checks what came of it in the
 // simulation, and takes screenshots. Needs `mise run dev` running.
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
+// `LOOK=plain` plays another look, without the scenarios that examine what Classic draws; then they go to build/shots/plain.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { FIRST_SLATE, NONE, ROUNDS } from '../scripts/sim.mjs'
@@ -16,10 +17,11 @@ import { continuing } from './play-continue.mjs'
 import { kinds } from './play-kinds.mjs'
 import { coins } from './play-coins.mjs'
 import { afflictions } from './play-afflictions.mjs'
-import { COMMAND, Dev, launch, openPage, PHASE, recorded, sim } from './page.mjs'
+import { looks } from './play-looks.mjs'
+import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 
-const OUT = new URL('../build/shots/', import.meta.url).pathname
+const OUT = new URL(LOOK === 'classic' ? '../build/shots/' : `../build/shots/${LOOK}/`, import.meta.url).pathname
 const PAGES = 3
 const SMALL = [1280, 720]
 const EASY = 0
@@ -70,6 +72,7 @@ const scenarios = {
   ...coins({ SMALL }),
   ...afflictions({ OUT }),
   ...results({ SMALL }),
+  ...looks({ cellOf, placeHand }),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })
@@ -121,7 +124,7 @@ const scenarios = {
     placed = await placeHand(game)
     const one = placed[pair.hand.indexOf(pair.kind)]
     await game.click(one)
-    assert.match(await game.text('#main'), /^Combine into Flawed/)
+    assert.match(await game.text('#main'), /^Combine into\s+Flawed/)
     await page.waitForTimeout(150)
     await game.shot('choose-combine')
     await page.keyboard.press(' ')
@@ -503,10 +506,10 @@ const scenarios = {
     const crowd = () => game.ask(({ put, hand }) => {
       const { dev, view } = window.gemtd
       dev.openScenario('spiral')
-      const rocks = view.towers.pieces.filter(({ what }) => what === 1).map(({ anchor }) => anchor)
+      const rocks = view.pieces.filter(({ what }) => what === 1).map(({ anchor }) => anchor)
       for (let i = 0; i < 22; i++) dev.send(put, rocks[8 + i * 5], (i * 13 + 5) % 48)
       ;[12, 43, 26, 46, 16].forEach((kind, i) => dev.send(hand, i, kind))
-      return view.towers.pieces.filter(({ what }) => what === 3).length
+      return view.pieces.filter(({ what }) => what === 3).length
     }, { put: Dev.Put, hand: Dev.Hand })
     assert.ok(await crowd() >= 40, 'too few gems for a crowd')
     await page.setViewportSize({ width: 1600, height: 900 })
@@ -527,8 +530,8 @@ const scenarios = {
     for (const [column, row] of [[12, 9], [27, 8], [20, 16], [13, 24], [28, 22]]) {
       const cell = await game.ask(([x, y]) => {
         const { sim, view } = window.gemtd
-        const rocks = view.towers.pieces.filter(({ what, anchor }) => what === 1 && sim.route(1, anchor).code === 0)
-        const old = view.towers.pieces.filter(({ what }) => what === 3)
+        const rocks = view.pieces.filter(({ what, anchor }) => what === 1 && sim.route(1, anchor).code === 0)
+        const old = view.pieces.filter(({ what }) => what === 3)
         const touches = (rock) => old.some((gem) => Math.abs(gem.x - rock.x) <= 1 && Math.abs(gem.z - rock.z) <= 1)
         const far = (rock) => Math.hypot((rock.anchor % 80) - x, Math.floor(rock.anchor / 80) - y) + (touches(rock) ? 0 : 8)
         return rocks.sort((a, b) => far(a) - far(b))[0].anchor
@@ -554,15 +557,15 @@ const scenarios = {
     await page.waitForTimeout(100)
     /** The circles that close in on new gems, how far the rest has stepped back, and the gem whose circles are stronger. */
     const marking = () => game.ask(async () => {
-      const { view } = window.gemtd
+      const { picture, view } = window.gemtd
       for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
-      return { circles: view.closing.mesh.geometry.instanceCount, aside: Math.round(view.aside * 100) / 100, picked: view.picked }
+      return { circles: picture.closing.mesh.geometry.instanceCount, aside: Math.round(picture.aside * 100) / 100, picked: view.picked }
     })
     assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
     // A second of it, a twentieth at a time.
     await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
     await page.waitForTimeout(400)
-    await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(null))
+    await game.ask(() => window.gemtd.view.loop(null))
     for (let i = 0; i < 20; i++) {
       await game.ask(async () => {
         const { sim, view } = window.gemtd
@@ -572,7 +575,7 @@ const scenarios = {
       })
       await page.screenshot({ path: `${OUT}drafted-film-${String(i * 5).padStart(3, '0')}.png`, clip: { x: 500, y: 130, width: 480, height: 320 } })
     }
-    await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(window.gemtd.frame))
+    await game.ask(() => window.gemtd.view.loop(window.gemtd.frame))
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.waitForTimeout(400)
 
@@ -604,7 +607,7 @@ const scenarios = {
 
     await keep(game, anchors[0])
     await game.ask(() => new Promise(requestAnimationFrame))
-    assert.equal(await game.ask(() => window.gemtd.view.closing.mesh.visible), false, 'circles go on after the choice')
+    assert.equal(await game.ask(() => window.gemtd.picture.closing.mesh.visible), false, 'circles go on after the choice')
     await away()
     await page.waitForTimeout(700)
     assert.deepEqual(await marking(), { circles: 0, aside: 0, picked: -1 })
@@ -715,7 +718,7 @@ const scenarios = {
     assert.equal((await game.state()).placed, 0, 'a click on a stop placed a gem')
 
     // Without the route only the leg that is asked for shows.
-    const drawn = () => game.ask(() => window.gemtd.view.route.strength.value > 0)
+    const drawn = () => game.ask(() => window.gemtd.view.route.shown)
     await away()
     assert.ok(await drawn())
     await page.keyboard.press('t')
@@ -743,7 +746,7 @@ const scenarios = {
     })
     for (const [name, cell] of Object.entries(spots)) {
       await point(cell % 80 + 1, Math.floor(cell / 80) + 1, name)
-      const [trial, alarm] = await game.ask(() => [window.gemtd.view.trial.strength.value > 0, window.gemtd.view.lit.alarm.value > 0])
+      const [trial, alarm] = await game.ask(() => [window.gemtd.view.route.next !== undefined, window.gemtd.view.route.blocked >= 0])
       assert.deepEqual([trial, alarm], [name === 'longer', name === 'blocks'])
     }
     assert.equal(Object.keys(spots).length, 2)
@@ -853,15 +856,14 @@ const scenarios = {
     await page.setViewportSize({ width: 1600, height: 900 })
     await game.ask(() => {
       document.getElementById('hud').style.opacity = 0
-      window.gemtd.view.route.strength.value = 0
+      window.gemtd.picture.route.strength.value = 0
     })
     const all = Array.from({ length: 48 }, (_, kind) => kind)
     await lay(all, 6)
     await both('colour')
     // Black gems on a plain ground, by a flash below nothing.
     await game.ask(() => {
-      const { view } = window.gemtd
-      const { towers, scene } = view
+      const { towers, scene } = window.gemtd.picture
       for (const { mesh, put } of towers.gems) {
         const batch = towers.gems.find((one) => one.mesh === mesh)
         batch.put = (...copy) => put.apply(batch, copy.with(12, -8))
@@ -880,7 +882,7 @@ const scenarios = {
       const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })
       canvas.drawImage(image, 0, 0)
       const sums = Array(6).fill(0)
-      for (const { x, z, kind } of view.towers.pieces) {
+      for (const { x, z, kind } of view.pieces) {
         const at = view.projectTile(x + 19.5, z + 15.5)
         const tile = view.projectTile(x + 20.5, z + 15.5).x - at.x
         const wide = Math.round(tile * 1.8)
@@ -906,7 +908,7 @@ const scenarios = {
     /** Takes the picture out of the page's hands, does something, and photographs it `times` seconds later. */
     const film = async (name, act, times, anchor) => {
       if (anchor !== undefined) await game.ask((anchor) => (window.gemtd.view.home(), window.gemtd.view.centre([anchor])), anchor)
-      await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(null))
+      await game.ask(() => window.gemtd.view.loop(null))
       await act()
       let at = 0
       for (const time of times) {
@@ -919,7 +921,7 @@ const scenarios = {
         at = time
         await game.shot(`${name}-${String(Math.round(time * 100)).padStart(3, '0')}`)
       }
-      await game.ask(() => window.gemtd.view.renderer.setAnimationLoop(window.gemtd.frame))
+      await game.ask(() => window.gemtd.view.loop(window.gemtd.frame))
     }
     const command = (kind, cell, arg) => () => game.ask((all) => window.gemtd.command(...all), [kind, cell, arg ?? 0])
 
@@ -1215,7 +1217,12 @@ function collect(seed) {
 
 const names = process.argv.slice(2)
 for (const name of names) if (!scenarios[name]) throw new Error(`no scenario ${name}; there are ${Object.keys(scenarios).join(', ')}`)
-const queue = names.length ? names : Object.keys(scenarios)
+/** These look into Classic's own numbers, circles and meshes. */
+const CLASSIC = ['drafted', 'tiers', ...Object.keys({ ...crits(OUT), ...coins({ SMALL }), ...afflictions({ OUT }) })]
+/** These measure whether the page fits small windows, which the bare one of `plain` doesn't try. Any other look has to pass them. */
+const FITTING = ['groups', 'luckSmall', 'resultsLost']
+const skipped = LOOK === 'classic' ? [] : LOOK === 'plain' ? [...CLASSIC, ...FITTING] : CLASSIC
+const queue = names.length ? names : Object.keys(scenarios).filter((name) => !skipped.includes(name))
 const browser = await launch()
 const failures = []
 const began = performance.now()

@@ -1,6 +1,5 @@
 // What the end of a run tells: the score, who did the damage, where the gold came from, and a few records. The simulation
 // counted all of it; see `sim_stats` and `sim_dealt` in docs/INTERFACE.md. The dialog round it is in screens.ts.
-import './results.css'
 import { play } from './audio'
 import { COLOURS, CREATURES, DIFFICULTIES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, number } from './dom'
@@ -13,7 +12,7 @@ import { PACE, Phase, QUALITIES, TICK, type Dealt, type Stats, type Top } from '
 const FIRST = 10
 /** Seconds the score takes to count up. */
 const COUNTING = 0.9
-/** Seconds until everything has arrived, with the bars of results.css. */
+/** Seconds until everything has arrived, with the bars of the look's stylesheet. */
 const ARRIVING = 1.5
 
 const some = (count: number, one: string, many = `${one}s`): string => `${number(count)} ${count === 1 ? one : many}`

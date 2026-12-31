@@ -15,7 +15,7 @@ export const previewed = (): Offer | undefined => pointed ?? likely()?.offer
 
 function draw(): void {
   const offer = previewed()
-  view.links.plan = offer
+  view.plan = offer
   const label = $('becomes')
   label.hidden = !offer
   if (offer) label.innerHTML = offer.command === Command.Keep ? 'stays' : `<i>→</i> ${named(offer.result)}`
@@ -38,7 +38,7 @@ export function pointsTo(element: HTMLElement, offer: Offer | undefined): void {
 
 /** Keeps the name of the result above the gem that becomes it. */
 export function placePreview(): void {
-  const place = view.links.plan?.place
+  const place = view.plan?.place
   if (place === undefined) return
   const { x, y } = view.projectTile(...middle(place), 1.5)
   $('becomes').style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`

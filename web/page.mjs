@@ -4,6 +4,8 @@ import { load, COMMAND, PHASE } from '../scripts/sim.mjs'
 import { Dev } from './src/save.ts'
 
 export const URL = process.env.PAGE ?? 'http://localhost:5173/'
+/** The look that the pages have, if the script doesn't change it. */
+export const LOOK = process.env.LOOK ?? 'classic'
 
 export const launch = (...args) => chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
@@ -38,6 +40,8 @@ export function recorded(seed, difficulty, extras = 0) {
 
 export async function openPage(browser, { size = [1600, 900], touch = false, query = '' } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
+  // As if chosen in the settings before, so that it outlasts reloads.
+  if (LOOK !== 'classic') await context.addInitScript((look) => { try { localStorage['gemtd.look'] ??= JSON.stringify(look) } catch { /* A scenario may forbid storage. */ } }, LOOK)
   const page = await context.newPage()
   const problems = []
   page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(message.text()))

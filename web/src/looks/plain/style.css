@@ -1,0 +1,82 @@
+/* Just enough to use the page: where each part is, and that it can be read. */
+:root { color-scheme: dark; font: 14px/1.35 system-ui, sans-serif; color: #eee; }
+button { font: inherit; padding: 3px 8px; }
+button.on, button.go { background: #446; color: #fff; }
+button:hover:not(:disabled) { border-color: #fff; }
+.bad { color: #f88; }
+.good { color: #8f8; }
+.icon { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; border-radius: 3px; }
+.icon.stone { background: #5b6170; }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 4px; background: var(--tint); }
+.named { white-space: nowrap; }
+
+header { display: flex; align-items: center; gap: 16px; height: 50px; padding: 0 10px; background: #111; }
+header h1 { display: none; }
+#stats { display: flex; gap: 12px; }
+#controls { display: flex; gap: 4px; margin-left: auto; }
+.joined, .choices, .pair, .tiles { display: flex; flex-wrap: wrap; gap: 4px; }
+#round { position: absolute; left: 8px; top: 58px; width: 200px; display: grid; gap: 5px; font-size: 13px; }
+#hand, #ready, #luck, #luck .types { display: grid; gap: 3px; }
+#ready { max-height: 100px; overflow-y: auto; pointer-events: auto; }
+#luck { pointer-events: auto; }
+.gem { text-align: left; border: 2px solid transparent; }
+.gem.next, .gem.lit, .gem.chosen { border-color: var(--tint); }
+.gem.used { opacity: 0.5; }
+.gem em { display: block; }
+#odds .never { opacity: 0.3; }
+#hint { font-size: 11px; }
+
+#panel, #book, #settings, #dev, .dialog { padding: 10px; background: #1a1a1a; border: 1px solid #666; }
+#panel, #book, #dev { position: absolute; right: 8px; top: 58px; width: 240px; max-height: calc(100% - 66px); overflow-y: auto; }
+#panel button, #book button { width: 100%; }
+#hud.dev :is(#panel, #book) { right: calc(var(--dock) + 8px); }
+#dev { z-index: 3; pointer-events: auto; }
+#dev input, #dev select, #dev textarea { width: 100%; pointer-events: auto; }
+#settings { position: absolute; z-index: 4; right: 8px; top: 52px; display: grid; gap: 5px; width: 220px; }
+.close { position: absolute; right: 4px; top: 4px; width: auto !important; }
+.recipe { border: 1px solid #444; padding: 4px; }
+.recipe.ready { border-color: #8f8; }
+.action.shown button { outline: 2px solid #fc6; }
+.have { color: #8f8; }
+
+#bottom { position: absolute; left: 220px; right: 8px; bottom: 3px; display: flex; gap: 10px; }
+#report { display: flex; gap: 8px; }
+#report .close { position: static; }
+#top { position: absolute; left: 220px; right: 0; top: 58px; display: grid; justify-items: center; gap: 4px; }
+#toast { opacity: 0; background: #111; padding: 3px 8px; }
+#toast.show { opacity: 1; }
+#legend i { display: inline-block; width: 20px; height: 8px; background: #f00; }
+#legend i.wide { background: linear-gradient(90deg, #f00, #6c0); }
+#tag, #leg, #becomes, #filling > div, .leak { padding: 1px 6px; background: #111; white-space: nowrap; }
+#box { border: 1px solid #8f8; }
+#title { position: absolute; left: 50%; top: 25%; opacity: 0; }
+#title b { font-size: 40px; }
+#title.show { animation: gone 3s; }
+#hurt { background: #f004; }
+#hurt.show { animation: blink 0.5s; }
+@keyframes blink { 20% { opacity: 1; } }
+
+#shade { background: #0009; }
+.dialog { width: 640px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.cards button, #slates { display: grid; text-align: left; }
+#slates { width: 100%; margin-top: 8px; }
+.big { font-size: 34px; }
+#end .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+#end ol { list-style: none; padding: 0; }
+#end ol button { display: flex; width: 100%; gap: 6px; }
+#end .name { flex: 1; text-align: left; }
+#end dl > div { display: flex; justify-content: space-between; }
+#end .bars { display: flex; height: 40px; }
+#end .bars i { flex: 1; display: flex; align-items: flex-end; }
+#end .bars b { flex: 1; background: #c93; }
+#end .axis { position: relative; height: 16px; }
+#end .axis span { position: absolute; }
+#end ol button { flex-wrap: wrap; }
+#end .bar { width: 100%; height: 5px; }
+#end .bar i { display: block; width: var(--long); height: 100%; background: var(--tint); }
+#continue { width: 100%; }
+#continue b, #continue span { display: block; }
+.lucky b { translate: -50% -100%; font-size: 30px; }
+/* What the pointer is on must not move away when the text over it grows. */
+#dev-tool { height: 110px; overflow: hidden; }

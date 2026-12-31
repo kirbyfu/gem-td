@@ -19,7 +19,7 @@ VARY = (0.4, 0.35, 0.4, 0.35, 0.2, 0.2)
 MAX_TRIANGLES = 600
 # Turns a stone towards the camera, which looks down at 63 degrees.
 FACING = turn(27, "X")
-# Clarity of what hovers by itself: above 1 the game lets it bob (web/src/materials.ts).
+# Clarity of what hovers by itself: above 1 the game lets it bob (web/src/looks/classic/materials.ts).
 LOOSE = 2.0
 
 # The facets above the girdle, by type: how wide each ring is of the outline, and how high of the crown.

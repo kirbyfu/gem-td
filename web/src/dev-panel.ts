@@ -1,6 +1,5 @@
 // The panel of the dev mode at the right: scenarios and saves, the numbers of the run, and a palette for the board.
 import { play } from './audio'
-import './dev.css'
 import { dev, forget, open, openSlot, openText, restartWave, saveAs, SCENARIOS, slots } from './dev'
 import { CREATURES, KIND_LOOKS, kindName, TYPES } from './content'
 import { $, button, make, plain, recall, remember, toast } from './dom'

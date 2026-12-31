@@ -1,8 +1,9 @@
-// Tells the sound what the game is like: the music's mood, and where the camera listens from.
-import { conduct, setCloseness, type Mood } from './audio'
+// Tells the music what the game is like.
+import { conduct } from './audio'
 import { $ } from './dom'
-import { game, sim, view } from './game'
-import { COLUMNS, Phase, ROWS } from './sim'
+import { game, sim } from './game'
+import type { Mood } from './look'
+import { Phase } from './sim'
 
 /** Creatures on the board at which a wave counts as crowded. */
 const MANY = 12
@@ -30,14 +31,3 @@ export function mood(): Mood {
   }
 }
 conduct(mood)
-
-let left = 0
-let width = innerWidth
-/** Takes the camera's place; `pan` answers from there. Once for each batch of events. */
-export function hearFrom(): void {
-  left = view.projectTile(0, ROWS / 2).x
-  width = view.projectTile(COLUMNS, ROWS / 2).x - left
-  setCloseness(Math.max(0, Math.min(1, Math.log2(width / innerWidth) / 1.5)))
-}
-/** Where a column of the board is heard, -1 to 1. Never quite at one ear. */
-export const pan = (column: number): number => Math.max(-1, Math.min(1, ((left + (column / COLUMNS) * width) / innerWidth) * 2 - 1)) * 0.6

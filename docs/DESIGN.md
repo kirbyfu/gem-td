@@ -226,6 +226,8 @@ The user decided the first three and accepted the rest on 2026-12-30.
 | "Lucky Chance" | In, as in SC2: it comes with the best chances. The roll is made when a gem is placed, as a surprise. Its rules are in CONTENT.md |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
 | Removing rocks during a wave | No |
+| Looks (2026-12-31) | Swappable in the settings, with the same rules, saves and scores. First Jeweller (cut stones, brass, ebony), later Nexus (raw crystals, basalt, energy); today's look goes when both are in. Prototypes are on the branch `look-prototypes` |
+| Licence of fonts | OFL is fine too; everything else third-party stays CC0 |
 
 ## Sources
 

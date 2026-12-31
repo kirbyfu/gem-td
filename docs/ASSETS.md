@@ -27,7 +27,7 @@ are unchanged.
 ## Model conventions
 
 - **One mesh for each model**, so that the game draws all copies with one call. The game finds a model by its node
-  name (`web/src/models.ts`), so renaming breaks it.
+  name (`web/src/looks/classic/models.ts`), so renaming breaks it.
 - **Units:** 1 unit is one tile (two by two cells). A Chipped gem is about 0.45 units across, a Flawless one 1.
   Perfect and Great ones reach over the edge of their tile, more upwards than sideways.
   Sockets are square, like the cells they block.
@@ -39,13 +39,13 @@ are unchanged.
   hoops, stars and rings for specials.
 - **Stone of God** (`stone_of_god`): a monolith before a halo, a bar through a circle. Five jewels travel round the halo in the
   colours of their gem types. The vertex shader does that (`circling` in `materials.ts`), and not when less motion is asked for.
-- **Slates:** square plates with full relief, which the game presses flat (`web/src/slates.ts`), so that the route and
+- **Slates:** square plates with full relief, which the game presses flat (`web/src/looks/classic/slates.ts`), so that the route and
   creatures go over them. A sign is a few strokes in `SIGNS`, broad enough to read at 25 pixels. A gold rim means combined.
 - **Triangles:** gem 600, special 1500, slate 700, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
 - **Shading:** flat facets, no textures. Colours come from the game, so one model serves every colour of creature.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
 
-Icons for the page are not files: `web/src/icons.ts` draws all 92 kinds into one image at the start, from these models
+Icons for the page are not files: `web/src/looks/classic/icons.ts` draws all 92 kinds into one image at the start, from these models
 with the game's own material and angle.
 
 ### What the vertices carry
@@ -59,7 +59,19 @@ with the game's own material and angle.
 | `TEXCOORD_0`, gems | clarity (0 milky, 1 clear, 2 a loose shard that bobs), iridescence. 3 is a jewel that travels round a halo; its second number is the gem type / 8 |
 | `TEXCOORD_0`, creatures | phase of the stride (0 to 1), swing: above 0 a leg, below 0 a wing, 2 a ring that spins |
 
-`web/src/materials.ts` reads them: one material each for gems, stone and creatures.
+`web/src/looks/classic/materials.ts` reads them: one material each for gems, stone and creatures.
+
+## Jeweller
+
+`mise run art:jeweller` (45 s, skipped while `tools/art/jeweller/` is unchanged) writes `build/art/jeweller/`, about 10.5 MB, loaded only with that look.
+
+- `build.py` has the models: settings by tier and cut, specials, creatures, rocks, pieces. `kit.py` shapes, paints, bakes shade and packs; `cuts.py` has the facet
+  planes of the stones; `props.py` once made `sources/` out of the downloads in [CREDITS.md](CREDITS.md). A `.pack` is gzip of quantised vertices, its `.json` says where each model lies.
+- Every model comes twice. The one with `~` is for when a tile has fewer than 62 pixels, as with the whole board in view.
+- Stones have no model here: `stones.ts` cuts them out of the same planes and follows the light through them in the shader.
+- A moving part (leg, wing, wheel) is a number in its vertices, and `kit.ts` turns it in the vertex shader.
+- The board is drawn with fewer pixels while frames take longer than 21 ms (`Light.keepUp`).
+- `cd web && mise exec -- node play-jeweller.mjs [scenario]` photographs everything the look shows, to `build/shots/jeweller/`.
 
 ## Iterating on models
 
@@ -81,7 +93,7 @@ with the game's own material and angle.
   `leak` and the few-lives strings clash, with A against B flat. Leave out the fifth harmonic of held sounds: it is a
   major third.
 - **Level:** every sound is mastered to the same loudness (-20 dB, loudest 100 ms above 200 Hz), so gains in
-  `web/src/audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are
+  `web/src/looks/classic/audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are
   checked at -1 dB after decoding.
 - **Critical hits** come in three sizes (`crit-0` to `crit-2`, `CRIT_NOTES`): a crack, a knock with weight, then glass
   that rings on D, A and G. The game plays only the biggest of a frame, and small ones less often the more there are.
@@ -93,10 +105,10 @@ with the game's own material and angle.
 - Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing them run
   `mise exec -- uv lock --script tools/audio/synth.py`. ffmpeg comes from the system.
 
-In the game (`web/src/audio*.ts`): `audio-bank` loads the files, `audio-mix` is the desk (buses, ducking, limiter),
+In the game (`web/src/looks/classic/audio-*.ts`): `audio-bank` loads the files, `audio-mix` is the desk (buses, ducking, limiter),
 `audio-effects` says what each event sounds like, `audio-composer` writes the music from the run's seed,
-`audio-music` plays it and fades its layers, `audio-mood` tells it what the game is like, `audio-settings` is the
-volume box. `COMBINE_FLASH` (0.24 s) and `SPECIAL_FLASH` (0.4 s) in `audio.ts` are when the chord comes after the
+`audio-music` plays it and fades its layers. In `web/src/`, for all looks, `audio-mood` tells it what the game is like and
+`audio-settings` is the volume box. `COMBINE_FLASH` (0.24 s) and `SPECIAL_FLASH` (0.4 s) in `audio-effects.ts` are when the chord comes after the
 event; motion should land on them.
 
 How big a critical hit is comes from `forceOf` in `web/src/crits.ts`; number, cut, knock and sound all follow it. Its
@@ -105,6 +117,19 @@ huge one and one that kills, at 0 to 600 ms (`crit-*.png`); `critcrowd` fills a 
 
 To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of every music mood and of battles in
 `build/audio/look`. Name parts (`first round settings effects music`) to run only those.
+
+## Jeweller's sound and page
+
+- **Sounds** are recordings, not synthesis. `tools/audio/jeweller/sources/` holds the cut originals (CC0, 3.6 MB, in the repository, so a build needs no
+  network), `sources.json` where they come from and their measured pitch. `sounds.py` layers, tunes and names them; `mise run audio:jeweller` masters
+  them to `build/audio-jeweller` (2.9 MB) with the same levels and checks as above, and checks that loops have no jump and sounds no late start.
+  A new recording: add it to `sources.json`, run `mise exec -- uv run --script tools/audio/jeweller/fetch.py`, and list it in [CREDITS.md](CREDITS.md).
+- **Key:** D major. Effects stay on D E F# A B; the music leaves out C sharp and keeps G off the accents of its tune. Only `leak` and the glass of the last
+  lives use A sharp. The music is a waltz at 88, B minor in a wave.
+- **Room:** clips are dry. `audio-mix.ts` adds a small room to the effects, less of it the nearer the camera is, and a larger one to the music.
+- `flash` in the look's `framing.ts` and `GATHER`, `SPECIAL_GATHER` in `sounds.py` are the same times: the gathering ends just before them.
+- `cd web && LOOK=jeweller mise exec -- node sound.mjs` measures it as it does Classic. `--save` leaves WAVs in `build/audio-jeweller/look`.
+- **Fonts** are cut and renamed by `mise exec -- uv run tools/page/jeweller-fonts.py`, which needs the network; the results are in the repository.
 
 ## Gotchas
 

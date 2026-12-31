@@ -1,6 +1,6 @@
 // Checks that the page can be heard: measures what reaches the speakers after real mouse, touch and keyboard
-// input, the level of every sound on its own, and the music. Serves the page itself. Usage: node sound.mjs [--save] [part...]
-// With --save the rendered music and some effects are left as WAVs in build/audio/look, to listen to.
+// input, the level of every sound on its own, and the music. Serves the page itself. Usage: [LOOK=jeweller] node sound.mjs [--save] [part...]
+// With --save the rendered music and some effects are left as WAVs in build/audio/look (or audio-jeweller/look), to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
@@ -8,8 +8,18 @@ import { createServer } from 'vite'
 const HEARD = -20 // dB, peak
 const SILENT = -70
 
+/** The looks that can be measured: where their sounds are, the pitch classes foreign to their key,
+ * the share of a sound that may lie on those (recorded strings and bells have overtones and noise there), when their gems flash, and the bars of a section. */
+const LOOKS = {
+  classic: { sound: '/src/looks/classic/sound.ts', composer: '/src/looks/classic/audio-composer.ts', foreign: [1, 3, 6, 8, 11], flash: { combine: 0.24, special: 0.4 }, bars: 8, off: 0.12, files: 'audio' },
+  jeweller: { sound: '/src/looks/jeweller/sound.ts', composer: '/src/looks/jeweller/audio-composer.ts', foreign: [0, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-jeweller' },
+}
+const look = process.env.LOOK ?? 'classic'
+const own = LOOKS[look]
+if (!own) throw new Error(`no sounds of ${look}; there are ${Object.keys(LOOKS).join(', ')}`)
+
 // A cache of its own: a dev server that runs beside it would lose its files while this one fills it.
-const server = await createServer({ cacheDir: 'node_modules/.vite-sound', server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+const server = await createServer({ cacheDir: `node_modules/.vite-sound${look === 'classic' ? '' : `-${look}`}`, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const url = server.resolvedUrls.local[0]
 // Playwright mutes the browser's output, which is after the point measured here. No autoplay flags: the
@@ -58,7 +68,7 @@ async function open(touch) {
     return result.value
   }
   const visit = async () => {
-    await page.goto(`${url}?seed=7&difficulty=1`)
+    await page.goto(`${url}?seed=7&difficulty=1&look=${look}`)
     for (let i = 0; !(await ask('!!window.gemtd')); i++) {
       if (i > 200) throw new Error("the page didn't start")
       await sleep(100)
@@ -210,12 +220,12 @@ async function settings() {
   // ---------- A crowd asked for while the browser forbids sound ----------
 
   const blocked = await open(false)
-  const cost = await blocked.page.evaluate(async () => {
-    const { play } = await import('/src/audio.ts')
+  const cost = await blocked.page.evaluate(async (own) => {
+    const { play } = await import(own.sound)
     const began = performance.now()
     for (let i = 0; i < 20000; i++) play.fire(i % 22, 3, 0)
     return performance.now() - began
-  })
+  }, own)
   check(cost < 100, `20000 sounds while blocked take ${cost.toFixed(1)} ms`)
   await blocked.close()
 }
@@ -226,7 +236,8 @@ async function studio() {
   const page = await browser.newPage()
   page.on('pageerror', (error) => check(false, `page error: ${error}`))
   await page.goto(`${url}src/style.css`)
-  await page.evaluate(() => {
+  await page.evaluate((own) => {
+    window.own = own
     const RATE = 48000
     let copies = 0
     // The music's own timer would run beside the rendering, which is far faster than real time.
@@ -241,10 +252,14 @@ async function studio() {
       // Volumes are remembered, but not from one rendering to the next.
       localStorage.clear()
       const audio = await import(`/src/audio.ts?copy=${copies++}`)
-      await audio.loaded
+      const { loaded, sound } = await import(own.sound)
+      await loaded
+      let desk
+      audio.use({ open: (...given) => (desk = sound.open(...given)) })
+      const play = audio.heard(() => desk.effects)
       audio.unlock()
       await new Promise((done) => setTimeout(done))
-      schedule(audio.play, (at, act) => void context.suspend(at).then(() => { act(); void resume() }), audio)
+      schedule(play, (at, act) => void context.suspend(at).then(() => { act(); void resume() }), audio)
       return context.startRendering()
     }
     /** The same with music in a mood that `moodAt` gives for each second. */
@@ -281,7 +296,7 @@ async function studio() {
       return Math.sqrt(best)
     }
     /**
-     * The share of the energy between 200 and `top` Hz that lies on notes foreign to D minor. The top has to be above
+     * The share of the energy between 200 and `top` Hz that lies on notes foreign to the look's key. The top has to be above
      * the note that a sound plays, or only the noise around it is judged, and else low: overtones may be foreign.
      */
     function foreign(buffer, top = 2000) {
@@ -310,7 +325,7 @@ async function studio() {
         }
         for (let i = Math.ceil((200 * SIZE) / RATE); i < (top * SIZE) / RATE; i++) {
           const note = Math.round(69 + 12 * Math.log2((i * RATE) / SIZE / 440)) % 12
-          if ([1, 3, 6, 8, 11].includes(note)) outside += re[i] ** 2 + im[i] ** 2
+          if (own.foreign.includes(note)) outside += re[i] ** 2 + im[i] ** 2
           else inside += re[i] ** 2 + im[i] ** 2
         }
       }
@@ -325,13 +340,13 @@ async function studio() {
       return btoa(text)
     }
     Object.assign(window, { render, withMusic, peak, power, loudness, audible, foreign, packed })
-  })
+  }, own)
   return page
 }
 
 const save = process.argv.includes('--save')
-const LOOK = new URL('../build/audio/look/', import.meta.url)
-mkdirSync(LOOK, { recursive: true })
+const WAVS = new URL(`../build/${own.files}/look/`, import.meta.url)
+mkdirSync(WAVS, { recursive: true })
 function keepWav(name, base64) {
   if (!base64) return
   const data = Buffer.from(base64, 'base64')
@@ -342,7 +357,7 @@ function keepWav(name, base64) {
   for (const [at, value, size] of [[16, 16, 4], [20, 1, 2], [22, 2, 2], [24, 48000, 4], [28, 192000, 4], [32, 4, 2], [34, 16, 2]]) head.writeUIntLE(value, at, size)
   head.write('data', 36)
   head.writeUInt32LE(data.length, 40)
-  writeFileSync(new URL(`${name}.wav`, LOOK), Buffer.concat([head, data]))
+  writeFileSync(new URL(`${name}.wav`, WAVS), Buffer.concat([head, data]))
 }
 
 // ---------- Every sound alone, and a crowd of them ----------
@@ -436,7 +451,7 @@ async function effects() {
   for (const { group, name, peak, foreign, ...row } of levels.rows) {
     const [low, high] = [db(row.quietest), db(row.loudest)]
     const key = foreign > 0 ? `, ${(foreign * 100).toFixed(1)}% off the key` : ''
-    check(FITS[group](low) && FITS[group](high) && peak < 1 && foreign < 0.12, `${name}: loudness ${low.toFixed(1)}${high - low < 0.05 ? '' : ` to ${high.toFixed(1)}`} dB, peak ${db(peak).toFixed(1)} dB${key}`)
+    check(FITS[group](low) && FITS[group](high) && peak < 1 && foreign < own.off, `${name}: loudness ${low.toFixed(1)}${high - low < 0.05 ? '' : ` to ${high.toFixed(1)}`} dB, peak ${db(peak).toFixed(1)} dB${key}`)
   }
   check(levels.crowd < 1, `a crowd of sounds peaks at ${db(levels.crowd).toFixed(1)} dB`)
   const crits = levels.rows.filter((row) => row.name.startsWith('crit')).map((row) => [db(row.quietest), db(row.loudest)])
@@ -469,7 +484,7 @@ async function music() {
     }, { mood, seconds: SECONDS, save })
     keepWav(`music-${name.replace(/\W+/g, '-')}`, wav)
     loud[name] = db(row.loud)
-    check(row.loud > 10 ** (-52 / 20) && db(row.loud) < -22 && row.peak < 0.9 && row.foreign < 0.12,
+    check(row.loud > 10 ** (-52 / 20) && db(row.loud) < -22 && row.peak < 0.9 && row.foreign < own.off,
       `music, ${name}: ${db(row.full).toFixed(1)} dB, ${db(row.loud).toFixed(1)} dB on small speakers, peak ${db(row.peak).toFixed(1)} dB, ${(row.foreign * 100).toFixed(1)}% off the key`)
   }
   check(loud.calm < loud['middle wave'] && loud['early wave'] < loud['middle wave'] && loud['middle wave'] < loud['late wave'] && loud['late wave'] < loud.finale, 'the music grows from calm to the finale')
@@ -490,7 +505,7 @@ async function music() {
     }
     // The gems are drawn together, then a hush, then the chord.
     const moments = {}
-    for (const [name, flash] of [['combine', 0.24], ['special', 0.4]]) {
+    for (const [name, flash] of Object.entries(own.flash)) {
       const one = await render((play, at) => at(0.3, () => play[name](1)))
       const began = Math.ceil((0.3 * 48000) / 128) * 128 / 48000
       moments[name] = { gather: power(one, began, began + flash - 0.03), hush: power(one, began + flash - 0.004, began + flash + 0.004), chord: power(one, began + flash + 0.015, began + flash + 0.2) }
@@ -501,15 +516,15 @@ async function music() {
     const each = Array.from({ length: 17 }, (_, i) => Math.round(10 * Math.log10(power(heard, i + 0.5, i + 1.5) + 1e-9)))
 
     // 40 minutes of notes, without playing them.
-    const { compose } = await import('/src/audio-composer.ts')
-    const sections = (theme) => Array.from({ length: 95 }, (_, section) => JSON.stringify(Array.from({ length: 8 }, (_, bar) => compose(7, section, bar, theme).map(({ at, layer, midi }) => [at, layer, midi]))))
+    const { compose } = await import(own.composer)
+    const sections = (theme) => Array.from({ length: 95 }, (_, section) => JSON.stringify(Array.from({ length: own.bars }, (_, bar) => compose(7, section, bar, theme).map(({ at, layer, midi }) => [at, layer, midi]))))
     const [calm, wave] = [sections('calm'), sections('wave')]
-    const notes = ['calm', 'wave', 'boss', 'finale', 'won', 'lost'].flatMap((theme) => Array.from({ length: 760 }, (_, i) => compose(7, i >> 3, i & 7, theme)).flat())
+    const notes = ['calm', 'wave', 'boss', 'finale', 'won', 'lost'].flatMap((theme) => Array.from({ length: 760 }, (_, i) => compose(7, Math.floor(i / own.bars), i % own.bars, theme)).flat())
     return {
       ducks, moments, each,
       distinct: [new Set(calm).size, new Set(wave).size],
       same: JSON.stringify(compose(3, 5, 2, 'wave')) === JSON.stringify(compose(3, 5, 2, 'wave')) && JSON.stringify(compose(3, 5, 2, 'wave')) !== JSON.stringify(compose(4, 5, 2, 'wave')),
-      foreign: notes.filter(({ midi }) => midi > 0 && [1, 3, 6, 8, 11].includes(midi % 12)).length,
+      foreign: notes.filter(({ midi, layer }) => midi > 0 && layer !== 'danger' && own.foreign.includes(midi % 12)).length,
     }
   })
   for (const [name, { before, during, after }] of Object.entries(changes.ducks)) {

@@ -1,14 +1,7 @@
-// Sound: when the browser allows it, what the player has set, and `play` with every effect by name.
-// The desk is in audio-mix.ts, the effects in audio-effects.ts, the music in audio-music.ts.
-import './audio-bank'
-import { effects } from './audio-effects'
-import { Mix, type Volume } from './audio-mix'
-import { Music, type Mood } from './audio-music'
+// Sound: when the browser allows it, and what the player has set. What is heard is up to the look, whose desk all of it goes
+// through. The sounds of the page itself are asked for here with `play`.
 import { recall, remember } from './dom'
-
-export { COMBINE_FLASH, SPECIAL_FLASH } from './audio-effects'
-export { loaded } from './audio-bank'
-export type { Mood, Volume }
+import type { Desk, Mood, Sound, Volume } from './look'
 
 /** 'blocked': not muted, but the browser has yet to let the page make sound, or has stopped it. */
 export type SoundState = 'on' | 'off' | 'blocked'
@@ -21,9 +14,8 @@ const MOST_WAITING = 12
 const PUMP = 100
 
 let context: AudioContext | undefined
-let mix: Mix
-let music: Music
-let sounds: Sounds
+let sound: Sound
+let desk: Desk
 let muted = recall('muted', false)
 const volumes: Record<Volume, number> = { music: 0.8, effects: 0.8, ...recall<Partial<Record<Volume, number>>>('volumes', {}) }
 /** True once the context really runs; `state` alone can say so before anything is rendered. */
@@ -31,6 +23,9 @@ let live = false
 let waiting: { at: number; start: () => void }[] = []
 let changed = (): void => {}
 let mood: (() => Mood) | undefined
+
+/** Sets whose sounds are heard, before the first input. */
+export function use(own: Sound): void { sound = own }
 
 export const soundState = (): SoundState => (muted ? 'off' : live ? 'on' : 'blocked')
 
@@ -46,7 +41,7 @@ export function listen(onChange: () => void): void {
   }
   document.addEventListener('visibilitychange', () => {
     if (!context) return
-    if (document.hidden) music.stop()
+    if (document.hidden) desk.music(undefined)
     else unlock()
   })
 }
@@ -62,9 +57,7 @@ export function unlock(): void {
 function build(): void {
   context = new AudioContext({ latencyHint: 'interactive' })
   context.onstatechange = settle
-  mix = new Mix(context, muted, volumes)
-  sounds = effects(mix)
-  music = new Music(mix)
+  desk = sound.open(context, muted, volumes)
   setInterval(pump, PUMP)
 }
 
@@ -85,7 +78,7 @@ export function setMuted(value: boolean): void {
   muted = value
   waiting = []
   remember('muted', value)
-  if (context) mix.mute(value)
+  if (context) desk.mute(value)
   changed()
 }
 
@@ -93,7 +86,7 @@ export const volume = (which: Volume): number => volumes[which]
 export function setVolume(which: Volume, value: number): void {
   volumes[which] = value
   remember('volumes', volumes)
-  if (context) mix.setVolume(which, value)
+  if (context) desk.volume(which, value)
 }
 
 /** The music asks this what the game is like. */
@@ -102,24 +95,24 @@ export function conduct(source: () => Mood): void { mood = source }
 /** Lets the music write its next beats. Runs by itself; exported for web/sound.mjs. */
 export function pump(): void {
   if (!live || !mood || document.hidden) return
-  if (muted || volumes.music === 0) music.stop()
-  else music.pump(mood())
+  desk.music(muted || volumes.music === 0 ? undefined : mood())
 }
 
 /** How near the camera is to the battle, 0 to 1. */
 export function setCloseness(value: number): void {
-  if (live) mix.closeness(value)
+  if (live) desk.closeness(value)
 }
 
-type Sounds = ReturnType<typeof effects>
-/** The sounds by name. One asked for before the browser allows sound waits for it briefly. */
-export const play = new Proxy({} as Sounds, {
-  get: (_, name: keyof Sounds) => (...values: number[]): void => {
+/** Sounds by name as functions of numbers, for a look's effects. One asked for before the browser allows sound waits for it briefly. */
+export const heard = <T extends object>(voices: () => T): T => new Proxy({} as T, {
+  get: (_, name) => (...values: number[]): void => {
     if (muted) return
-    const start = (): void => (sounds[name] as (...values: number[]) => void)(...values)
+    const start = (): void => (voices()[name as keyof T] as (...values: number[]) => void)(...values)
     if (live) return start()
     // A battle asks for hundreds a second.
     if (waiting.length >= MOST_WAITING) waiting.shift()
     waiting.push({ at: performance.now(), start })
   },
 })
+/** The sounds of the page itself. */
+export const play = heard(() => desk.page)

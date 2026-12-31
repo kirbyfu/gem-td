@@ -88,7 +88,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
         const at = HAND[i % 2]
         await game.click(at)
         assert.match(await game.text('#hand'), /→.*Slate/s)
-        const { plan, name } = await game.ask(([kind]) => ({ plan: window.gemtd.view.links.plan, name: kind }), [recipe.result])
+        const { plan, name } = await game.ask(([kind]) => ({ plan: window.gemtd.view.plan, name: kind }), [recipe.result])
         assert.equal(plan.result, name)
         assert.deepEqual(plan.used.toSorted((a, b) => a - b), [HAND[0], HAND[1]])
         if (i === 0) await both(game, 'slates-plan')

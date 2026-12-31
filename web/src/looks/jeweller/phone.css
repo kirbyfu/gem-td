@@ -1,0 +1,68 @@
+/* An upright phone: the wave and the draft in a strip at the top, the board under it, and below that a sheet for the chosen gem or
+   whatever else is open. The board keeps its place (framing.ts has the same sums), so that nothing ever lies over it. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #hud { --strip: 254px; --foot: 36px; --sheet: max(190px, 100% - var(--strip) - var(--foot) - 72vw); }
+  header { height: 46px; padding-right: 0; }
+  #stats > div { min-width: 50px; padding: 0 7px; }
+  #stats > div:first-child { border: 0; }
+
+  #round { left: 0; right: 0; top: 46px; width: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; padding: 3px 4px 0; }
+  #round > * { grid-column: 1 / 3; }
+  /* There are no keys. */
+  #hud kbd { display: none; }
+  #next { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(3, auto); column-gap: 8px; padding-bottom: 3px; }
+  #next > * { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #next h2 { font-size: 20px; }
+  #next .weak { grid-area: 1 / 2 / 4 / 3; margin: 0; }
+  #next .weak .icon { width: 40px; height: 40px; margin: -2px 5px -2px 0; }
+  #next .weak b { font-size: 17px; }
+
+  #hand { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  #hand .gem { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 52px; padding: 0 1px 3px; }
+  #hand .gem > .icon { position: absolute; left: 50%; top: 0; translate: -50%; width: 40px; height: 40px; margin: 0; }
+  #hand .gem b, #hand .better b { position: relative; display: block; padding: 0; font-size: 14.5px; line-height: 1; text-align: center; text-shadow: 0 1px 2px #0d0907, 0 0 3px #0d0907; }
+  #hand .gem b span { display: none; }
+  #hand .gem:not([data-grade]) b { font-size: 13px; white-space: normal; }
+  #hand .gem::after { position: absolute; left: 4px; top: 4px; font-size: 13px; }
+  /* What it can become, as a small picture in the corner. */
+  #hand .gem em { position: absolute; right: 1px; top: 1px; padding: 0; font-size: 0; }
+  #hand .gem em .icon { width: 22px; height: 22px; margin: 0; }
+  #hand .gem.next, #hand .gem.chosen, #hand .gem.pick:hover, #hand .gem.lit { translate: none; }
+  #hand .gem.next::before { left: 50%; top: -4px; translate: -50%; }
+
+  #ready { order: 0; display: flex; gap: 3px; max-height: 38px !important; overflow: auto hidden; }
+  .chip { flex: none; min-height: 38px; }
+  #main { min-height: 38px; }
+  #round:has(#ready:not(:empty, [hidden])) :is(#main, #ready) { grid-column: auto; }
+  #round:has(#ready:not(:empty, [hidden])) #main { order: -1; }
+  #round:has(#ready:not(:empty, [hidden])) :is(#next, #hand) { order: -2; }
+  #round > :is(#rocks, #level) { grid-column: auto; min-height: 32px; border-width: 0; overflow: hidden; }
+
+  /* In the place of the sheet while nothing is chosen. */
+  #luck, #hint, #odds { position: fixed; left: 0; right: 0; bottom: 0; }
+  #luck, #hint { height: var(--sheet); overflow-y: auto; padding: 4px 10px; background: var(--wood); border: 7px solid transparent; border-image: url(./tex/frame.svg) 16 / 16px; background-clip: border-box; background-origin: border-box; }
+  #luck { align-content: start; gap: 6px; }
+  #luck .types button { height: 34px; font-size: 14px; }
+  #round:has(#luck[hidden]) #hint { display: block; padding-top: 86px; font-size: 13px; }
+  #round:has(#luck[hidden]) #odds { display: block; z-index: 1; top: calc(100% - var(--sheet)); bottom: auto; padding: 10px 16px 0; }
+  #round:has(#luck:not([hidden])) #odds { display: none; }
+
+  #panel, #book, #settings, #dev, #hud.dev :is(#panel, #book) { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: var(--sheet); max-height: none; padding: 2px 8px 6px; overscroll-behavior: contain; }
+  #settings { align-content: start; }
+  /* Both want the sheet: the gem or the recipes have it until they are closed. */
+  #hud.dev:has(#panel:not([hidden]), #book:not([hidden])) #dev { visibility: hidden; }
+  #panel .action button, #panel #upgrade { min-height: 40px; }
+
+  #top, #hud.dev #top { left: 4px; right: 4px; top: var(--strip); }
+  #bottom, #hud.dev #bottom { left: 4px; right: 4px; bottom: calc(var(--sheet) + 1px); overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; pointer-events: auto; }
+  #bottom > * { flex: none; }
+  #groups button { height: 34px; }
+
+  /* A long name takes a second line. */
+  #end ol button { height: auto; min-height: 35px; }
+
+  #title { left: 0; right: 0; top: 36%; transform: none; white-space: normal; }
+  #title b { padding: 0 8px 6px; font-size: 38px; -webkit-text-stroke-width: 5px; }
+  #title span { padding: 5px 20px 6px; font-size: 17px; }
+  .lucky b { font-size: 34px; -webkit-text-stroke-width: 5px; }
+}

@@ -16,13 +16,13 @@ const GREAT_DIAMOND = 17
 
 /** Keeps in the page which gem each critical hit came from, as the simulation says, and answers where a number is wrong. */
 const watchDealers = () => {
-  const { numbers } = window.gemtd.view
+  const { numbers } = window.gemtd.picture
   const dealt = new Map()
   const take = window.gemtd.sim.takeEvents.bind(window.gemtd.sim)
   window.gemtd.sim.takeEvents = () => {
     const count = take()
     const e = window.gemtd.sim.events
-    for (let i = 0; i < count * 8; i += 8) if (e[i] === 20) dealt.set(e[i + 5] * 160 + e[i + 4] * 2, window.gemtd.view.numbers.clock.value)
+    for (let i = 0; i < count * 8; i += 8) if (e[i] === 20) dealt.set(e[i + 5] * 160 + e[i + 4] * 2, window.gemtd.picture.numbers.clock.value)
     return count
   }
   window.dealt = dealt
@@ -71,15 +71,15 @@ export const crits = (OUT) => ({
 
     /** Plays on without the page's clock until such a hit lands; answers where on the screen. */
     const wait = ({ size, kill }, close, cells) => game.ask(({ size, kill, close, cells }) => {
-      const { advance, game, sim, view } = window.gemtd
-      view.renderer.setAnimationLoop(null)
-      const { numbers } = view
+      const { advance, game, picture, sim, view } = window.gemtd
+      view.loop(null)
+      const { numbers } = picture
       numbers.clear()
       const forces = []
       for (let i = 0; i < 6000 && game.state.phase === 3; i++) {
         advance(1)
         // Struck in this step: it hasn't been drawn yet.
-        const one = numbers.shown.find((one) => one.struck === view.numbers.clock.value && numbers.sizeOf(one.force) === size && (!kill || one.kill))
+        const one = numbers.shown.find((one) => one.struck === picture.numbers.clock.value && numbers.sizeOf(one.force) === size && (!kill || one.kill))
         for (const one of numbers.shown) if (one.struck === numbers.clock.value) forces.push(`${Math.round(one.value)}: ${one.force.toFixed(2)}`)
         if (one) {
           if (close === 'edge') view.lookAt(one.x, one.z + view.distance * 0.3)
@@ -100,7 +100,7 @@ export const crits = (OUT) => ({
       for (const time of TIMES) {
         const frames = Math.round((time - at) * 0.06)
         await game.ask(async (frames) => {
-          const { advance, sim, view } = window.gemtd
+          const { advance, picture, sim, view } = window.gemtd
           for (let i = 0; i < frames; i++) {
             if (i % 2) advance(1)
             view.render(sim, i % 2 ? 0.5 : 1, 1 / 60)
@@ -147,16 +147,16 @@ export const crits = (OUT) => ({
     await game.ask(watchDealers)
     /** The most numbers at once, and the most that lie over each other, while the page plays for a while. */
     const watch = (frames) => game.ask(async (frames) => {
-      const { numbers } = window.gemtd.view
+      const { numbers } = window.gemtd.picture
       const seen = { most: 0, overlaps: 0, total: 0, wrong: [], gems: new Set() }
       for (let i = 0; i < frames; i++) {
         await new Promise(requestAnimationFrame)
-        const now = numbers.shown.filter((one) => one.until > window.gemtd.view.numbers.clock.value + 0.1)
+        const now = numbers.shown.filter((one) => one.until > window.gemtd.picture.numbers.clock.value + 0.1)
         seen.most = Math.max(seen.most, now.length)
         seen.total += now.length
         seen.wrong.push(...(window.misplaced?.() ?? []))
         for (const one of now) seen.gems.add(one.gem)
-        for (const one of now) for (const other of now) if (one.gem < other.gem && numbers.covers(one, other, window.gemtd.view.numbers.clock.value)) seen.overlaps++
+        for (const one of now) for (const other of now) if (one.gem < other.gem && numbers.covers(one, other, window.gemtd.picture.numbers.clock.value)) seen.overlaps++
       }
       return { ...seen, gems: [...seen.gems] }
     }, frames)
@@ -170,7 +170,7 @@ export const crits = (OUT) => ({
       for (const [end, width, height] of SIZES) {
         await page.setViewportSize({ width, height })
         await start(1)
-        await game.ask(() => { for (let i = 0; i < 400 && window.gemtd.view.numbers.count === 0; i++) window.gemtd.advance(5); window.gemtd.advance(150) })
+        await game.ask(() => { for (let i = 0; i < 400 && window.gemtd.picture.numbers.count === 0; i++) window.gemtd.advance(5); window.gemtd.advance(150) })
         await page.click(`[data-speed="${speed}"]`)
         // Pictures early on: at 8x the wave is soon over.
         const parts = [await watch(20)]
@@ -194,7 +194,7 @@ export const crits = (OUT) => ({
     assert.equal((await watch(60)).most, 0)
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
-    assert.equal(await game.ask(() => window.gemtd.view.numbers.on), false)
+    assert.equal(await game.ask(() => window.gemtd.picture.numbers.on), false)
     await game.ask(() => localStorage.removeItem('gemtd.numbers'))
 
     // Less motion: a number keeps its size and its place.
@@ -203,15 +203,15 @@ export const crits = (OUT) => ({
     await page.waitForFunction(() => window.gemtd)
     await start(1)
     const calm = await game.ask(() => {
-      const { advance, sim, view } = window.gemtd
-      view.renderer.setAnimationLoop(null)
-      for (let i = 0; i < 3000 && view.numbers.count === 0; i++) (advance(1), view.render(sim, 1, 1 / 30))
+      const { advance, picture, sim, view } = window.gemtd
+      view.loop(null)
+      for (let i = 0; i < 3000 && picture.numbers.count === 0; i++) (advance(1), view.render(sim, 1, 1 / 30))
       const sizes = new Set()
-      const at = view.numbers.batch.data
-      const first = view.numbers.shown.find((one) => one.until > view.numbers.clock.value)
+      const at = picture.numbers.batch.data
+      const first = picture.numbers.shown.find((one) => one.until > picture.numbers.clock.value)
       for (let i = 0; i < 20; i++) {
         view.render(sim, 1, 1 / 60)
-        if (first.until > view.numbers.clock.value) sizes.add(`${at[3]} ${at[5]}`)
+        if (first.until > picture.numbers.clock.value) sizes.add(`${at[3]} ${at[5]}`)
       }
       return sizes.size
     })

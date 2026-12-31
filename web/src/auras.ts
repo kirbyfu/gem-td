@@ -1,12 +1,10 @@
 // Which gems speed up or strengthen which: marks on the board for the selected gem, or for one about to be placed.
-import * as THREE from 'three/webgpu'
 import { isGem, kindAt, on, sim, view } from './game'
 import { only, onSelect } from './selection'
 import type { Reached } from './sim'
+import type { AuraSort } from './view'
 
-export const SPEED = new THREE.Color('#ff9fd8')
-export const DAMAGE = new THREE.Color('#b9a0ff')
-const colorOf = (kind: number): THREE.Color => (sim.kinds[kind]!.haste > 0 ? SPEED : DAMAGE)
+const sortOf = (kind: number): AuraSort => (sim.kinds[kind]!.haste > 0 ? 'speed' : 'damage')
 const reachOf = (anchor: number, kind: number): Reached[] => {
   const { haste, might } = sim.kinds[kind]!
   return haste > 0 || might > 0 ? sim.reach(anchor, kind) : []
@@ -16,15 +14,15 @@ let aimed: { anchor: number; kind: number } | undefined
 
 function draw(): void {
   const anchor = only()
-  if (aimed) view.links.aura = { ...aimed, sources: [], reached: reachOf(aimed.anchor, aimed.kind), color: colorOf(aimed.kind) }
+  if (aimed) view.aura = { ...aimed, sources: [], reached: reachOf(aimed.anchor, aimed.kind), sort: sortOf(aimed.kind) }
   else if (isGem(anchor)) {
     const { hasteFrom, rushFrom, mightFrom, slateHasteFrom, slateMightFrom, blessingFrom } = sim.buffs(anchor)
     const kind = kindAt(anchor)
-    const sources = [
-      { anchor: hasteFrom, color: SPEED }, { anchor: rushFrom, color: SPEED }, { anchor: slateHasteFrom, color: SPEED }, { anchor: mightFrom, color: DAMAGE }, { anchor: slateMightFrom, color: DAMAGE }, { anchor: blessingFrom, color: DAMAGE },
-    ].filter((source) => source.anchor >= 0)
-    view.links.aura = { anchor, sources, reached: reachOf(anchor, kind), color: colorOf(kind) }
-  } else view.links.aura = undefined
+    const sources = ([
+      { anchor: hasteFrom, sort: 'speed' }, { anchor: rushFrom, sort: 'speed' }, { anchor: slateHasteFrom, sort: 'speed' }, { anchor: mightFrom, sort: 'damage' }, { anchor: slateMightFrom, sort: 'damage' }, { anchor: blessingFrom, sort: 'damage' },
+    ] satisfies { anchor: number; sort: AuraSort }[]).filter((source) => source.anchor >= 0)
+    view.aura = { anchor, sources, reached: reachOf(anchor, kind), sort: sortOf(kind) }
+  } else view.aura = undefined
 }
 
 const gems = (count: number): string => `${count} ${count === 1 ? 'gem' : 'gems'}`
@@ -36,7 +34,7 @@ export function aimAura(anchor: number, kind = -1): string {
   draw()
   if (!aimed) return ''
   const { haste, might } = sim.kinds[kind]!
-  return haste > 0 || might > 0 ? `, reaches ${gems(view.links.aura!.reached.length)}` : ''
+  return haste > 0 || might > 0 ? `, reaches ${gems(view.aura!.reached.length)}` : ''
 }
 
 /** The same for a gem on the board, as a sentence. */

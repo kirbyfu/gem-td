@@ -1,24 +1,24 @@
-// What the simulation says has happened, as sound and motion.
-import { COMBINE_FLASH, play, SPECIAL_FLASH } from './audio'
-import { hearFrom, pan } from './audio-mood'
-import { worldX, worldZ } from './board'
-import { fireVoice, KIND_LOOKS } from './content'
-import { named } from './icons'
-import { $, make, number, retrigger, toast } from './dom'
+// What the simulation says has happened: read once here, told to the player in words, and handed to the look as moments for
+// picture and sound.
+import { setCloseness } from './audio'
+import { COLOURS, CREATURES, KIND_LOOKS } from './content'
 import * as crits from './crits'
-import * as feel from './feel'
+import { $, make, number, retrigger, toast } from './dom'
+import { fusionOf } from './fusion'
+import { game, look, on, RoundName, sim, view } from './game'
+import { named } from './icons'
+import { sizeOf } from './look'
 import { cheer, luckOf, luckyNews, wishedKind } from './luck'
-import { game, on, RoundName, sim, view } from './game'
 import * as report from './report'
 import { showEnd } from './screens'
 import { moved } from './selection'
-import { anchorAt, Event, EVENT, Shape } from './sim'
+import { anchorAt, Event, EVENT } from './sim'
 
-/** More events than this at once, as at high speed, get fewer sparks. */
+/** More events than this at once, as at high speed, are a crowd. */
 const CROWD = 250
 const BOSS = 6
-/** The gem type whose hits sound like a burst: the ruby. */
-const BURST = 5
+/** Milliseconds within which a kill goes on with a streak. */
+const STREAK = 1200
 
 let streak = 0
 let streakUntil = 0
@@ -26,236 +26,199 @@ let streakUntil = 0
 function handleEvents(): void {
   const count = sim.takeEvents()
   const e = sim.events
-  feel.begin(e, count, count > CROWD ? 0.4 : 1)
-  let rocks = 0
-  /** Seconds until they fall: a combine first draws its gems together. */
-  let settle = 0
+  const { moments } = look
+  moments.begin({ crowded: count > CROWD, ...fusionOf(e, count) })
   /** The biggest critical hit of these, which is the one to be heard. */
   let [worst, worstAt, fatal] = [-1, 0, false]
-  if (count > 0) hearFrom()
+  if (count > 0) setCloseness(view.hearFrom())
   for (let i = 0; i < count; i++) {
     const at = i * EVENT
     const event = e[at]!
     const a = e[at + 1]!
     const x = e[at + 2]!
     const y = e[at + 3]!
+    const [toX, toY] = [e[at + 4]!, e[at + 5]!]
     const value = e[at + 6]!
     const b = e[at + 7]!
     switch (event) {
       case Event.Placed:
         // Of one that came true the next event tells all.
         if (i + 1 < count && e[at + EVENT] === Event.Lucky) break
-        play.place(KIND_LOOKS[a]!.step, KIND_LOOKS[a]!.voice, pan(x))
-        feel.placed(a, x, y, b)
+        moments.placed(a, x, y, b)
         break
       case Event.Kept:
+        moments.kept(a, x, y, b)
+        break
+      case Event.Downgraded:
+        moments.downgraded(a, x, y, b)
+        break
       case Event.Combined:
-      case Event.Downgraded: {
-        const combined = event === Event.Combined
-        const { step, grand } = KIND_LOOKS[a]!
-        if (grand && combined) {
+        if (KIND_LOOKS[a]!.grand) {
           stoneMade(a, x, y, b)
-          settle = SPECIAL_FLASH
           break
         }
-        if (combined) {
-          play.combine(step)
-          settle = COMBINE_FLASH
-        }
-        else if (event === Event.Kept) play.keep(step)
-        else play.downgrade()
-        if (combined) toast(`Combined into ${named(a)}`)
-        if (combined) feel.combined(a, x, y, b)
-        else feel.kept(a, x, y, b)
+        moments.combined(a, x, y, b)
+        toast(`Combined into ${named(a)}`)
         break
-      }
       case Event.Rocked:
-        rocks++
         report.usedUp(b)
-        feel.rocked(x, y, b)
+        moments.rocked(x, y, b)
         break
       case Event.SpecialMade:
-        settle = SPECIAL_FLASH
+        report.specialMade(b)
         if (KIND_LOOKS[a]!.grand) {
-          report.specialMade(b)
           stoneMade(a, x, y, b)
           break
         }
-        play.special()
-        report.specialMade(b)
-        feel.specialMade(a, x, y, b)
+        moments.specialMade(a, x, y, b)
         toast(`${named(a)} is made`)
         break
       case Event.SlateTaken:
         report.usedUp(b)
-        feel.slateTaken(a, b)
+        moments.slateTaken(a, b)
         break
-      case Event.SlateMade: {
-        const combined = KIND_LOOKS[a]!.step === 1
-        if (combined) play.special()
-        else play.combine(2)
-        settle = combined ? SPECIAL_FLASH : COMBINE_FLASH
+      case Event.SlateMade:
         moved(value, b)
         report.moved(value, b)
         report.specialMade(b)
-        feel.slateMade(a, x, y, value, b)
+        moments.slateMade(a, x, y, value, b)
         toast(`${named(a)} is made`)
         break
-      }
-      case Event.Moved: {
-        const [toX, toY] = [e[at + 4]!, e[at + 5]!]
-        play.place(3, KIND_LOOKS[a]!.voice, pan(toX))
+      case Event.Moved:
         moved(value, b)
         report.moved(value, b)
-        feel.slateMoved(a, toX, toY, value, b)
-        view.numbers.follow(value, b, worldX(toX), worldZ(toY))
+        moments.slateMoved(a, toX, toY, value, b)
         break
-      }
-      case Event.Cast: {
-        const { shape } = sim.spells[value]!
-        if (shape === Shape.One) play.stun(pan(x))
-        else if (shape === Shape.Around) play.hit(BURST, pan(x))
-        else play.storm(BURST, pan(x))
-        feel.cast(a, value, x, y, e[at + 4]!, e[at + 5]!, b)
+      case Event.Cast:
+        moments.cast(a, value, x, y, toX, toY, b)
         break
-      }
       case Event.Blast:
-        play.hit(BURST, pan(x))
-        feel.blast(a, x, y, value)
+        moments.blast(a, x, y, value)
         break
       case Event.Upgraded:
-        play.upgrade()
-        feel.upgraded(a, x, y, b)
+        moments.upgraded(a, x, y, b)
         toast(`Upgraded to ${named(a)}`)
         break
       case Event.Cleared:
-        play.clear()
-        feel.cleared(x, y)
+        moments.cleared(x, y)
         break
       case Event.ChancesRaised:
-        play.chances()
+        moments.chancesRaised()
         toast(`Better chances from the next hand on: level ${a}`)
         break
       case Event.LuckRaised:
-        play.chances()
+        moments.chancesRaised()
         toast(value > 0 ? `Better luck: ${luckOf(a)} for each gem when you pick a lucky one` : 'The best chances, and Lucky Chance with them: pick a lucky gem before a draft')
         break
       case Event.Wished:
-        play.place(KIND_LOOKS[wishedKind(a)]!.step, a, 0)
+        moments.wished(wishedKind(a))
         toast(`${luckOf(game.state.luck)} for each gem to be ${named(wishedKind(a))}`)
         break
       case Event.Lucky:
-        play.lucky(KIND_LOOKS[a]!.voice, pan(x))
-        feel.lucky(a, value, x, y, b)
-        cheer(a, x, y, SPECIAL_FLASH)
+        moments.lucky(a, value, x, y, b)
+        cheer(a, x, y, look.flash.special)
         toast(luckyNews(a, value))
         break
       case Event.WaveStarted:
         report.waveStarted()
-        feel.waveStarted(a)
-        // The finale has a sound of its own.
-        if (a <= game.state.waves) play[sim.wave(a).boss ? 'boss' : 'wave']()
+        moments.waveStarted(a)
+        announce(a)
         break
       case Event.FinaleStarted:
-        play.finale()
+        moments.finaleStarted()
         toast('The finale: hurt it as much as you can before it gets to the end')
         break
       case Event.Spawned:
-        feel.spawned(a)
+        moments.spawned(a)
         break
-      case Event.Fired: {
-        play.fire(fireVoice(a), KIND_LOOKS[a]!.step, pan(x))
-        feel.fired(a, x, y, b)
+      case Event.Fired:
+        moments.fired(a, x, y, b)
         break
-      }
-      case Event.Hit: {
-        const splash = sim.kinds[a]!.splash
-        play.hit(splash > 0 ? BURST : KIND_LOOKS[a]!.voice, pan(x))
-        feel.hit(a, x, y, splash, b)
+      case Event.Hit:
+        moments.hit(a, x, y, b)
         if (e[at + EVENT] !== Event.Crit) crits.hit(value)
         break
-      }
       case Event.Beam:
-        if (feel.beam(a, x, y, e[at + 4]!, e[at + 5]!) && sim.kinds[a]!.chainStarts > 0) play.storm(KIND_LOOKS[a]!.shape, pan(x))
+        moments.beam(a, x, y, toX, toY)
         break
       case Event.Crit: {
         const kill = crits.kills(e, count, i)
-        const size = crits.crit(a, x, y, value, b, kill, anchorAt(e[at + 4]!, e[at + 5]!))
+        const force = crits.forceOf(a, value, kill)
+        const size = sizeOf(force)
+        moments.crit({ kind: a, from: anchorAt(toX, toY), x, y, damage: value, id: b, kill, force, size })
         if (size > worst || (size === worst && kill)) [worst, worstAt, fatal] = [size, x, kill]
         break
       }
       case Event.Stunned:
-        play.stun(pan(x))
-        feel.stunned(x, y)
+        moments.stunned(x, y)
         break
       case Event.Nova:
-        play.storm(KIND_LOOKS[a]!.shape, pan(x))
-        feel.nova(a, x, y, value)
+        moments.nova(a, x, y, value)
         break
       case Event.Lifted:
-        play.storm(KIND_LOOKS[a]!.shape, pan(x))
-        feel.lifted(a, x, y)
+        moments.lifted(a, x, y)
         break
       case Event.Toll:
         report.tolled(value)
         if (value === 0) break
-        play.leak()
-        feel.leaked(x, y)
+        moments.leaked(x, y)
         float(`−${value} ${value === 1 ? 'life' : 'lives'}`, x, y)
         retrigger($('hurt'), 'show')
         break
       case Event.GoldFound:
-        play.gold()
-        feel.goldFound(x, y, value, b)
+        moments.goldFound(x, y, value, b)
         break
       case Event.LevelUp:
-        play.level()
-        feel.levelled(a, x, y)
+        moments.levelled(a, x, y)
         break
-      case Event.Died: {
-        const boss = a >= BOSS
+      case Event.Died:
         streak = performance.now() < streakUntil ? streak + 1 : 0
-        streakUntil = performance.now() + 1200
-        play.death(Number(boss), streak, pan(x))
-        feel.paid(a, x, y, value, b)
-        feel.died(a, x, y, b)
+        streakUntil = performance.now() + STREAK
+        moments.died(a, x, y, b, value, streak)
         break
-      }
       case Event.Leaked:
-        report.leaked(e[at + 4]!, e[at + 5]!, value, b)
+        report.leaked(toX, toY, value, b)
         if (b === 0) break
-        play.leak()
-        feel.leaked(x, y)
+        moments.leaked(x, y)
         retrigger($('hurt'), 'show')
         break
       case Event.WaveEnded:
         // The finale is followed by its score.
         if (a > game.state.waves) break
-        play.waveEnd()
+        moments.waveEnded()
         toast(`${RoundName(a)} is over: ${number(sim.stats().waves[a - 1]!.gold)} gold earned`)
         report.show(a)
         break
       case Event.Scored:
-        play.scored()
+        moments.scored()
         report.dismiss()
         showEnd()
         break
       case Event.Lost:
-        play.lost()
+        moments.lost()
         report.show(a)
         showEnd()
         break
     }
   }
-  if (rocks > 0) play.rocks(rocks, settle)
-  if (worst >= 0) play.crit(worst, fatal, pan(worstAt))
+  if (worst >= 0) moments.critHeard(worst, fatal, worstAt)
+  moments.end()
 }
 
 /** The greatest thing there is to make, by either of its ways. */
 function stoneMade(kind: number, x: number, y: number, anchor: number): void {
-  play.divine()
-  feel.stoneMade(kind, x, y, anchor)
-  setTimeout(() => toast(`The ${named(kind)} is made`), SPECIAL_FLASH * 1000)
+  look.moments.stoneMade(kind, x, y, anchor)
+  setTimeout(() => toast(`The ${named(kind)} is made`), look.flash.special * 1000)
+}
+
+/** Shows the name of those who come alone. */
+function announce(wave: number): void {
+  const { colour, look: who } = sim.wave(wave)
+  if (who < BOSS) return
+  const title = $('title')
+  title.innerHTML = `<b>${CREATURES[who]!.name}</b><span>${who === BOSS ? 'It costs a life at every waystone' : 'It cannot die. Hurt it.'}</span>`
+  title.style.setProperty('--tint', COLOURS[colour]!.color)
+  retrigger(title, 'show')
 }
 
 /** A few words that rise from the board. */

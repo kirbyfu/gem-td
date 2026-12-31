@@ -221,7 +221,7 @@ def tourmaline(m, step):
 
 
 # What the game does with a jewel: a clarity above 2 lets it travel round the halo in a colour of its own, that of gem
-# type 8 * v (web/src/materials.ts).
+# type 8 * v (web/src/looks/classic/materials.ts).
 JEWEL = 3.0
 # Its radius.
 HALO = 0.63

@@ -35,11 +35,25 @@ In `web/src/`:
 | `actions.ts` | what a gem can become, and what Space does |
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
-| `events.ts`, `report.ts`, `coverage.ts` | sound and motion for events; leaks and best gems; the tinted route |
-| `view.ts`, `towers.ts`, `creatures.ts`, `afflictions.ts`, `shots.ts`, `marks.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
-| `models.ts`, `materials.ts`, `light.ts`, `post.ts` | the Blender models, gem shading, light on the board, bloom and grading |
-| `feel.ts`, `settings.ts` | how each event looks; shake and quality |
-| `audio*.ts` | effects, the live score, the mix and the volumes |
+| `events.ts`, `fusion.ts`, `crits.ts`, `report.ts` | reading events into words and moments for the look; which gems go into what; how big a crit is; leaks and best gems |
+| `route.ts`, `coverage.ts`, `preview.ts`, `auras.ts`, `fill.ts`, `slates.ts` | what is to be marked on the board; where the slates lie |
+| `view.ts` | camera, picking, and all that is pointed at or marked, as plain state |
+| `look.ts` | what a look has to bring, and which there are: [LOOKS.md](LOOKS.md) |
+| `audio.ts`, `audio-mood.ts`, `settings.ts` | when sound is allowed, volumes, the music's mood; shake, quality and the choice of the look |
+| `main.ts`, `app.ts` | the entry that starts the look loading; the page and its frame loop |
+
+In `web/src/looks/classic/`, the default look:
+
+| File | Holds |
+|---|---|
+| `index.ts`, `stage.ts` | puts it together; what its parts share |
+| `picture.ts`, `towers.ts`, `slates.ts`, `creatures.ts`, `afflictions.ts`, `shots.ts`, `marks.ts`, `links.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
+| `models.ts`, `materials.ts`, `light.ts`, `post.ts`, `icons.ts` | the Blender models, gem shading, light on the board, bloom and grading, pictures for the page |
+| `moments.ts`, `feel.ts`, `crits.ts`, `numbers.ts`, `coins.ts` | which sound and what sight each event has |
+| `sound.ts`, `audio-*.ts` | effects, the live score, the mix |
+| `*.css` | the page |
+
+`looks/plain/` is a stub for development: boxes and circles, to show that `look.ts` is all a look needs.
 
 - `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in about 10 s.
 - `mise run web:frames`: at the stress load in 2560x1440, sound on, script and GPU together take 13 ms (p99 about 17 ms, over the aim of 16) at
@@ -82,6 +96,13 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
+
+**Looks are swappable** ([LOOKS.md](LOOKS.md)): Classic, which is the default, and Jeweller (`looks/jeweller/`), chosen in the settings
+or with `?look=`. Next comes Nexus, from the prototype in `web/looks/nexus/` on the branch `look-prototypes`; then Classic goes.
+
+**Jeweller is done** but for the user's ears. `LOOK=jeweller mise run web:play` plays it, `node play-jeweller.mjs` in `web/` takes its own
+pictures. It holds 60 frames a second at 1600x900 in real waves but not at the stress load, where it draws fewer pixels. The middle
+of a big fight is busy, and the Endless One is hard to find among many gems at default zoom.
 
 **Next, milestone 4:** Swarm and Time modes, whose exact rules are in CONTENT.md. Waits for the user's "go".
 

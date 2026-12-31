@@ -1,0 +1,25 @@
+/* A large window shows the page as a window of 1600 x 900 does, only bigger. The steps are also in framing.ts. */
+#hud { --scale: 1; }
+@media (min-width: 1920px) and (min-height: 1080px) {
+  #hud { --scale: 1.2; }
+  /* As in a window of up to 940 px. */
+  #luck:not([hidden]) ~ #hint { display: none; }
+  #luck.choosing ~ #ready { max-height: 58px; }
+}
+@media (min-width: 2240px) and (min-height: 1260px) { #hud { --scale: 1.4; } }
+@media (min-width: 2560px) and (min-height: 1440px) { #hud { --scale: 1.6; } }
+@media (min-width: 2880px) and (min-height: 1620px) { #hud { --scale: 1.8; } }
+@media (min-width: 3200px) and (min-height: 1800px) { #hud { --scale: 2; } }
+@media (min-width: 3840px) and (min-height: 2160px) { #hud { --scale: 2.4; } }
+
+@media (min-width: 1920px) and (min-height: 1080px) {
+  header, #round, #bottom, #top, #title, #panel, #book, #settings, #dev, .dialog, .lucky b { zoom: var(--scale); }
+  /* The code gives the places of these in pixels of the window, which zoom would move: only what is in them grows. */
+  #becomes, #filling .first { padding: calc(2px * var(--scale)) calc(10px * var(--scale)) calc(3px * var(--scale)) calc(7px * var(--scale)); font-size: calc(17px * var(--scale)); }
+  #becomes .icon, #filling .first .icon { zoom: var(--scale); }
+  #filling .first kbd { font-size: calc(12px * var(--scale)); }
+  #filling > div:not(.first) .icon { width: calc(30px * var(--scale)); height: calc(30px * var(--scale)); }
+  #tag, #leg { padding: calc(2px * var(--scale)) calc(9px * var(--scale)) calc(3px * var(--scale)); font-size: calc(14px * var(--scale)); }
+  .leak { font-size: calc(13px * var(--scale)); }
+  .float { font-size: calc(20px * var(--scale)); }
+}

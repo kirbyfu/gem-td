@@ -20,7 +20,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
   }
   const selected = (game) => game.ask(() => [...window.gemtd.selection()])
   /** What the board shows of the action. */
-  const plan = (game) => game.ask(() => window.gemtd.view.links.plan)
+  const plan = (game) => game.ask(() => window.gemtd.view.plan)
   const sorted = (cells) => cells.toSorted((a, b) => a - b)
   const shift = async (game, act) => {
     await game.page.keyboard.down('Shift')
@@ -290,7 +290,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       const [aquamarine, chipped, perfect, black, lone] = [spot(0), spot(1), spot(2), spot(5), cellOf(14, 30)]
       await board(game, [CHIPPED_OPAL, 0, 1, 2, 3], [CHIPPED_AQUAMARINE, CHIPPED_OPAL, 28])
       await game.ask(([sends]) => { for (const one of sends) window.gemtd.dev.send(...one) }, [[[Dev.Put, black, 65], [Dev.TowerKills, aquamarine, 30], [Dev.Put, lone, 12]]])
-      const aura = () => game.ask(() => window.gemtd.view.links.aura)
+      const aura = () => game.ask(() => window.gemtd.view.aura)
       await game.click(aquamarine)
       const text = (await game.text('#panel')).replace(/\s+/g, ' ')
       assert.match(text, /Damage 8–12\.8 \+60%/)

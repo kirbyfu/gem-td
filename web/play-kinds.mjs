@@ -88,6 +88,8 @@ export const kinds = ({ placeHand, SMALL }) => ({
     await game.ask(([settle]) => (window.gemtd.dev.send(settle), window.gemtd.command(window.gemtd.Command.Start)), [Dev.Settle])
     assert.equal((await game.state()).phase, PHASE.WAVE)
     await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    // The page hears of its new size with the next frame.
+    await page.waitForTimeout(100)
     await game.click(cell)
     assert.equal(await heading(), 'Silver', 'a plain click counts nothing')
     await press(['Control'], () => game.click(cell))

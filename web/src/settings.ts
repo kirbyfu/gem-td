@@ -1,7 +1,9 @@
-// Settings of the picture: shaking, and how much to draw. Remembered between visits.
+// Settings of the picture: shaking, how much to draw, and which look the game has. Remembered between visits.
 import { play } from './audio'
-import { $, recall, remember } from './dom'
-import { view } from './game'
+import { $, button, recall, remember } from './dom'
+import { look, view } from './game'
+import { chosen as shown, LOOKS } from './look'
+import { changeLook } from './screens'
 
 /** What the picture gives up, step by step, to keep its pace: resolution first, then sparks. `most` is the pixels to fill before `scale`. */
 const LEVELS = [
@@ -27,15 +29,12 @@ function apply(): void {
   const { scale, most, detail } = LEVELS[level]!
   const full = Math.min(devicePixelRatio, 2)
   const fits = Math.sqrt(most / (innerWidth * innerHeight * full * full))
-  view.renderer.setPixelRatio(full * Math.min(1, fits) * scale)
-  view.effects.detail = detail
-  view.shaking = shake ? 1 : 0
+  view.setRatio(full * Math.min(1, fits) * scale)
+  look.picture.set({ detail, shake, numbers, coins })
   $('shake').innerHTML = `Screen shake <b>${shake ? 'On' : 'Off'}</b>`
   $('shake').setAttribute('aria-pressed', String(shake))
-  view.numbers.on = numbers
   $('numbers').innerHTML = `Damage numbers <b>${numbers ? 'Crits' : 'Off'}</b>`
   $('numbers').setAttribute('aria-pressed', String(numbers))
-  view.coins.on = coins
   $('coins').innerHTML = `Gold numbers <b>${coins ? 'On' : 'Off'}</b>`
   $('coins').setAttribute('aria-pressed', String(coins))
   $('quality').innerHTML = `Quality <b>${chosen < 0 ? `Auto (${LEVELS[level]!.name.toLowerCase()})` : LEVELS[level]!.name}</b>`
@@ -69,7 +68,7 @@ $('shake').onclick = () => {
   remember('shake', shake)
   play.click()
   apply()
-  view.jolt(0.3)
+  look.picture.jolt(0.3)
 }
 $('numbers').onclick = () => {
   numbers = !numbers
@@ -90,5 +89,13 @@ $('quality').onclick = () => {
   play.click()
   apply()
 }
+// With only one there is nothing to choose.
+$('looks').hidden = LOOKS.length < 2
+$('looks').append(...LOOKS.map((entry) => {
+  const one = button(`<b>${entry.name}</b><span>${entry.about}</span>`, () => { if (entry !== shown) changeLook(entry) }, entry === shown ? 'on' : '')
+  one.dataset.look = entry.id
+  one.setAttribute('aria-pressed', String(entry === shown))
+  return one
+}))
 addEventListener('resize', apply)
 apply()

@@ -1,6 +1,5 @@
 // Lucky Chance in the left column: the choice of a type before the first gem of a draft, what has become of it, and the
 // word over the gem that comes true. The simulation says when there can be a choice, and rolls only when a gem is placed.
-import './luck.css'
 import { QUALITY_NAMES, refusal, TYPES, KIND_LOOKS } from './content'
 import { $, button, make, number } from './dom'
 import { command, game, on, sim, view } from './game'
@@ -14,8 +13,8 @@ export const luckOf = (level: number): string => {
 }
 /** What a type is wished for as. */
 export const wishedKind = (type: number): number => type * QUALITIES + sim.luck(1).quality
-/** Pixels under the top of the window that the header needs. */
-const HEADER = 84
+/** Pixels that the word stays under the header. */
+const UNDER = 18
 
 /** Built once and then only changed, so that a press isn't lost to a redraw. */
 const [title, about, types] = [make('h3'), make('p'), make('div', 'types')]
@@ -60,7 +59,7 @@ export function cheer(kind: number, x: number, y: number, wait: number): void {
   const at = view.projectTile(x, y, 1.2)
   const word = make('div', 'lucky', '<b>Lucky!</b>')
   word.style.left = `${at.x}px`
-  word.style.top = `${Math.max(HEADER, at.y)}px`
+  word.style.top = `${Math.max(view.insets().top + UNDER, at.y)}px`
   word.style.setProperty('--tint', KIND_LOOKS[kind]!.color)
   word.style.setProperty('--wait', `${wait}s`)
   word.lastElementChild!.addEventListener('animationend', () => word.remove())

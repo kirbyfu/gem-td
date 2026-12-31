@@ -6,6 +6,8 @@ import { capture, checkKept, goOn, type Kept, type Save } from './save'
 import { groupList, putGroups } from './selection'
 
 const KEY = 'run'
+/** Under this the run waits for the page that takes this one's place in the tab. */
+const NEXT = 'gemtd.next'
 /** Milliseconds until a change is written, so that placing gems quickly writes once. */
 const PAUSE = 500
 
@@ -52,15 +54,19 @@ on('refresh', () => {
 
 function later(): void { timer ||= window.setTimeout(flush, PAUSE) }
 
+/** All of the run for the browser. A run is asked for its marks again, because a refused dev command makes it a dev run and changes nothing else. */
+function stored(save: Save): Stored {
+  const { dev, endless } = sim.state()
+  return { id, save, carry, dev, endless, groups: groupList(), speed: game.pace, auto: game.auto }
+}
+
 /** Writes the run down now, if there is something new. */
 export function flush(): void {
   clearTimeout(timer)
   timer = 0
   // A run that is over, or was only looked at, isn't worth keeping.
   if (id === '' || untouched !== undefined || !latest || ended()) return
-  // Asked again, because a refused dev command marks the run too and changes nothing else.
-  const { dev, endless } = sim.state()
-  const kept: Stored = { id, save: latest, carry, dev, endless, groups: groupList(), speed: game.pace, auto: game.auto }
+  const kept = stored(latest)
   const text = JSON.stringify(kept)
   if (text === written) return
   // Where nothing can be kept the game goes on without.
@@ -78,8 +84,9 @@ function drop(): void {
 }
 
 /** The run that can be continued. */
-export function kept(): Stored | undefined {
-  const raw = recall<Partial<Stored> | undefined>(KEY, undefined)
+export const kept = (): Stored | undefined => check(recall<Partial<Stored> | undefined>(KEY, undefined))
+
+function check(raw: Partial<Stored> | undefined): Stored | undefined {
   const checked = checkKept(raw)
   // Rounds that this mode doesn't have, from a damaged save. After the waves comes the finale.
   if (!raw || !checked || checked.save.wave > game.state.waves + 1) return undefined
@@ -90,14 +97,32 @@ export function kept(): Stored | undefined {
 /** Whether the kept run is the one on this page, just as it is here, so that it only has to be shown again. */
 export const isHere = (): boolean => written !== '' && !ended() && localStorage.getItem(`gemtd.${KEY}`) === written
 
-/** Goes on with a run and answers what the rules no longer allow. */
-export function resume(run: Stored): string[] {
+/** Leaves this run to the page that a reload brings, which goes on with it at once. During a wave that is the state from before it. */
+export function handOver(): void {
+  flush()
+  if (id === '' || !latest || ended()) return
+  // Where that isn't allowed the start screen offers the kept run.
+  try { sessionStorage.setItem(NEXT, JSON.stringify({ ...stored(latest), untouched: untouched !== undefined })) } catch { /* Then there is nothing to take over. */ }
+}
+/** The run that the page before this one has left, once. `untouched`: nothing has been done in it yet. */
+export function takeOver(): Stored & { untouched: boolean } | undefined {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(NEXT) ?? 'null') as (Partial<Stored> & { untouched?: boolean }) | null
+    sessionStorage.removeItem(NEXT)
+    const run = check(raw ?? undefined)
+    return run && { ...run, untouched: raw?.untouched === true }
+  } catch { return undefined }
+}
+
+/** Goes on with a run and answers what the rules no longer allow. One that is untouched doesn't replace the one that is kept. */
+export function resume(run: Stored & { untouched?: boolean }): string[] {
   let lost: string[] = []
   Object.assign(game, { speed: run.speed, pace: run.speed, auto: run.auto })
   startRun(run.save.seed, run.save.difficulty, run.save.mode, run.save.options, () => (lost = goOn(sim, run)))
   id = run.id
-  untouched = undefined
   putGroups(run.groups)
+  if (run.untouched) return lost
+  untouched = undefined
   // As it is now, which another page may see.
   flush()
   return lost
