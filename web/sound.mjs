@@ -1,5 +1,5 @@
 // Checks that the page can be heard: measures what reaches the speakers after real mouse, touch and keyboard
-// input, the level of every sound on its own, and the music. Serves the page itself. Usage: [LOOK=jeweller] node sound.mjs [--save] [part...]
+// input, the level of every sound on its own, and the music. Serves the page itself. Usage: [LOOK=nexus] node sound.mjs [--save] [part...]
 // With --save the rendered music and some effects are left as WAVs in build/audio/look (or audio-<look>/look), to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
@@ -15,7 +15,7 @@ const LOOKS = {
   jeweller: { sound: '/src/looks/jeweller/sound.ts', composer: '/src/looks/jeweller/audio-composer.ts', foreign: [0, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-jeweller' },
   nexus: { sound: '/src/looks/nexus/sound.ts', composer: '/src/looks/nexus/audio-composer.ts', foreign: [1, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-nexus' },
 }
-const look = process.env.LOOK ?? 'classic'
+const look = process.env.LOOK ?? 'jeweller'
 const own = LOOKS[look]
 if (!own) throw new Error(`no sounds of ${look}; there are ${Object.keys(LOOKS).join(', ')}`)
 

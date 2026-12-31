@@ -3,8 +3,8 @@
 The game can look and sound in more than one way. A look is a folder in `web/src/looks/`. It draws the board, makes the sounds, paints the
 pictures of the gems and styles the page. Rules, saves, scores, controls and words are the same in all of them. Only the chosen look is loaded.
 
-The player chooses in the settings, which only show the choice when there is more than one. That loads the page anew. `?look=classic` goes
-before the setting for one visit. The run goes on at once; a wave starts over, so it asks first (`changeLook` in `screens.ts`, `handOver` in `saved.ts`).
+The player chooses on the start screen or in the settings. That loads the page anew. The first in `LOOKS` is the default, Jeweller. `?look=classic` goes
+before the setting for one visit. From the settings the run goes on at once; a wave starts over, so it asks first (`changeLook` in `screens.ts`, `handOver` in `saved.ts`).
 
 ## What a look brings
 
@@ -49,9 +49,9 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 
 1. Copy `looks/plain/`, the least that works in some 300 lines. Give it an entry in `LOOKS` in `look.ts`, only for `import.meta.env.DEV` until it is done.
 2. Play with `mise run dev` and `?look=<id>`. The dev mode's scenarios (backtick) show every situation.
-3. `LOOK=<id> mise run web:play` plays the scenarios that don't look into Classic's own numbers and meshes. Pictures go to
+3. `LOOK=<id> mise run web:play` plays the scenarios, without `LOOK` with Jeweller. Seven look into Classic's own numbers and meshes and only run with it. Pictures go to
    `build/shots/<id>/`. `plain` is excused from fitting small windows, others aren't.
 4. `LOOK=<id> mise run web:frames` times it, if its picture has a `renderer`. The budget is in [DESIGN.md](DESIGN.md).
 
-In the console `gemtd.picture` is the look's own picture and `gemtd.view` the common state. `mise run web:sound` tests Classic's sounds
-and the common part of sound; `LOOK=jeweller` or `LOOK=nexus` before it those of that look. Other looks need an entry in `LOOKS` in `web/sound.mjs`.
+In the console `gemtd.picture` is the look's own picture and `gemtd.view` the common state. `mise run web:sound` tests Jeweller's sounds
+and the common part of sound; `LOOK=classic` or `LOOK=nexus` before it those of that look. Other looks need an entry in `LOOKS` in `web/sound.mjs`.

@@ -166,8 +166,14 @@ function ask(title: string, text: string, ...answers: HTMLElement[]): void {
 /** Changes how the game looks, which takes a new page. The run goes on there, but not a wave or the results. */
 export function changeLook({ id, name }: LookEntry): void {
   play.click()
+  const starting = !$('start').hidden
   const change = (): void => {
-    handOver()
+    if (starting) {
+      // The start screen comes back, with what is set there. It offers the run behind it, if there is one.
+      flush()
+      remember('difficulty', difficulty)
+      remember('slates', (options & Option.Slates) !== 0)
+    } else handOver()
     const to = new URL(location.href)
     to.searchParams.delete('look')
     // A browser that keeps nothing has to be told by the address.
@@ -176,7 +182,7 @@ export function changeLook({ id, name }: LookEntry): void {
     location.reload()
   }
   const back = button('Keep playing <kbd>Esc</kbd>', close)
-  if (!$('start').hidden) change()
+  if (starting) change()
   else if (game.state.phase === Phase.Wave) ask(`Change to ${name}?`, 'The page loads anew and this wave starts over. All from before it stays.', button(`Change to ${name}`, change, 'go'), back)
   else if (ended()) ask(`Change to ${name}?`, 'The page loads anew. This run is over, so its results and board are gone then.', button(`Change to ${name}`, change, 'go'), back)
   else change()

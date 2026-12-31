@@ -26,7 +26,7 @@ dir = "{{config_root}}/web"
 run = "pnpm exec vite build"
 
 [tasks."web:play"]
-description = "Play the page served by `mise run dev` with real input in a headless browser; screenshots go to build/shots"
+description = "Play the page served by `mise run dev` with real input in a headless browser; screenshots go to build/shots/<look>"
 depends = ["web:install"]
 dir = "{{config_root}}/web"
 usage = 'arg "[scenario]" var=#true help="Names of scenarios in web/play.mjs, default all"'

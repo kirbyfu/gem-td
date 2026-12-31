@@ -93,5 +93,31 @@ export const looks = ({ cellOf, placeHand }) => ({
     await loaded
     await drawn()
     assert.deepEqual([await now(), await starts()], ['plain', true])
+
+    // On the start screen the choice leaves everything as it is set there.
+    const change = async (look) => {
+      const loaded = page.waitForEvent('load')
+      await page.click(`#skins [data-look=${look}]`)
+      await loaded
+      await drawn()
+      assert.deepEqual([await now(), await starts()], [look, true])
+    }
+    await page.click('#difficulties button:nth-child(3)')
+    await page.click('#slates')
+    await change('jeweller')
+    assert.equal(await page.locator('#difficulties button').nth(2).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('#slates').getAttribute('aria-checked'), 'true')
+    // The look that is on already does nothing, least of all begin a run.
+    await page.click('#skins .on')
+    assert.equal(await starts(), true)
+    // A run behind the start screen isn't lost, and is offered instead of begun.
+    await page.click('#play')
+    await game.click(cellOf(4, 27))
+    before = await run()
+    await page.click('#restart')
+    await page.click('#ask button:nth-of-type(3)')
+    await change('nexus')
+    await page.click('#continue')
+    assert.deepEqual(await run(), before)
   },
 })

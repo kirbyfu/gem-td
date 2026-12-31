@@ -42,7 +42,7 @@ In `web/src/`:
 | `audio.ts`, `audio-mood.ts`, `settings.ts` | when sound is allowed, volumes, the music's mood; shake, quality and the choice of the look |
 | `main.ts`, `app.ts` | the entry that starts the look loading; the page and its frame loop |
 
-In `web/src/looks/classic/`, the default look:
+In `web/src/looks/classic/`, the first look:
 
 | File | Holds |
 |---|---|
@@ -97,12 +97,14 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
 
-**Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen in the settings or with `?look=`: Classic (the default), Jeweller and Nexus. Classic goes once
-the user has played the other two. The prototypes, with the unused Storybook, are on the branch `look-prototypes`.
+**Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen on the start screen, in the settings or with `?look=`: Jeweller (the default, which the user liked
+best), Nexus and Classic. The prototypes, with the unused Storybook, are on the branch `look-prototypes`.
+`LOOK=<id> mise run web:play` plays one, `node play-<id>.mjs` in `web/` takes the pictures of Jeweller and Nexus. Both hold 60 frames a second at 1600x900
+in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight is busy in both, and the Endless One is hard to
+find deep in a maze.
 
-**Jeweller and Nexus are done** but for the user's ears. `LOOK=<id> mise run web:play` plays them, `node play-<id>.mjs` in `web/` takes their own
-pictures. Both hold 60 frames a second at 1600x900 in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight
-is busy in both, and the Endless One is hard to find deep in a maze.
+**Nexus needs better qualities:** the six of a type look too much alike, Flawed and Normal above all, and are told by counting dots. The user wants each quality
+to be known by its model: another form, not the same one bigger or with more dots.
 
 **Next, milestone 4:** Swarm and Time modes, whose exact rules are in CONTENT.md. Waits for the user's "go".
 

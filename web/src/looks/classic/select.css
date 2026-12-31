@@ -62,6 +62,9 @@
 #slates em { min-width: 40px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-style: normal; text-align: center; color: var(--dim); border: 1px solid var(--edge); }
 #slates.on em { color: #10231b; background: var(--good); border-color: transparent; }
 #slate-run { padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #59606f; color: #eef2ff; }
+#skins { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+#skins b { font-weight: 400; color: var(--dim); }
+#skins button { padding: 6px 12px; font-size: 13px; }
 #book-slates { display: grid; gap: 5px; margin-top: 12px; }
 .or { font-style: normal; opacity: 0.7; }
 #move { width: 100%; padding: 6px 8px; }
@@ -88,4 +91,10 @@
   #start .choices { margin-top: 12px; }
   #start #continue { margin-top: 6px; padding-block: 7px; }
   #slates { margin-top: 9px; padding-block: 7px; }
+}
+/* Beside the title, where there is no room for a row of its own. */
+@media (max-height: 760px) and (min-width: 760px) {
+  #skins { position: absolute; top: 18px; right: 28px; margin: 0; }
+  #skins b { display: none; }
+  #skins button { padding: 4px 9px; font-size: 12px; }
 }

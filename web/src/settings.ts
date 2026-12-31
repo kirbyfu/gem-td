@@ -2,7 +2,7 @@
 import { play } from './audio'
 import { $, button, recall, remember } from './dom'
 import { look, view } from './game'
-import { chosen as shown, LOOKS } from './look'
+import { chosen as shown, LOOKS, type LookEntry } from './look'
 import { changeLook } from './screens'
 
 /** What the picture gives up, step by step, to keep its pace: resolution first, then sparks. `most` is the pixels to fill before `scale`. */
@@ -91,11 +91,17 @@ $('quality').onclick = () => {
 }
 // With only one there is nothing to choose.
 $('looks').hidden = LOOKS.length < 2
-$('looks').append(...LOOKS.map((entry) => {
-  const one = button(`<b>${entry.name}</b><span>${entry.about}</span>`, () => { if (entry !== shown) changeLook(entry) }, entry === shown ? 'on' : '')
+const choice = (entry: LookEntry, text: string): HTMLButtonElement => {
+  const one = button(text, () => { if (entry !== shown) changeLook(entry) }, entry === shown ? 'on' : '')
+  // On the start screen it would begin the run otherwise.
+  one.type = 'button'
   one.dataset.look = entry.id
+  one.title = entry.about
   one.setAttribute('aria-pressed', String(entry === shown))
   return one
-}))
+}
+$('looks').append(...LOOKS.map((entry) => choice(entry, `<b>${entry.name}</b><span>${entry.about}</span>`)))
+// The same on the start screen, in short.
+$('skins').querySelector('.joined')!.append(...LOOKS.map((entry) => choice(entry, entry.name)))
 addEventListener('resize', apply)
 apply()

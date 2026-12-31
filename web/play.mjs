@@ -1,7 +1,7 @@
 // Plays the real page in a headless browser with mouse, keyboard and fingers, checks what came of it in the
 // simulation, and takes screenshots. Needs `mise run dev` running.
-// Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots)
-// `LOOK=plain` plays another look, without the scenarios that examine what Classic draws; then they go to build/shots/plain.
+// Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots/<look>)
+// It plays Jeweller, or the look in `LOOK=`. The scenarios that examine what Classic draws only run with `LOOK=classic`.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { FIRST_SLATE, NONE, ROUNDS } from '../scripts/sim.mjs'
@@ -21,7 +21,7 @@ import { looks } from './play-looks.mjs'
 import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 
-const OUT = new URL(LOOK === 'classic' ? '../build/shots/' : `../build/shots/${LOOK}/`, import.meta.url).pathname
+const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
 const PAGES = 3
 const SMALL = [1280, 720]
 const EASY = 0

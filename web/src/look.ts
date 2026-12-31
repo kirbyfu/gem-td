@@ -190,10 +190,11 @@ export interface Desk {
 
 export interface LookEntry { id: string; name: string; about: string; load(): Promise<{ open(stage: Stage): Promise<Look> }> }
 
+/** The first is the one that the game has until another is chosen. */
 export const LOOKS: readonly [LookEntry, ...LookEntry[]] = [
-  { id: 'classic', name: 'Classic', about: 'Glowing gems on dark slate', load: () => import('./looks/classic/index') },
   { id: 'jeweller', name: 'Jeweller', about: 'Cut stones in gold, on a workbench', load: () => import('./looks/jeweller/index') },
   { id: 'nexus', name: 'Nexus', about: 'Living crystals in a temple of basalt', load: () => import('./looks/nexus/index') },
+  { id: 'classic', name: 'Classic', about: 'Glowing gems on dark slate', load: () => import('./looks/classic/index') },
   // Boxes and circles, which show that a look can be written against this file alone.
   ...(import.meta.env.DEV ? [{ id: 'plain', name: 'Plain', about: 'Boxes, for trying things out', load: () => import('./looks/plain/index') }] : []),
 ]

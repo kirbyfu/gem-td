@@ -77,7 +77,7 @@ with the game's own material and angle.
 
 1. Change the script, run `art:build` and `art:sheet`, and look at the PNG: silhouette, hidden parts, contrast.
 2. With `mise run dev` running: `mise run web:play gallery` shows every gem, special and creature as the game draws
-   them, `mise run web:play moments` the big moments frame by frame. Pictures go to `build/shots`.
+   them, `mise run web:play moments` the big moments frame by frame. Pictures go to `build/shots/<look>`.
 3. `mise run web:play tiers` puts all 48 gems on the board, in colour (`tiers-colour.png`) and as black silhouettes, in
    order, shuffled (answers in `tiers.txt`) and beside the specials. The tier has to be plain from the silhouette alone.
    It also measures how much of the screen each tier covers, and fails if a step is under 25%. Icons keep that order, with
@@ -128,7 +128,7 @@ To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of e
   lives use A sharp. The music is a waltz at 88, B minor in a wave.
 - **Room:** clips are dry. `audio-mix.ts` adds a small room to the effects, less of it the nearer the camera is, and a larger one to the music.
 - `flash` in the look's `framing.ts` and `GATHER`, `SPECIAL_GATHER` in `sounds.py` are the same times: the gathering ends just before them.
-- `cd web && LOOK=jeweller mise exec -- node sound.mjs` measures it as it does Classic. `--save` leaves WAVs in `build/audio-jeweller/look`.
+- `cd web && LOOK=jeweller mise exec -- node sound.mjs` measures it, as it does the others. `--save` leaves WAVs in `build/audio-jeweller/look`.
 - **Fonts** are cut and renamed by `mise exec -- uv run tools/page/jeweller-fonts.py`, which needs the network; the results are in the repository.
 
 ## Nexus's picture

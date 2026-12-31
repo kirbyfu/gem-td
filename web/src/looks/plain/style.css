@@ -61,6 +61,7 @@ header h1 { display: none; }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .cards button, #slates { display: grid; text-align: left; }
 #slates { width: 100%; margin-top: 8px; }
+#skins { display: flex; gap: 8px; margin-top: 8px; }
 .big { font-size: 34px; }
 #end .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 #end ol { list-style: none; padding: 0; }
