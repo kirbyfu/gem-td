@@ -1,6 +1,6 @@
 // Checks that the page can be heard: measures what reaches the speakers after real mouse, touch and keyboard
 // input, the level of every sound on its own, and the music. Serves the page itself. Usage: [LOOK=jeweller] node sound.mjs [--save] [part...]
-// With --save the rendered music and some effects are left as WAVs in build/audio/look (or audio-jeweller/look), to listen to.
+// With --save the rendered music and some effects are left as WAVs in build/audio/look (or audio-<look>/look), to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
@@ -13,6 +13,7 @@ const SILENT = -70
 const LOOKS = {
   classic: { sound: '/src/looks/classic/sound.ts', composer: '/src/looks/classic/audio-composer.ts', foreign: [1, 3, 6, 8, 11], flash: { combine: 0.24, special: 0.4 }, bars: 8, off: 0.12, files: 'audio' },
   jeweller: { sound: '/src/looks/jeweller/sound.ts', composer: '/src/looks/jeweller/audio-composer.ts', foreign: [0, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-jeweller' },
+  nexus: { sound: '/src/looks/nexus/sound.ts', composer: '/src/looks/nexus/audio-composer.ts', foreign: [1, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-nexus' },
 }
 const look = process.env.LOOK ?? 'classic'
 const own = LOOKS[look]
@@ -363,8 +364,9 @@ function keepWav(name, base64) {
 // ---------- Every sound alone, and a crowd of them ----------
 
 async function effects() {
-  const page = await studio()
-  const levels = await page.evaluate(async (save) => {
+  // Hundreds of renderings: several pages share the sounds, and one more has the crowds.
+  const SHARES = 4
+  const measured = await Promise.all(Array.from({ length: SHARES + 1 }, async (_, share) => (await studio()).evaluate(async ({ share, shares, save }) => {
     const types = [0, 1, 2, 3, 4, 5, 6, 7]
     const specials = Array.from({ length: 14 }, (_, i) => 8 + i)
     /** Sounds of moments that matter; those of every shot, which have to stay well below them; and the rest. */
@@ -382,9 +384,12 @@ async function effects() {
     const tonal = ['place', 'keep', 'combine', 'downgrade', 'special', 'divine', 'upgrade', 'chances', 'lucky', 'wave', 'finale', 'scored', 'lost', 'waveEnd', 'gold', 'level', 'crit']
     const rows = []
     const random = Math.random
-    for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {
+    let turn = 0
+    if (share < shares) for (const [group, sounds] of Object.entries({ important, frequent, occasional, faint })) {
       for (const [name, ...args] of sounds) {
-        const row = { group, name: [name, ...args].join(' '), peak: 0, quietest: Infinity, loudest: 0, foreign: 0 }
+        const order = turn++
+        if (order % shares !== share) continue
+        const row = { order, group, name: [name, ...args].join(' '), peak: 0, quietest: Infinity, loudest: 0, foreign: 0 }
         // Which of its clips a sound plays, and how far off pitch, is drawn by lot: four fixed draws reach them all.
         for (const draw of tonal.includes(name) ? [0.125, 0.375, 0.625, 0.875] : [0.125, 0.875]) {
           Math.random = () => draw
@@ -399,6 +404,7 @@ async function effects() {
         rows.push(row)
       }
     }
+    if (share < shares) return { rows }
     const battle = (play, at) => {
       for (let i = 3; i < 170; i++) at(i / 30, () => {
         for (const shape of [...types, ...specials]) play.fire(shape, 5, 0)
@@ -439,7 +445,8 @@ async function effects() {
       hails.push([rate, Math.sqrt(power(await audible(buffer), 0.5, 3.5)), peak(buffer), save && packed(buffer)])
     }
     return { rows, crowd: peak(crowd), rates, hails, wav: save && packed(crowd) }
-  }, save)
+  }, { share, shares: SHARES, save })))
+  const levels = { ...measured.at(-1), rows: measured.flatMap(({ rows }) => rows).sort((a, b) => a.order - b.order) }
   keepWav('crowd', levels.wav)
   const loudest = Math.max(...levels.rows.filter((row) => row.group === 'frequent').map((row) => db(row.loudest)))
   const FITS = {

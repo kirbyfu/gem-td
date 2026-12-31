@@ -25,6 +25,16 @@ run = "blender --background --factory-startup --python-exit-code 1 --python tool
 sources = ["tools/art/jeweller/*.py", "tools/art/jeweller/sources/*"]
 outputs = ["build/art/jeweller/cuts.json", "build/art/jeweller/*.pack"]
 
+[tasks."art:nexus"]
+description = "Sculpt and bake the models of the look Nexus and lay out its maps, in build/art/nexus; skipped while tools/art/nexus is unchanged"
+dir = "{{config_root}}"
+run = [
+  "blender --background --factory-startup --python-exit-code 1 --python tools/art/nexus/build.py --",
+  "uv run --locked --script tools/art/nexus/pack.py",
+]
+sources = ["tools/art/nexus/*.py", "tools/art/nexus/*.lock", "tools/art/nexus/sources/*"]
+outputs = ["build/art/nexus/*.json", "build/art/nexus/*.bin", "build/art/nexus/*.webp"]
+
 [tasks."art:sheet"]
 description = "Render all models of a GLB on one sheet, to look them over"
 dir = "{{config_root}}"
@@ -44,6 +54,13 @@ dir = "{{config_root}}"
 run = "uv run --locked --script tools/audio/jeweller/build.py"
 sources = ["tools/audio/dsp.py", "tools/audio/jeweller/*.py", "tools/audio/jeweller/*.lock", "tools/audio/jeweller/sources.json", "tools/audio/jeweller/sources/*.ogg"]
 outputs = ["build/audio-jeweller/clips.json"]
+
+[tasks."audio:nexus"]
+description = "Mix the sounds of the look Nexus from its recordings to build/audio-nexus, and check them; skipped while the scripts and recordings are unchanged"
+dir = "{{config_root}}"
+run = "uv run --locked --script tools/audio/nexus/build.py"
+sources = ["tools/audio/dsp.py", "tools/audio/nexus/*.py", "tools/audio/nexus/*.lock", "tools/audio/nexus/sources.json", "tools/audio/nexus/sources/*.ogg"]
+outputs = ["build/audio-nexus/clips.json"]
 
 [tasks."audio:look"]
 description = "Spectrograms and WAVs of the named sounds, in build/audio/look"

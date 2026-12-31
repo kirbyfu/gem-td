@@ -1,0 +1,203 @@
+/* What opens at the right: the chosen gem, the recipes, the settings and the dev mode. */
+#panel, #book { position: absolute; right: var(--gap); top: calc(var(--bar) + 14px); width: 254px; max-height: calc(100% - var(--bar) - var(--foot) - 38px); overflow-y: auto; padding: 12px 14px 14px; }
+/* Nothing to press below it. */
+#hud:has(#main[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 28px); }
+#panel h2, #book h2, #settings h2, #dev h2 { font: 400 21px/1.15 var(--capitals); -webkit-text-stroke: 0.35px; }
+#panel p, #book p { margin: 6px 0 10px; font-size: 13.5px; line-height: 1.4; color: var(--soft); }
+#panel h3 { margin: 13px 0 6px; padding-top: 10px; border-top: 1px solid var(--faint); font: 600 14px/1.15 var(--sans); color: var(--bronze); }
+#panel h3 .icon { width: 32px; height: 32px; }
+#panel table { width: 100%; font-size: 13.5px; line-height: 1.35; border-collapse: collapse; }
+#panel td { padding: 3px 0; vertical-align: baseline; border-top: 1px solid rgb(255 255 255 / 6%); }
+#panel td:first-child { color: var(--dim); white-space: nowrap; padding-right: 8px; }
+#panel td + td { text-align: right; font-weight: 600; font-size: 14px; }
+#panel td em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+#panel s { font-weight: 400; color: var(--dim); }
+#panel > button { width: 100%; margin: 0 0 6px; }
+#panel .raised { color: var(--good); }
+#panel .compare { margin-bottom: 8px; }
+
+/* The gem itself, in light of its own colour, from edge to edge. */
+.gem-name { --well: 148px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 10px; }
+.gem-name::before { content: ''; grid-area: 1 / 1; height: var(--well); margin: -12px -14px 11px; border-bottom: 1px solid color-mix(in srgb, var(--tint) 45%, transparent); background: radial-gradient(70% 100% at 50% 78%, color-mix(in srgb, var(--tint) 42%, transparent), transparent 78%), linear-gradient(rgb(6 6 6 / 72%), rgb(6 6 6 / 55%)), var(--rock); }
+.gem-name .icon { grid-area: 1 / 1; z-index: 1; justify-self: center; width: 152px; height: 152px; margin: -11px 0 0; }
+.gem-name .rank { margin-top: 5px; display: flex; align-items: center; gap: 9px; font: 500 13.5px/1.2 var(--sans); -webkit-text-stroke: 0; color: var(--soft); }
+.gem-name .rank:not([data-word=''])::before { content: attr(data-word); }
+.gem-name .steps i { width: 17px; }
+
+#panel .action { margin-bottom: 8px; }
+#panel h2 + .action { margin-top: 11px; }
+#panel .action button, #panel #upgrade { position: relative; width: 100%; min-height: 42px; padding: 6px 36px 6px 13px; font: 600 15.5px/1.15 var(--sans); text-align: left; }
+#panel :is(.action button, #upgrade) kbd { position: absolute; right: 13px; top: 50%; translate: 0 -50%; }
+#panel .action button:has(.icon) { padding-left: 54px; }
+#panel .action button .icon { position: absolute; left: 5px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; margin: 0; }
+/* The one that the board shows. */
+#panel .action.shown { box-shadow: -14px 0 0 -11px #f3dcb8; }
+#panel .goes { margin: 6px 1px 0 5px; }
+#panel .goes .named { color: var(--bone); }
+#panel .goes + div { margin-top: 6px; }
+#panel .tiles { display: flex; gap: 4px; margin: 5px 0; }
+#panel .tiles button { flex: 1; display: grid; justify-items: center; padding: 3px 1px 5px; font-size: 12.5px; line-height: 1.1; }
+#panel .tiles .icon { width: 42px; height: 42px; margin: -1px 0; }
+#panel .part { margin: 0 0 9px; padding: 3px 0 4px 11px; border-left: 2px solid var(--bronze); font-size: 13.5px; color: var(--soft); }
+#panel .part button { width: 100%; margin-top: 7px; padding: 6px; }
+#move { width: 100%; }
+.choice { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; }
+.choice button { flex: 1 1 30%; padding: 6px 4px; font-size: 13.5px; }
+.kinds { display: grid; gap: 2px; margin: 8px 0; }
+.kinds button { display: flex; align-items: center; min-height: 34px; padding: 0 9px 0 4px; }
+.kinds .icon { width: 32px; height: 32px; margin-block: -3px; }
+.kinds b { margin-left: auto; font-weight: 600; }
+.becomes { list-style: none; padding: 0; }
+.becomes li { position: relative; min-height: 46px; margin-bottom: 8px; padding-left: 52px; }
+.becomes li > .icon { position: absolute; left: -5px; top: -3px; width: 52px; height: 52px; margin: 0; }
+.becomes b { font-weight: 600; font-size: 15px; line-height: 1.2; }
+small > span { margin-right: 6px; }
+small .icon { width: 23px; height: 23px; margin: -6px 2px -4px 0; }
+small .have { color: var(--good); }
+small .have::after { content: ' ✓'; }
+.or { font-style: normal; opacity: 0.85; }
+.buffs { list-style: none; padding: 0; font-size: 13.5px; line-height: 1.3; }
+.buffs li { display: grid; grid-template-columns: 28px 1fr; align-items: center; min-height: 26px; }
+.buffs .icon { width: 29px; height: 29px; margin: -3px 0 -3px -4px; }
+/* The colours of the marks on the board. */
+.buffs b { font-weight: 600; color: #ffd58f; }
+.buffs .speed { color: #ffaedd; }
+.buffs .damage { color: #c9b5ff; }
+.buffs .star { font-style: normal; color: #ffd58f; text-align: center; width: 22px; }
+#panel .none { margin: 7px 0; font-size: 13px; }
+#panel .reach { margin: 6px 0 7px; font-size: 13.5px; }
+
+/* ---------- Recipes ---------- */
+#book { width: 272px; }
+#book > p { margin-right: 4px; }
+#book-list, #book-slates { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: -14px; }
+#book-slates { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+#book-slates > :is(h2, p) { margin-inline: 14px; }
+.recipe { position: relative; min-height: 70px; padding: 10px 12px 10px 78px; border-top: 1px solid rgb(255 255 255 / 7%); transition: background-color 0.15s; }
+.recipe h3 { font: 600 15.5px/1.2 var(--sans); }
+.recipe h3 .icon { position: absolute; left: 7px; top: 2px; width: 66px; height: 66px; margin: 0; }
+.recipe:hover { background-color: rgb(255 238 212 / 8%); }
+.recipe.ready { cursor: pointer; background-color: rgb(165 217 155 / 9%); box-shadow: inset 3px 0 var(--good); }
+.recipe.ready:hover { background-color: rgb(165 217 155 / 15%); }
+.recipe small { line-height: 20px; }
+.recipe small .icon { width: 22px; height: 22px; margin: -4px 3px -4px 0; vertical-align: -4px; }
+.recipe button { width: 100%; margin-top: 8px; padding: 6px 4px; }
+.among .types { display: flex; margin-left: -3px; }
+.among .types > span { margin-right: 0; }
+.among .types .icon { width: 25px; height: 25px; margin-right: -2px; }
+.among .types > span:not(.have) { opacity: 0.3; filter: grayscale(0.7); }
+.among .types > .have::after { content: none; }
+.among b { color: var(--bone); white-space: nowrap; }
+
+/* ---------- Settings ---------- */
+#settings { position: absolute; z-index: 4; right: var(--gap); top: calc(var(--bar) + 14px); width: 266px; max-height: calc(100% - var(--bar) - 28px); overflow-y: auto; display: grid; gap: 3px; padding: 13px 14px 12px; }
+#settings h2 { margin-bottom: 8px; }
+#settings > button { display: flex; justify-content: space-between; align-items: center; min-height: 36px; padding: 3px 11px; }
+#settings > button b { font-weight: 600; color: #f0c48c; }
+#settings #dev-toggle { order: 2; margin-top: 8px; }
+#settings label { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 12px; min-height: 36px; color: var(--soft); }
+#settings input { appearance: none; width: 100%; min-width: 0; height: 24px; margin: 0; padding: 0; border: 0; box-shadow: none; cursor: pointer; background: linear-gradient(rgb(211 164 112 / 60%), rgb(211 164 112 / 60%)) center / 100% 2px no-repeat; }
+#settings input::-webkit-slider-thumb { appearance: none; width: 10px; height: 22px; background: var(--metal); clip-path: polygon(0 0, 65% 0, 100% 20%, 100% 100%, 35% 100%, 0 80%); }
+#settings input::-moz-range-thumb { width: 10px; height: 22px; border: 0; border-radius: 0; background: var(--metal); clip-path: polygon(0 0, 65% 0, 100% 20%, 100% 100%, 35% 100%, 0 80%); }
+#looks { order: 1; display: grid; gap: 3px; margin-top: 9px; }
+#looks h3 { margin-bottom: 3px; font: 600 14px/1.3 var(--sans); color: var(--bronze); }
+#looks button { display: grid; gap: 1px; padding: 8px 11px 9px; text-align: left; }
+#looks button b { font: 400 16.5px/1.15 var(--capitals); -webkit-text-stroke: 0.3px; }
+#looks span { font-weight: 400; font-size: 13px; line-height: 1.3; color: var(--dim); }
+#looks .on span { color: var(--soft); }
+#looks .on { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 var(--bronze); }
+
+/* ---------- Dev mode: a column at the right that the camera leaves free (`dock` in dev-panel.ts). Above the dialogs, so that a
+   scenario can be opened from the start screen. ---------- */
+#dev { --head: 122px; position: absolute; z-index: 3; right: var(--gap); top: calc(var(--bar) + 14px); width: 254px; max-height: calc(100% - var(--bar) - 26px); display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 10px; pointer-events: auto; }
+#dev > * { flex: none; }
+#dev h2 { font-size: 17px; line-height: 24px; }
+#dev h3 { margin: 11px 0 5px; font: 600 14px/1.1 var(--sans); color: var(--bronze); }
+#dev p { font-size: 13px; line-height: 1.35; color: var(--soft); }
+#dev button { padding: 5px 8px; font-size: 13.5px; line-height: 1.3; }
+#dev .close { top: 4px; right: 4px; padding: 0; font-size: 21px; }
+#dev .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+#dev .pair button { padding-inline: 4px; white-space: nowrap; }
+#dev .row { display: grid; grid-template-columns: 1fr auto; gap: 3px; }
+#dev small { font-size: 12px; font-weight: 400; line-height: 1.2; }
+#dev input, #dev select, #dev textarea { pointer-events: auto; min-width: 0; width: 100%; margin: 0; padding: 5px 8px; font: 500 13.5px/1.35 var(--sans); color: var(--bone); background: #0c0c0c; border: 1px solid var(--faint); border-radius: 0; user-select: text; }
+#dev textarea { resize: vertical; font: 12px/1.3 ui-monospace, monospace; }
+#dev-tabs button { flex: 1; }
+#dev #dev-body { flex: 0 1 auto; overflow-y: auto; margin: 0 -7px 0 -2px; padding: 2px 7px 2px 2px; scrollbar-width: thin; scrollbar-color: #7a6248 transparent; }
+/* The panel of a gem and the recipes take the place of the pages. */
+#hud.dev:has(#panel:not([hidden]), #book:not([hidden])) #dev-body { display: none; }
+#hud.dev :is(#panel, #book) { width: 254px; top: calc(var(--bar) + 14px + var(--head) + 6px); max-height: calc(100% - var(--bar) - var(--head) - 32px); }
+#dev-slots { display: grid; gap: 3px; margin: 6px 0; }
+#dev-slots .row button:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; overflow: hidden; white-space: nowrap; }
+#dev-when, #dev-text { margin-top: 6px; }
+#dev-text button { width: 100%; margin-top: 4px; }
+#dev [data-page=run] { display: grid; gap: 6px; }
+#dev label { display: grid; grid-template-columns: 1fr 128px; align-items: center; font-size: 13.5px; color: var(--soft); }
+#dev [data-page=run][hidden] { display: none; }
+#dev-endless { display: flex; justify-content: space-between; }
+/* What the pointer is on must not move away when the text over it grows. */
+#dev-tool { min-height: 56px; margin-bottom: 4px; }
+#dev-tool b { color: var(--bone); }
+#dev-kinds .tiers { display: grid; grid-template-columns: 1fr repeat(6, 25px); align-items: center; gap: 1px; margin-top: 1px; font-size: 13px; color: var(--soft); }
+#dev-kinds .pair { margin-bottom: 6px; }
+#dev .tiers button { width: 25px; height: 25px; padding: 0; }
+#dev .tiers button.on { box-shadow: inset 0 0 0 1.5px var(--focus); }
+#dev .tiers .icon { display: block; width: 25px; height: 25px; margin: 0; }
+#dev .special { display: block; width: 100%; margin-top: 2px; padding: 3px 6px; text-align: left; }
+#dev .special:not(.first) { margin-left: 14px; width: calc(100% - 14px); }
+#dev .special.first { margin-top: 6px; }
+
+@media (max-height: 860px) {
+  /* The picture beside the name, so that what can be done stays in view. */
+  .gem-name { --well: 70px; grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: auto auto; }
+  .gem-name::before { grid-area: 1 / 1 / 3 / 3; margin-bottom: 9px; background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 34%, transparent), transparent 88%), linear-gradient(rgb(6 6 6 / 62%), rgb(6 6 6 / 48%)), var(--rock); }
+  .gem-name .icon { grid-area: 1 / 1 / 3 / 2; align-self: center; width: 76px; height: 76px; margin: -20px -8px 0 -12px; }
+  .gem-name > span { grid-area: 1 / 2; align-self: end; margin-top: -4px; }
+  .gem-name .rank { grid-area: 2 / 2; align-self: start; margin: 4px 0 22px; }
+  .gem-name:not(:has(.rank)) > span { grid-row: 1 / 3; align-self: center; margin-top: -20px; }
+  .gem-name .steps i { width: 13px; }
+  #panel h2.gem-name { font-size: 18.5px; line-height: 1.05; }
+}
+@media (max-width: 1400px) {
+  #panel, #book { top: calc(var(--bar) + 10px); width: 226px; max-height: calc(100% - var(--bar) - var(--foot) - 26px); padding: 10px 11px; }
+  #hud:has(#main[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 18px); }
+  #panel h2, #book h2, #settings h2 { font-size: 18.5px; }
+  .gem-name { --well: 112px; }
+  .gem-name::before { margin: -10px -11px 9px; }
+  .gem-name .icon { width: 117px; height: 117px; margin-top: -10px; }
+  #panel p, #book p { font-size: 13px; line-height: 1.32; margin: 4px 0 7px; }
+  #panel h3 { margin: 9px 0 4px; padding-top: 7px; }
+  #panel table { font-size: 13px; line-height: 1.25; }
+  #panel td { padding: 2px 0; }
+  #panel td + td { font-size: 13.5px; }
+  #panel > button { margin-bottom: 5px; }
+  #panel .action { margin-bottom: 6px; }
+  #panel .action button, #panel #upgrade { min-height: 37px; padding: 4px 30px 4px 10px; font-size: 14.5px; }
+  #panel .action button:has(.icon) { padding-left: 47px; }
+  #panel .action button .icon { left: 4px; width: 40px; height: 40px; }
+  .choice button { padding: 5px 6px; font-size: 13px; }
+  .buffs { font-size: 13px; }
+  .becomes li { margin-bottom: 5px; padding-left: 47px; }
+  .becomes li > .icon { width: 47px; height: 47px; }
+  .becomes b { font-size: 14.5px; }
+  small { font-size: 12.5px; line-height: 1.3; }
+  #book { width: 240px; }
+  #book-list, #book-slates { margin-inline: -11px; }
+  .recipe { min-height: 60px; padding: 8px 8px 8px 65px; }
+  .recipe h3 { font-size: 15px; }
+  .recipe h3 .icon { left: 4px; width: 58px; height: 58px; }
+  #settings { top: calc(var(--bar) + 10px); max-height: calc(100% - var(--bar) - 18px); width: 250px; padding: 10px 11px; }
+  #dev { --head: 116px; top: calc(var(--bar) + 10px); width: 222px; max-height: calc(100% - var(--bar) - 18px); padding: 6px 7px 7px; }
+  #dev button { font-size: 13px; }
+  #dev label { grid-template-columns: 1fr 104px; }
+  #dev .tiers { font-size: 12.5px; grid-template-columns: 1fr repeat(6, 21px); }
+  #dev .tiers button { width: 21px; height: 23px; }
+  #dev .tiers .icon { width: 21px; height: 21px; }
+  #hud.dev :is(#panel, #book) { width: 222px; top: calc(var(--bar) + 10px + var(--head) + 4px); max-height: calc(100% - var(--bar) - var(--head) - 22px); }
+}
+@media (max-width: 1400px) and (max-height: 860px) {
+  .gem-name { --well: 62px; }
+  .gem-name .icon { width: 68px; height: 68px; margin: -17px -8px 0 -11px; }
+  .gem-name .rank { margin: 3px 0 18px; }
+  #panel h2.gem-name { font-size: 17px; }
+}

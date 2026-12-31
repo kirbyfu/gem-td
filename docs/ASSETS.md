@@ -131,6 +131,31 @@ To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of e
 - `cd web && LOOK=jeweller mise exec -- node sound.mjs` measures it as it does Classic. `--save` leaves WAVs in `build/audio-jeweller/look`.
 - **Fonts** are cut and renamed by `mise exec -- uv run tools/page/jeweller-fonts.py`, which needs the network; the results are in the repository.
 
+## Nexus's picture
+
+`mise run art:nexus` (6 minutes, skipped while `tools/art/nexus/` is unchanged) writes `build/art/nexus/`, 7.4 MB, loaded only with that look.
+
+- `cradles.py`, `creatures.py` and `world.py` describe the models as solids that melt into each other; `kit.py` turns them into a fine mesh, bakes it onto a
+  coarse one and gives each vertex its joint; `pack.py` lays out the maps and the slabs of the floor.
+- One model only: `mise exec -- blender --background --factory-startup --python tools/art/nexus/build.py -- endless`, then `uv run --locked --script tools/art/nexus/pack.py`.
+- A model has to stay inside the box given to `Sculpt`, or it is cut off flat.
+- Crystals have no model here: `crystals.ts` grows them, and its shader follows the light through them.
+- The simple copies (`~`) are for when a tile has fewer than 58 pixels, as with the whole board in view. From there the wells of light tell the type by their outline.
+- `cd web && mise exec -- node play-nexus.mjs [scenario]` photographs everything the look shows, to `build/shots/nexus-3d/`.
+
+## Nexus's sound and page
+
+As Jeweller's, in `tools/audio/nexus/` (recordings 4.3 MB), with `mise run audio:nexus` to `build/audio-nexus` (3.1 MB) and `LOOK=nexus` for `sound.mjs`. What differs:
+
+- **Key:** E minor. Effects stay on E G A B D; the music adds F sharp and C, and keeps C off the accents of its tune. Only `leak` and the last lives use F.
+- **Music:** 4/4 at 56, a section is 69 seconds. Bowed metal has the tune. Drums rest in every fourth bar, and in the calm one phrase of four is without strings.
+- **Low strings:** their fifth overtone is a major third and is filtered out, or E minor would sound major on small speakers.
+- **Lows:** a blow is loud by its stone and metal; `weight` lies under it. More of it only makes the limiter press the rest down.
+- **Halls:** 1.9 seconds for effects, 3.6 for music, the second built with the first note.
+- **Fonts:** `mise exec -- uv run tools/page/nexus-fonts.py`.
+- **Pictures of the page** in its main states and sizes: `cd web && mise exec -- node shots-nexus-page.mjs [state] --size=1600x900,390x844 --contrast`, which also lists text
+  below 12 px or a contrast of 4.5.
+
 ## Gotchas
 
 - Run Blender through mise with `--factory-startup --python-exit-code 1`. Without the second flag a

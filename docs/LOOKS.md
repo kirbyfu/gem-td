@@ -54,4 +54,4 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 4. `LOOK=<id> mise run web:frames` times it, if its picture has a `renderer`. The budget is in [DESIGN.md](DESIGN.md).
 
 In the console `gemtd.picture` is the look's own picture and `gemtd.view` the common state. `mise run web:sound` tests Classic's sounds
-and the common part of sound; `LOOK=jeweller` before it those of Jeweller. Other looks need an entry in `LOOKS` in `web/sound.mjs`.
+and the common part of sound; `LOOK=jeweller` or `LOOK=nexus` before it those of that look. Other looks need an entry in `LOOKS` in `web/sound.mjs`.

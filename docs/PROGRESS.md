@@ -97,12 +97,12 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
 
-**Looks are swappable** ([LOOKS.md](LOOKS.md)): Classic, which is the default, and Jeweller (`looks/jeweller/`), chosen in the settings
-or with `?look=`. Next comes Nexus, from the prototype in `web/looks/nexus/` on the branch `look-prototypes`; then Classic goes.
+**Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen in the settings or with `?look=`: Classic (the default), Jeweller and Nexus. Classic goes once
+the user has played the other two. The prototypes, with the unused Storybook, are on the branch `look-prototypes`.
 
-**Jeweller is done** but for the user's ears. `LOOK=jeweller mise run web:play` plays it, `node play-jeweller.mjs` in `web/` takes its own
-pictures. It holds 60 frames a second at 1600x900 in real waves but not at the stress load, where it draws fewer pixels. The middle
-of a big fight is busy, and the Endless One is hard to find among many gems at default zoom.
+**Jeweller and Nexus are done** but for the user's ears. `LOOK=<id> mise run web:play` plays them, `node play-<id>.mjs` in `web/` takes their own
+pictures. Both hold 60 frames a second at 1600x900 in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight
+is busy in both, and the Endless One is hard to find deep in a maze.
 
 **Next, milestone 4:** Swarm and Time modes, whose exact rules are in CONTENT.md. Waits for the user's "go".
 

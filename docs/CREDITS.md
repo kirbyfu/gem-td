@@ -92,3 +92,59 @@ Each licence was read at the source's own page in December 2026. The recordings 
 - [Classic Glass Hit-C6](https://freesound.org/s/865789/) by CAT-FOX_ALEX: `ping`
 - [UI Hover Micro Swish](https://freesound.org/s/878248/) by Qvantor: `swish`
 - [Singing Bowl Strike](https://freesound.org/s/879800/) by Qvantor: `bowl`
+
+## Nexus, picture
+
+**Stone** of the floor, rocks and pillars (CC0, read at its page in December 2026), scaled down in `tools/art/nexus/sources/`, from [Poly Haven](https://polyhaven.com/license)
+
+- [Dark Rock](https://polyhaven.com/a/dark_rock) by Amal Kumar: `dark-rock.webp`, `dark-rock-n.webp`
+
+All models, signs and shaders are made here.
+
+## Nexus, page and sound
+
+Each licence was read at the source's own page in December 2026. The recordings are cut from their originals by `tools/audio/nexus/fetch.py`;
+`sources.json` beside it has the address, checksum and cut of each.
+
+**Fonts** (OFL 1.1, licence texts in `web/src/looks/nexus/fonts/` and in the build). Subset and renamed by `tools/page/nexus-fonts.py`.
+
+- [Aboreto](https://github.com/google/fonts/tree/main/ofl/aboreto) by Dominik Jáger, shipped as "Nexus Capitals"
+- [Barlow Semi Condensed](https://github.com/google/fonts/tree/main/ofl/barlowsemicondensed) by Jeremy Tribby, shipped as "Nexus Sans"
+
+**Texture of the page** (CC0), evened and scaled down from [Poly Haven](https://polyhaven.com/license)
+
+- [Dark Rock](https://polyhaven.com/a/dark_rock) by Amal Kumar: `tex/basalt.webp`
+
+**Instruments** (CC0)
+
+- [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios: bowed vibraphone, hand chimes, bass drum, timpani, cymbals, brake drums, anvil
+- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios: cellos, contrabass, trombone, tuba, gong, giant drum
+
+**Recordings from Freesound** (CC0), with the names they have in `tools/audio/nexus/sources/`
+
+- [Big Boom](https://freesound.org/s/189779/) by unfa: `boom`
+- [Acid Bubbling.wav](https://freesound.org/s/202094/) by spookymodem: `acid`
+- [Bowed Cymbal 1 - Low.wav](https://freesound.org/s/215571/) by bendavisdrumguy: `bowlow`
+- [Glass Shards 2](https://freesound.org/s/221536/) by unfa: `shards`
+- [drone7_bowed_cymbal3.wav](https://freesound.org/s/372207/) by decembered: `bowdrone`
+- [S020_Rock_Impact_Mono.wav](https://freesound.org/s/385938/) by Pól: `impact`
+- [Dry Concrete.wav](https://freesound.org/s/449932/) by Amanda1004: `grind`
+- [Electric zap.wav](https://freesound.org/s/512471/) by michael_grinnell: `zap`
+- [Lighting a Fire](https://freesound.org/s/534702/) by plasterbrain: `fire`
+- [anvil - sound effect](https://freesound.org/s/567466/) by JLopez5000: `anvil-1`
+- [Long Crackle 04.wav](https://freesound.org/s/582631/) by ironcross32: `arc`
+- [2022-01-14-crystal-bell-08.flac](https://freesound.org/s/614832/) by arseniiv: `crystal`
+- [ROCKImpt_Brick25_InMotionAudio_FREESampleSunday.wav](https://freesound.org/s/702860/) by InMotionAudio: `brick`
+- [Stone crash](https://freesound.org/s/711657/) by discofield: `crash`
+- [ICEBrk_Break04_InMotionAudio_FREESampleSunday](https://freesound.org/s/719973/) by InMotionAudio: `icebreak`
+- [thunder sharp dry crack 2](https://freesound.org/s/721072/) by cognito perceptu: `thunder`
+- [Sizzle Zaps](https://freesound.org/s/726474/) by Canakinsound: `sizzle-*`
+- [Move Stone Rune 4](https://freesound.org/s/743246/) by qubodup: `move`
+- [Glass break hammer](https://freesound.org/s/784151/) by loganzsound: `glasshit`
+- [Metal Plate Hit 6](https://freesound.org/s/784157/) by loganzsound: `plate`
+- [Electricity 01](https://freesound.org/s/805189/) by mrspivey: `sparks`
+- [Closeup Thunder Strike 01](https://freesound.org/s/840628/) by loganzsound: `strike`
+- [Ice, break, crack, squeak, close-up, small, sheet](https://freesound.org/s/855116/) by Oldome: `crack-*`
+- [Subterranean Deep Sub-Bass Rumble Drop](https://freesound.org/s/856174/) by brktkrgll: `rumble`
+- [Stone on Stone Hit](https://freesound.org/s/858891/) by xtra1: `stone-*`
+- [ELECArc_Sparking Electricity Bed](https://freesound.org/s/871766/) by harrisonlace: `arcbed`

@@ -1,0 +1,7 @@
+/* The page as Nexus shows it, in the order in which one goes over the other. */
+@import './base.css';
+@import './board.css';
+@import './panel.css';
+@import './screens.css';
+@import './large.css';
+@import './phone.css';

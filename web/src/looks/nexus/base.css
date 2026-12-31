@@ -1,0 +1,288 @@
+/* The page as Nexus shows it: thin plates of worn basalt, hairlines of bronze, names cut in wide capitals. Colour is left to the
+   gems. Nothing glows. What any look needs is in web/src/style.css.
+   This file: the materials, the bar at the top, the left column, and the draft at the foot of the page. */
+
+@font-face { font-family: 'Nexus Capitals'; src: url(./fonts/capitals.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nexus Sans'; src: url(./fonts/sans-400.woff2) format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Nexus Sans'; src: url(./fonts/sans-500.woff2) format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Nexus Sans'; src: url(./fonts/sans-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
+
+:root {
+  --capitals: 'Nexus Capitals', 'Nexus Sans', serif;
+  --sans: 'Nexus Sans', system-ui, sans-serif;
+  --bone: #f1e8da;
+  --soft: #d2c9bb;
+  --dim: #aaa195;
+  --bronze: #d3a470;
+  --line: rgb(211 164 112 / 34%);
+  --faint: rgb(255 255 255 / 9%);
+  --dark: #0a0a0b;
+  --good: #a5d99b;
+  --bad: #ff9c80;
+  --focus: #ffdcae;
+  --rock: url(./tex/basalt.webp) 0 0 / 512px;
+  --plate: linear-gradient(172deg, rgb(33 31 30 / 88%), rgb(17 16 16 / 91%) 45%, rgb(12 12 12 / 93%)), var(--rock);
+  --edge: inset 0 1px rgb(255 246 232 / 15%), inset 0 0 0 1px rgb(255 246 232 / 6%);
+  --cast: 0 12px 30px rgb(0 0 0 / 55%), 0 2px 4px rgb(0 0 0 / 55%);
+  --metal: linear-gradient(174deg, #edc894, #d2a06a 45%, #b98753);
+  --cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* What the camera leaves free: framing.ts. */
+  --gap: 16px;
+  --column: 226px;
+  --bar: 48px;
+  --foot: 80px;
+  color-scheme: dark;
+  font: 500 14px/1.35 var(--sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--bone);
+}
+html, body { background: #060606; }
+#loading { background: radial-gradient(rgb(26 24 23 / 80%), #060606 65%), var(--rock); font: 400 54px/1 var(--capitals); letter-spacing: 0.16em; text-indent: 0.16em; color: var(--bone); }
+#loading::after { content: ''; position: absolute; top: calc(50% + 52px); width: 240px; height: 1px; background: linear-gradient(90deg, transparent, var(--bronze), transparent); animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { from { scale: 0.2 1; } }
+
+header, #round, #panel, #book, #settings, #dev, .dialog, #groups.editing { background: var(--plate); box-shadow: var(--edge), var(--cast); }
+#panel, #book, #dev, #settings, .dialog, #ready, #end ol, #end .ranking, #end .side, #end .columns { scrollbar-width: thin; scrollbar-color: #7a6248 transparent; }
+
+/* ---------- Buttons ---------- */
+button {
+  font: 500 14px/1.2 var(--sans); font-variant-numeric: tabular-nums lining-nums; color: var(--soft); background: rgb(255 246 232 / 5%); border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--faint);
+  padding: 7px 12px; cursor: pointer; transition: color 0.14s, background-color 0.14s, box-shadow 0.14s;
+}
+button:hover:not(:disabled) { color: #fff8ec; background-color: rgb(255 238 212 / 12%); box-shadow: inset 0 0 0 1px rgb(255 238 212 / 22%); }
+button:active:not(:disabled) { translate: 0 1px; background-color: rgb(0 0 0 / 40%); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled { color: #9b9388; background: none; cursor: default; }
+button.on { color: var(--bone); background-color: rgb(211 164 112 / 18%); box-shadow: inset 0 0 0 1px var(--line), inset 0 -2px var(--bronze); }
+/* The one thing to do now: a slab of bronze with two corners struck off. */
+button.go {
+  position: relative; color: #1c1208; background: var(--metal); clip-path: var(--cut); box-shadow: inset 0 1px rgb(255 248 232 / 65%), inset 0 -2px rgb(74 44 16 / 42%); font-weight: 600; transition: filter 0.14s, translate 0.1s;
+}
+button.go:hover:not(:disabled) { color: #120a03; background: var(--metal); box-shadow: inset 0 1px rgb(255 248 232 / 65%), inset 0 -2px rgb(74 44 16 / 42%); filter: brightness(1.12); }
+button.go:active:not(:disabled) { background: var(--metal); filter: brightness(0.88); }
+/* Its outline would be cut off with the corners. */
+button.go:focus-visible { outline: 2px solid #2b1a0a; outline-offset: -5px; }
+button.go:disabled { color: #a89e90; background: rgb(211 164 112 / 10%); box-shadow: none; }
+kbd { font: 500 12px/1 var(--sans); margin-left: 6px; color: var(--dim); }
+.go kbd { color: #452a10; }
+button:disabled kbd { color: inherit; }
+button svg { display: block; margin: auto; }
+.joined { display: flex; gap: 1px; }
+.close { position: absolute; z-index: 2; right: 4px; top: 4px; width: 30px; height: 30px; padding: 0 !important; background: none; box-shadow: none; font: 400 22px/1 var(--sans); color: var(--dim); }
+
+.icon { display: inline-block; flex: none; width: 24px; height: 24px; margin: -6px 4px -4px 0; vertical-align: -5px; }
+.named { display: inline-block; white-space: nowrap; }
+.dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 0 1px; background: var(--tint); vertical-align: 1px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.good { color: var(--good) !important; }
+.bad { color: var(--bad) !important; }
+small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+/* The quality of a gem as six steps (dress.ts). */
+.steps { display: inline-flex; gap: 3px; }
+.steps i { width: 11px; height: 3px; background: rgb(255 255 255 / 15%); }
+.steps i.on { background: color-mix(in oklab, var(--tint) 78%, white); }
+
+/* ---------- The bar ---------- */
+header { position: absolute; left: 0; right: 0; top: 0; height: var(--bar); display: flex; align-items: center; padding: 0 8px 0 20px; box-shadow: inset 0 -1px var(--line), 0 8px 26px rgb(0 0 0 / 50%); }
+h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowrap; -webkit-text-stroke: 0.45px; }
+#stats { display: flex; margin-left: 26px; }
+#stats > div { display: flex; align-items: baseline; gap: 9px; padding: 0 20px; border-left: 1px solid var(--faint); }
+#stats dt { font-size: 13px; font-weight: 400; color: var(--dim); }
+#stats dd { font-size: 19px; line-height: 24px; white-space: nowrap; transform-origin: 0 60%; }
+#stats #gold { color: #f0c48c; }
+#stats dd.bump { animation: bump 0.32s var(--ease); }
+#stats dd.low { color: var(--bad); }
+@keyframes bump { 30% { transform: translateY(-3px); color: #fff; } }
+#dev-run, #slate-run { margin-left: 14px; padding: 2px 8px; box-shadow: inset 0 0 0 1px var(--line); font: 500 12.5px/1.3 var(--sans); color: var(--soft); }
+#dev-run { color: #ffb996; }
+#dev-run + #slate-run:not([hidden]) { margin-left: 6px; }
+
+#controls { display: flex; align-items: center; margin-left: auto; height: 100%; }
+#controls button { position: relative; height: 100%; padding: 0 11px; background: none; box-shadow: none; font-size: 14.5px; white-space: nowrap; }
+#controls .joined { gap: 0; height: 100%; margin-right: 9px; padding-right: 9px; border-right: 1px solid var(--faint); }
+#controls .joined button { min-width: 40px; padding: 0 4px; font-size: 16px; }
+#controls button::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: var(--bronze); scale: 0 1; transition: scale 0.28s var(--ease); }
+#controls button:hover::after { scale: 0.35 1; }
+#controls button.on { color: #fff4e2; }
+#controls button.on::after { scale: 1 1; }
+#controls button:not(.on) { color: #bab1a4; }
+#controls button:hover:not(.on) { color: var(--bone); }
+#controls button:focus-visible { outline-offset: -4px; }
+/* As wide as its longest text: the first press changes it, and must not move the button being pressed. */
+#controls #mute { width: 98px; }
+#controls #settings-toggle { width: 42px; padding: 0; }
+#controls #settings-toggle svg { stroke-width: 1.6; }
+
+/* ---------- Left column: what comes, and what helps ---------- */
+/* No filter, transform or backdrop-filter here: the hand and the main button are placed in the window from inside it. */
+#round { position: absolute; left: var(--gap); top: calc(var(--bar) + 14px); width: var(--column); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 12px 10px; }
+#next { display: grid; font-size: 13.5px; line-height: 1.35; }
+#next h2 { font: 400 20px/1.15 var(--capitals); letter-spacing: 0.02em; -webkit-text-stroke: 0.35px; }
+#next p { color: var(--soft); }
+#next p b { font-weight: 600; font-size: 15px; color: var(--bone); }
+#next .dim { order: 1; margin-top: 2px; font-size: 13px; color: var(--dim); }
+/* The gem that hurts it, in its colour, from edge to edge of the plate. */
+#next .weak { order: 2; display: flex; align-items: center; gap: 9px; margin: 9px -12px -1px; padding: 4px 12px; border: solid var(--faint); border-width: 1px 0; background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 24%, transparent), transparent 88%); line-height: 1.2; }
+#next .weak .icon { width: 46px; height: 46px; margin: -3px 0 -3px -6px; }
+#next .weak b { display: block; font: 400 18px/1.15 var(--capitals); -webkit-text-stroke: 0.3px; color: color-mix(in oklab, var(--tint) 34%, #fff6e8); }
+
+#ready:empty { display: none; }
+/* A board with every gem has thirteen. */
+#ready { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 3px; max-height: 126px; overflow-y: auto; pointer-events: auto; }
+.chip { display: flex; align-items: center; gap: 0.3em; min-height: 29px; padding: 1px 8px; white-space: nowrap; color: var(--good); box-shadow: inset 2px 0 var(--good), inset 0 0 0 1px rgb(165 217 155 / 24%); }
+.chip:disabled { color: #a9b5a0; box-shadow: inset 0 0 0 1px var(--faint); }
+.chip:hover:not(:disabled) { color: #d9f6d2; box-shadow: inset 2px 0 var(--good), inset 0 0 0 1px rgb(165 217 155 / 60%); }
+
+#rocks, #level { width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 30px; padding: 3px 9px; text-align: left; white-space: nowrap; }
+#rocks { order: 1; }
+#level { order: 2; margin-top: -5px; }
+#odds { order: 3; }
+#hint { order: 4; }
+#rocks.on { color: #1d0f06; background: #df966a; box-shadow: none; }
+#rocks.on kbd { color: #3a1c08; }
+#hint { padding-top: 8px; border-top: 1px solid var(--faint); font-size: 12.5px; line-height: 1.4; color: var(--dim); }
+#hint b { color: var(--soft); font-weight: 600; }
+#hint span { display: inline-block; white-space: nowrap; margin-right: 6px; }
+#odds { font-size: 13px; line-height: 1.2; color: var(--dim); }
+#odds div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 3px -5px 0; font-size: 13px; color: var(--bone); text-align: center; }
+#odds .icon { display: block; width: 33px; height: 33px; margin: 0 auto -1px; }
+#odds :is(.never, .made) { color: var(--dim); }
+#odds .never .icon { opacity: 0.25; }
+#odds .made .icon { opacity: 0.55; }
+#odds p { margin-top: 4px; font-size: 13px; color: var(--soft); }
+
+/* Lucky Chance: the types to choose from, and the one chosen. */
+#luck { display: grid; gap: 5px; padding: 9px 0 1px; border-top: 1px solid var(--line); pointer-events: auto; }
+#luck h3 { display: flex; justify-content: space-between; align-items: baseline; font: 400 16px/1 var(--capitals); -webkit-text-stroke: 0.3px; color: var(--bronze); }
+#luck h3 b { font: 600 13.5px/1 var(--sans); -webkit-text-stroke: 0; }
+#luck p { font-size: 13px; line-height: 1.3; color: var(--soft); }
+#luck .types { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+#luck .types button { display: flex; align-items: center; height: 29px; padding: 0 3px; overflow: hidden; font-size: 13.5px; white-space: nowrap; color: var(--bone); background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 26%, transparent), transparent), rgb(0 0 0 / 35%); }
+#luck .types button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tint) 70%, white); }
+#luck .types button:disabled { color: var(--dim); }
+#luck .types button:disabled .icon { opacity: 0.4; }
+#luck .types .icon { width: 28px; height: 28px; margin: -2px 1px -2px -2px; }
+#luck .wished { display: grid; grid-template-columns: 50px 1fr; align-items: center; column-gap: 8px; }
+#luck .wished .icon { grid-row: 1 / 3; width: 52px; height: 52px; margin: -4px 0; }
+#luck .wished b { align-self: end; font-weight: 600; font-size: 15px; line-height: 1.15; color: var(--bone); }
+#luck .wished span { align-self: start; }
+#luck .wished.open .icon { animation: hope 1.8s ease-in-out infinite alternate; }
+#luck .wished.came span { color: var(--good); }
+#luck .wished.lost { filter: grayscale(0.8); }
+@keyframes hope { from { filter: brightness(1.3); } to { filter: brightness(0.75); } }
+
+/* ---------- The foot of the page: the five gems of a draft, and what to do now ---------- */
+#hand, #main, #note { position: fixed; bottom: 12px; }
+#hud.dev :is(#main, #note) { right: calc(var(--gap) + var(--dock) / var(--scale)); }
+#hand { container: hand / inline-size; left: calc(var(--column) + var(--gap) * 2); right: calc(var(--column) + var(--gap) * 2); height: var(--foot); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#hud.dev #hand { right: calc(var(--column) + var(--gap) * 2 + var(--dock) / var(--scale)); }
+#hand .gem {
+  --stone: 84px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: var(--foot); padding: 0 8px 0 calc(var(--stone) + 9px); text-align: left; white-space: nowrap; color: var(--bone);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 32%, transparent), color-mix(in srgb, var(--tint) 7%, transparent) 84px, transparent), var(--plate); box-shadow: var(--edge), 0 8px 20px rgb(0 0 0 / 50%); transition: translate 0.28s var(--ease), box-shadow 0.18s, filter 0.18s, opacity 0.18s;
+}
+/* A bar of its colour along the top draws itself out when it is pointed at. */
+#hand .gem::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: color-mix(in oklab, var(--tint) 80%, white); scale: 0 1; transform-origin: 0 0; transition: scale 0.35s var(--ease); }
+#hand .gem > .icon { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: var(--stone); height: var(--stone); margin: 0; transition: scale 0.4s var(--ease); }
+#hand .gem b { display: flex; flex-direction: column-reverse; font: 600 16.5px/1.1 var(--sans); }
+#hand .gem b span { font: 400 13.5px/1.25 var(--sans); color: var(--soft); }
+#hand .gem .steps { margin-top: 6px; }
+#hand .gem em { margin-top: 2px; font: 600 13px/1.25 var(--sans); color: var(--good); }
+#hand .gem em .icon { width: 22px; height: 22px; margin: -7px 1px -5px 0; }
+#hand .better .steps { margin-top: 3px; }
+#hand .gem:hover:not(:disabled) { translate: 0 -5px; background-color: transparent; box-shadow: var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent), 0 14px 26px rgb(0 0 0 / 65%); filter: brightness(1.12); }
+#hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
+#hand .gem:hover::after, #hand .gem:is(.next, .chosen)::after { scale: 1 1; }
+#hand .gem:active:not(:disabled) { translate: 0 -2px; transition-duration: 0.06s; }
+#hand .gem.waiting { filter: brightness(0.82); }
+#hand .gem.used { opacity: 0.74; }
+#hand .gem.used > .icon { opacity: 0.45; }
+/* The next to be placed, or the one chosen, stands higher in a frame. */
+#hand .gem.next, #hand .gem.chosen { translate: 0 -5px; opacity: 1; box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, 0 14px 26px rgb(0 0 0 / 65%); }
+#hand .gem.better { box-shadow: var(--edge), inset 0 -2px var(--good), 0 8px 20px rgb(0 0 0 / 50%); }
+#hand .gem.better.chosen { box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, inset 0 -3px var(--good), 0 14px 26px rgb(0 0 0 / 65%); }
+#hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #fff8ea, 0 14px 26px rgb(0 0 0 / 65%); }
+#hand .gem.swap { cursor: copy; outline: 1px dashed var(--bronze); }
+@container hand (max-width: 900px) {
+  #hand .gem { --stone: 62px; padding: 0 4px 0 65px; }
+  #hand .gem b { font-size: 15.5px; }
+  #hand .gem em { font-size: 12.5px; letter-spacing: -0.01em; }
+  #hand .gem em .icon { display: none; }
+  .steps i { width: 8px; }
+}
+@container hand (max-width: 640px) {
+  #hand .gem { --stone: 44px; padding-left: 44px; }
+  #hand .gem b { font-size: 14px; }
+  #hand .gem b span { font-size: 12.5px; }
+  #hand .gem em { font-size: 12px; white-space: normal; line-height: 1.1; }
+}
+
+#main { right: var(--gap); width: var(--column); min-height: 58px; padding: 6px 54px 6px 18px; text-align: left; font: 400 19px/1.12 var(--capitals); -webkit-text-stroke: 0.5px; }
+#main kbd { position: absolute; right: 16px; top: 50%; translate: 0 -50%; margin: 0; -webkit-text-stroke: 0; }
+/* What it makes stands before the words, however many lines they take. */
+#main:has(.icon) { padding: 8px 10px 8px 62px; font: 600 16px/1.18 var(--sans); -webkit-text-stroke: 0; }
+#main:has(.icon) kbd { right: 16px; top: 15px; }
+#main .icon { position: absolute; left: 6px; top: 50%; translate: 0 -50%; width: 52px; height: 52px; margin: 0; }
+/* While there is nothing to press it only says what is missing. */
+#main:disabled { min-height: 58px; padding: 6px 16px; color: var(--bone); background: var(--plate); box-shadow: var(--edge), inset 3px 0 var(--bronze), 0 8px 20px rgb(0 0 0 / 50%); font-size: 17px; }
+#note { right: var(--gap); width: var(--column); font-size: 12.5px; line-height: 1.3; color: var(--soft); }
+#round:has(#note:not([hidden])) #main { bottom: 48px; min-height: 40px; font-size: 15.5px; }
+
+/* ---------- Sizes ---------- */
+@media (max-width: 1400px) {
+  :root { --gap: 10px; --column: 204px; --bar: 44px; --foot: 72px; }
+  header { padding: 0 2px 0 14px; }
+  h1 { font-size: 19px; }
+  #stats { margin-left: 14px; }
+  #stats > div { gap: 7px; padding: 0 12px; }
+  #stats dd { font-size: 17.5px; }
+  #controls button { padding: 0 8px; font-size: 14px; }
+  #controls .joined { margin-right: 4px; padding-right: 4px; }
+  #controls .joined button { min-width: 35px; font-size: 15px; }
+  #controls #mute { width: 90px; }
+  #controls #settings-toggle { width: 38px; }
+  #dev-run, #slate-run { margin-left: 9px; padding-inline: 6px; }
+  #round { top: calc(var(--bar) + 10px); gap: 7px; padding: 9px 10px 8px; }
+  #next { font-size: 13px; }
+  #next h2 { font-size: 18px; }
+  #next p b { font-size: 14.5px; }
+  #next .weak { margin-inline: -10px; margin-top: 7px; padding: 3px 10px; }
+  #next .weak .icon { width: 40px; height: 40px; }
+  #next .weak b { font-size: 16.5px; }
+  #ready { max-height: 93px; }
+  .chip { min-height: 28px; padding-inline: 6px; font-size: 13.5px; overflow: hidden; }
+  #luck .types button { padding: 0; font-size: 13px; }
+  #luck .types .icon { width: 25px; height: 25px; margin-right: 0; }
+  #odds .icon { width: 30px; height: 30px; }
+  #hand, #main, #note { bottom: 8px; }
+  #hand { gap: 6px; }
+  #main { min-height: 52px; padding-left: 14px; font-size: 17px; }
+  #main:has(.icon) { padding-left: 54px; font-size: 15px; }
+  #main .icon { left: 4px; width: 48px; height: 48px; }
+  #main:disabled { min-height: 52px; font-size: 16px; padding-inline: 14px 8px; }
+  #round:has(#note:not([hidden])) #main { bottom: 43px; min-height: 34px; padding-block: 4px; font-size: 14px; }
+}
+/* In a low window the picker takes the place of what whoever has luck knows by now: the hint, and the odds, which no longer change. */
+@media (max-height: 940px) { #luck:not([hidden]) ~ #hint { display: none; } }
+@media (max-height: 800px) {
+  #luck.choosing ~ #odds { display: none; }
+  #luck.choosing ~ #ready { max-height: 61px; }
+  #hud:has(#report:not([hidden]), #groups .group) #hint { display: none; }
+}
+@media (pointer: coarse) { #luck .types button { height: 32px; } #rocks, #level { min-height: 34px; } }
+@media (max-width: 1020px) {
+  :root { --column: 184px; }
+  h1 { display: none; }
+  header { padding-left: 0; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  #stats { margin-left: 0; }
+  #stats > div { flex-direction: column; gap: 0; padding: 0 8px; }
+  #stats > div:first-child { border: 0; }
+  #stats dt { font-size: 12px; line-height: 13px; }
+  #stats dd { font-size: 16px; line-height: 18px; }
+  #controls button { padding: 0 6px; font-size: 13px; }
+  #controls .joined button { min-width: 30px; }
+  #controls #mute { width: 80px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stats dd.bump, #luck .wished.open .icon, #loading::after { animation: none; }
+  *, ::before, ::after { transition: none !important; }
+}

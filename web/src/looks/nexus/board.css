@@ -1,0 +1,85 @@
+/* What lies over the board: words at the top, labels on it; and at the left below the column the report and the groups. */
+#top { position: absolute; left: calc(var(--column) + var(--gap)); right: 0; top: calc(var(--bar) + 10px); display: grid; justify-items: center; gap: 6px; }
+#hud.dev #top { right: calc(var(--dock) / var(--scale)); }
+#banner, #legend, #toast, #score, #report, #groups button, #tag, #leg { background: var(--plate); box-shadow: var(--edge), 0 4px 14px rgb(0 0 0 / 60%); }
+#banner { padding: 7px 18px; font-weight: 600; font-size: 15px; line-height: 1.2; background: #df966a; color: #1d0f06; }
+#score { padding: 5px 26px 6px; font: 400 32px/1.05 var(--capitals); -webkit-text-stroke: 0.6px; color: #f6d3a2; box-shadow: var(--edge), inset 0 -2px var(--bronze), 0 4px 14px rgb(0 0 0 / 60%); }
+#legend { display: flex; align-items: center; gap: 18px; padding: 7px 16px; font-size: 13.5px; color: var(--soft); }
+#legend i { display: inline-block; width: 24px; height: 5px; margin-right: 8px; background: #ff2f3f; vertical-align: 2px; }
+#legend i.wide { width: 120px; background: linear-gradient(90deg, #b4541e, #d9962a, #d8d24a, #7fe08a, #c9fff0); }
+#toast { max-width: 540px; padding: 8px 20px; text-align: center; font-size: 15px; line-height: 1.3; opacity: 0; translate: 0 -8px; transition: opacity 0.2s, translate 0.3s var(--ease); }
+#toast.show { opacity: 1; translate: none; }
+#toast.bad { color: var(--bad); box-shadow: var(--edge), inset 3px 0 var(--bad), 0 4px 14px rgb(0 0 0 / 60%); }
+
+/* Labels on the board. What will be is cut in bone, what is measured in stone. */
+#becomes, #filling .first { padding: 3px 11px 4px 7px; background: #efe5d4; color: #17110b; font: 600 15.5px/1.35 var(--sans); white-space: nowrap; box-shadow: 0 0 0 1px #0d0a08, 0 5px 12px rgb(0 0 0 / 60%); }
+#becomes i:not(.icon) { font-style: normal; color: #80532a; }
+#becomes::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 6px; translate: -50%; background: #efe5d4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#filling > div:not(.first) { padding: 1px; background: rgb(12 12 12 / 82%); box-shadow: inset 0 0 0 1px var(--faint); line-height: 0; }
+#filling > div:not(.first) .icon { width: 30px; height: 30px; margin: 0; }
+#filling .first kbd { color: #5b3b1d; }
+#tag { padding: 4px 11px; font-weight: 600; white-space: nowrap; color: var(--good); }
+#tag.bad { color: var(--bad); }
+#leg { padding: 3px 11px; font-weight: 600; white-space: nowrap; color: color-mix(in oklab, var(--tint) 70%, white); box-shadow: var(--edge), inset 0 -2px var(--tint), 0 4px 14px rgb(0 0 0 / 60%); }
+#leg.pinned { background: var(--tint); color: #0a0a0b; }
+#box { border: 1px solid #f3dcb8; background: rgb(243 220 184 / 10%); }
+.leak { padding: 2px 9px; background: #6d1d10; box-shadow: 0 0 0 1px #e78f73, 0 3px 8px rgb(0 0 0 / 65%); font-size: 13.5px; font-weight: 600; white-space: nowrap; color: #fff0e8; }
+.leak::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 6px; margin-left: -5px; background: #e78f73; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.float { font: 600 18px/1 var(--sans); color: #ffdca6; -webkit-text-stroke: 3px #0c0906; paint-order: stroke fill; animation: float 1.2s ease-out forwards; }
+@keyframes float { to { opacity: 0; transform: translateY(-44px); } }
+#hurt { box-shadow: inset 0 0 170px #8f1d08; }
+#hurt.show { animation: hurt 0.7s ease-out; }
+@keyframes hurt { 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* The name of a creature that comes alone. */
+#title { position: absolute; left: calc(50% + (var(--column) + var(--gap)) / 2); top: 24%; transform: translateX(-50%); display: grid; justify-items: center; opacity: 0; text-align: center; white-space: nowrap; }
+#title::before { content: ''; position: absolute; z-index: -1; inset: -46px -190px; background: radial-gradient(closest-side, rgb(5 5 5 / 86%), rgb(5 5 5 / 55%) 55%, transparent); }
+#title b { padding-bottom: 14px; font: 400 76px/1 var(--capitals); letter-spacing: 0.06em; color: color-mix(in oklab, var(--tint) 24%, #fbf0de); -webkit-text-stroke: 1px; }
+#title span { padding-top: 12px; font: 500 19px/1.2 var(--sans); color: var(--soft); border-top: 1px solid; border-image: linear-gradient(90deg, transparent, var(--bronze) 30% 70%, transparent) 1; min-width: 380px; }
+#hud:has(#shade:not([hidden])) #title { display: none; }
+#title.show { animation: title 3s ease-out both; }
+@keyframes title { 0% { opacity: 0; } 14% { opacity: 1; } 76% { opacity: 1; } 100% { opacity: 0; } }
+#title.show b { animation: spread 3s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
+@keyframes spread { from { letter-spacing: 0.3em; } }
+
+/* The word over a gem that has come true. */
+.lucky b { display: block; font: 400 48px/1 var(--capitals); letter-spacing: 0.04em; white-space: nowrap; color: color-mix(in oklab, var(--tint) 24%, #fff6e6); -webkit-text-stroke: 7px #0b0908; paint-order: stroke fill; translate: -50% -100%; animation: lucky 1.9s var(--wait) both; }
+@keyframes lucky { 0% { opacity: 0; letter-spacing: 0.3em; } 14% { opacity: 1; letter-spacing: 0.04em; } 70% { opacity: 1; transform: translateY(-6px); } 100% { opacity: 0; transform: translateY(-34px); } }
+@keyframes lucky-still { 0%, 100% { opacity: 0; } 12%, 75% { opacity: 1; } }
+
+/* ---------- At the left, from the foot of the page up: groups, and over them the report on a wave ---------- */
+#bottom { position: absolute; left: var(--gap); bottom: 12px; width: var(--column); display: flex; flex-direction: column-reverse; gap: 8px; }
+#groups { display: flex; flex-wrap: wrap; gap: 3px; }
+#groups:empty { display: none; }
+#groups button { height: 30px; padding: 0 9px; font-size: 13.5px; white-space: nowrap; }
+#groups button:hover:not(:disabled) { background: rgb(62 54 46); }
+#groups button.on { background: rgb(58 45 33); box-shadow: inset 0 0 0 1px var(--line), inset 0 -2px var(--bronze); }
+#groups .group { display: flex; align-items: center; justify-content: center; gap: 1px; min-width: calc((100% - 6px) / 3); padding: 0 5px; font-weight: 600; font-size: 14px; }
+#groups .group b { margin-right: 2px; font: 400 15px/1 var(--capitals); -webkit-text-stroke: 0.4px; color: var(--bronze); }
+#groups .group .icon { width: 28px; height: 28px; margin: 0; }
+#groups .tools { display: flex; flex-wrap: wrap; gap: 3px; }
+#groups.editing { width: max-content; flex-direction: column; flex-wrap: nowrap; padding: 6px; }
+#groups.editing button { box-shadow: inset 0 0 0 1px var(--faint); }
+#groups .row { display: grid; grid-template-columns: 74px 1fr 1fr 1fr; gap: 3px; }
+#report { position: relative; display: grid; padding: 9px 0 3px; }
+#report p { padding: 0 30px 6px 12px; font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+#report button:not(.close) { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 6px; padding: 4px 12px 5px; background: none; box-shadow: inset 0 1px var(--faint); text-align: left; }
+#report button:not(.close):hover { background: rgb(255 238 212 / 10%); }
+#report button > span:first-child { grid-column: 1 / 3; font-weight: 400; font-size: 12.5px; color: var(--dim); }
+/* Not over a dialog. */
+#report .close { z-index: auto; }
+#report .named { overflow: hidden; text-overflow: ellipsis; color: var(--bone); }
+#report button b { font-weight: 600; font-size: 14.5px; color: var(--bone); }
+@media (pointer: coarse) { #groups button { height: 36px; } }
+
+@media (max-width: 1400px) {
+  #title b { font-size: 56px; }
+  #bottom { bottom: 8px; gap: 6px; }
+  #report p { padding-left: 10px; font-size: 14px; }
+  #report button:not(.close) { padding: 3px 10px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lucky b, #title.show { animation-name: lucky-still; }
+  #title.show b { animation: none; }
+  .float { animation-name: gone; }
+}

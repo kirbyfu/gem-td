@@ -9,19 +9,19 @@ outputs = ["node_modules/.modules.yaml"]
 
 [tasks."web:check"]
 description = "Type-check the web host, and check that its looks import only what they may"
-depends = ["web:install", "art:build", "art:jeweller", "audio:build", "audio:jeweller"]
+depends = ["web:install", "art:build", "art:jeweller", "art:nexus", "audio:build", "audio:jeweller", "audio:nexus"]
 dir = "{{config_root}}/web"
 run = ["pnpm exec tsc", "node check-looks.mjs"]
 
 [tasks.dev]
 description = "Build the simulation and serve the game on http://localhost:5173"
-depends = ["sim:build", "art:build", "art:jeweller", "audio:build", "audio:jeweller", "web:install"]
+depends = ["sim:build", "art:build", "art:jeweller", "art:nexus", "audio:build", "audio:jeweller", "audio:nexus", "web:install"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite"
 
 [tasks."web:build"]
 description = "Build the game to dist/"
-depends = ["sim:build", "art:build", "art:jeweller", "web:check"]
+depends = ["sim:build", "art:build", "art:jeweller", "art:nexus", "web:check"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite build"
 
@@ -34,7 +34,7 @@ run = "node play.mjs ${usage_scenario:-}"
 
 [tasks."web:sound"]
 description = "Check that the game can be heard: real input in a headless browser, measured output levels"
-depends = ["sim:build", "audio:build", "audio:jeweller", "web:install"]
+depends = ["sim:build", "audio:build", "audio:jeweller", "audio:nexus", "web:install"]
 dir = "{{config_root}}/web"
 run = "node sound.mjs"
 
