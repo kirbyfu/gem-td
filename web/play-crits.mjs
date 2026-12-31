@@ -14,32 +14,36 @@ const SHOTS = [
 ]
 const GREAT_DIAMOND = 17
 
-/** Keeps in the page which gem each critical hit came from, as the simulation says, and answers where a number is wrong. */
+/**
+ * Keeps in the page which gem each critical hit came from, as the simulation says. `crits` answers the numbers of critical hits
+ * that show, `misplaced` where one is wrong. A number has its place at the top of its gem, and is `aside` and `lift` pixels from there.
+ */
 const watchDealers = () => {
   const { numbers } = window.gemtd.picture
-  const dealt = new Map()
+  const dealt = new Set()
   const take = window.gemtd.sim.takeEvents.bind(window.gemtd.sim)
   window.gemtd.sim.takeEvents = () => {
     const count = take()
     const e = window.gemtd.sim.events
-    for (let i = 0; i < count * 8; i += 8) if (e[i] === 20) dealt.set(e[i + 5] * 160 + e[i + 4] * 2, window.gemtd.picture.numbers.clock.value)
+    for (let i = 0; i < count * 8; i += 8) if (e[i] === 20) dealt.add(e[i + 5] * 160 + e[i + 4] * 2)
     return count
   }
-  window.dealt = dealt
+  window.crits = () => numbers.shown.filter((one) => !one.gold && one.until > numbers.clock.value)
   window.misplaced = () => {
-    const now = numbers.clock.value
+    const { view } = window.gemtd
+    const header = document.querySelector('header').getBoundingClientRect().bottom
     const wrong = []
-    for (const one of numbers.shown) {
-      if (one.until <= now) continue
+    for (const one of window.crits()) {
       const [column, row] = [(one.gem % 80) / 2, Math.floor(one.gem / 80) / 2]
-      const gem = window.gemtd.view.projectTile(column, row)
-      const tile = window.gemtd.view.projectTile(column + 1, row).x - gem.x
-      const high = numbers.high(one)
+      const place = view.projectTile(one.x + 19.5, one.z + 15.5, one.y)
       if (!dealt.has(one.gem)) wrong.push(`${one.gem} dealt nothing`)
       if (one.x !== column - 19.5 || one.z !== row - 15.5) wrong.push(`${one.gem}: the number is elsewhere`)
-      if (Math.abs(one.aside) > one.wide * high * 0.5) wrong.push(`${one.gem}: not over its gem`)
-      if (one.side > 0 ? one.lift - high / 2 < one.crown : one.lift + high / 2 > -0.5) wrong.push(`${one.gem}: over the gem itself`)
-      if (gem.y > 75 && gem.y - (one.lift + high / 2) * tile < 62) wrong.push(`${one.gem}: under the header`)
+      if (Math.abs(one.aside) > one.wide * 0.5) wrong.push(`${one.gem}: not over its gem`)
+      // Under it means below the middle of its tile.
+      const middle = view.projectTile(column, row).y - place.y
+      if (one.lift > 0 ? one.lift < one.high / 2 : -one.lift - one.high / 2 < middle) wrong.push(`${one.gem}: over the gem itself, ${one.lift} from its top with ${middle} to its middle`)
+      const top = place.y - one.lift - one.high / 2
+      if (place.y > header && top < header) wrong.push(`${one.gem}: ${header - top} pixels under the header`)
     }
     return wrong
   }
@@ -79,16 +83,17 @@ export const crits = (OUT) => ({
       for (let i = 0; i < 6000 && game.state.phase === 3; i++) {
         advance(1)
         // Struck in this step: it hasn't been drawn yet.
-        const one = numbers.shown.find((one) => one.struck === picture.numbers.clock.value && numbers.sizeOf(one.force) === size && (!kill || one.kill))
-        for (const one of numbers.shown) if (one.struck === numbers.clock.value) forces.push(`${Math.round(one.value)}: ${one.force.toFixed(2)}`)
+        const struck = window.crits().filter((one) => one.struck === numbers.clock.value)
+        const one = struck.find((one) => numbers.sizeOf(one.force) === size && (!kill || one.kill))
+        for (const one of struck) forces.push(`${Math.round(one.value)}: ${one.force.toFixed(2)}`)
         if (one) {
           if (close === 'edge') view.lookAt(one.x, one.z + view.distance * 0.3)
           else if (close) view.lookAt(one.x, one.z)
           view.render(sim, 1, 0)
           // Placed again, for where it is seen from now.
-          if (close) (numbers.place(one, numbers.clock.value), view.render(sim, 1, 0))
+          if (close) (numbers.place(one), view.render(sim, 1, 0))
           if (!cells.slice(0, 2).includes(one.gem)) throw new Error('not one of the two')
-          return { ...view.projectTile(one.x + 19.5, one.z + 15.5), side: one.side }
+          return { ...view.projectTile(one.x + 19.5, one.z + 15.5), under: one.lift < 0 }
         }
         view.render(sim, 1, 1 / 30)
       }
@@ -100,7 +105,7 @@ export const crits = (OUT) => ({
       for (const time of TIMES) {
         const frames = Math.round((time - at) * 0.06)
         await game.ask(async (frames) => {
-          const { advance, picture, sim, view } = window.gemtd
+          const { advance, sim, view } = window.gemtd
           for (let i = 0; i < frames; i++) {
             if (i % 2) advance(1)
             view.render(sim, i % 2 ? 0.5 : 1, 1 / 60)
@@ -126,7 +131,7 @@ export const crits = (OUT) => ({
           if (close) (view.centre(cells.slice(0, 1)), view.zoom(0.6))
         }, { cells, close })
         const at = await wait(shot, close, cells)
-        if (close === 'edge') assert.equal(at.side, at.y < 130 ? -1 : 1, `at ${at.y} of the picture the number is on the wrong side`)
+        if (close === 'edge') assert.equal(at.under, true, `at ${at.y} of the picture, right under the header, the number is over its gem`)
         const [w, h] = close ? [640, 480] : [400, 300]
         await film(shot.name + end, { x: Math.max(0, Math.min(width - w, at.x - w / 2)), y: Math.max(0, Math.min(height - h, at.y - h * 0.6)), width: w, height: h })
       }
@@ -147,16 +152,21 @@ export const crits = (OUT) => ({
     await game.ask(watchDealers)
     /** The most numbers at once, and the most that lie over each other, while the page plays for a while. */
     const watch = (frames) => game.ask(async (frames) => {
-      const { numbers } = window.gemtd.picture
+      const { picture, view } = window.gemtd
       const seen = { most: 0, overlaps: 0, total: 0, wrong: [], gems: new Set() }
+      const boxOf = (one) => {
+        const { x, y } = view.projectTile(one.x + 19.5, one.z + 15.5, one.y)
+        return { gem: one.gem, x: x + one.aside, y: y - one.lift, wide: one.wide, high: one.high }
+      }
       for (let i = 0; i < frames; i++) {
         await new Promise(requestAnimationFrame)
-        const now = numbers.shown.filter((one) => one.until > window.gemtd.picture.numbers.clock.value + 0.1)
+        // Those that are fading count no longer.
+        const now = window.crits().filter((one) => one.until > picture.numbers.clock.value + 0.1).map(boxOf)
         seen.most = Math.max(seen.most, now.length)
         seen.total += now.length
-        seen.wrong.push(...(window.misplaced?.() ?? []))
+        seen.wrong.push(...window.misplaced())
         for (const one of now) seen.gems.add(one.gem)
-        for (const one of now) for (const other of now) if (one.gem < other.gem && numbers.covers(one, other, window.gemtd.picture.numbers.clock.value)) seen.overlaps++
+        for (const one of now) for (const other of now) if (one.gem < other.gem && Math.abs(one.x - other.x) < (one.wide + other.wide) / 2 && Math.abs(one.y - other.y) < (one.high + other.high) / 2) seen.overlaps++
       }
       return { ...seen, gems: [...seen.gems] }
     }, frames)
@@ -170,7 +180,7 @@ export const crits = (OUT) => ({
       for (const [end, width, height] of SIZES) {
         await page.setViewportSize({ width, height })
         await start(1)
-        await game.ask(() => { for (let i = 0; i < 400 && window.gemtd.picture.numbers.count === 0; i++) window.gemtd.advance(5); window.gemtd.advance(150) })
+        await game.ask(() => { for (let i = 0; i < 400 && window.gemtd.picture.numbers.many === 0; i++) window.gemtd.advance(5); window.gemtd.advance(150) })
         await page.click(`[data-speed="${speed}"]`)
         // Pictures early on: at 8x the wave is soon over.
         const parts = [await watch(20)]
@@ -205,13 +215,14 @@ export const crits = (OUT) => ({
     const calm = await game.ask(() => {
       const { advance, picture, sim, view } = window.gemtd
       view.loop(null)
-      for (let i = 0; i < 3000 && picture.numbers.count === 0; i++) (advance(1), view.render(sim, 1, 1 / 30))
+      for (let i = 0; i < 3000 && picture.numbers.many === 0; i++) (advance(1), view.render(sim, 1, 1 / 30))
       const sizes = new Set()
-      const at = picture.numbers.batch.data
-      const first = picture.numbers.shown.find((one) => one.until > picture.numbers.clock.value)
+      // The first glyph drawn is one of the number that comes first.
+      const [place, beside] = ['a', 'b'].map((name) => picture.numbers.mesh.geometry.getAttribute(name).array)
+      const [first] = picture.numbers.shown
       for (let i = 0; i < 20; i++) {
         view.render(sim, 1, 1 / 60)
-        if (first.until > picture.numbers.clock.value) sizes.add(`${at[3]} ${at[5]}`)
+        if (picture.numbers.shown[0] === first) sizes.add(`${place[3]} ${beside[0]} ${beside[1]}`)
       }
       return sizes.size
     })

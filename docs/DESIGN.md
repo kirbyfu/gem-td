@@ -167,12 +167,9 @@ Music in layers driven by wave intensity and lives left. All of it synthesised o
 with the source listed in `docs/CREDITS.md`.
 
 **Look:** polished, realistic gems are the brightest things on a dark board. Colour tells the
-type and shape tells the tier: all eight types share six silhouettes, which grow in size and drama and can be told
-apart as flat black shapes at the usual distance. A Chipped gem is a small lopsided shard, a Flawed one
-a dull lump split in two, a Normal one round and the first that is properly cut, a Flawless one four wings, a Perfect one
-a large brilliant-cut diamond between two blades, and a Great one a crown with loose shards round it. Each covers at
-least a quarter more of the screen than the one before. Glow and clarity rise with the tier too. Each special has a silhouette of its own; stars, suns, rings
-and gold are theirs alone. Wherever a gem is named, its icon shows that shape. Rocks are dull and quiet. Creatures
+type and shape tells the tier, at the usual distance too: a better gem is larger and more dramatic than the one before.
+Glow and clarity rise with the tier too. Each special has a silhouette of its own; stars, suns, rings
+and gold are theirs alone. Wherever a gem is named, its icon shows its shape. Rocks are dull and quiet. Creatures
 are simple, readable shapes that show the colour they are weak to. Physically based gems with real refraction or a
 convincing fake, bloom, soft shadows, coloured light spilling from gems onto the ground, colour grading. All
 models are ours. Readability beats spectacle: creature silhouettes and the route stay legible with 100 towers
@@ -199,9 +196,9 @@ or selected has stronger circles, and those of the others fade. With less motion
   allocation inside a tick. Input is commands. Output is render buffers plus an event list (hit, death, combine).
 - **`web/` (thin TypeScript):** input, renderer, audio, UI. Reads the sim's buffers directly out of wasm memory
   and interpolates between ticks. It holds no game rules.
-- **Renderer:** three.js with WebGPU and a WebGL2 fallback, everything instanced. The Blood sim is the
+- **Renderer:** three.js on WebGL2, everything instanced. The Blood sim is the
   experiment; hand-writing a renderer too would spend the budget on plumbing. Revisit only if profiling says so.
-- **`tools/art/`:** Blender run headless by Python scripts that export GLB. The scripts are the source, so any
+- **`tools/art/`:** Blender run headless by Python scripts. The scripts are the source, so any
   model can be regenerated and tweaked by an agent. **`tools/audio/`** works the same way.
 
 **Budgets (this laptop, Intel Arc integrated, 1440p):** 60 fps with 150 towers, 500 creatures and 1000
@@ -226,7 +223,7 @@ The user decided the first three and accepted the rest on 2026-12-30.
 | "Lucky Chance" | In, as in SC2: it comes with the best chances. The roll is made when a gem is placed, as a surprise. Its rules are in CONTENT.md |
 | RMK's extra gems and super towers | Later. Start with the Arieswind 4.6 set |
 | Removing rocks during a wave | No |
-| Looks (2026-12-31) | Swappable in the settings, with the same rules, saves and scores. First Jeweller (cut stones, brass, ebony), later Nexus (raw crystals, basalt, energy); today's look goes when both are in. Prototypes are on the branch `look-prototypes` |
+| Looks (2026-12-31) | Swappable in the settings, with the same rules, saves and scores. First Jeweller (cut stones, brass, ebony), later Nexus (raw crystals, basalt, energy); the first look, Classic, went when both were in and is on the branch `look-classic`. Prototypes are on the branch `look-prototypes` |
 | Licence of fonts | OFL is fine too; everything else third-party stays CC0 |
 
 ## Sources

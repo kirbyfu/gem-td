@@ -42,22 +42,22 @@ In `web/src/`:
 | `audio.ts`, `audio-mood.ts`, `settings.ts` | when sound is allowed, volumes, the music's mood; shake, quality and the choice of the look |
 | `main.ts`, `app.ts` | the entry that starts the look loading; the page and its frame loop |
 
-In `web/src/looks/classic/`, the first look:
+In `web/src/looks/jeweller/`, and much the same in `nexus/`:
 
 | File | Holds |
 |---|---|
-| `index.ts`, `stage.ts` | puts it together; what its parts share |
-| `picture.ts`, `towers.ts`, `slates.ts`, `creatures.ts`, `afflictions.ts`, `shots.ts`, `marks.ts`, `links.ts`, `board.ts`, `ribbon.ts`, `effects.ts` | drawing, all instanced |
-| `models.ts`, `materials.ts`, `light.ts`, `post.ts`, `icons.ts` | the Blender models, gem shading, light on the board, bloom and grading, pictures for the page |
-| `moments.ts`, `feel.ts`, `crits.ts`, `numbers.ts`, `coins.ts` | which sound and what sight each event has |
+| `index.ts`, `framing.ts`, `dress.ts` | puts it together; camera and times; what is added to the page |
+| `picture.ts`, `towers.ts`, `stones.ts`, `slates.ts`, `creatures.ts`, `combat.ts`, `board.ts`, `ribbon.ts`, `fx.ts` | drawing, all instanced. In Nexus `crystals.ts`, `beasts.ts`, `energy.ts` |
+| `signs.ts`, `numbers.ts` | rings, brackets and what marks effects on creatures; damage of critical hits and gold |
+| `kit.ts`, `light.ts`, `icons.ts` | the models, light and grading, pictures for the page. In Nexus `stock.ts`, `engine.ts` |
+| `feel.ts`, `hear.ts` | what sight and which sound each event has |
 | `sound.ts`, `audio-*.ts` | effects, the live score, the mix |
 | `*.css` | the page |
 
 `looks/plain/` is a stub for development: boxes and circles, to show that `look.ts` is all a look needs.
 
-- `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in about 10 s.
-- `mise run web:frames`: at the stress load in 2560x1440, sound on, script and GPU together take 13 ms (p99 about 17 ms, over the aim of 16) at
-  the default quality, which draws at most 2304x1296 pixels. It holds 60 frames a second on the laptop.
+- `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in four to five minutes for a look.
+- `mise run web:frames` times it at the stress load in 2560x1440.
 
 **Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
 
@@ -66,7 +66,7 @@ In `web/src/looks/classic/`, the first look:
 it for bug reports.
 
 **Choosing gems is done:** Shift-choosing what is combined, marks for what an action uses, control groups with Shift+number,
-and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `actions.ts`, `preview.ts`, `links.ts`, `auras.ts`,
+and the buffs of a gem in its panel (`sim/choice.blood`, `sim/buffs.blood`; `actions.ts`, `preview.ts`, `auras.ts`,
 `groups.ts`).
 
 **The Stone of God is done:** five Perfects of five types (the user's recipe) or the original's four alike in one draw. The
@@ -80,14 +80,13 @@ Not in the bot, so its effect on balance is unmeasured.
 
 **Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
 
-**Critical hits are done:** a number, cut, knock and sound by size (`crits.ts`, `numbers.ts`). The number stands
+**Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.
 
-**Gold that comes in is shown:** a small coin and "+3" where a creature dies, kills close together as one sum (`coins.ts`), with a
+**Gold that comes in is shown:** a small coin and "+3" where a creature dies, kills close together as one sum (`numbers.ts`), with a
 setting of its own. Bosses pay nothing, so they show nothing.
 
-**Effects on creatures are told by shape and place, not by colour alone** (`afflictions.ts`, body in `materials.ts`): snowflake,
-bubbles and spots, flames, stars, burst ring and cracks, wind, a ring that closes in. The beads stay as the legend.
+**Effects on creatures are told by shape and place, not by colour alone** (`signs.ts`): each has a sign of its own.
 `mise run web:play effects` draws them all side by side.
 
 **Continue is done:** the browser keeps the run after every change between waves (`saved.ts`), and the start screen offers to go on
@@ -98,7 +97,7 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 Aura gems get no credit there for what they add to others.
 
 **Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen on the start screen, in the settings or with `?look=`: Jeweller (the default, which the user liked
-best), Nexus and Classic. The prototypes, with the unused Storybook, are on the branch `look-prototypes`.
+best) and Nexus. The first look, Classic, is on the branch `look-classic`; the prototypes, with the unused Storybook, are on `look-prototypes`.
 `LOOK=<id> mise run web:play` plays one, `node play-<id>.mjs` in `web/` takes the pictures of Jeweller and Nexus. Both hold 60 frames a second at 1600x900
 in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight is busy in both, and the Endless One is hard to
 find deep in a maze.

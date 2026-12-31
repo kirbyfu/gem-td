@@ -90,7 +90,8 @@ export class NexusPicture implements Picture {
     studio.scene.add(board.group, this.plates.mesh, this.towers.group, this.beasts.group, this.combat.group, this.energy.group, ...this.signs.meshes, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
   }
   private get ribbons(): Ribbon[] { return [this.route, this.trial, this.lit, this.coverage] }
-  /** For scripts that measure it. */
+  // For the scripts that check and time it. `aside`: how far all but the new gems has stepped back, 0 to 1.
+  get aside(): number { return shared.uAside.value }
   get renderer(): THREE.WebGLRenderer { return this.studio.renderer }
 
   size(width: number, height: number, ratio: number): void {

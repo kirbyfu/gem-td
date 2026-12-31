@@ -3,7 +3,7 @@
 The game can look and sound in more than one way. A look is a folder in `web/src/looks/`. It draws the board, makes the sounds, paints the
 pictures of the gems and styles the page. Rules, saves, scores, controls and words are the same in all of them. Only the chosen look is loaded.
 
-The player chooses on the start screen or in the settings. That loads the page anew. The first in `LOOKS` is the default, Jeweller. `?look=classic` goes
+The player chooses on the start screen or in the settings. That loads the page anew. The first in `LOOKS` is the default, Jeweller. `?look=nexus` goes
 before the setting for one visit. From the settings the run goes on at once; a wave starts over, so it asks first (`changeLook` in `screens.ts`, `handOver` in `saved.ts`).
 
 ## What a look brings
@@ -34,7 +34,7 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 - A look imports from its own folder, three.js, and these: `audio`, `content`, `dom`, `look`, `places`, `sim`, `slates`, `view`. Common
   code never imports from a look. `mise run web:check` checks both. `game.ts` waits for the look, so a look that imported it, even through
   another module, would leave the page loading for ever.
-- `three` and `three/webgpu` share their core, so `view.camera` fits both renderers. Pick one of them per look.
+- Every look so far draws with `WebGLRenderer` of `three`. `three/webgpu` shares its core, so `view.camera` would fit that too.
 - Honour the settings: `Settings` for shake, sparks, damage numbers and coins; `mute` and `volume` on the desk; and
   `prefers-reduced-motion`. Effects go through `heard` in `audio.ts`, which holds them back until the browser allows sound.
 - Get everything ready in `warm()`: shaders, textures, icons. The page appears after it.
@@ -43,15 +43,16 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 - In CSS: what the pointer is on must not move when text beside it changes (`#dev-tool`, `#tag`). `.float` and `.lucky b` need an
   animation, whose end removes them. `#settings` lies over `#dev`, which lies over the dialogs. `--dock` is the width of the dev panel.
   `framing.insets` and the widths in the stylesheet belong together.
-- Fonts and textures come through imports in the look's folder, so they load with it. List them in `docs/CREDITS.md`, which the first of them creates.
+- Fonts and textures come through imports in the look's folder, so they load with it. List them in `docs/CREDITS.md`.
 
 ## Writing one
 
 1. Copy `looks/plain/`, the least that works in some 300 lines. Give it an entry in `LOOKS` in `look.ts`, only for `import.meta.env.DEV` until it is done.
 2. Play with `mise run dev` and `?look=<id>`. The dev mode's scenarios (backtick) show every situation.
-3. `LOOK=<id> mise run web:play` plays the scenarios, without `LOOK` with Jeweller. Seven look into Classic's own numbers and meshes and only run with it. Pictures go to
-   `build/shots/<id>/`. `plain` is excused from fitting small windows, others aren't.
-4. `LOOK=<id> mise run web:frames` times it, if its picture has a `renderer`. The budget is in [DESIGN.md](DESIGN.md).
+3. `LOOK=<id> mise run web:play` plays the scenarios, without `LOOK` with Jeweller. Pictures go to `build/shots/<id>/`.
+   Some read what the look draws: `picture.numbers` with `shown` and `clock`, `picture.signs` (`readSigns` in `web/page.mjs`) and `picture.aside`,
+   as Jeweller and Nexus have them. `plain` is excused from those and from fitting small windows.
+4. `LOOK=<id> mise run web:frames` times it, if its picture has a WebGL `renderer`. The budget is in [DESIGN.md](DESIGN.md).
 
 In the console `gemtd.picture` is the look's own picture and `gemtd.view` the common state. `mise run web:sound` tests Jeweller's sounds
-and the common part of sound; `LOOK=classic` or `LOOK=nexus` before it those of that look. Other looks need an entry in `LOOKS` in `web/sound.mjs`.
+and the common part of sound; `LOOK=nexus` before it those of Nexus. Other looks need an entry in `LOOKS` in `web/sound.mjs`.

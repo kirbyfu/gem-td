@@ -1,67 +1,38 @@
 # Art and audio assets
 
-Scripts in `tools/` are the source. Everything in `build/` is generated and gitignored.
+Scripts in `tools/` are the source, one folder for each look. Everything in `build/` is generated and gitignored.
 Tools and tasks are in `.config/mise/conf.d/assets.toml`.
 
 ## Commands
 
 ```sh
-mise trust && mise install          # once: Blender 5.3.1 (1.3 GB), gltfpack, uv
-mise run art:build                  # every model: build/art/{gems,specials,slates,creatures,props}.glb (3 s)
-mise run art:sheet build/art/gems.glb   # a PNG with all its models beside the GLB; without a name for all five
-mise run audio:build                # build/audio, only when tools/audio changed; fails on clipping or silence
-mise run audio:look combine-chord   # spectrogram and WAV of a sound, in build/audio/look
+mise trust && mise install          # once: Blender 5.3.1 (1.3 GB), uv
+mise run art:jeweller               # models and pictures: build/art/jeweller (45 s)
+mise run art:nexus                  # build/art/nexus (6 minutes)
+mise run audio:jeweller             # build/audio-jeweller; fails on clipping, silence or a click
+mise run audio:nexus                # build/audio-nexus
 mise run web:sound                  # measures the game's sound in a browser
 ```
 
-`dev`, `web:build` and `web:check` run `art:build` and `audio:build` themselves; both are skipped while their scripts
-are unchanged.
-
-- `tools/art/kit.py`: hulls, lathes, hoops, limbs, and `Model`, which paints and bakes shade (AO) into vertices.
-- `tools/art/gems.py`, `specials.py`, `slates.py`, `creatures.py`, `props.py`: the models, one function or table row for each.
-- `tools/art/build.py`: builds all of them in one Blender run and enforces the triangle budgets.
-- `tools/art/sheet.py`: the contact sheet. `common.py`: scene reset and GLB export.
-- `tools/audio/effects.py` and `instruments.py`: one function per sound, listed at the end of each. `dsp.py` has the
-  building blocks, `synth.py` masters, packs and checks.
+`dev`, `web:build` and `web:check` run the first four themselves; each is skipped while its scripts and sources are unchanged.
 
 ## Model conventions
 
-- **One mesh for each model**, so that the game draws all copies with one call. The game finds a model by its node
-  name (`web/src/looks/classic/models.ts`), so renaming breaks it.
-- **Units:** 1 unit is one tile (two by two cells). A Chipped gem is about 0.45 units across, a Flawless one 1.
-  Perfect and Great ones reach over the edge of their tile, more upwards than sideways.
-  Sockets are square, like the cells they block.
-- **Axes:** build Z up in Blender. The exporter converts to Y up. Creatures face -y in Blender, which is +z in the game.
-- **Origin:** the centre of the base on the ground. Gems and specials are different: the middle of the stone, since
-  they float, turn and lean round it.
-- **Tiers:** the six outlines are in `TIERS` in `gems.py`, one function each, for all types. An outline lies in the plane
-  that faces the camera (`FACING`). What a type may have of its own is in `FACETS`, inside the outline. Keep metal,
-  hoops, stars and rings for specials.
-- **Stone of God** (`stone_of_god`): a monolith before a halo, a bar through a circle. Five jewels travel round the halo in the
-  colours of their gem types. The vertex shader does that (`circling` in `materials.ts`), and not when less motion is asked for.
-- **Slates:** square plates with full relief, which the game presses flat (`web/src/looks/classic/slates.ts`), so that the route and
-  creatures go over them. A sign is a few strokes in `SIGNS`, broad enough to read at 25 pixels. A gold rim means combined.
-- **Triangles:** gem 600, special 1500, slate 700, creature 800, boss 3000, finale 5000, prop 500 with exceptions in `props.py`.
-- **Shading:** flat facets, no textures. Colours come from the game, so one model serves every colour of creature.
+- **Units:** 1 unit is one tile (two by two cells). Sockets are square, like the cells they block.
+- **Axes:** build Z up in Blender; the game has Y up. Creatures face -y in Blender, which is +z in the game.
+- **Many copies:** the game draws all copies of a model with one call and finds it by its name, so renaming breaks it.
+- **Colours** come from the game, so one model serves every colour of creature.
 - **Randomness:** always a seeded `random.Random`, so a script gives the same model every time.
 
-Icons for the page are not files: `web/src/looks/classic/icons.ts` draws all 92 kinds into one image at the start, from these models
-with the game's own material and angle.
+## Iterating on models
 
-### What the vertices carry
+1. Change the script, run its task, and look at it in the game with `mise run dev` running.
+2. `mise run web:play gallery` shows every gem, special and creature, `moments` the big moments frame by frame. `tiers` puts all 48
+   gems on the board, in order, shuffled (answers in `tiers.txt`) and beside the specials: the tier has to be plain from the shape.
+   `drafted` shows new gems in a full maze, `effects` every effect on every creature. Pictures go to `build/shots/<look>`.
+3. Judge quality at the default distance, not only close by.
 
-| Attribute | Holds |
-| --- | --- |
-| `COLOR_0.r` | how much of the copy's own colour (gem, plates, glow) it takes, against stone or flesh |
-| `COLOR_0.g` | metal: 0 none, 0.5 silver, 1 gold |
-| `COLOR_0.b` | glow |
-| `COLOR_0.a` | shade: baked AO times a brightness for each facet |
-| `TEXCOORD_0`, gems | clarity (0 milky, 1 clear, 2 a loose shard that bobs), iridescence. 3 is a jewel that travels round a halo; its second number is the gem type / 8 |
-| `TEXCOORD_0`, creatures | phase of the stride (0 to 1), swing: above 0 a leg, below 0 a wing, 2 a ring that spins |
-
-`web/src/looks/classic/materials.ts` reads them: one material each for gems, stone and creatures.
-
-## Jeweller
+## Jeweller's picture
 
 `mise run art:jeweller` (45 s, skipped while `tools/art/jeweller/` is unchanged) writes `build/art/jeweller/`, about 10.5 MB, loaded only with that look.
 
@@ -73,50 +44,29 @@ with the game's own material and angle.
 - The board is drawn with fewer pixels while frames take longer than 21 ms (`Light.keepUp`).
 - `cd web && mise exec -- node play-jeweller.mjs [scenario]` photographs everything the look shows, to `build/shots/jeweller/`.
 
-## Iterating on models
-
-1. Change the script, run `art:build` and `art:sheet`, and look at the PNG: silhouette, hidden parts, contrast.
-2. With `mise run dev` running: `mise run web:play gallery` shows every gem, special and creature as the game draws
-   them, `mise run web:play moments` the big moments frame by frame. Pictures go to `build/shots/<look>`.
-3. `mise run web:play tiers` puts all 48 gems on the board, in colour (`tiers-colour.png`) and as black silhouettes, in
-   order, shuffled (answers in `tiers.txt`) and beside the specials. The tier has to be plain from the silhouette alone.
-   It also measures how much of the screen each tier covers, and fails if a step is under 25%. Icons keep that order, with
-   poor gems drawn larger than life (`LARGER` in `icons.ts`). `mise run web:play drafted` shows new gems in a full maze.
-4. Judge quality at the default distance (`late-wave.png`), not only close by.
-
 ## Sound conventions
 
 - **Files:** 48 kHz Ogg Vorbis, one file per group: `battle` (one channel, placed left or right by the game),
-  `moments` and `music` (stereo, with their room). `clips.json` says where each sound is; the web host types clip
-  names from it. All of it is 1.8 MB; the budget is 5 MB.
-- **Key:** D minor. Effects stay on D F G A C, which fits every chord of the music, and the music leaves out E. Only
-  `leak` and the few-lives strings clash, with A against B flat. Leave out the fifth harmonic of held sounds: it is a
-  major third.
-- **Level:** every sound is mastered to the same loudness (-20 dB, loudest 100 ms above 200 Hz), so gains in
-  `web/src/looks/classic/audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are
-  checked at -1 dB after decoding.
-- **Critical hits** come in three sizes (`crit-0` to `crit-2`, `CRIT_NOTES`): a crack, a knock with weight, then glass
-  that rings on D, A and G. The game plays only the biggest of a frame, and small ones less often the more there are.
+  `moments` and `music` (stereo). `clips.json` says where each sound is; the web host types clip names from it.
+- **Key:** each look has one. Effects stay on five notes that fit every chord of its music. Only `leak` and the sounds of the last lives
+  clash. Leave out the fifth harmonic of held sounds in a minor key: it is a major third.
+- **Level:** every sound is mastered to the same loudness (-20 dB, loudest 100 ms above 200 Hz, less for `DEEP` ones; `tools/audio/dsp.py`), so gains in
+  `audio-effects.ts` and `audio-music.ts` compare directly. Peaks stay under -3 dB before encoding and are checked at -1 dB after decoding.
+- **Critical hits** come in three sizes. The game plays only the biggest of a frame, and small ones less often the more there are.
   `web:sound` checks that each size is louder than the last and that a hail of them doesn't pile up.
-- **The Stone of God** (`divine-chord`, `play.divine`) comes after the gathering of a special: a bell on D, five gems one by one,
-  horns. With the gathering it lasts 2.7 s. Its shots are `cast-13`.
-- **Loops** use only frequencies that fit 4 s a whole number of times, so they have no seam.
-- **Seeds:** a sound's seed is its name. Adding one leaves the others as they are.
-- Python and numpy/scipy are pinned in the script header and `synth.py.lock`; after changing them run
-  `mise exec -- uv lock --script tools/audio/synth.py`. ffmpeg comes from the system.
+- Python and numpy/scipy are pinned in the header of each `build.py` and in `build.py.lock`; after changing them run
+  `mise exec -- uv lock --script` with that file. ffmpeg comes from the system.
+- One sound: `mise exec -- uv run --script tools/audio/<look>/build.py look combine-chord-0` leaves its spectrogram and WAV in `build/audio-<look>/look`.
 
-In the game (`web/src/looks/classic/audio-*.ts`): `audio-bank` loads the files, `audio-mix` is the desk (buses, ducking, limiter),
-`audio-effects` says what each event sounds like, `audio-composer` writes the music from the run's seed,
-`audio-music` plays it and fades its layers. In `web/src/`, for all looks, `audio-mood` tells it what the game is like and
-`audio-settings` is the volume box. `COMBINE_FLASH` (0.24 s) and `SPECIAL_FLASH` (0.4 s) in `audio-effects.ts` are when the chord comes after the
-event; motion should land on them.
+In a look's folder `audio-bank` loads the files, `audio-mix` is the desk (buses, ducking, limiter), `audio-effects` says what each event
+sounds like, `audio-composer` writes the music from the run's seed, `audio-music` plays it and fades its layers. In `web/src/`, for all
+looks, `audio-mood` tells it what the game is like and `audio-settings` is the volume box.
 
-How big a critical hit is comes from `forceOf` in `web/src/crits.ts`; number, cut, knock and sound all follow it. Its
-digits are drawn into a small picture at the start (`numbers.ts`). `mise run web:play crits` films a small, a middle and a
-huge one and one that kills, at 0 to 600 ms (`crit-*.png`); `critcrowd` fills a late maze with Diamonds at 1x and 8x.
+How big a critical hit is comes from `forceOf` in `web/src/crits.ts`; number, sight and sound all follow it. `mise run web:play crits`
+films a small, a middle and a huge one and one that kills, at 0 to 600 ms (`crit-*.png`); `critcrowd` fills a late maze with Diamonds at 1x and 8x.
 
-To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of every music mood and of battles in
-`build/audio/look`. Name parts (`first round settings effects music`) to run only those.
+To hear changes: `cd web && LOOK=<look> mise exec -- node sound.mjs --save` leaves WAVs of every music mood and of battles in
+`build/audio-<look>/look`. Name parts (`first round settings effects music`) to run only those.
 
 ## Jeweller's sound and page
 
@@ -128,7 +78,6 @@ To hear changes: `cd web && mise exec -- node sound.mjs --save` leaves WAVs of e
   lives use A sharp. The music is a waltz at 88, B minor in a wave.
 - **Room:** clips are dry. `audio-mix.ts` adds a small room to the effects, less of it the nearer the camera is, and a larger one to the music.
 - `flash` in the look's `framing.ts` and `GATHER`, `SPECIAL_GATHER` in `sounds.py` are the same times: the gathering ends just before them.
-- `cd web && LOOK=jeweller mise exec -- node sound.mjs` measures it, as it does the others. `--save` leaves WAVs in `build/audio-jeweller/look`.
 - **Fonts** are cut and renamed by `mise exec -- uv run tools/page/jeweller-fonts.py`, which needs the network; the results are in the repository.
 
 ## Nexus's picture
@@ -161,25 +110,11 @@ As Jeweller's, in `tools/audio/nexus/` (recordings 4.3 MB), with `mise run audio
 - Run Blender through mise with `--factory-startup --python-exit-code 1`. Without the second flag a
   Python error still exits 0.
 - Blender ignores `PYTHONDONTWRITEBYTECODE`, so scripts set `sys.dont_write_bytecode` themselves.
-- gltfpack drops node and material names unless given `-kn -km`. We also pass `-noq`: quantising moves
-  each mesh to an unnamed child node with its own scale, which breaks instancing by geometry. And `-kv`, or it
-  drops texture coordinates that no material uses.
-- Never loop over a Python `set` of mesh elements. Its order varies between runs, and so does the GLB.
-- glTF turns texture coordinates upside down: v arrives as 1 - v.
-- `art:sheet` uses Cycles on the CPU and need no display. Run one at a time.
-
-## Gotchas in three.js 0.188 and TSL
-
+- Never loop over a Python `set` of mesh elements. Its order varies between runs, and so does the model.
 - `InstancedBufferGeometry.instanceCount` starts as infinite. A mesh whose count is never set fails to draw.
-- `PCFSoftShadowMap` is gone from the WebGPU renderer; `PCFShadowMap` with `shadow.radius` is soft.
-- Both sides of a `select` are worked out, texture reads included. Split the material to save the cost.
-- An RGB render target (`UnsignedInt101111Type`) breaks every blended material: the shader output loses its alpha.
-- `PassNode` takes its texture type from its options at every setup, so setting it on the texture does nothing.
-- `RenderPipeline` draws its scene pass once a frame. To time it several times a frame, call `nodeFrame.update()`.
-- A material with its own `vertexNode` gets no fog and casts no shadow of its own; with `positionNode` it does.
 - Something lifted above a creature in the world is pushed aside by perspective. Lift it in view space.
-- Bright softboxes in the sky texture show as speckles on rough ground. The ground uses a formula for its sheen.
 - Between single frames the GPU lowers its clock, so `web:frames` shows more time than a frame needs under load.
+- Changing a task in `assets.toml` makes mise run it again, which for `art:nexus` takes minutes.
 
 ## Blender MCP
 

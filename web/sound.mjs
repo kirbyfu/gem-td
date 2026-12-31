@@ -1,6 +1,6 @@
 // Checks that the page can be heard: measures what reaches the speakers after real mouse, touch and keyboard
 // input, the level of every sound on its own, and the music. Serves the page itself. Usage: [LOOK=nexus] node sound.mjs [--save] [part...]
-// With --save the rendered music and some effects are left as WAVs in build/audio/look (or audio-<look>/look), to listen to.
+// With --save the rendered music and some effects are left as WAVs in build/audio-<look>/look, to listen to.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
@@ -11,7 +11,6 @@ const SILENT = -70
 /** The looks that can be measured: where their sounds are, the pitch classes foreign to their key,
  * the share of a sound that may lie on those (recorded strings and bells have overtones and noise there), when their gems flash, and the bars of a section. */
 const LOOKS = {
-  classic: { sound: '/src/looks/classic/sound.ts', composer: '/src/looks/classic/audio-composer.ts', foreign: [1, 3, 6, 8, 11], flash: { combine: 0.24, special: 0.4 }, bars: 8, off: 0.12, files: 'audio' },
   jeweller: { sound: '/src/looks/jeweller/sound.ts', composer: '/src/looks/jeweller/audio-composer.ts', foreign: [0, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-jeweller' },
   nexus: { sound: '/src/looks/nexus/sound.ts', composer: '/src/looks/nexus/audio-composer.ts', foreign: [1, 3, 5, 8, 10], flash: { combine: 0.3, special: 0.6 }, bars: 16, off: 0.15, files: 'audio-nexus' },
 }
@@ -20,14 +19,14 @@ const own = LOOKS[look]
 if (!own) throw new Error(`no sounds of ${look}; there are ${Object.keys(LOOKS).join(', ')}`)
 
 // A cache of its own: a dev server that runs beside it would lose its files while this one fills it.
-const server = await createServer({ cacheDir: `node_modules/.vite-sound${look === 'classic' ? '' : `-${look}`}`, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+const server = await createServer({ cacheDir: `node_modules/.vite-sound-${look}`, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const url = server.resolvedUrls.local[0]
 // Playwright mutes the browser's output, which is after the point measured here. No autoplay flags: the
 // browser's own rules are what is being tested.
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist'],
+  args: ['--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist'],
 })
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-6))

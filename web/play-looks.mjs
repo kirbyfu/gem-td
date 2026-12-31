@@ -4,7 +4,7 @@ import { COMMAND, PHASE } from './page.mjs'
 
 export const looks = ({ cellOf, placeHand }) => ({
   async looks(open) {
-    const game = await open({ query: '?seed=5&difficulty=0&look=classic' })
+    const game = await open({ query: '?seed=5&difficulty=0&look=nexus' })
     const { page } = game
     const drawn = () => page.waitForFunction(() => window.gemtd && document.body.classList.contains('drawn'), null, { timeout: 30000 })
     const now = () => game.ask(() => document.body.dataset.look)
@@ -32,7 +32,7 @@ export const looks = ({ cellOf, placeHand }) => ({
       assert.equal(await starts(), false, 'the start screen is in the way')
     }
     await drawn()
-    assert.equal(await now(), 'classic')
+    assert.equal(await now(), 'nexus')
 
     // Before anything has been done: the same hand, and it still isn't a run to keep.
     let before = await run()
@@ -47,7 +47,7 @@ export const looks = ({ cellOf, placeHand }) => ({
     before = await run()
     assert.equal(before.placed, 2)
     await game.shot('looks-plain')
-    await choose('classic')
+    await choose('nexus')
     assert.deepEqual(await run(), before)
     await placeHand(game)
     await game.click((await game.anchors(2))[0])
@@ -67,7 +67,7 @@ export const looks = ({ cellOf, placeHand }) => ({
     await game.open('mid', true)
     before = await run()
     assert.equal(before.own, true)
-    await choose('classic')
+    await choose('nexus')
     assert.deepEqual(await run(), before)
     assert.equal(await page.locator('#dev-run').isVisible(), true)
 
@@ -77,9 +77,18 @@ export const looks = ({ cellOf, placeHand }) => ({
     await drawn()
     assert.deepEqual([await now(), await starts()], ['plain', true])
     // On the start screen it only changes the picture. The address goes before the setting, for one visit.
-    await page.goto(`${page.url()}?look=classic`)
+    await page.goto(`${page.url()}?look=nexus`)
     await drawn()
-    assert.deepEqual([await now(), await starts()], ['classic', true])
+    assert.deepEqual([await now(), await starts()], ['nexus', true])
+
+    // One that is remembered but is there no longer makes way for the first.
+    await game.ask(() => localStorage.setItem('gemtd.look', '"gone"'))
+    await page.goto(page.url().split('?')[0])
+    await drawn()
+    assert.deepEqual([await now(), await starts()], ['jeweller', true])
+    await game.ask(() => localStorage.setItem('gemtd.look', '"nexus"'))
+    await page.reload()
+    await drawn()
 
     // After a lost run there is nothing to go on with.
     await game.open('lives', true)

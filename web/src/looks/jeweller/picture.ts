@@ -92,7 +92,8 @@ export class JewellerPicture implements Picture {
     scene.add(light.sun, light.sun.target, this.board.group, this.plates.mesh, this.towers.group, this.creatures.group, this.effects.group, ...this.signs.meshes, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
   }
   private get ribbons(): Ribbon[] { return [this.route, this.trial, this.lit, this.coverage] }
-  /** For scripts that measure it. */
+  // For the scripts that check and time it. `aside`: how far all but the new gems has stepped back, 0 to 1.
+  get aside(): number { return shared.uAside.value }
   get renderer(): THREE.WebGLRenderer { return this.light.renderer }
 
   size(width: number, height: number, ratio: number): void {

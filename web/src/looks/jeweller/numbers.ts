@@ -133,7 +133,10 @@ export class Numbers {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 20
   }
-  /** How many there are of damage, for checks. */
+  // For the scripts that check it.
+  readonly clock = shared.uTime
+  readonly sizeOf = sizeOf
+  /** How many there are of damage. */
   get many(): number { return this.shown.filter(({ gold }) => !gold).length }
   clear(): void { this.shown = [] }
   /** A gem that is somewhere else now takes its number along. */

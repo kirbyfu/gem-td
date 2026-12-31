@@ -7,7 +7,8 @@
     mise run audio:jeweller                                  # everything
     mise exec -- uv run --script tools/audio/jeweller/build.py look combine-chord-0    # WAV and spectrogram in build/audio-jeweller/look
 
-Files and clips.json as in ../synth.py. The sounds are described in sounds.py.
+The sounds of a group share one file, because a hundred small ones would each carry the codec's tables and cost a
+request. clips.json says where in it each sound is. The sounds are described in sounds.py.
 """
 
 import sys

@@ -1,7 +1,7 @@
 // Plays the real page in a headless browser with mouse, keyboard and fingers, checks what came of it in the
 // simulation, and takes screenshots. Needs `mise run dev` running.
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots/<look>)
-// It plays Jeweller, or the look in `LOOK=`. The scenarios that examine what Classic draws only run with `LOOK=classic`.
+// It plays Jeweller, or the look in `LOOK=`. `plain` is excused from some.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { FIRST_SLATE, NONE, ROUNDS } from '../scripts/sim.mjs'
@@ -18,7 +18,7 @@ import { kinds } from './play-kinds.mjs'
 import { coins } from './play-coins.mjs'
 import { afflictions } from './play-afflictions.mjs'
 import { looks } from './play-looks.mjs'
-import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, sim } from './page.mjs'
+import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, readSigns, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 
 const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
@@ -69,7 +69,7 @@ const scenarios = {
   ...lucky({ cellOf, SMALL }),
   ...continuing({ cellOf, SMALL }),
   ...kinds({ placeHand, SMALL }),
-  ...coins({ SMALL }),
+  ...coins({ OUT, SMALL }),
   ...afflictions({ OUT }),
   ...results({ SMALL }),
   ...looks({ cellOf, placeHand }),
@@ -555,13 +555,36 @@ const scenarios = {
     }
     await game.ask(() => window.gemtd.view.home())
     await page.waitForTimeout(100)
-    /** The circles that close in on new gems, how far the rest has stepped back, and the gem whose circles are stronger. */
-    const marking = () => game.ask(async () => {
+    /**
+     * The new gems that circles close in on, how far the rest has stepped back, the gem that is pointed at, and whether its
+     * circles are the strongest.
+     */
+    const marking = () => game.ask(async (anchors) => {
       const { picture, view } = window.gemtd
+      // By then the rest is done stepping back or coming forward.
       for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
-      return { circles: picture.closing.mesh.geometry.instanceCount, aside: Math.round(picture.aside * 100) / 100, picked: view.picked }
-    })
-    assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
+      const rings = anchors.map(() => new Set())
+      const power = anchors.map(() => 0)
+      for (let i = 0; i < 20; i++) {
+        await new Promise(requestAnimationFrame)
+        for (const { kind, x, z, power: strong, radius } of window.signs()) {
+          const at = kind === 0 ? anchors.findIndex((anchor) => x === (anchor % 80) / 2 - 19.5 && z === Math.floor(anchor / 80) / 2 - 15.5) : -1
+          if (at < 0) continue
+          rings[at].add(radius)
+          power[at] = Math.max(power[at], strong)
+        }
+      }
+      const at = anchors.indexOf(view.picked)
+      return {
+        // One that closes in has another size in every frame. A beat is slight.
+        closing: rings.filter((radii) => radii.size > 6 && Math.max(...radii) - Math.min(...radii) > 0.3).length,
+        circled: rings.filter((radii) => radii.size > 0).length,
+        aside: Math.round(picture.aside * 100) / 100, picked: view.picked,
+        strongest: at >= 0 && power.every((strong, i) => i === at || strong < power[at]),
+      }
+    }, anchors)
+    await game.ask(readSigns)
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 1, picked: -1, strongest: false })
     // A second of it, a twentieth at a time.
     await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
     await page.waitForTimeout(400)
@@ -584,7 +607,7 @@ const scenarios = {
     await page.hover('#hand .gem:nth-child(3)')
     assert.equal(await spotlight(), anchors[2])
     await page.waitForTimeout(200)
-    assert.equal((await marking()).picked, anchors[2])
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 1, picked: anchors[2], strongest: true })
     await game.shot('drafted-card')
     await away()
     assert.equal(await spotlight(), -1)
@@ -593,7 +616,7 @@ const scenarios = {
     await page.waitForTimeout(250)
     assert.equal(await page.locator('#hand .gem.lit').count(), 1)
     assert.ok(await page.locator('#hand .gem:nth-child(4).lit').isVisible())
-    assert.equal((await marking()).picked, anchors[3])
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 1, picked: anchors[3], strongest: true })
     await game.shot('drafted-gem')
     await away()
     assert.equal(await page.locator('#hand .gem.lit').count(), 0)
@@ -601,28 +624,32 @@ const scenarios = {
     // While one is selected the others calm down.
     await game.click(anchors[1])
     await away()
-    assert.equal((await marking()).picked, anchors[1])
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 1, picked: anchors[1], strongest: true })
     await game.shot('drafted-selected')
     await page.keyboard.press('Escape')
 
     await keep(game, anchors[0])
-    await game.ask(() => new Promise(requestAnimationFrame))
-    assert.equal(await game.ask(() => window.gemtd.picture.closing.mesh.visible), false, 'circles go on after the choice')
+    const left = await game.ask(async (anchors) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
+      return window.signs().filter(({ kind, x, z }) => kind === 0 && anchors.some((anchor) => x === (anchor % 80) / 2 - 19.5 && z === Math.floor(anchor / 80) / 2 - 15.5)).length
+    }, anchors.slice(1))
+    assert.equal(left, 0, 'circles go on after the choice')
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { circles: 0, aside: 0, picked: -1 })
+    assert.deepEqual(await marking(), { closing: 0, circled: 0, aside: 0, picked: -1, strongest: false })
     await both('kept')
 
-    // Who asked for less motion gets one circle round each, which stands still.
+    // Who asked for less motion gets circles round each that stand still.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
+    await game.ask(readSigns)
     await crowd()
     await page.waitForTimeout(450)
     for (const anchor of anchors) await game.click(anchor)
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { circles: 5, aside: 1, picked: -1 })
+    assert.deepEqual(await marking(), { closing: 0, circled: 5, aside: 1, picked: -1, strongest: false })
     await game.shot('drafted-calm')
   },
 
@@ -818,8 +845,8 @@ const scenarios = {
   },
 
   /**
-   * All 48 basic gems from the usual distance: in their colours, then as bare silhouettes, in order and shuffled.
-   * The tier has to be plain from the silhouette alone. The order of the shuffled ones goes to tiers.txt.
+   * All 48 basic gems from the usual distance, in order and shuffled, then the specials. The tier has to be plain from the
+   * shape. The order of the shuffled ones goes to tiers.txt.
    */
   async tiers(open) {
     const game = await open({ query: '?seed=1&difficulty=0' })
@@ -854,46 +881,11 @@ const scenarios = {
     const over = await game.ask(() => [...document.querySelectorAll('#hand b')].filter((name) => name.getBoundingClientRect().right > name.parentElement.getBoundingClientRect().right - 3 || name.scrollWidth > name.clientWidth).map((name) => name.textContent))
     assert.deepEqual(over, [], 'names that do not fit on their card')
     await page.setViewportSize({ width: 1600, height: 900 })
-    await game.ask(() => {
-      document.getElementById('hud').style.opacity = 0
-      window.gemtd.picture.route.strength.value = 0
-    })
+    await page.keyboard.press('t')
+    await game.ask(() => (document.getElementById('hud').style.opacity = 0))
     const all = Array.from({ length: 48 }, (_, kind) => kind)
     await lay(all, 6)
-    await both('colour')
-    // Black gems on a plain ground, by a flash below nothing.
-    await game.ask(() => {
-      const { towers, scene } = window.gemtd.picture
-      for (const { mesh, put } of towers.gems) {
-        const batch = towers.gems.find((one) => one.mesh === mesh)
-        batch.put = (...copy) => put.apply(batch, copy.with(12, -8))
-      }
-      for (const socket of towers.sockets) socket.put = () => {}
-      const gems = new Set(towers.gems.map(({ mesh }) => mesh))
-      for (const one of scene.children) if (!gems.has(one)) one.layers.set(9), one.traverse((part) => part.layers.set(9))
-      scene.background.setRGB(0.6, 0.6, 0.6)
-    })
-    await both('silhouettes')
-    // What counts is how much of the screen a gem covers: each tier at least a quarter more than the one below.
-    const picture = (await page.screenshot()).toString('base64')
-    const areas = await game.ask(async (picture) => {
-      const { view } = window.gemtd
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob())
-      const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true })
-      canvas.drawImage(image, 0, 0)
-      const sums = Array(6).fill(0)
-      for (const { x, z, kind } of view.pieces) {
-        const at = view.projectTile(x + 19.5, z + 15.5)
-        const tile = view.projectTile(x + 20.5, z + 15.5).x - at.x
-        const wide = Math.round(tile * 1.8)
-        const { data } = canvas.getImageData(Math.round(at.x - wide / 2), Math.round(at.y - tile * 1.1), wide, wide)
-        for (let i = 0; i < data.length; i += 4) if (data[i] < 90) sums[kind % 6] += 1 / tile ** 2 / 8
-      }
-      return sums.map((sum) => Math.round(sum * 1000) / 1000)
-    }, picture)
-    const steps = areas.slice(1).map((area, i) => Math.round((area / areas[i]) * 100) / 100)
-    console.log(`     areas in tiles: ${areas.join(' ')}, steps: ${steps.join(' ')}`)
-    assert.ok(steps.every((step) => step >= 1.25), 'a tier is hardly larger than the one below')
+    await both('ordered')
     await lay(mixed, 8)
     await both('shuffled')
     // The two tiers that are most like specials, first, then all specials.
@@ -1217,11 +1209,11 @@ function collect(seed) {
 
 const names = process.argv.slice(2)
 for (const name of names) if (!scenarios[name]) throw new Error(`no scenario ${name}; there are ${Object.keys(scenarios).join(', ')}`)
-/** These look into Classic's own numbers, circles and meshes. */
-const CLASSIC = ['drafted', 'tiers', ...Object.keys({ ...crits(OUT), ...coins({ SMALL }), ...afflictions({ OUT }) })]
+/** These read the signs and figures that Jeweller and Nexus draw, which `plain` doesn't have. */
+const SIGNS = ['drafted', ...Object.keys({ ...crits(OUT), ...coins({ OUT, SMALL }), ...afflictions({ OUT }) })]
 /** These measure whether the page fits small windows, which the bare one of `plain` doesn't try. Any other look has to pass them. */
-const FITTING = ['groups', 'luckSmall', 'resultsLost']
-const skipped = LOOK === 'classic' ? [] : LOOK === 'plain' ? [...CLASSIC, ...FITTING] : CLASSIC
+const FITTING = ['tiers', 'groups', 'luckSmall', 'resultsLost']
+const skipped = LOOK === 'plain' ? [...SIGNS, ...FITTING] : []
 const queue = names.length ? names : Object.keys(scenarios).filter((name) => !skipped.includes(name))
 const browser = await launch()
 const failures = []

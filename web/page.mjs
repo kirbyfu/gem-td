@@ -9,7 +9,7 @@ export const LOOK = process.env.LOOK ?? 'jeweller'
 
 export const launch = (...args) => chromium.launch({
   executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--mute-audio', ...args],
+  args: ['--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--mute-audio', ...args],
 })
 
 /** The simulation in Node, for finding seeds and playing ahead. */
@@ -36,6 +36,14 @@ export function recorded(seed, difficulty, extras = 0) {
       log.push([0, count])
     },
   }
+}
+
+/** Lets the page answer `signs()`: what Jeweller and Nexus draw to tell things, by its number in `Sign` in their signs.ts. Rings are 0. */
+export const readSigns = () => {
+  window.signs = () => window.gemtd.picture.signs.meshes.flatMap(({ geometry }) => {
+    const [a, b, d] = ['a', 'b', 'd'].map((name) => geometry.getAttribute(name))
+    return Array.from({ length: geometry.instanceCount }, (_, i) => ({ kind: b.getZ(i), x: a.getX(i), z: a.getZ(i), power: b.getW(i), radius: d.getX(i) }))
+  })
 }
 
 export async function openPage(browser, { size = [1600, 900], touch = false, query = '' } = {}) {
