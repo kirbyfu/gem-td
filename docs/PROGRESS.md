@@ -47,8 +47,8 @@ In `web/src/`:
 
 **Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
 
-**Dev mode is done:** scenarios, saves, free placement and run settings, on the live build too (backtick or `?dev`). See the
-README, `sim/dev.blood` and INTERFACE.md. Its scenarios stand in the spiral maze (`mise run scenarios`), all on Normal but the last boss, on Hard. A state copied as text opens anywhere, so use
+**Dev mode is done:** scenarios, saves, free placement and run settings, on the live build too (backtick or `?dev`). See
+`sim/dev.blood` and INTERFACE.md. Its scenarios stand in the spiral maze (`mise run scenarios`), all on Normal but the last boss, on Hard. A state copied as text opens anywhere, so use
 it for bug reports.
 
 **Choosing gems is done:** Shift-choosing what is combined, marks for what an action uses, control groups with Shift+number,
