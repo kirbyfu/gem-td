@@ -105,8 +105,8 @@ export const continuing = ({ cellOf, SMALL }) => {
       await page.keyboard.press(' ')
       assert.equal(run.command(COMMAND.KEEP, free[1]), 0)
       run.command(COMMAND.START)
-      await game.finishWave()
-      while (run.state().phase === PHASE.WAVE) run.tick(30)
+      await game.finishWave(1)
+      while (run.state().phase === PHASE.WAVE) run.tick(1)
       assert.deepEqual(await outcomeOf(game), outcome(run))
     },
 
@@ -144,9 +144,9 @@ export const continuing = ({ cellOf, SMALL }) => {
       await page.waitForTimeout(250)
       await game.shot('continue-ready-720')
       await page.keyboard.press(' ')
-      await game.finishWave()
+      await game.finishWave(1)
       run.command(COMMAND.START)
-      while (run.state().phase === PHASE.WAVE) run.tick(30)
+      while (run.state().phase === PHASE.WAVE) run.tick(1)
       assert.deepEqual(await outcomeOf(game), outcome(run))
     },
 
@@ -176,8 +176,8 @@ export const continuing = ({ cellOf, SMALL }) => {
       await page.click('#continue')
       assert.deepEqual(await game.ask(() => { const { phase, dev, score } = window.gemtd.state(); return [phase, dev, score] }), [PHASE.READY, false, 0])
       await page.keyboard.press(' ')
-      await game.finishWave()
-      while (run.state().phase === PHASE.WAVE) run.tick(30)
+      await game.finishWave(1)
+      while (run.state().phase === PHASE.WAVE) run.tick(1)
       const { score, phase } = run.state()
       assert.equal(phase, PHASE.OVER)
       assert.deepEqual(await outcomeOf(game), outcome(run))

@@ -84,12 +84,12 @@ export async function openPage(browser, { size = [1600, 900], touch = false, que
     anchors: (what) => ask((what) => [...window.gemtd.game.cells].flatMap((cell, i) => ((cell & 63) === what ? [i] : [])), what),
     kind: (anchor) => ask((anchor) => window.gemtd.game.cells[anchor] >> 8 & 255, anchor),
     advance: (ticks) => ask((ticks) => window.gemtd.advance(ticks), ticks),
-    /** Runs the wave to its end. */
-    finishWave: () => ask(() => {
+    /** Runs the wave to its end. The tick goes on counting up to the end of a step, so take steps of 1 to compare it. */
+    finishWave: (step = 30) => ask((step) => {
       const { advance, game } = window.gemtd
-      while (game.state.phase === 3) advance(30)
+      while (game.state.phase === 3) advance(step)
       return game.state
-    }),
+    }, step),
     text: (selector) => page.locator(selector).innerText(),
     close: () => context.close(),
   }
