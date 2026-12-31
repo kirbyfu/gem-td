@@ -85,7 +85,7 @@ To hear changes: `cd web && LOOK=<look> mise exec -- node sound.mjs --save` leav
 `mise run art:nexus` (6 minutes, skipped while `tools/art/nexus/` is unchanged) writes `build/art/nexus/`, 7.4 MB, loaded only with that look.
 
 - `cradles.py`, `creatures.py` and `world.py` describe the models as solids that melt into each other; `kit.py` turns them into a fine mesh, bakes it onto a
-  coarse one and gives each vertex its joint; `pack.py` lays out the maps and the slabs of the floor.
+  coarse one and gives each vertex its joint; `pack.py` lays out the maps. The paving of the floor is drawn in `board.ts`.
 - One model only: `mise exec -- blender --background --factory-startup --python tools/art/nexus/build.py -- endless`, then `uv run --locked --script tools/art/nexus/pack.py`.
 - A model has to stay inside the box given to `Sculpt`, or it is cut off flat.
 - Crystals have no model here: `crystals.ts` grows them, and its shader follows the light through them.

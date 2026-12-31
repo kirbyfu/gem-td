@@ -4,10 +4,10 @@
 # ///
 """Second half of `mise run art:nexus`: finishes the maps that build.py baked, lays them into atlases, and paints the floor.
 For some of it only: uv run --locked --script tools/art/nexus/pack.py creatures floor"""
-import json, os, random, sys
+import json, os, sys
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import gaussian_filter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '../../../build/art/nexus')
@@ -86,31 +86,11 @@ def group(name):
 
 
 def floor():
-    """A photographed dark stone (see docs/CREDITS.md) made even, and the plan of the slabs on the board."""
+    """A photographed dark stone (see docs/CREDITS.md) made even."""
     load = lambda n: np.asarray(Image.open(os.path.join(SOURCES, n)).convert('RGB'), np.float32) / 255
     c = load('dark-rock.webp') ** 2.2; n = load('dark-rock-n.webp')
     wide = np.stack([gaussian_filter(c[..., i], 90, mode='wrap') for i in range(3)], -1); c = c / wide * c.mean((0, 1)) * 2.2
     save('stone-color.webp', np.clip(c, 0, 1)[::-1] ** (1 / 2.2), 88); save('stone-normal.webp', n[::-1], 90)
-    # Slabs of 2 to 5 tiles; how deep the joints are in red, the frame round the board in green, a number for each slab in blue.
-    P = 56; W, H = 40 * P, 32 * P; rnd = random.Random(11); rects = []
-    def split(x, y, w, h):
-        big = max(w, h)
-        if big > 5 or (big > 3 and rnd.random() < 0.62):
-            if w >= h: a = rnd.choice([k for k in range(2, w - 1)] or [w // 2]); split(x, y, a, h); split(x + a, y, w - a, h)
-            else: a = rnd.choice([k for k in range(2, h - 1)] or [h // 2]); split(x, y, w, a); split(x, y + a, w, h - a)
-        else: rects.append((x, y, w, h))
-    for bx in range(0, 40, 10):
-        for by in range(0, 32, 8): split(bx, by, 10, 8)
-    who = np.zeros((H, W), np.int32)
-    for i, (x, y, w, h) in enumerate(rects): who[y * P:(y + h) * P, x * P:(x + w) * P] = i + 1
-    g = np.random.default_rng(4); warp = [gaussian_filter(g.normal(size=(H, W)), 9) * 60 + gaussian_filter(g.normal(size=(H, W)), 2.2) * 7 for _ in (0, 1)]
-    yy, xx = np.mgrid[0:H, 0:W]; who = who[np.clip(yy + warp[0], 0, H - 1).astype(int), np.clip(xx + warp[1], 0, W - 1).astype(int)]
-    edge = np.zeros((H, W), bool); edge[:, 1:] |= who[:, 1:] != who[:, :-1]; edge[1:] |= who[1:] != who[:-1]; d = distance_transform_edt(~edge)
-    joint = np.clip(1 - d / 4.0, 0, 1) ** 0.8 + 0.25 * np.clip(1 - d / 11, 0, 1)
-    near = np.minimum(np.minimum(xx, W - xx), np.minimum(yy, H - yy)); frame = np.maximum(np.clip(3.0 - np.abs(near - 0.40 * P), 0, 1), np.clip(1.8 - np.abs(near - 0.56 * P), 0, 1))
-    own = np.array([0] + [rnd.random() for _ in rects])[who]
-    save('slabs.webp', np.stack([gaussian_filter(joint, 0.8), gaussian_filter(frame, 0.7), own], -1)[::-1], 90)
-    print(f'floor: {len(rects)} slabs')
 
 
 for name in sys.argv[1:] or [*GROUPS, 'floor']: floor() if name == 'floor' else group(name)

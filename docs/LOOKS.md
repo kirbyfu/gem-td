@@ -37,6 +37,10 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 - Every look so far draws with `WebGLRenderer` of `three`. `three/webgpu` shares its core, so `view.camera` would fit that too.
 - Honour the settings: `Settings` for shake, sparks, damage numbers and coins; `mute` and `volume` on the desk; and
   `prefers-reduced-motion`. Effects go through `heard` in `audio.ts`, which holds them back until the browser allows sound.
+- Players plan the maze on the ground, so three things are always in it, with the route off too: the **lanes**, which are the straight walk from
+  stop to stop (`walk` in `places.ts`), one tile wide, with tiles that can be counted and crossings that read; each **waystone as a T** on just the
+  cells it blocks (2 in `view.terrain`), its stem towards the next stop; and rocks that differ from the ground in colour and brightness. The route stays plainly
+  different from the lanes. `web:play lanes` compares the brightness of those tiles with the ground beside them.
 - Get everything ready in `warm()`: shaders, textures, icons. The page appears after it.
 - Draw at any time without events: tests and saves put boards there at once. `reset()` forgets the last run.
 - `view.aim(shake)` moves the camera for a shake; call it at the start of `draw`. It is reset before each frame.

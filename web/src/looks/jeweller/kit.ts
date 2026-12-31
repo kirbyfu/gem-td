@@ -170,7 +170,7 @@ function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMat
           vec3 body = mix(vec3(grey), stone, 0.12) * vec3(0.86, 0.95, 1.1);
           float vein = abs(sin(vWorld.x * 1.9 + vWorld.y * 3.0 + sin(vWorld.z * 1.6 + vWorld.x * 0.5) * 1.2));
           float quartz = (1.0 - smoothstep(0.0, 0.10, vein)) * smoothstep(0.3, 0.6, stone.g + 0.2) * 0.5;
-          diffuseColor.rgb = mix(body * 0.115, vec3(0.12, 0.125, 0.14), quartz) * vPaint.rgb;
+          diffuseColor.rgb = mix(body * 0.095, vec3(0.12, 0.125, 0.14), quartz) * vPaint.rgb;
           kitRough = mix(0.8, 0.28, quartz);
           bump = triN(tRockN, q, vLocalN) * 1.25 * (1.0 - quartz * 0.6);
         } else { float g = clamp(vLocal.y * 2.2 - 0.25, 0.0, 1.0); diffuseColor.rgb = mix(vec3(0.10, 0.09, 0.13), vec3(0.34, 0.33, 0.4), g); }`

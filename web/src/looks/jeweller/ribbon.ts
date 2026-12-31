@@ -57,7 +57,7 @@ export class Ribbon {
           float bed = 1.0 - smoothstep(half_ * 0.75, half_, y);
           vec3 brass = mix(vec3(0.62, 0.44, 0.2), own, 0.25);
           vec3 c = mix(brass * hair * 0.7, own * (0.95 + 0.35 * (1.0 - y / w)), thread); c = mix(c, mix(own, vec3(1.0, 0.9, 0.7), 0.55) * 1.25, head);
-          float a = max(max(thread, hair * 0.7), max(head, bed * 0.55));`}
+          float a = max(max(thread, hair * 0.7), max(head, bed * 0.8));`}
           gl_FragColor = vec4(c, a) * strength * beat;
         }`,
     })

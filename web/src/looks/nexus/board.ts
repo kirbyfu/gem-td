@@ -1,8 +1,9 @@
-// The place: worn slabs over a chasm, low dark basalt where nothing can walk, waystones, the gate they come from and the hearth
-// they go for. The floor shows what is free by its light alone; the route is drawn by ribbon.ts.
+// The place: worn slabs over a chasm, low blue-black basalt where nothing can walk, waystones, the gate they come from and the hearth
+// they go for. A slab is a tile. The straight walk between the stops is a processional way of paler ones, held together by clamps of
+// bronze, and a waystone is a T of bronze let into the floor on just the cells that it blocks. The route is drawn by ribbon.ts.
 import * as THREE from 'three'
 import { LEGS as LEG_COLORS } from '../../content'
-import { worldX, worldZ } from '../../places'
+import { walk, worldX, worldZ } from '../../places'
 import { CELLS, COLUMNS, LEGS, middle, ROWS, What, whatOf, WIDTH } from '../../sim'
 import type { Piece } from '../../view'
 import { ENERGY, LIGHT, lin, shader, shared, still, type RGB, type Stage } from './engine'
@@ -10,6 +11,8 @@ import { Mote, type Energy } from './energy'
 import { Baked, texture, type Batch } from './stock'
 
 const PIXELS = 16
+/** Of the picture of the paving, for a tile. */
+const FINE = 64
 const [HX, HZ] = [COLUMNS / 2, ROWS / 2]
 const [p, q, q2, up, right] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)]
 const [BONE, NIGHT, DOOMED, STAND_OUT] = [lin(1.0, 0.74, 0.46), lin(0, 0, 0), lin(1.0, 0.16, 0.04), lin(1.0, 0.7, 0.42)]
@@ -23,25 +26,27 @@ const random = (seed: number) => (): number => {
 const WORLD =
   'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }'
 
-const FLOOR = /* glsl */ `${LIGHT} varying vec3 vW; varying vec2 vUv; uniform sampler2D uSlabs, uColor, uNormal, uBlock; uniform vec3 uPointer;
+const FLOOR = /* glsl */ `${LIGHT} varying vec3 vW; varying vec2 vUv; uniform sampler2D uPaving, uColor, uNormal, uBlock; uniform vec3 uPointer;
 void main() {
-  vec2 at = vW.xz / vec2(${COLUMNS}.0, ${ROWS}.0) * vec2(1.0, -1.0) + 0.5, e = vec2(1.6) / vec2(2240.0, 1792.0); vec3 s = texture2D(uSlabs, at).rgb, b = texture2D(uBlock, at).rgb; float own = texture2D(uSlabs, at, 0.0).b, h1 = fract(own * 17.3), h2 = fract(own * 51.7), h3 = fract(own * 7.9);
+  vec2 at = vW.xz / vec2(${COLUMNS}.0, ${ROWS}.0) * vec2(1.0, -1.0) + 0.5, e = vec2(1.6) / vec2(${COLUMNS * FINE}.0, ${ROWS * FINE}.0); vec3 s = texture2D(uPaving, at).rgb, b = texture2D(uBlock, at).rgb;
+  vec2 slab = floor(vW.xz + vec2(${HX}.0, ${HZ}.0)); float own = fract(sin(dot(slab, vec2(12.9898, 78.233))) * 4375.85), h1 = fract(own * 17.3), h2 = fract(own * 51.7), h3 = fract(own * 7.9);
   float px = fwidth(vW.x), wear = texture2D(uNoise, vW.xz * 0.05).r, fine = texture2D(uNoise, vW.xz * 0.9).b;
-  vec2 t = vW.xz * 0.27 + vec2(h1, h2) * 5.0; if (h3 > 0.5) t = t.yx; vec3 stone = mix(texture2D(uColor, t).rgb, texture2D(uColor, t, 4.0).rgb, 0.72), m = texture2D(uNormal, t).rgb;
-  float joint = smoothstep(0.55, 0.80, s.r + (fine - 0.5) * 0.30), bronze = smoothstep(0.35, 0.6, s.g + (fine - 0.5) * 0.3);
+  vec2 t = vW.xz * 0.27 + vec2(h1, h2) * 5.0; if (h3 > 0.5) t = t.yx; vec2 tx = dFdx(vW.xz) * 0.27, ty = dFdy(vW.xz) * 0.27; if (h3 > 0.5) { tx = tx.yx; ty = ty.yx; } vec3 stone = mix(textureGrad(uColor, t, tx, ty).rgb, textureGrad(uColor, t, tx * 16.0, ty * 16.0).rgb, 0.72), m = textureGrad(uNormal, t, tx, ty).rgb;
+  float way = smoothstep(0.20, 0.55, s.b), bronze = smoothstep(0.25, 0.6, s.g), plate = smoothstep(0.75, 0.9, s.g), joint = clamp(s.r * (0.75 + fine * 0.5), 0.0, 1.0);
   // Where something stands: rubble in the dark. All else is swept, and catches the light.
-  float full = smoothstep(0.30, 0.62, b.b + (fine - 0.5) * 0.10), shut = smoothstep(0.3, 0.6, b.g);
-  float sx = texture2D(uSlabs, at + vec2(e.x, 0)).r - texture2D(uSlabs, at - vec2(e.x, 0)).r, sy = texture2D(uSlabs, at + vec2(0, e.y)).r - texture2D(uSlabs, at - vec2(0, e.y)).r;
-  float polish = 0.35 + 0.45 * h2 * (1.0 - full); vec2 grain = (m.xy * 2.0 - 1.0) * (0.50 - 0.30 * polish); if (h3 > 0.5) grain = grain.yx;
+  float full = smoothstep(0.30, 0.62, b.b + (fine - 0.5) * 0.10), shut = smoothstep(0.3, 0.6, b.g) * (1.0 - plate);
+  float sx = texture2D(uPaving, at + vec2(e.x, 0)).r - texture2D(uPaving, at - vec2(e.x, 0)).r, sy = texture2D(uPaving, at + vec2(0, e.y)).r - texture2D(uPaving, at - vec2(0, e.y)).r;
+  float polish = 0.35 + 0.45 * h2 * (1.0 - full); vec2 grain = (m.xy * 2.0 - 1.0) * (0.50 - 0.30 * polish) * (1.0 - 0.45 * way) * (1.0 - 0.8 * bronze); if (h3 > 0.5) grain = grain.yx;
   vec3 n = normalize(vec3(grain.x + sx * 0.30 + (h1 - 0.5) * 0.04, 1.0, -grain.y - sy * 0.30 + (h2 - 0.5) * 0.04)), v = normalize(cameraPosition - vW);
-  float l = dot(stone, vec3(0.34)); vec3 albedo = mix(vec3(l), stone, 0.25) * (0.98 + 0.22 * h1) * (0.86 + 0.28 * wear) * vec3(1.03, 1.0, 0.96) * 1.22; albedo *= 1.0 - 0.34 * joint;
-  albedo = mix(albedo, albedo * 0.16, full);
-  bronze *= 1.0 - full; albedo = mix(albedo, vec3(0.26, 0.17, 0.10), bronze);
+  float l = dot(stone, vec3(0.34)); vec3 rough = mix(vec3(l), stone, 0.25) * (0.86 + 0.28 * wear), albedo = rough * (1.0 + 0.24 * h1) * vec3(1.13, 1.0, 0.84) * 1.75;
+  albedo = mix(albedo, (rough * 0.75 + 0.022) * vec3(1.10, 1.0, 0.83) * 3.4 * (0.45 + 0.55 * s.b) * (0.96 + 0.08 * h1), way); albedo *= 1.0 - mix(0.42, 0.72, way) * joint;
+  albedo = mix(albedo, rough * vec3(0.80, 0.95, 1.20) * 0.17, full);
+  bronze *= 1.0 - full; albedo = mix(albedo, mix(vec3(0.26, 0.17, 0.10), vec3(0.50, 0.28, 0.11) * (0.45 + 0.75 * wear + 0.9 * (l - 0.10)) * (1.0 - 0.85 * joint), plate), bronze);
   // Ground that has to stay clear is ruled with fine cuts.
   float rule = smoothstep(0.5 - 0.09 - px * 2.0, 0.5 - 0.09, abs(fract((vW.x + vW.z) * 2.0) - 0.5)) * clamp(1.0 - px * 6.0, 0.25, 1.0); albedo *= 1.0 - shut * (0.12 + 0.55 * rule);
-  float gloss = mix(0.16 + 0.30 * polish - (m.z - 0.5) * 0.35, 0.55, bronze); vec3 c = lit(albedo, bronze * 0.9, clamp(gloss, 0.05, 0.75), n, vW, v, sunAt(vW, vec3(0, 1, 0)));
+  float gloss = mix(0.16 + 0.30 * polish - (m.z - 0.5) * 0.35, 0.55, bronze); vec3 c = lit(albedo, bronze * mix(0.9, 0.65, plate), clamp(gloss, 0.05, 0.75), n, vW, v, sunAt(vW, vec3(0, 1, 0)));
   // The edge between free and taken: a worn lip that the light catches, then the drop.
-  float lip = smoothstep(0.10, 0.30, b.b) * smoothstep(0.52, 0.32, b.b); c += vec3(0.050, 0.046, 0.041) * lip; c *= 1.0 - 0.18 * joint;
+  float lip = smoothstep(0.10, 0.30, b.b) * smoothstep(0.52, 0.32, b.b); c += vec3(0.050, 0.046, 0.041) * lip; 
   vec2 rim = vec2(${HX}.0, ${HZ}.0) - abs(vW.xz); c *= 0.70 + 0.30 * smoothstep(0.0, 3.0, min(rim.x, rim.y)); c = back(c, 0.55);
   if (uPointer.z > 0.004) {
     // The grid wakes round the pointer.
@@ -50,6 +55,110 @@ void main() {
   }
   gl_FragColor = vec4(c, 1.0);
 }`
+
+/** The paving seen from above: joints in red, bronze in green, and in blue the way from stop to stop, by the tone of each slab. */
+function paving(stops: readonly number[], terrain: Uint8Array): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = COLUMNS * FINE
+  canvas.height = ROWS * FINE
+  const pen = canvas.getContext('2d')!
+  pen.fillStyle = '#000'
+  pen.fillRect(0, 0, canvas.width, canvas.height)
+  pen.scale(FINE, FINE)
+  const line = (color: string, wide: number, ...points: number[]): void => {
+    pen.strokeStyle = color
+    pen.lineWidth = wide
+    pen.beginPath()
+    for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i]!, points[i + 1]!)
+    pen.stroke()
+  }
+  // Joints between rough slabs, no two alike.
+  const r = random(23)
+  pen.lineJoin = pen.lineCap = 'round'
+  const seam = (x: number, y: number, down: boolean): void => {
+    const points: number[] = []
+    for (let i = 0; i <= 4; i++) {
+      const off = i % 4 === 0 ? 0 : (r() - 0.5) * 0.045
+      points.push(x + (down ? off : i / 4), y + (down ? i / 4 : off))
+    }
+    line(`rgb(${Math.round(90 + r() * 70)} 0 0)`, 0.075, ...points)
+    line('#c00000', 0.022 + r() * 0.03, ...points)
+  }
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLUMNS; x++) {
+      if (x > 0) seam(x, y, true)
+      if (y > 0) seam(x, y, false)
+    }
+  // The frame.
+  for (const [inset, wide] of [[0.4, 0.075], [0.56, 0.03]] as const) {
+    pen.strokeStyle = '#00a800'
+    pen.lineWidth = wide
+    pen.strokeRect(inset, inset, COLUMNS - inset * 2, ROWS - inset * 2)
+  }
+  // The way: slabs cut true, light and dark in turn so that they can be counted, with half tiles as a scratch.
+  pen.lineCap = 'butt'
+  const way = walk(stops)
+  for (const { x, y } of way) {
+    pen.fillStyle = (x + y) % 2 ? '#00008c' : '#0000ff'
+    pen.fillRect(x, y, 1, 1)
+  }
+  pen.globalCompositeOperation = 'lighter'
+  const seen = new Map<number, boolean>()
+  way.forEach(({ x, y, across }, i) => {
+    const known = seen.get(y * COLUMNS + x)
+    seen.set(y * COLUMNS + x, across)
+    if (known === undefined) {
+      pen.strokeStyle = '#d00000'
+      pen.lineWidth = 0.075
+      pen.strokeRect(x, y, 1, 1)
+      line('#4a0000', 0.022, x + 0.5, y + 0.04, x + 0.5, y + 0.96)
+      line('#4a0000', 0.022, x + 0.04, y + 0.5, x + 0.96, y + 0.5)
+    } else if (known !== across && way[i + 1]?.across === across && way[i - 1]?.across === across) {
+      // Where two legs cross: a slab in four pieces round a stud.
+      line('#a00000', 0.035, x + 0.03, y + 0.03, x + 0.97, y + 0.97)
+      line('#a00000', 0.035, x + 0.97, y + 0.03, x + 0.03, y + 0.97)
+    }
+    // Clamps hold it to the one before.
+    const before = way[i - 1]
+    if (!before || before.across !== across || (before.x === x && before.y === y)) return
+    const [mx, my] = [(x + before.x + 1) / 2, (y + before.y + 1) / 2]
+    pen.fillStyle = '#00ff00'
+    for (const side of [-0.3, 0.3]) {
+      pen.beginPath()
+      for (const [a, b] of [[-0.11, -0.055], [0, -0.022], [0.11, -0.055], [0.11, 0.055], [0, 0.022], [-0.11, 0.055]] as const) pen.lineTo(mx + (across ? a : side + b), my + (across ? side + b : a))
+      pen.fill()
+    }
+  })
+  // The waystones: bronze on every cell that is blocked, and a groove along the outline.
+  pen.globalCompositeOperation = 'source-over'
+  const blocked = (x: number, y: number): boolean => terrain[y * 2 * WIDTH + x * 2] === 2
+  pen.fillStyle = '#00ff00'
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLUMNS; x++) if (blocked(x, y)) pen.fillRect(x, y, 1, 1)
+  pen.globalCompositeOperation = 'lighter'
+  pen.lineCap = 'square'
+  for (let i = 1; i < LEGS; i++) {
+    const [[x, y], [nx, ny]] = [middle(stops[i]!), middle(stops[i + 1]!)]
+    const [ax, ay] = [Math.sign(nx - x), Math.sign(ny - y)]
+    /** The outline, so far inside, from the end of the stem and round. */
+    const outline = (d: number): number[] =>
+      [[-0.5 + d, 1.5 - d], [-0.5 + d, 0.5 - d], [-1.5 + d, 0.5 - d], [-1.5 + d, -0.5 + d], [1.5 - d, -0.5 + d], [1.5 - d, 0.5 - d], [0.5 - d, 0.5 - d], [0.5 - d, 1.5 - d], [-0.5 + d, 1.5 - d]]
+        .flatMap(([side, on]) => [x + 0.5 + ax * on! - ay * side!, y + 0.5 + ay * on! + ax * side!])
+    line('#ff0000', 0.06, ...outline(0.01))
+    line('#c00000', 0.035, ...outline(0.13))
+    // Rivets at the ends of the bar.
+    for (const side of [-1.22, -0.78, 0.78, 1.22]) {
+      pen.strokeStyle = '#b00000'
+      pen.lineWidth = 0.03
+      pen.beginPath()
+      pen.arc(x + 0.5 - ay * side, y + 0.5 + ax * side, 0.07, 0, 7)
+      pen.stroke()
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.NoColorSpace
+  map.anisotropy = 8
+  return map
+}
 
 export class Board {
   readonly group = new THREE.Group()
@@ -83,13 +192,12 @@ export class Board {
   static async load(stops: readonly number[], terrain: Uint8Array): Promise<Board> {
     const maps = await Promise.all([
       Baked.load('world', false, 0.21),
-      texture('slabs.webp'),
       texture('stone-color.webp', true, true),
       texture('stone-normal.webp', false, true),
     ])
     return new Board(stops, terrain, ...maps)
   }
-  private constructor(stops: readonly number[], terrain: Uint8Array, art: Baked, slabs: THREE.Texture, color: THREE.Texture, normal: THREE.Texture) {
+  private constructor(stops: readonly number[], terrain: Uint8Array, art: Baked, color: THREE.Texture, normal: THREE.Texture) {
     this.art = art
     this.terrain = terrain
     this.plan.width = COLUMNS * PIXELS
@@ -101,7 +209,7 @@ export class Board {
     shared.uBlock.value = this.planMap
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(COLUMNS, ROWS).rotateX(-Math.PI / 2),
-      shader(WORLD, FLOOR, { uSlabs: { value: slabs }, uColor: { value: color }, uNormal: { value: normal }, uPointer: this.pointer }),
+      shader(WORLD, FLOOR, { uPaving: { value: paving(stops, terrain) }, uColor: { value: color }, uNormal: { value: normal }, uPointer: this.pointer }),
     )
     // What lies under other things is drawn after them, so that no pixel is lit twice.
     floor.renderOrder = 1
@@ -136,7 +244,7 @@ export class Board {
     return batch
   }
 
-  /** The number of a waystone, and a dart in the colour of the leg that begins there, towards its end. */
+  /** The number of a waystone, and on its stem a dart in the colour of the leg that begins there. */
   private numeral(i: number, x: number, z: number, way: number): THREE.Mesh {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 160
@@ -153,14 +261,14 @@ export class Board {
     map.anisotropy = 8
     const leg = new THREE.Color(LEG_COLORS[i])
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(3, 3).rotateX(-Math.PI / 2),
       shader(
         WORLD,
         /* glsl */ `varying vec3 vW; varying vec2 vUv; uniform sampler2D uMap; uniform float uTime, uWay; uniform vec3 uLeg;
       void main() {
-        vec2 p = (vUv - 0.5) * vec2(1.9, -1.9); float r = length(p), px = fwidth(p.x), bed = smoothstep(0.50 + px, 0.50, r), rim = smoothstep(px, 0.0, abs(r - 0.49) - 0.020), a = texture2D(uMap, (p * vec2(1.0, -1.0)) / 0.86 + 0.5).a * step(r, 0.42);
+        vec2 p = (vUv - 0.5) * vec2(3.0, -3.0); float r = length(p), px = fwidth(p.x), bed = smoothstep(0.50 + px, 0.50, r), rim = smoothstep(px, 0.0, abs(r - 0.49) - 0.020), a = texture2D(uMap, (p * vec2(1.0, -1.0)) / 0.86 + 0.5).a * step(r, 0.42);
         // The dart, which moves off again and again.
-        float s = sin(uWay), k = cos(uWay), go = 0.05 * fract(uTime * 0.8); vec2 d = vec2(p.x * k - p.y * s, p.x * s + p.y * k); d.y -= 0.58 + go; float dart = max(abs(d.x) - (0.24 - d.y) * 0.75, -d.y + abs(d.x) * 0.45 - 0.02), on = smoothstep(px, 0.0, dart), dark = smoothstep(px, 0.0, dart - 0.04);
+        float s = sin(uWay), k = cos(uWay), go = 0.05 * fract(uTime * 0.8); vec2 d = vec2(p.x * k - p.y * s, p.x * s + p.y * k); d.y -= 0.80 + go; float dart = max((abs(d.x) - (0.38 - d.y) * 0.72) * 0.8, 0.15 - abs(d.x) * 0.55 - d.y), on = smoothstep(px, 0.0, dart), dark = smoothstep(px, 0.0, dart - 0.04);
         vec3 c = vec3(1.0, 0.92, 0.78) * a * 1.05 + vec3(0.62, 0.44, 0.28) * rim * (1.0 - a); float cover = max(bed * 0.94, max(a, rim)); c = mix(c, uLeg * 1.05, on); cover = max(cover, dark * 0.85); gl_FragColor = vec4(c, cover);
       }`,
         { uMap: { value: map }, uWay: { value: way }, uLeg: { value: leg } },
@@ -359,7 +467,7 @@ export class Board {
         else y = -0.42 * (1 - share) ** 2
       }
       const [tint, power] = this.tool === -2 ? [NIGHT, 0] : anchor === this.tool ? [DOOMED, 1.5] : [STAND_OUT, 0.35]
-      this.rocks[which]!.add(p.set(x, y, z), size, q.setFromAxisAngle(up, turn), tint, power, 0, 0.7)
+      this.rocks[which]!.add(p.set(x, y, z), size, q.setFromAxisAngle(up, turn), tint, power, 0, 0.7, 0, 1)
     }
     for (const b of this.rocks) b.end()
   }
@@ -385,10 +493,10 @@ export class Board {
     const clock = still ? 0 : now
     for (const [i, [x, z]] of this.stops.entries()) {
       const t = clock * 0.35 + i * 1.7
-      this.disc.add(p.set(x, 0, z), 1, q.identity(), BONE, 0, 0.45)
+      this.disc.add(p.set(x, 0, z), 0.58, q.identity(), BONE, 0, 0.45)
       // The hoops lie nearly flat round the number, or they'd cover it.
       q.setFromAxisAngle(right, 0.1 * Math.sin(t * 0.8))
-      this.hoopA.add(p.set(x, 0.2 + 0.03 * Math.sin(t * 2), z), 1.05, q.multiply(q2.setFromAxisAngle(up, t * 0.5)), BONE, 0, 0.8)
+      this.hoopA.add(p.set(x, 0.14 + 0.02 * Math.sin(t * 2), z), 0.66, q.multiply(q2.setFromAxisAngle(up, t * 0.5)), BONE, 0, 0.8)
       stage.lamp(x, 0.5, z, 1.9, 0.4, 0.3, 0.19)
       e.shade(x, z, 1.1, 0.6)
     }

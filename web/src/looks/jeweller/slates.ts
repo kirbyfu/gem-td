@@ -11,8 +11,8 @@ import { shared, SHARED_GLSL } from './light'
 const SIZE = 256
 const [WIDE, HIGH] = [4, 3]
 const RISE = 0.45
-/** Slates that overlap lie on each other, all of them under the route. */
-const [LIFT, LAYER] = [0.012, 0.006]
+/** Slates that overlap lie on each other, all of them over the plate of a waystone and under the route. */
+const [LIFT, LAYER] = [0.02, 0.006]
 
 type Pen = CanvasRenderingContext2D
 const strokes = (pen: Pen, wide: number, ...lines: number[][]): void => {

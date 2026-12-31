@@ -1,11 +1,11 @@
-// The board: a slab of dark honed stone with brass let into it, what stands on it for good, and the bench it lies on.
+// The board: a slab of dark honed stone with brass and a way of paler stone let into it, what stands on it for good, and the bench it lies on.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import magnifier from '../../../../build/art/jeweller/magnifying_glass_01.glb?url'
 import pliers from '../../../../build/art/jeweller/pliers.glb?url'
 import screwdriver from '../../../../build/art/jeweller/flathead_screwdriver.glb?url'
 import { KIND_LOOKS } from '../../content'
-import { worldX, worldZ } from '../../places'
+import { walk, worldX, worldZ } from '../../places'
 import { CELLS, COLUMNS, HEIGHT, LEGS, middle, ROWS, What, whatOf, kindOf, WIDTH } from '../../sim'
 import type { Piece } from '../../view'
 import { still } from './fx'
@@ -17,7 +17,7 @@ const matrix = new THREE.Matrix4()
 const at = (x: number, y: number, z: number, yaw = 0, size = 1, high = size): THREE.Matrix4 =>
   matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(size, high, size))
 
-/** Brass in red, engraved lines in green, stone polished brighter along the straight walks in blue. */
+/** Brass in red, engraved lines in green, and in blue the straight walk from stop to stop, by the tone of each of its tiles. */
 function inlay(stopsAt: readonly number[]): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = COLUMNS * TEXELS
@@ -26,7 +26,6 @@ function inlay(stopsAt: readonly number[]): THREE.CanvasTexture {
   pen.fillStyle = '#000'
   pen.fillRect(0, 0, canvas.width, canvas.height)
   pen.globalCompositeOperation = 'lighter'
-  const X = (column: number): number => (column + 0.5) * TEXELS
   const line = (color: string, wide: number, draw: () => void): void => {
     pen.strokeStyle = color
     pen.lineWidth = wide * TEXELS
@@ -34,23 +33,14 @@ function inlay(stopsAt: readonly number[]): THREE.CanvasTexture {
     draw()
     pen.stroke()
   }
-  // The squares: fine cuts, with a tick of brass where every fourth line crosses.
-  line('#003a00', 0.016, () => {
+  // The squares: fine cuts, with a tick of brass where every fourth line crosses. The walk goes over them, each tile a piece of its own.
+  line('#005c00', 0.02, () => {
     for (let i = 1; i < COLUMNS; i++) { pen.moveTo(i * TEXELS, 0); pen.lineTo(i * TEXELS, canvas.height) }
     for (let i = 1; i < ROWS; i++) { pen.moveTo(0, i * TEXELS); pen.lineTo(canvas.width, i * TEXELS) }
   })
   pen.fillStyle = '#480000'
   for (let x = 4; x < COLUMNS; x += 4) for (let y = 4; y < ROWS; y += 4) {
     pen.save(); pen.translate(x * TEXELS, y * TEXELS); pen.rotate(Math.PI / 4); pen.fillRect(-3, -3, 6, 6); pen.restore()
-  }
-  // The straight walks between the stops, as a band of finer polish between hairlines of brass.
-  const stops = stopsAt.map(middle)
-  for (let i = 0; i < LEGS; i++) {
-    const [[ax, ay], [bx, by]] = [stops[i]!, stops[i + 1]!]
-    line('#000070', 0.92, () => { pen.moveTo(X(ax), X(ay)); pen.lineTo(X(bx), X(by)) })
-    const long = Math.hypot(bx - ax, by - ay)
-    const [nx, ny] = [-(by - ay) / long, (bx - ax) / long]
-    for (const s of [-1, 1]) line('#2c0000', 0.018, () => { pen.moveTo(X(ax + nx * s * 0.47), X(ay + ny * s * 0.47)); pen.lineTo(X(bx + nx * s * 0.47), X(by + ny * s * 0.47)) })
   }
   // An astrolabe behind it all: circles, degrees and the eight names.
   const [mx, my] = [canvas.width / 2, canvas.height / 2]
@@ -84,6 +74,36 @@ function inlay(stopsAt: readonly number[]): THREE.CanvasTexture {
   pen.fillStyle = '#7a0000'
   for (let x = 1.4; x < COLUMNS - 1; x += 0.744) { lozenge(x, 0.8, false); lozenge(x, ROWS - 0.8, false) }
   for (let y = 1.4; y < ROWS - 1; y += 0.7475) { lozenge(0.8, y, true); lozenge(COLUMNS - 0.8, y, true) }
+  // The walk is set last, through all of that: light and dark pieces in turn, so that they can be counted, with half tiles as a scratch.
+  pen.globalCompositeOperation = 'source-over'
+  const way = walk(stopsAt)
+  for (const { x, y } of way) { pen.fillStyle = (x + y) % 2 ? '#000098' : '#0000ff'; pen.fillRect(x * TEXELS, y * TEXELS, TEXELS, TEXELS) }
+  pen.globalCompositeOperation = 'lighter'
+  const stroke = (color: string, wide: number, ...[ax, ay, bx, by]: [number, number, number, number]): void => line(color, wide, () => { pen.moveTo(ax * TEXELS, ay * TEXELS); pen.lineTo(bx * TEXELS, by * TEXELS) })
+  const seen = new Map<number, boolean>()
+  way.forEach(({ x, y, across }, i) => {
+    const known = seen.get(y * COLUMNS + x)
+    const [before, after] = [way[i - 1], way[i + 1]]
+    seen.set(y * COLUMNS + x, across)
+    if (known === undefined) {
+      line('#00b000', 0.045, () => pen.rect(x * TEXELS, y * TEXELS, TEXELS, TEXELS))
+      stroke('#002c00', 0.02, x + 0.5, y + 0.03, x + 0.5, y + 0.97)
+      stroke('#002c00', 0.02, x + 0.03, y + 0.5, x + 0.97, y + 0.5)
+    } else if (known !== across && before?.across === across && after?.across === across) {
+      // Where two legs cross: four pieces that meet in a brass lozenge.
+      stroke('#007000', 0.03, x, y, x + 1, y + 1)
+      stroke('#007000', 0.03, x + 1, y, x, y + 1)
+      pen.fillStyle = '#ff0000'
+      lozenge(x + 0.5, y + 0.5, false)
+    }
+    // Ticks of brass on both sides of each joint, as on a rule.
+    if (!before || before.across !== across || (before.x === x && before.y === y)) return
+    const [mx, my] = [(x + before.x + 1) / 2, (y + before.y + 1) / 2]
+    for (const side of [-1, 1]) {
+      if (across) stroke('#b00000', 0.03, mx, my + side * 0.5, mx, my + side * 0.34)
+      else stroke('#b00000', 0.03, mx + side * 0.5, my, mx + side * 0.34, my)
+    }
+  })
   const map = new THREE.CanvasTexture(canvas)
   map.anisotropy = 12
   return map
@@ -134,12 +154,13 @@ export class Board {
           vec3 marble = texture2D(tMarble, q).rgb, other = texture2D(tMarble, r).rgb;
           vec2 board = w / vec2(${COLUMNS}.0, ${ROWS}.0) + 0.5; board.y = 1.0 - board.y;
           vec3 lines = texture2D(tInlay, board).rgb;
-          brass = smoothstep(0.12, 0.42, lines.r) * smoothstep(0.0, 0.7, lines.r + 0.25); cut = lines.g; walk = lines.b;
+          brass = smoothstep(0.12, 0.42, lines.r) * smoothstep(0.0, 0.7, lines.r + 0.25); cut = lines.g; walk = smoothstep(0.15, 0.5, lines.b);
           vec3 wornV = texture2D(tDetail, mat2(0.83, 0.56, -0.56, 0.83) * w * 0.063).rgb; wear = wornV.b;
           float vein = smoothstep(0.24, 0.62, dot(marble, vec3(0.33))) * 0.55 + smoothstep(0.3, 0.7, dot(other, vec3(0.33))) * 0.35;
           // Free ground is a grey slate that is plain to see beside the beds under gems and rocks.
           vec3 stone = mix(vec3(0.022, 0.034, 0.058), vec3(0.060, 0.084, 0.130), vein) * (0.8 + 0.45 * wear);
-          stone *= 1.0 + walk * 0.16;
+          // The walk from stop to stop is set in a paler stone.
+          stone = mix(stone, mix(vec3(0.098, 0.103, 0.109), vec3(0.170, 0.175, 0.182), vein) * (0.86 + 0.22 * wear) * (0.55 + 0.45 * lines.b), walk);
           stone *= 1.0 - smoothstep(0.02, 0.22, cut) * 0.5;
           vec2 cellP = (w + vec2(${COLUMNS / 2}.0, ${ROWS / 2}.0)) * 2.0, cell = floor(cellP), within = cellP - cell;
           vec2 here = cellAt(cell); float cellPx = max(fwidth(cellP.x), fwidth(cellP.y));
@@ -150,7 +171,7 @@ export class Board {
             float wide = max(0.085, cellPx * 0.9);
             float freeX = 1.0 - step(0.2, cellAt(cell + vec2(side.x, 0.0)).r), freeY = 1.0 - step(0.2, cellAt(cell + vec2(0.0, side.y)).r);
             rim = max(freeX * (1.0 - smoothstep(wide * 0.6, wide, near.x)), freeY * (1.0 - smoothstep(wide * 0.6, wide, near.y)));
-            stone = mix(vec3(0.007, 0.008, 0.011), stone * 0.2, 0.35); brass = 0.0;
+            stone = mix(vec3(0.007, 0.008, 0.011), stone * 0.2 * (1.0 - walk * 0.7), 0.35); brass = 0.0;
           } else {
             // The bed is sunk: its edge throws a shade on the free side.
             float freeX = step(0.2, cellAt(cell + vec2(side.x, 0.0)).r), freeY = step(0.2, cellAt(cell + vec2(0.0, side.y)).r);

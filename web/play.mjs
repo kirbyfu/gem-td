@@ -17,6 +17,7 @@ import { continuing } from './play-continue.mjs'
 import { kinds } from './play-kinds.mjs'
 import { coins } from './play-coins.mjs'
 import { afflictions } from './play-afflictions.mjs'
+import { lanes } from './play-lanes.mjs'
 import { looks } from './play-looks.mjs'
 import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, readSigns, sim } from './page.mjs'
 import { results } from './play-results.mjs'
@@ -73,6 +74,7 @@ const scenarios = {
   ...afflictions({ OUT }),
   ...results({ SMALL }),
   ...looks({ cellOf, placeHand }),
+  ...lanes(),
   /** The start screen, a chosen difficulty and seed, and starting over. */
   async start(open) {
     const small = await open({ size: SMALL })

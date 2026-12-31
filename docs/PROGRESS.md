@@ -102,6 +102,9 @@ best) and Nexus. The first look, Classic, is on the branch `look-classic`; the p
 in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight is busy in both, and the Endless One is hard to
 find deep in a maze.
 
+**The ground shows the plan:** lanes from stop to stop, waystones as whole Ts and tiles that can be counted, in both looks; in Nexus blue-black rocks on
+warmer, lighter ground (`play-lanes.mjs`).
+
 **Nexus needs better qualities:** the six of a type look too much alike, Flawed and Normal above all, and are told by counting dots. The user wants each quality
 to be known by its model: another form, not the same one bigger or with more dots.
 

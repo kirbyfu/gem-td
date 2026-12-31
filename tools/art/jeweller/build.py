@@ -700,20 +700,23 @@ def pieces():
     m.add(lathe([(0.012, -0.06), (0.012, 0), (0.03, 0.0), (0.03, 0.012), (0.02, 0.02), (0, 0.02)], 12), BLUED)
     m = model('bead', ground=False); m.add(ball(1, 16, 10), GOLD)
 
-    # A waystone: a brass T of four tiles let into the stone, with a boss for its number and a pointer (towards -y).
+    # A waystone: a brass T let into the stone, on just the four tiles that it blocks, with a boss for its number and an arrow on the
+    # stem (towards -y). Slates may lie on it, so the plate is hardly higher than the floor.
     m = model('stop', reach=0.3)
-    t = [(-1.42, -0.42), (-0.4, -0.42), (0, -1.12), (0.4, -0.42), (1.42, -0.42), (1.42, 0.42), (-1.42, 0.42)]
-    m.add(prism(t, 0, 0.035), JET, bevel=0.012)
-    m.add(tube([(x * 0.955, y * 0.93 - 0.005, 0.036) for x, y in t], 0.016, 6, closed=True), BRASS)
-    m.add(tube([(x * 0.915, y * 0.84 - 0.008, 0.035) for x, y in t], 0.006, 5, closed=True), BRASS)
-    m.add(lathe([(0.34, 0.03), (0.34, 0.055), (0.32, 0.066), (0.29, 0.066), (0.28, 0.05), (0, 0.05)], 56), BRASS)
-    m.around(48, box(0.03, 0.008, 0.006), GOLD, move(x=0.305, z=0.067))
+    def tee(d): return [(-1.5 + d, -0.5 + d), (-0.5 + d, -0.5 + d), (-0.5 + d, -1.5 + d), (0.5 - d, -1.5 + d), (0.5 - d, -0.5 + d), (1.5 - d, -0.5 + d), (1.5 - d, 0.5 - d), (-1.5 + d, 0.5 - d)]
+    m.add(prism(tee(0.005), -0.03, 0.006), JET)
+    m.add(prism(tee(0.03), -0.03, 0.009), BRASS, bevel=0.004)
+    m.add(prism(tee(0.15), -0.03, 0.012), COPPER, bevel=0.004)
+    m.add(tube([(x, y, 0.009) for x, y in tee(0.15)], 0.009, 5, closed=True), JET)
+    m.add(tube([(x, y, 0.009) for x, y in tee(0.20)], 0.006, 5, closed=True), BRASS)
+    m.add(lathe([(0.40, 0.005), (0.40, 0.022), (0.38, 0.030), (0.34, 0.066), (0.29, 0.066), (0.28, 0.05), (0, 0.05)], 56), BRASS)
+    m.around(48, box(0.03, 0.008, 0.006), GOLD, move(x=0.315, z=0.067))
     for s in (-1, 1):
-        m.add(lathe([(0.055, 0.03), (0.055, 0.05), (0.04, 0.06), (0, 0.06)], 16), BLUED, move(s * 1.22, 0))
-        m.add(box(0.085, 0.014, 0.01), JET, move(s * 1.22, 0, 0.061), turn(40 * s))
+        m.add(lathe([(0.055, 0.005), (0.055, 0.012), (0.04, 0.016), (0, 0.016)], 16), BLUED, move(s * 1.22, 0))
+        m.add(box(0.085, 0.014, 0.004), JET, move(s * 1.22, 0, 0.016), turn(40 * s))
         for k in range(3):
-            m.add(prism([(-0.05, 0), (0, -0.07), (0.05, 0), (0, 0.07)], 0.03, 0.044), BRASS, move(s * (0.52 + k * 0.2), 0), bevel=0.004, segs=1)
-    m.add(prism([(-0.17, -0.5), (0, -0.82), (0.17, -0.5), (0, -0.58)], 0.03, 0.05), GOLD, bevel=0.007)
+            m.add(prism([(-0.05, 0), (0, -0.07), (0.05, 0), (0, 0.07)], 0.005, 0.016), BRASS, move(s * (0.55 + k * 0.2), 0))
+    m.add(prism([(-0.27, -0.72), (0, -1.26), (0.27, -0.72), (0, -0.86)], 0.005, 0.018), GOLD, bevel=0.004, segs=1)
 
     # The start: a well with an iris of steel leaves.
     m = model('hatch', reach=0.5)

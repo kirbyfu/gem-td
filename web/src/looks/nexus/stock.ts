@@ -95,7 +95,8 @@ export class Batch {
   }
 }
 
-// Stone and bronze: aTint is the colour of its light, aAnim.x how bright that is, .y how far it steps back for new gems.
+// Stone and bronze: aTint is the colour of its light, aAnim.x how bright that is, .y how far it steps back for new gems, .z that it lies
+// in the chasm, .w how much it is the blue-black basalt of the rocks.
 // Beasts (RIG): aAnim is stride, how strongly, hurt (cracks), how far it has dissolved.
 const COPY = /* glsl */ `
 attribute vec3 pivot; attribute vec4 rig; attribute vec4 aPos, aTurn, aTint, aAnim; uniform float uTime;
@@ -146,7 +147,7 @@ void main() {
   c += vTint.rgb * vTint.a * (0.03 + rim * 0.8);
 #else
   n = normalize(spin(vTurn, n));
-  float sun = sunAt(vW, n); albedo *= mix(uDark, 1.0, mask.r); vec3 c = lit(albedo, mask.r, mask.b, n, vW, v, sun);
+  float sun = sunAt(vW, n); albedo *= mix(uDark, 1.0, mask.r); albedo = mix(albedo, dot(albedo, vec3(0.34)) * vec3(0.62, 0.86, 1.35), vAnim.w); vec3 c = lit(albedo, mask.r, mask.b, n, vW, v, sun);
   heat = vTint.rgb * mask.g * vAnim.x + mask.g * mask.g * vAnim.x * vAnim.x * 0.05 + vTint.rgb * vTint.a * (0.05 + 0.9 * albedo + 0.25 * pow(1.0 - max(dot(n, v), 0.0), 2.0)) * HEATED;
 #endif
   #ifdef RIG

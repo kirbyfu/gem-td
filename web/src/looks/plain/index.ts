@@ -4,14 +4,15 @@ import './style.css'
 import * as THREE from 'three'
 import { COLOURS, KIND_LOOKS, LEGS } from '../../content'
 import type { Look, Moments, Picture, Sound, Stage } from '../../look'
-import { worldX, worldZ } from '../../places'
-import { CELLS, CREATURE, middle, SHOT, What, type Route, type Sim } from '../../sim'
+import { walk, worldX, worldZ } from '../../places'
+import { CELLS, CREATURE, middle, SHOT, What, WIDTH, type Route, type Sim } from '../../sim'
 import type { Coverage, RouteMarks } from '../../view'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 const KINDS = KIND_LOOKS.map((look) => color(look.color))
 const PLATES = COLOURS.map((colour) => color(colour.color))
 const WAYS = LEGS.map(color)
+const LANE = color('#39425a')
 const [WHITE, ROCK, READY, DOOMED, BAD, GOLD, GREY] = ['#ffffff', '#5b6170', '#7dffb0', '#ff6a3a', '#ff4a40', '#ffc14d', '#8890a0'].map(color) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color]
 const AURA = { speed: color('#ff9fd8'), damage: color('#b9a0ff') }
 
@@ -94,6 +95,9 @@ class PlainPicture implements Picture {
 
   private drawBoard(): void {
     const { view } = this.stage
+    for (const { x, y } of walk(view.stops)) this.boxes.put(worldX(x), 0, worldZ(y), 0.94, 0.02, 0.94, LANE)
+    // Waystones: the cells that they block.
+    view.terrain.forEach((what, cell) => { if (what === 2) this.boxes.put(worldX((cell % WIDTH) / 2 - 0.25), 0, worldZ(Math.floor(cell / WIDTH) / 2 - 0.25), 0.5, 0.03, 0.5, GREY) })
     for (const stop of view.stops) {
       const [x, y] = middle(stop)
       this.boxes.put(worldX(x), 0.05, worldZ(y), 1, 0.1, 1, GREY)
