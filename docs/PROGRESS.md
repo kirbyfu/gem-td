@@ -105,9 +105,6 @@ find deep in a maze.
 **The ground shows the plan:** lanes from stop to stop, waystones as whole Ts and tiles that can be counted, in both looks; in Nexus blue-black rocks on
 warmer, lighter ground (`play-lanes.mjs`).
 
-**Nexus needs better qualities:** the six of a type look too much alike, Flawed and Normal above all, and are told by counting dots. The user wants each quality
-to be known by its model: another form, not the same one bigger or with more dots.
-
 **Next, milestone 4:** Swarm and Time modes, whose exact rules are in CONTENT.md. Waits for the user's "go".
 
 **Later:** replays from seed and commands.

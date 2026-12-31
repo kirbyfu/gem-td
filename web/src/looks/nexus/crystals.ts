@@ -65,9 +65,11 @@ const column: Habit = (r, l, d) => [
   ...ring(6).map((a) => through(a, rad(45), r * d.in(0.8, 0.93), l)),
   FLOOR(),
 ]
+/** Thinner for the specials that have many. */
+let thick = 0.17
 const blade: Habit = (r, l, d) => [
-  [0, 0, 1, r * 0.17],
-  [0, 0, -1, r * 0.17],
+  [0, 0, 1, r * thick],
+  [0, 0, -1, r * thick],
   through(0, rad(-7), r * 0.86, l * 0.5),
   through(Math.PI, rad(-7), r * 0.86, l * 0.5),
   through(0.0, rad(38), 0, l * d.in(0.98, 1.08)),
@@ -132,19 +134,21 @@ class Cluster {
       .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), roll))
     return this.put(habit(r, l, this.d), q, at, r, l, body)
   }
-  put(planes: Plane[], q: THREE.Quaternion, at: THREE.Vector3, r: number, l: number, body = this.body): this {
+  /** With `ball` it is one of that radius, its middle `high` over the place, and cut by at most one plane. */
+  put(planes: Plane[], q: THREE.Quaternion, at: THREE.Vector3, r: number, l: number, body = this.body, ball?: number, high = 0): this {
     this.list.push({
       planes: planes.map((p) => {
         const n = V(p[0], p[1], p[2]).normalize().applyQuaternion(q)
         return [n.x, n.y, n.z, p[3] + n.dot(at)]
       }),
-      origin: at.clone(),
+      origin: V(0, high, 0).applyQuaternion(q).add(at),
       axis: V(0, 1, 0).applyQuaternion(q),
       radius: r,
       length: l,
       seed: this.d.next(),
       body,
       along: habitGrain,
+      ...(ball === undefined ? {} : { ball }),
     })
     return this
   }
@@ -167,113 +171,127 @@ function balls(c: Cluster, count: number, wide: number, high: number, size: numb
     c.ball(Math.cos(a) * r, high * 0.56 * (1 - t * 0.85) + size * 0.1, Math.sin(a) * r, size * (0.88 - 0.42 * t) * c.d.in(0.85, 1.12))
   }
 }
-/** By tier: a splinter, a small group, one clean one, a large group, a monolith, a crown. */
-function basic(type: number, tier: number): Cluster {
-  const c = new Cluster(type * 7 + tier * 31),
-    { d } = c,
-    habit = HABITS[type]!
+/** One crystal of a type before it is set down: its planes from its foot, or a ball `high` over it. */
+interface Part {
+  planes: Plane[]
+  r: number
+  l: number
+  ball?: number
+  high?: number
+}
+/** How thick against how long the types are. Opals are balls and Topaz blocks, sized by their thickness. */
+const FORM = [
+  [1, 1],
+  [1.08, 1.06],
+  [1.42, 0.86],
+  [1.12, 0.84],
+  [1.3, 1],
+  [1.4, 0.96],
+  [0.86, 1.14],
+  [1, 1],
+] as const
+/** The same for those that float. */
+const FLOATING = [
+  [1, 1.02],
+  [1.06, 1.1],
+  [1.2, 1],
+  [1.06, 0.74],
+  [1.12, 1],
+  [1.28, 1.02],
+  [0.93, 1.1],
+  [0.92, 1],
+] as const
+const OPAL = 4
+const TOPAZ = 7
+const raised = (planes: Plane[], by: number): Plane[] => planes.map(([x, y, z, d]) => [x, y, z, d + y * by])
+/** One that stands on the ground, whole. */
+function whole(type: number, r: number, l: number, d: Dice): Part {
+  const [wide, long] = [r * FORM[type]![0], l * FORM[type]![1]]
+  if (type === OPAL) return { planes: [], r: wide, l: wide * 2, ball: wide, high: wide * 0.92 }
+  if (type === TOPAZ) return { planes: raised(cube(wide, wide, d), wide), r: wide, l: wide * 2 }
+  return { planes: HABITS[type]!(wide, long, d), r: wide, l: long }
+}
+/** One that never touched the ground: it ends below as it does above. */
+function floating(type: number, r: number, l: number, d: Dice): Part {
+  const [wide, long] = [r * FLOATING[type]![0], l * FLOATING[type]![1]]
+  const pointed = (n: number, turn: number, waist = 0.5): Plane[] =>
+    ring(n, turn).flatMap((a) => [through(a, Math.atan(wide / (long * (1 - waist))), wide * d.in(0.95, 1.03), long * waist), through(a, -Math.atan(wide / (long * waist)), wide, long * waist)])
+  if (type === OPAL) return { planes: [], r: wide, l: wide * 2, ball: wide, high: long / 2 }
+  if (type === TOPAZ) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.615, 0, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 4))
+    const turned = cube(wide, wide, d).map(([x, y, z, far]): Plane => {
+      const n = V(x, y, z).applyQuaternion(q)
+      return [n.x, n.y, n.z, far]
+    })
+    return { planes: raised(turned, long / 2), r: wide, l: long }
+  }
+  const planes: Plane[][] = [
+    [...ring(6).map((a) => through(a, 0, wide * d.in(0.92, 1), 0)), ...ring(6).flatMap((a) => [through(a, rad(50), 0, long), through(a, rad(-50), 0, 0)])],
+    pointed(6, 0.2, 0.42),
+    pointed(4, 0.5),
+    [...ring(6).map((a) => through(a, 0, wide, 0)), [0, 1, 0, long], [0, -1, 0, 0], ...ring(6).flatMap((a) => [through(a, rad(45), wide * 0.72, long), through(a, rad(-45), wide * 0.72, 0)])],
+    [],
+    [[0, 0, 1, wide * 0.24], [0, 0, -1, wide * 0.24], ...pointed(2, 0, 0.45), ...[0.75, -0.75, Math.PI - 0.75, Math.PI + 0.75].flatMap((a) => [through(a, rad(24), wide * 0.62, long * 0.62), through(a, rad(-24), wide * 0.62, long * 0.34)])],
+    pointed(6, 0, 0.4),
+  ]
+  return { planes: planes[type]!, r: wide, l: long }
+}
+
+/** The parts that a gem consists of, and what travels with them: see `basic`. */
+export const ROOT = 'root'
+export const SHARD = 'shard'
+/**
+ * The qualities. Each is a form of its own, the same for all types:
+ * a snapped stump beside its crumbs; one split in two halves that fell apart; a whole one; four round an open middle; a large
+ * one that floats over the root it broke from; and a heart with a ring of shards round it. The last two come in two parts, as they move apart from each other.
+ */
+function basic(type: number, tier: number, part = ''): Cluster {
+  const c = new Cluster(type * 7 + tier * 31)
+  const { d } = c
   habitGrain = GRAIN[type]!
-  if (type === 4) {
-    c.body = Body.Opal
-    ;[
-      () => {
-        c.ball(0, 0.12, 0, 0.125).ball(0.12, 0.05, 0.06, 0.075)
-      },
-      () => balls(c, 5, 0.16, 0.24, 0.125),
-      () => {
-        c.ball(0, 0.24, 0, 0.215).ball(0.17, 0.1, 0.1, 0.08).ball(-0.16, 0.08, 0.12, 0.07)
-      },
-      () => balls(c, 11, 0.3, 0.46, 0.2),
-      () => {
-        c.ball(0, 0.36, 0, 0.32).ball(0.02, 0.7, 0, 0.185).ball(0.0, 0.9, 0.0, 0.085)
-        for (const a of ring(5, 0.4)) c.ball(Math.cos(a) * 0.27, 0.11, Math.sin(a) * 0.27, d.in(0.08, 0.14))
-      },
-      () => {
-        balls(c, 19, 0.44, 0.88, 0.27)
-        c.ball(0.03, 0.86, 0, 0.16)
-      },
-    ][tier]!()
-    return c
+  thick = 0.27
+  if (type === OPAL) c.body = Body.Opal
+  const stand = (one: Part, { x = 0, y = 0, z = 0, tilt = 0, way = 0, roll = 0, cuts = [] }: { x?: number; y?: number; z?: number; tilt?: number; way?: number; roll?: number; cuts?: Plane[] } = {}): void => {
+    const q = new THREE.Quaternion().setFromAxisAngle(V(Math.sin(way), 0, Math.cos(way)), -rad(tilt)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), roll))
+    // Cuts are given as the crystal stands, whatever its roll.
+    const back = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -roll)
+    const more = cuts.map(([a, b, e, far]): Plane => {
+      const n = V(a, b, e).normalize().applyQuaternion(back)
+      return [n.x, n.y, n.z, far]
+    })
+    c.put([...one.planes, ...more], q, V(x, y, z), one.r, one.l, c.body, one.ball, one.high)
   }
-  if (type === 7) {
-    const box = (x: number, y: number, z: number, r: number, a = 0.5, b = 0.3): void => {
-      c.put(cube(r, r, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(a, b, a * 0.5)), V(x, y, z), r, r)
-    }
-    ;[
-      () => box(0, 0.13, 0, 0.105, 0.6, 0.4),
-      () => {
-        box(0, 0.15, 0, 0.12, 0.3, 0.5)
-        box(0.14, 0.08, 0.08, 0.075, 0.8, 0.1)
-        box(-0.12, 0.07, 0.1, 0.065, 0.2, 1.0)
-      },
-      () => {
-        box(0, 0.26, 0, 0.19, 0.615, 0.785)
-      },
-      () => {
-        box(0, 0.3, 0, 0.215, 0.35, 0.5)
-        box(0.21, 0.2, 0.08, 0.145, 0.9, 0.2)
-        box(-0.21, 0.18, 0.06, 0.135, 0.2, 1.1)
-        box(0.04, 0.14, 0.24, 0.12, 1.2, 0.6)
-        box(0.06, 0.55, -0.02, 0.12, 0.8, 0.9)
-        box(-0.05, 0.16, -0.22, 0.13, 0.5, 0.2)
-      },
-      () => {
-        box(0, 0.36, 0, 0.29, 0.615, 0.785)
-        box(0, 0.8, 0, 0.165, 0.615, 0.2)
-        box(0.26, 0.14, 0.12, 0.11, 0.9, 0.3)
-        box(-0.25, 0.13, 0.12, 0.1, 0.2, 1.3)
-      },
-      () => {
-        box(0, 0.44, 0, 0.3, 0.615, 0.785)
-        box(0, 0.93, 0, 0.17, 0.3, 0.4)
-        for (const [i, a] of ring(6, 0.3).entries()) box(Math.cos(a) * 0.4, 0.26 + 0.12 * (i % 2), Math.sin(a) * 0.4, 0.155 + 0.03 * (i % 2), 0.4 + i, a)
-      },
-    ][tier]!()
-    return c
+  const crumb = (x: number, z: number, r: number, roll: number): void =>
+    stand(whole(type, r, r * 2.6, d), { x, z, roll, tilt: type === OPAL ? 0 : 62, way: roll, cuts: [[0.3, 1, 0, r * 1.5]] })
+  /** The great Sapphires bristle: needles round the one in the middle. */
+  const spray = (y: number, l: number, tilt: number): void => {
+    if (type === 6) for (const a of ring(6, 0.5)) stand(whole(type, 0.055, l, d), { y, tilt, way: a, roll: a })
   }
-  // How thick against how long, and how far a group spreads.
-  const [fat, long, open] = (
-    [
-      [1, 1, 1],
-      [1.02, 1.02, 0.9],
-      [1.55, 0.92, 0.8],
-      [1.18, 0.86, 0.75],
-      [1, 1, 1],
-      [1.75, 0.98, 1.15],
-      [0.55, 1.12, 1.45],
-      [1, 1, 1],
-    ] as const
-  )[type]!
-  const g = (r: number, l: number, tilt: number, way: number, out: number, y = 0, roll?: number): void => {
-    c.stand(habit, r * fat, l * long, tilt * open, way, V(Math.cos(way) * out, y, -Math.sin(way) * out), roll ?? (type === 5 ? way + Math.PI / 2 : d.in(0, 6.28)))
-  }
-  const more = type === 6 ? 2 : 1
+  const broken = (h: number): Plane[] => [
+    [0.42, 1, 0.12, h],
+    [-0.5, 1, 0.5, h * 1.12],
+  ]
   if (tier === 0) {
-    g(0.075, 0.38, 18, 1.1, 0.02)
-    g(0.05, 0.18, 38, 5.2, 0.07)
+    stand(whole(type, 0.15, 0.7, d), { x: -0.13, z: -0.05, tilt: 7, way: Math.PI, cuts: type === OPAL ? [[0.5, 1, 0.35, 0.18]] : broken(0.23) })
+    crumb(0.22, 0.04, 0.075, 0.4)
+    crumb(0.07, 0.22, 0.06, 2.1)
   } else if (tier === 1) {
-    g(0.085, 0.42, 6, 1.4, 0.02)
-    for (let i = 0; i < 3 * more; i++) g(d.in(0.052, 0.068), d.in(0.24, 0.33), d.in(24, 38), i * (6.28 / 3 / more) + 0.4, 0.08)
-  } else if (tier === 2) {
-    g(0.145, 0.68, 0, 0, 0, 0, 0.5)
-    if (type === 6) for (const a of ring(6)) g(0.09, 0.46, 24, a, 0.05)
-    if (type === 5) {
-      g(0.13, 0.52, 20, 0.3, 0.06)
-      g(0.12, 0.48, 22, 3.5, 0.06)
-    }
-  } else if (tier === 3) {
-    g(0.155, 0.78, 4, 1.5, 0.02)
-    for (let i = 0; i < 4 * more; i++) g(d.in(0.1, 0.125), d.in(0.5, 0.64), d.in(18, 27), i * (6.28 / 4 / more) + 0.5, 0.13)
-    for (let i = 0; i < 5; i++) g(d.in(0.06, 0.085), d.in(0.26, 0.4), d.in(38, 52), i * 1.256 + 0.2, 0.2)
+    const [r, l] = [0.19, 0.58]
+    stand(whole(type, r, l, d), { x: -0.09, tilt: 12, way: Math.PI, cuts: [[1, 0.06, 0, -0.012]] })
+    stand(whole(type, r, l, d), { x: 0.12, tilt: 46, way: 0, cuts: [[-1, 0.06, 0, -0.012]] })
+  } else if (tier === 2) stand(whole(type, 0.21, 0.76, d))
+  else if (tier === 3) {
+    for (const a of ring(4, Math.PI / 4)) stand(whole(type, type === 5 ? 0.15 : 0.138, 0.36, d), { x: Math.cos(a) * 0.39, z: -Math.sin(a) * 0.39, tilt: 20, way: a })
   } else if (tier === 4) {
-    g(0.235, 1.12, 0, 0, 0, 0, 0.5)
-    for (let i = 0; i < 4 * more; i++) g(d.in(0.075, 0.1), d.in(0.32, 0.5), d.in(26, 40), i * (6.28 / 4 / more) + 0.8, 0.2)
-    if (type === 5) for (const a of ring(4, 0.4)) g(0.17, 0.86, 17, a, 0.12)
-    if (type === 6) for (const a of ring(8)) g(0.15, 0.86, 17, a, 0.06)
-  } else {
-    g(0.2, 1.18, 0, 0, 0, 0, 0.5)
-    for (let i = 0; i < 7; i++) g(i % 2 ? 0.125 : 0.145, (i % 2 ? 0.72 : 0.92) * d.in(0.95, 1.05), i % 2 ? 31 : 21, i * 0.8976 + 0.3, 0.19)
-    for (let i = 0; i < 7 * more; i++) g(d.in(0.06, 0.085), d.in(0.34, 0.46), d.in(48, 60), i * (0.8976 / more), 0.27)
+    if (part === ROOT) stand(whole(type, 0.17, 0.7, d), { z: 0.05, cuts: type === OPAL ? [[0.1, 1, 0.1, 0.1]] : broken(0.09) })
+    else {
+      stand(floating(type, 0.315, 0.8, d))
+      spray(0.36, 0.34, 58)
+    }
+  } else if (part === SHARD) stand(floating(type, 0.1, 0.28, d), { y: -0.14 * FLOATING[type]![1] })
+  else {
+    stand(floating(type, 0.26, 0.66, d), { y: -0.33 * FLOATING[type]![1] })
+    spray(-0.05, 0.3, 58)
   }
   return c
 }
@@ -363,12 +381,31 @@ const SPECIAL: ((c: Cluster) => void)[] = [
 function solid(one: Crystal, row: number, out: number[], index: number[], coarse: boolean): void {
   const count = (): number => out.length / 7
   if (one.ball) {
-    const ball = new THREE.IcosahedronGeometry(1, coarse ? 1 : 4),
-      p = ball.getAttribute('position')
-    for (let i = 0; i < p.count; i++) {
-      index.push(count())
-      const n = V().fromBufferAttribute(p, i).normalize()
-      out.push(one.origin.x + n.x * one.ball, one.origin.y + n.y * one.ball, one.origin.z + n.z * one.ball, n.x, n.y, n.z, row)
+    const p = new THREE.IcosahedronGeometry(1, coarse ? 1 : 4).getAttribute('position')
+    const [cut] = one.planes
+    const far = (n: THREE.Vector3): number => (cut ? cut[0] * (one.origin.x + n.x * one.ball!) + cut[1] * (one.origin.y + n.y * one.ball!) + cut[2] * (one.origin.z + n.z * one.ball!) - cut[3] : -1)
+    const add = (n: THREE.Vector3, face = n): void => void out.push(one.origin.x + n.x * one.ball!, one.origin.y + n.y * one.ball!, one.origin.z + n.z * one.ball!, face.x, face.y, face.z, row)
+    const fan = (loop: THREE.Vector3[], face?: THREE.Vector3): void => {
+      const at = count()
+      for (const n of loop) add(n, face)
+      for (let i = 1; i + 1 < loop.length; i++) index.push(at, at + i, at + i + 1)
+    }
+    for (let i = 0; i < p.count; i += 3) {
+      const loop = [0, 1, 2].map((k) => V().fromBufferAttribute(p, i + k).normalize())
+      const kept = loop.flatMap((n, k) => {
+        const next = loop[(k + 1) % 3]!
+        const [a, b] = [far(n), far(next)]
+        return [...(a <= 0 ? [n] : []), ...(a * b < 0 ? [n.clone().lerp(next, a / (a - b)).normalize()] : [])]
+      })
+      if (kept.length > 2) fan(kept)
+    }
+    if (cut) {
+      const n = V(cut[0], cut[1], cut[2])
+      const off = (cut[3] - n.dot(one.origin)) / one.ball
+      const a = V(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize()
+      const b = V().crossVectors(n, a)
+      const wide = Math.sqrt(Math.max(0, 1 - off * off))
+      fan(ring(coarse ? 12 : 40).map((t) => n.clone().multiplyScalar(off).addScaledVector(a, Math.cos(t) * wide).addScaledVector(b, Math.sin(t) * wide)), n)
     }
     return
   }
@@ -419,15 +456,15 @@ const FRAGMENT = /* glsl */ `
 ${LIGHT} ${TURN}
 flat in vec3 vN, vEye; flat in vec4 vTurn, vTint, vAnim; flat in float vRow; in vec3 vP, vW, vSmooth; uniform sampler2D uPlanes; uniform float uTone, uEdge;
 vec4 P(int k) { return texelFetch(uPlanes, ivec2(k + 3, int(vRow + 0.5)), 0); }
-int count; vec4 origin, axis, own;
+int count; bool ball; vec4 origin, axis, own;
 /** How far it is to the far side from a place inside, and which way that looks. */
 float leave(vec3 p, vec3 d, out vec3 n) {
-  if (count == 0) { vec3 q = p - origin.xyz; float b = dot(q, d), t = -b + sqrt(max(b * b - dot(q, q) + axis.w * axis.w, 0.0)); n = normalize(q + d * t); return t; }
+  if (ball) { vec3 q = p - origin.xyz; float b = dot(q, d), t = -b + sqrt(max(b * b - dot(q, q) + axis.w * axis.w, 0.0)); n = normalize(q + d * t); if (count > 0) { vec4 k = P(0); float c = dot(k.xyz, d); if (c > 1e-4) { float t2 = max((k.w - dot(k.xyz, p)) / c, 0.0); if (t2 < t) { t = t2; n = k.xyz; } } } return t; }
   float best = 9.0; n = -d; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, d); if (c > 1e-4) { float t = (q.w - dot(q.xyz, p)) / c; if (t < best) { best = t; n = q.xyz; } } } return max(best, 0.0);
 }
 /** Distance to the nearest edge of the face that a place is on. */
-float edgeOf(vec3 p, vec3 n) { if (count == 0) return 1.0; float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, n); if (c < 0.995) e = min(e, (q.w - dot(q.xyz, p)) / sqrt(1.0 - c * c)); } return e; }
-float inside(vec3 p) { if (count == 0) return axis.w - length(p - origin.xyz); float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); if (q.y > -0.5) e = min(e, q.w - dot(q.xyz, p)); } return e; }
+float edgeOf(vec3 p, vec3 n) { if (ball) { if (count == 0) return 1.0; vec4 q = P(0); float off = q.w - dot(q.xyz, p); return off > 0.002 ? off : axis.w - length(p - origin.xyz); } float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, n); if (c < 0.995) e = min(e, (q.w - dot(q.xyz, p)) / sqrt(1.0 - c * c)); } return e; }
+float inside(vec3 p) { if (ball) return axis.w - length(p - origin.xyz); float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); if (q.y > -0.5) e = min(e, q.w - dot(q.xyz, p)); } return e; }
 /** What a small one skips, as nobody could see it: fewer steps through the inside, no fractures, no second bounce. */
 #ifdef FAR
 const int STEPS = 3;
@@ -436,13 +473,13 @@ const int STEPS = 9;
 #endif
 vec3 seen(vec3 d, float soft) { vec3 w = spin(vTurn, d); vec3 c = room(w, soft); return c + vec3(0.05, 0.052, 0.06) * smoothstep(0.2, -0.6, w.y); }
 void main() {
-  int r = int(vRow + 0.5); origin = texelFetch(uPlanes, ivec2(0, r), 0); axis = texelFetch(uPlanes, ivec2(1, r), 0); own = texelFetch(uPlanes, ivec2(2, r), 0); count = int(origin.w + 0.5);
+  int r = int(vRow + 0.5); origin = texelFetch(uPlanes, ivec2(0, r), 0); axis = texelFetch(uPlanes, ivec2(1, r), 0); own = texelFetch(uPlanes, ivec2(2, r), 0); ball = origin.w < 0.5; count = int(abs(origin.w) + 0.5);
   float R = axis.w, L = own.x, seed = own.y; int body = int(own.z + 0.5);
-  vec3 p = vP, n = count == 0 ? normalize(vSmooth) : vN, d = normalize(p - vEye), v = -spin(vTurn, d); float e = edgeOf(p, n), along = dot(p - origin.xyz, axis.xyz); vec3 side = cross(axis.xyz, n);
+  vec3 p = vP, n = ball ? normalize(vSmooth) : vN, d = normalize(p - vEye), v = -spin(vTurn, d); float e = edgeOf(p, n), along = dot(p - origin.xyz, axis.xyz); vec3 side = cross(axis.xyz, n);
   // Growth on the faces: fine steps across or along the sides, low hills, chips at the edges.
   float flank = 1.0 - smoothstep(0.15, 0.5, abs(dot(n, axis.xyz))); vec3 bend = vec3(0);
 #ifndef FAR
-  if (count > 0) {
+  if (!ball) {
     float x = own.w < 0.75 ? along : dot(p, side), y = own.w < 0.75 ? dot(p, side) : along; float s = texture(uNoise, vec2(x * 3.6 + seed * 7.0, y * 0.22 + seed)).b + texture(uNoise, vec2(x * 1.5 + seed, y * 0.12)).g * 0.8 - 0.9; bend += (own.w < 0.75 ? axis.xyz : side) * s * 0.20 * flank;
     vec3 h = texture(uNoise3, p * 2.3 + seed * 5.0).rgb - 0.5; bend += h * 0.16;
     float chip = smoothstep(0.035, 0.0, e) * smoothstep(0.55, 0.75, texture(uNoise3, p * 7.0 + seed).b); bend += (texture(uNoise3, p * 11.0).rgb - 0.5) * chip * 1.5;
@@ -450,7 +487,7 @@ void main() {
 #endif
   vec3 m = normalize(n + bend), wn = spin(vTurn, m); float nd = clamp(dot(m, -d), 0.02, 1.0); if (dot(m, d) > -0.02) m = n;
   float sun = sunAt(vW, spin(vTurn, n)); vec3 way, lamp = lampAt(vW, wn, way);
-  vec3 tint = vTint.rgb, glow = (tint * tint * 0.75 + tint * 0.35) * mix(1.55, 0.42, dot(tint, vec3(0.25, 0.60, 0.15))); float power = vAnim.x, pale = smoothstep(0.45, 0.85, min(tint.r, min(tint.g, tint.b))), high = clamp(along / L, 0.0, 1.0); if (count == 0) high = clamp((p.y - origin.y) / R * 0.5 + 0.5, 0.0, 1.0);
+  vec3 tint = vTint.rgb, glow = (tint * tint * 0.75 + tint * 0.35) * mix(1.55, 0.42, dot(tint, vec3(0.25, 0.60, 0.15))); float power = vAnim.x, pale = smoothstep(0.45, 0.85, min(tint.r, min(tint.g, tint.b))), high = clamp(along / L, 0.0, 1.0); if (ball) high = clamp((p.y - origin.y) / R * 0.5 + 0.5, 0.0, 1.0);
   float f = 0.10 + 0.90 * pow(1.0 - nd, 5.0); vec3 mirror = reflect(d, m), c = vec3(0);
   vec3 gleam = seen(mirror, 0.05) * f * (0.4 + 0.6 * sun); vec3 half_ = normalize(uSun + v); gleam += uKey * sun * (pow(max(dot(wn, half_), 0.0), 180.0) * 3.2 + pow(max(dot(wn, half_), 0.0), 22.0) * 0.14); gleam += lamp * pow(max(dot(wn, normalize(way + v)), 0.0), 26.0) * 0.45;
   if (body == 2) {
@@ -468,12 +505,12 @@ void main() {
   for (int i = 0; i < STEPS; i++) {
     vec3 x = p + t * ds * (float(i) + 0.5 + shake * 0.8), y = x - origin.xyz; float a = dot(y, axis.xyz), h = clamp(a / L, 0.0, 1.0), off = length(y - axis.xyz * a) / R; vec4 q = texture(uNoise3, x * vec3(1.35, 0.9, 1.35) + seed * 3.0);
     // Veils that hang in it, milk at the root, ghosts of the shapes it had.
-    float veil = smoothstep(0.54, 0.70, q.r + (1.0 - h) * 0.13) * (0.35 + 1.3 * q.b), root = count == 0 ? 0.0 : smoothstep(0.34, 0.0, h), deep = count == 0 || body == 3 ? inside(x) / R : 0.5;
+    float veil = smoothstep(0.54, 0.70, q.r + (1.0 - h) * 0.13) * (0.35 + 1.3 * q.b), root = ball ? 0.0 : smoothstep(0.34, 0.0, h), deep = ball || body == 3 ? inside(x) / R : 0.5;
 #ifdef FAR
     float ghost = 0.0;
 #else
-    if (count > 0) deep = inside(x) / R;
-    float ghost = count == 0 ? 0.0 : (smoothstep(0.045, 0.0, abs(deep - 0.24)) * 0.8 + smoothstep(0.04, 0.0, abs(deep - 0.46)) * 0.55) * smoothstep(0.30, 0.7, h) * (0.3 + q.g);
+    if (!ball) deep = inside(x) / R;
+    float ghost = ball ? 0.0 : (smoothstep(0.045, 0.0, abs(deep - 0.24)) * 0.8 + smoothstep(0.04, 0.0, abs(deep - 0.46)) * 0.55) * smoothstep(0.30, 0.7, h) * (0.3 + q.g);
 #endif
     float milk = (cloudy + veil * 1.35 + root * 0.9 + ghost * 1.5) * (body == 1 ? 1.0 : mix(1.0, 0.42, pale)); vec3 hue = mix(tint, vec3(1), 0.03 + 0.30 * (ghost * 0.5 + root) * (1.0 - pale));
     if (body == 1) {
@@ -485,23 +522,23 @@ void main() {
     if (body == 6) { hue = mix(vec3(1.0, 0.18, 0.48), tint, smoothstep(0.42, 0.62, off + (h - 0.5) * 0.5)); }
     vec3 give = hue * light * milk * (0.10 + 0.26 * q.b * q.b * 2.0); if (body == 1) give += hue * smoothstep(1.0, 1.4, max(hue.r, max(hue.g, hue.b))) * smoothstep(0.6, 0.1, deep) * 1.6;
     // The core: a thread of light up the axis, fed from the root, that breathes.
-    float core = exp(-off * off * (count == 0 ? 2.6 : 11.0)) * (count == 0 ? 0.75 : mix(1.9, 0.25, smoothstep(0.0, 0.95, h))); float flow = 0.72 + 0.5 * q.g * (0.7 + 0.3 * sin(uTime * 2.2 - h * 9.0 + seed * 6.0));
+    float core = exp(-off * off * (ball ? 2.6 : 11.0)) * (ball ? 0.75 : mix(1.9, 0.25, smoothstep(0.0, 0.95, h))); float flow = 0.72 + 0.5 * q.g * (0.7 + 0.3 * sin(uTime * 2.2 - h * 9.0 + seed * 6.0));
     if (body == 5) core = core * 1.6 + 0.35; vec3 hot = body == 6 ? mix(vec3(1.0, 0.25, 0.5), glow, 0.4) : mix(glow, vec3(1.0), 0.16 * core); give += hot * core * flow * (0.22 + power * 2.3) * 1.25 * (1.0 - 0.45 * pale); give += glow * vTint.a * 1.1;
     vec3 fade = exp(-(dark * (body == 1 ? 0.35 : 1.0) + milk * 0.34) * dn); sum += T * give * dn * 0.95; T *= fade;
 #ifndef FAR
     // Fractures: flat mirrors inside that flash in the colours of thin air.
-    float now1 = dot(y, crack1) - c1, now2 = dot(y, crack2) - c2; if (count > 0 && body < 2) { if (now1 * before1 < 0.0 && q.g > 0.44) sum += T * (spectrum(q.r * 2.0 + q.b) * 0.5 + tint * 0.5) * light * smoothstep(0.44, 0.60, q.g) * pow(abs(dot(crack1, reflect(d, n))), 3.0) * 0.8; if (now2 * before2 < 0.0 && q.b > 0.47) sum += T * mix(tint, vec3(1), 0.5) * light * smoothstep(0.47, 0.62, q.b) * 0.20; } before1 = now1; before2 = now2;
+    float now1 = dot(y, crack1) - c1, now2 = dot(y, crack2) - c2; if (!ball && body < 2) { if (now1 * before1 < 0.0 && q.g > 0.44) sum += T * (spectrum(q.r * 2.0 + q.b) * 0.5 + tint * 0.5) * light * smoothstep(0.44, 0.60, q.g) * pow(abs(dot(crack1, reflect(d, n))), 3.0) * 0.8; if (now2 * before2 < 0.0 && q.b > 0.47) sum += T * mix(tint, vec3(1), 0.5) * light * smoothstep(0.47, 0.62, q.b) * 0.20; } before1 = now1; before2 = now2;
 #endif
   }
 #ifndef FAR
   // The far side: its edges show through, and light goes on from face to face once more.
   vec3 far_ = p + t * s; float e2 = edgeOf(far_, out_); vec3 t2 = reflect(t, out_), n3; float s2 = leave(far_, t2, n3); vec3 mid = far_ + t2 * s2 * 0.5 - origin.xyz; float a2 = dot(mid, axis.xyz), o2 = length(mid - axis.xyz * a2) / R;
-  vec3 T2 = T * exp(-dark * s2 / R * 0.7); sum += T * tint * (0.25 + 0.75 * sun) * (pow(max(dot(spin(vTurn, t), -uSun) * 0.5 + 0.5, 0.0), 9.0) * 0.9 + pow(max(dot(spin(vTurn, t2), uSun), 0.0), 5.0) * 1.5); sum += T2 * (seen(t2, 0.12) * 1.2 + glow * exp(-o2 * o2 * 4.0) * (0.35 + power * 1.6) * 0.6 * s2 / R) * (count == 0 ? 0.4 : 1.0); sum += T * mix(tint, vec3(1), 0.35) * light * smoothstep(0.016, 0.002, e2) * 0.24;
+  vec3 T2 = T * exp(-dark * s2 / R * 0.7); sum += T * tint * (0.25 + 0.75 * sun) * (pow(max(dot(spin(vTurn, t), -uSun) * 0.5 + 0.5, 0.0), 9.0) * 0.9 + pow(max(dot(spin(vTurn, t2), uSun), 0.0), 5.0) * 1.5); sum += T2 * (seen(t2, 0.12) * 1.2 + glow * exp(-o2 * o2 * 4.0) * (0.35 + power * 1.6) * 0.6 * s2 / R) * (ball ? 0.4 : 1.0); sum += T * mix(tint, vec3(1), 0.35) * light * smoothstep(0.016, 0.002, e2) * 0.24;
 #else
   vec3 t2 = reflect(t, out_), T2 = T; sum += T * tint * (0.25 + 0.75 * sun) * pow(max(dot(spin(vTurn, t), -uSun) * 0.5 + 0.5, 0.0), 9.0) * 0.9 + T * seen(t2, 0.12) * 0.6;
 #endif
   // Each face looks into another part of it: those turned to the window are full of light, the others deep.
-  float face = count == 0 ? 0.5 : fract(sin(dot(n, vec3(12.99, 78.23, 37.72)) + seed * 9.0) * 43758.55), turned = dot(spin(vTurn, count == 0 ? m : n), normalize(vec3(-0.58, 0.66, 0.30))); sum *= mix(0.16, 1.75, smoothstep(-0.35, 1.0, turned) * smoothstep(-0.35, 1.0, turned)) * mix(0.62, 1.35, face);
+  float face = ball ? 0.5 : fract(sin(dot(n, vec3(12.99, 78.23, 37.72)) + seed * 9.0) * 43758.55), turned = dot(spin(vTurn, ball ? m : n), normalize(vec3(-0.58, 0.66, 0.30))); sum *= mix(0.16, 1.75, smoothstep(-0.35, 1.0, turned) * smoothstep(-0.35, 1.0, turned)) * mix(0.62, 1.35, face);
   sum += pale * (1.0 - float(body == 1)) * T2 * spectrum(face * 3.0 + dot(t2, vec3(1.7, 2.3, 0.9))) * smoothstep(0.55, 1.0, fract(face * 7.0 + dot(t2, vec3(2.1, 1.3, 1.9)) * 1.5)) * 0.32 * (0.3 + sun);
   c = sum + gleam;
   // Worn edges are white where they face the window; the thin tip lets light through.
@@ -530,10 +567,14 @@ export class Crystals {
 
   constructor() {
     const list: [string, Cluster][] = []
-    for (let type = 0; type < 8; type++) for (let tier = 0; tier < 6; tier++) list.push([`${type}-${tier}`, basic(type, tier)])
+    for (let type = 0; type < 8; type++) {
+      for (let tier = 0; tier < 6; tier++) list.push([`${type}-${tier}`, basic(type, tier)])
+      list.push([`${type}-${ROOT}`, basic(type, 4, ROOT)], [`${type}-${SHARD}`, basic(type, 5, SHARD)])
+    }
     SPECIAL.forEach((grow, i) => {
       const c = new Cluster(900 + i)
       habitGrain = 0
+      thick = 0.17
       grow(c)
       list.push([`s${i}`, c])
     })
@@ -557,7 +598,7 @@ export class Crystals {
           row = first
           for (const one of c.list) {
             data.set(
-              [one.origin.x, one.origin.y, one.origin.z, one.planes.length, one.axis.x, one.axis.y, one.axis.z, one.radius, one.length, one.seed, one.body, one.along],
+              [one.origin.x, one.origin.y, one.origin.z, one.ball ? -one.planes.length : one.planes.length, one.axis.x, one.axis.y, one.axis.z, one.radius, one.length, one.seed, one.body, one.along],
               row * WIDE * 4,
             )
             one.planes.forEach((p, i) => data.set(p, (row * WIDE + 3 + i) * 4))

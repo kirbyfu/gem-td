@@ -1,12 +1,11 @@
-// The gems as towers: a socket of basalt whose well is full of the crystal's light, the crystal that hovers over it, and round
-// it a cradle whose parts open while it gathers and slam shut when it fires. From far the well tells the type, by its outline
-// as much as by its colour, and lamps along its front tell the grade.
+// The gems as towers: a socket of basalt whose well holds a little of the crystal's light, in an outline of its type's own, and the
+// crystal on or over it. Round the specials turns a cradle whose parts open while it gathers and slam shut when it fires. The form of the crystal tells the quality.
 import * as THREE from 'three'
 import { KIND_LOOKS } from '../../content'
 import { worldX, worldZ } from '../../places'
 import { BASIC, middle, TOWER, What, type Sim } from '../../sim'
 import type { Piece } from '../../view'
-import type { Crystals } from './crystals'
+import { ROOT, SHARD, type Crystals } from './crystals'
 import { ENERGY, LIGHT, lin, shader, shared, still, type RGB, type Stage } from './engine'
 import { Beam, Mote, type Energy } from './energy'
 import type { Baked, Batch } from './stock'
@@ -36,32 +35,33 @@ const lightOf = (hex: string): THREE.Color => {
 }
 
 /** `tier` is the grade, 6 for a special and 7 for the Stone of God. `top` is how high its socket is, `high` where the crystal begins. */
-export interface Look { crystal: string; base: string; tier: number; size: number; tint: THREE.Color; light: THREE.Color; voice: number; top: number; high: number; well: number; lamps: number }
-/** The low grades are drawn larger than they'd grow, or they'd be lost at the usual distance. */
-const SIZE = [1.90, 1.72, 1.30, 1.16, 1.02, 1.04]
+export interface Look { crystal: string; base: string; tier: number; size: number; tint: THREE.Color; light: THREE.Color; voice: number; top: number; high: number; well: number }
+/** How far before the middle of the tile it stands, by tier: what is high needs room behind it. */
+const FRONT = [0.04, 0.14, 0.2, 0.05, 0.30, 0.16, 0.16, 0.16]
 const TOP = [0.18, 0.15, 0.165, 0.175, 0.215, 0.235]
 const HIGH = [0.17, 0.18, 0.20, 0.21, 0.23, 0.26]
 export const looks: Look[] = KIND_LOOKS.map((k, kind) => {
-  if (kind < BASIC) return { crystal: `${k.shape}-${k.step}`, base: `base${k.step}`, tier: k.step, size: SIZE[k.step]!, ...TYPES[k.shape]!, voice: k.shape, top: TOP[k.step]!, high: HIGH[k.step]!, well: k.shape, lamps: k.step + 1 }
-  if (k.special) return { crystal: `s${k.shape - 8}`, base: k.grand ? 'baseG' : 'baseS', tier: k.grand ? 7 : 6, size: k.grand ? 1.12 : 0.98 + k.step * 0.12, tint: SPECIAL_TINT[k.shape - 8]!, light: lightOf(k.color), voice: k.voice, top: k.grand ? 0.29 : 0.20, high: k.grand ? 0.34 : 0.25, well: k.grand ? 9 : 8, lamps: k.grand ? 0 : k.step + 1 }
-  return { crystal: `${k.voice}-3`, base: 'base2', tier: 3, size: 0.9, tint: lightOf(k.color), light: lightOf(k.color), voice: k.voice, top: 0.1, high: 0.12, well: 8, lamps: 0 }
+  if (kind < BASIC) return { crystal: `${k.shape}-${k.step}`, base: `base${k.step}`, tier: k.step, size: 1, ...TYPES[k.shape]!, voice: k.shape, top: TOP[k.step]!, high: HIGH[k.step]!, well: k.shape }
+  if (k.special) return { crystal: `s${k.shape - 8}`, base: k.grand ? 'baseG' : 'baseS', tier: k.grand ? 7 : 6, size: k.grand ? 1.12 : 0.98 + k.step * 0.12, tint: SPECIAL_TINT[k.shape - 8]!, light: lightOf(k.color), voice: k.voice, top: k.grand ? 0.29 : 0.20, high: k.grand ? 0.34 : 0.25, well: k.grand ? 9 : 8 }
+  return { crystal: `${k.voice}-3`, base: 'base2', tier: 3, size: 0.9, tint: lightOf(k.color), light: lightOf(k.color), voice: k.voice, top: 0.1, high: 0.12, well: 8 }
 })
 /** How far a crystal stands above its foot, by tier. */
-const TALL = [0.40, 0.42, 0.56, 0.62, 0.78, 0.82, 0.74, 1.35]
+const TALL = [0.24, 0.46, 0.66, 0.42, 0.98, 0.74, 0.74, 1.35]
 
 /** What travels round a crystal: model, how many, distance as a share, size, height, tilt, turns in a second. */
 interface Orbit { model: 'arcA' | 'arcB' | 'plate' | 'obelisk'; n: number; r: number; size: number; y: number; tilt: number; pace: number }
-const ORBITS: Orbit[][] = [
-  [], [],
-  [{ model: 'arcA', n: 3, r: 0, size: 0.86, y: 0.06, tilt: 0.05, pace: 0.05 }],
-  [{ model: 'arcA', n: 3, r: 0, size: 1.02, y: 0.04, tilt: -0.05, pace: 0.045 }],
-  [{ model: 'arcA', n: 3, r: 0, size: 1.14, y: 0.05, tilt: 0.10, pace: 0.045 }, { model: 'arcB', n: 3, r: 0, size: 1.0, y: 0.20, tilt: -0.16, pace: -0.11 }],
-  [{ model: 'arcA', n: 4, r: 0, size: 1.28, y: 0.04, tilt: 0, pace: 0.035 }, { model: 'arcB', n: 3, r: 0, size: 1.20, y: 0.32, tilt: 0.20, pace: -0.09 }],
-  [{ model: 'arcB', n: 3, r: 0, size: 1.20, y: 0.02, tilt: 0.05, pace: 0.06 }],
-  [{ model: 'arcA', n: 5, r: 0, size: 1.78, y: 0.08, tilt: 0, pace: 0.03 }, { model: 'arcB', n: 3, r: 0, size: 1.66, y: 0.50, tilt: 0.24, pace: -0.08 }, { model: 'plate', n: 8, r: 0.92, size: 1.0, y: 0.95, tilt: 0, pace: 0.05 }],
-]
-/** The crystals lean back, so that they are seen from their side. */
-const LEAN = -0.62
+/** Only the specials and the Stone of God have any, by tier: round the others it would hide their form. */
+const ORBITS: Record<number, Orbit[]> = {
+  6: [{ model: 'arcB', n: 3, r: 0, size: 1.20, y: 0.02, tilt: 0.05, pace: 0.06 }],
+  7: [{ model: 'arcA', n: 5, r: 0, size: 1.78, y: 0.08, tilt: 0, pace: 0.03 }, { model: 'arcB', n: 3, r: 0, size: 1.66, y: 0.50, tilt: 0.24, pace: -0.08 }, { model: 'plate', n: 8, r: 0.92, size: 1.0, y: 0.95, tilt: 0, pace: 0.05 }],
+}
+/** The crystals lean back, so that they are seen from their side; four round a middle less, so that it is seen from above. */
+const LEAN = [-0.45, -0.62, -0.62, -0.12, -0.66, -0.55, -0.62, -0.62]
+/** How high the large one floats over its root, and where the heart and its ring of shards hang. */
+const FLOAT = 0.32
+const HEART = 0.40
+const SHARDS = 8
+const RING = 0.545
 
 export interface State {
   anchor: number; kind: number; x: number; z: number; way: number; aimed: boolean; lean: number; charge: number; flash: number
@@ -88,7 +88,7 @@ const [q, q2, g] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Qu
 const [UP, RIGHT] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)]
 const FLAT = new THREE.Quaternion()
 
-/** The light that stands in the sockets. aTurn: outline, lamps, how much it is stirred, how bright; aAnim.x: how far it steps back. */
+/** The light that stands in the sockets. aTurn: outline, how clear, how much it is stirred, how bright; aAnim.x: how far it steps back. */
 const WELL_VERTEX = /* glsl */ `
 attribute vec4 aPos, aTurn, aTint, aAnim; varying vec2 vP; varying vec3 vC; varying vec4 vD; varying float vBack; varying vec3 vW;
 void main() { vP = position.xz * 0.62; vC = aTint.rgb; vD = aTurn; vBack = aAnim.x; vec3 w = aPos.xyz + vec3(vP.x, 0.0, vP.y) * aPos.w; vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`
@@ -115,14 +115,10 @@ void main() {
   // Light that is slowly stirred, deeper in the middle.
   float n = texture2D(uNoise, vP * 0.30 + vW.xz * 0.13 + vec2(uTime * 0.013, -uTime * 0.009)).r, m = texture2D(uNoise, vP * 0.62 - vec2(uTime * 0.021, uTime * 0.011) + n * 0.25).g;
   float veins = smoothstep(0.09, 0.0, abs(m - 0.5)), deep = smoothstep(-0.34, 0.0, d);
-  float brink = smoothstep(-0.11, 0.0, d); vec3 c = vC * vC * (0.03 + 0.12 * deep * (0.5 + n)) + vC * (brink * brink * 0.42 + veins * (0.05 + 0.5 * vD.z) + 0.05); c *= vD.w * in_;
-  c = mix(c, (vC * 1.05 + 0.10 * max(vC.r, max(vC.g, vC.b))) * (0.75 + 0.45 * vD.w), line);
+  float brink = smoothstep(-0.11, 0.0, d); vec3 c = vC * vC * (0.015 + 0.05 * deep * (0.5 + n)) + vC * (brink * brink * 0.09 + veins * (0.03 + 0.5 * vD.z) + 0.012); c *= vD.w * vD.y * in_;
+  // Its rim only hints at the type, so that the crystal's own outline is what is seen.
+  c = mix(c, vC * (0.09 + 0.07 * vD.w + 0.5 * vD.z) * vD.y, line);
   float cover = max(in_, groove * 0.85);
-  // Lamps along the front, one for each grade.
-  float count = vD.y; if (count > 0.5) {
-    float s = 0.30, a = atan(vP.x, vP.y) / s + (count - 1.0) * 0.5, i = clamp(floor(a + 0.5), 0.0, count - 1.0), t = (i - (count - 1.0) * 0.5) * s; vec2 at = vec2(sin(t), cos(t)) * 0.525;
-    float lamp = length(vP - at), dot_ = smoothstep(0.034 + px, 0.034 - px * 0.4, lamp), bed = smoothstep(0.055 + px, 0.055, lamp); c = mix(c, vec3(1.0, 0.93, 0.80) * 0.95 + vC * 0.35, dot_); cover = max(cover, bed * 0.9);
-  }
   gl_FragColor = vec4(back(c, vBack), cover);
 }`
 
@@ -131,7 +127,7 @@ export class Towers {
   readonly states = new Map<number, State>()
   /** Leaves out what is not in view, if set. */
   frustum: THREE.Frustum | undefined
-  /** How much of the wells' light is seen: more from far, where it tells what a gem is. */
+  /** How much of the wells' light is seen: a little more from far. */
   deep = 1
   private small = false
   private readonly batches = new Map<string, Batch>()
@@ -153,7 +149,7 @@ export class Towers {
   private batch(name: string, crystal = false): Batch {
     let b = this.batches.get(name)
     if (!b) {
-      b = crystal ? this.crystals.batch(name, 200) : this.art.batch(name, name === 'plate' || name.startsWith('arc') ? 2400 : name === 'obelisk' ? 800 : 400)
+      b = crystal ? this.crystals.batch(name, name.endsWith(SHARD) ? 1200 : 200) : this.art.batch(name, name === 'plate' || name.startsWith('arc') ? 2400 : name === 'obelisk' ? 800 : 400)
       if (!crystal) b.far = this.small
       this.batches.set(name, b)
       this.group.add(b.mesh)
@@ -229,7 +225,7 @@ export class Towers {
   muzzle(s: State): [number, number, number] {
     const look = looks[s.kind]!
     const h = look.high + TALL[look.tier]! * 0.72 * look.size
-    return [s.x + Math.sin(s.way) * 0.12, h * 0.9, s.z - h * 0.35 + Math.cos(s.way) * 0.12]
+    return [s.x + Math.sin(s.way) * 0.12, h * 0.9, s.z + FRONT[look.tier]! - 0.16 - h * 0.35 + Math.cos(s.way) * 0.12]
   }
 
   // ---------- Drawing ----------
@@ -253,22 +249,29 @@ export class Towers {
     const glow = 0.45 + s.charge * 0.8 + s.flash * 2.6
     const broad = grand ? 1 : tier === 6 ? 0.92 + 0.08 * look.size : 1
     this.batch(look.base).add(p.set(s.x, s.lift, s.z), s.size * broad, FLAT, light, 0, glow, s.back)
-    this.wells.add(p.set(s.x, s.lift + look.top * s.size, s.z), s.size * broad * (grand ? 1.25 : 0.94 + Math.min(tier, 5) * 0.022), q.set(look.well, look.lamps, Math.min(1, s.charge * 0.5 + s.flash), this.deep * (1 + s.charge * 0.35 + s.flash * 1.5)), light, 0, s.back)
+    this.wells.add(p.set(s.x, s.lift + look.top * s.size, s.z), s.size * broad * (grand ? 1.25 : 0.94 + Math.min(tier, 5) * 0.022), q.set(look.well, tier < 2 ? 0.45 : 1, Math.min(1, s.charge * 0.5 + s.flash), this.deep * (1 + s.charge * 0.35 + s.flash * 1.5)), light, 0, s.back)
 
     // The crystal and all round it lean back, so that they are seen from their side, and towards the target.
-    g.setFromAxisAngle(RIGHT, tier < 2 ? LEAN * 0.75 : LEAN)
+    g.setFromAxisAngle(RIGHT, LEAN[tier]!)
     q.setFromAxisAngle(off.set(Math.cos(s.way), 0, -Math.sin(s.way)), s.lean - s.kick * 1.6)
     g.premultiply(q)
-    const bob = tier < 1 || still ? 0 : Math.sin(now * 1.3 + s.seed * 20) * 0.018
+    // Up to the four they stand on the ground, and the better ones are free of it.
+    const free = tier > 3
+    const bob = !free || still ? 0 : Math.sin(now * 1.3 + s.seed * 20) * 0.022
     const back = s.kick * 0.5
     const x = s.x - Math.sin(s.way) * back
     const y = s.lift + look.high * s.size + bob
-    const z = s.z - Math.cos(s.way) * back + 0.16 * s.size
-    q.setFromAxisAngle(UP, s.seed * 6.28 + (tier < 2 || still ? 0 : now * 0.10)).premultiply(g)
-    this.batch(look.crystal, true).add(p.set(x, y, z), k, q, look.tint, s.flash * 0.42, 0.36 + s.charge * 0.60 + s.flash * 0.85, s.seed, s.back)
+    const z = s.z - Math.cos(s.way) * back + FRONT[tier]! * s.size
+    const power = 0.36 + s.charge * 0.60 + s.flash * 0.85
+    const sway = tier > 5 ? s.seed * 6.28 + (still ? 0 : now * 0.10) : free && !still ? Math.sin(now * 0.45 + s.seed * 20) * 0.3 : 0
+    q.setFromAxisAngle(UP, sway).premultiply(g)
+    off.set(0, tier === 4 ? FLOAT + s.charge * 0.05 - s.kick * 0.3 : tier === 5 ? HEART : 0, 0).multiplyScalar(k)
+    if (tier === 4) off.applyQuaternion(g)
+    this.batch(look.crystal, true).add(p.set(x + off.x, y + off.y, z + off.z), k, q, look.tint, s.flash * 0.42, power, s.seed, s.back)
+    if (tier === 4) this.batch(`${look.well}-${ROOT}`, true).add(p.set(s.x, s.lift + look.high * s.size, s.z + FRONT[tier]! * s.size), k, g, look.tint, s.flash * 0.42, power, s.seed, s.back)
+    if (tier === 5) this.shards(look, x, y + HEART * k, z, k, s.turn * 0.05, s.open, power, s.flash, s.back)
 
-    // From far the parts that travel would only be specks before the crystal.
-    if (!this.small || tier > 5) for (const o of ORBITS[tier]!) for (let i = 0; i < o.n; i++) {
+    for (const o of ORBITS[tier] ?? []) for (let i = 0; i < o.n; i++) {
       const spread = o.r ? o.r * (0.90 + s.open * 0.26) : (0.30 + s.open * 0.22) * 0.20 + s.open * 0.03
       q.setFromAxisAngle(UP, s.turn * o.pace * 6.28 + (i / o.n) * 6.28318).multiply(q2.setFromAxisAngle(RIGHT, o.tilt))
       const wave = o.model === 'plate' && !still ? Math.sin(now * 1.1 + i * 2.1 + s.seed * 9) * 0.045 : 0
@@ -276,21 +279,31 @@ export class Towers {
       if (o.model === 'plate') q.multiply(q2.setFromAxisAngle(RIGHT, -0.22 - s.open * 0.25))
       this.batch(o.model).add(p.set(x + off.x, y + off.y, z + off.z), k * o.size * (o.r ? 1 : 0.86 + s.open * 0.14), q.premultiply(g), light, 0, glow, s.back)
     }
-    if (tier !== 5 && !grand) return
-    // The greatest stand between pillars.
-    const n = grand ? 6 : 4
+    if (!grand) return
+    // The greatest of all stands between pillars.
+    const [n, r, big] = [6, 0.74, 1.75]
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * 6.28318 + (grand ? 0.52 : 0.785)
-      const [r, big] = grand ? [0.74, 1.75] : [0.56, 0.92]
+      const a = (i / n) * 6.28318 + 0.52
       q.setFromAxisAngle(UP, a).multiply(q2.setFromAxisAngle(RIGHT, 0.10 + s.open * 0.24))
       this.batch('obelisk').add(p.set(s.x + Math.sin(a) * r * s.size, s.lift + 0.06 + bob * 0.5, s.z + Math.cos(a) * r * s.size), big * s.size, q, light, 0, glow, s.back)
+    }
+  }
+  /** The ring round a heart. It lies flat, so that from above it is round, and draws in when the gem fires. */
+  private shards(look: Look, x: number, y: number, z: number, k: number, turn: number, open: number, power: number, flash: number, back: number): void {
+    const r = (RING + (open - 0.45) * 0.07) * k
+    for (let i = 0; i < SHARDS; i++) {
+      const a = (turn + i / SHARDS) * 6.28318
+      // On their side, pointing outwards.
+      q.setFromAxisAngle(UP, a).multiply(q2.setFromAxisAngle(RIGHT, 1.35))
+      this.batch(`${look.well}-${SHARD}`, true).add(p.set(x + Math.sin(a) * r, y, z + Math.cos(a) * r), k, q, look.tint, flash * 0.42, power, i / SHARDS, back)
     }
   }
   /** A crystal without its cradle, in the air. */
   loose(kind: number, x: number, y: number, z: number, turn: number, power: number, size = 1): void {
     const look = looks[kind]!
-    q.setFromAxisAngle(RIGHT, LEAN).multiply(q2.setFromAxisAngle(UP, turn))
+    q.setFromAxisAngle(RIGHT, LEAN[look.tier]!).multiply(q2.setFromAxisAngle(UP, turn))
     this.batch(look.crystal, true).add(p.set(x, y, z), look.size * size, q, look.tint, power * 0.35, power, 0, 0)
+    if (look.tier === 5) this.shards(look, x, y, z, look.size * size, turn / 12, 0.2, power, power * 0.8, 0)
   }
 
   /** Turns the gems to what they aim at, and moves everything on by `dt`. */
@@ -316,7 +329,7 @@ export class Towers {
       s.flash *= Math.exp(-dt * 8)
       // The cradle: a hard spring towards open or shut.
       const shut = s.since < 0.10
-      const want = shut ? -0.25 : 0.42 + 0.06 * Math.sin(now * 0.9 + s.seed * 9) + s.charge * 0.62
+      const want = shut ? -0.25 : 0.42 + (still ? 0 : 0.06 * Math.sin(now * 0.9 + s.seed * 9)) + s.charge * 0.62
       for (let k = 0; k < steps; k++) {
         s.speed += ((want - s.open) * (shut ? 2600 : 150) - s.speed * (shut ? 60 : 17)) * h
         s.open += s.speed * h

@@ -28,7 +28,7 @@ mise run web:sound                  # measures the game's sound in a browser
 
 1. Change the script, run its task, and look at it in the game with `mise run dev` running.
 2. `mise run web:play gallery` shows every gem, special and creature, `moments` the big moments frame by frame. `tiers` puts all 48
-   gems on the board, in order, shuffled (answers in `tiers.txt`) and beside the specials: the tier has to be plain from the shape.
+   gems on the board, in order, shuffled (answers in `tiers.txt`), beside the specials and as black silhouettes: the tier has to be plain from the shape.
    `drafted` shows new gems in a full maze, `effects` every effect on every creature. Pictures go to `build/shots/<look>`.
 3. Judge quality at the default distance, not only close by.
 
@@ -89,7 +89,12 @@ To hear changes: `cd web && LOOK=<look> mise exec -- node sound.mjs --save` leav
 - One model only: `mise exec -- blender --background --factory-startup --python tools/art/nexus/build.py -- endless`, then `uv run --locked --script tools/art/nexus/pack.py`.
 - A model has to stay inside the box given to `Sculpt`, or it is cut off flat.
 - Crystals have no model here: `crystals.ts` grows them, and its shader follows the light through them.
-- The simple copies (`~`) are for when a tile has fewer than 58 pixels, as with the whole board in view. From there the wells of light tell the type by their outline.
+- **Quality is told by form**, one for each and the same for all types (`basic` in `crystals.ts`); type by colour and by how the crystal grows:
+  Chipped a snapped stump beside its crumbs, Flawed one split in two halves that fell apart, Normal a single whole one, Flawless four round an
+  open middle, Perfect a large one that floats over the root it broke from, Great a heart with a ring of shards turning round it.
+  Rings of bronze belong to the specials alone. `LOOK=nexus mise run web:play tiers` measures the outlines (`web/silhouettes.mjs`).
+- The simple copies (`~`) are for when a tile has fewer than 58 pixels, as with the whole board in view.
+  The wells of light only hint at the type: brighter, they drown the crystal's form from there.
 - `cd web && mise exec -- node play-nexus.mjs [scenario]` photographs everything the look shows, to `build/shots/nexus-3d/`.
 
 ## Nexus's sound and page
