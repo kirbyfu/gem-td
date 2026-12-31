@@ -66,6 +66,7 @@ answers a common SC2 complaint about hidden recipes.
   its spiral has no route if they need a whole tile. Gems that touch at a corner close the gap between them.
 - Fliers go straight from waystone to waystone in order and ignore the maze (SC2). One tactic is therefore to put
   strong towers where the straight legs cross the maze.
+- Nothing can be built on the last leg, from waystone 7's arrow to the end, so it can't be part of the maze.
 - The board edge is a wall. SC2's lava borders let creatures walk round the maze, its most common complaint.
 
 ## Modes

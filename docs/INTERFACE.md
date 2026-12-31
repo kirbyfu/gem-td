@@ -54,7 +54,7 @@ All buffers are the host's (docs/BLOOD-NOTES.md). `NONE` is 0xffffffff.
 | `sim_stats(handle, u32[177])` | what was counted in the run, for its end. Below |
 | `sim_score(handle, f64[2])` | the damage to creatures that can't die, and the score, which `sim_state` cuts to a whole number |
 | `sim_dealt(handle, f64[n * 5])` | count; for each tower in the order of `sim_towers`: anchor, kind, level, damage in the whole run, damage to creatures that can't die. Those of the last sort add up to that of `sim_score`. Damage by poison, burns, storms, spells and explosions is with the tower that caused it, and that of gems used up with what they became |
-| `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end, 2 waystone; 1 and 2 are walkable but not buildable |
+| `sim_terrain(handle, u8[5120])` | 0 open, 1 clear ground round the start and end and between the last waystone and the end, 2 waystone; 1 and 2 are walkable but not buildable |
 | `sim_stops(u32[9])` | anchors of the start, 7 waystones and end, each a tile. A waystone is a T of 4 tiles and points at the next stop, always in its row or column |
 | `sim_cells(handle, u32[5120])` | `what \| part << 4 \| kind << 8 \| ready << 16`; what: 0 empty, 1 rock, 2 drafted, 3 tower. All four cells report it; part 0 to 3 is top left (the anchor), top right, bottom left, bottom right. `ready` is 1 when a combine, special or slate can be made here now |
 | `sim_options(handle, cell, u32[32])` | what can be done with the gem at an anchor: can keep, combine result (kind or `NONE`), downgrade result, upgrade result, upgrade price, count n, then n recipe numbers that can be made here now |

@@ -70,7 +70,19 @@ test "waystones are walkable, refuse building, and are the only thing in the way
         if g.terrain[cell] == WAYSTONE { waystones += 1 }
         if g.terrain[cell] == CLEAR { clear += 1 }
     }
-    assert waystones == 16 * 7 && clear == 36 * 2
+    assert waystones == 16 * 7 && clear == 36 * 2 + 4 * 3
+}
+
+test "nothing can be built between the last waystone and the end, not even half on it" {
+    let g = Game.new(1, 0, 1, 0)
+    for y in 26..29 {
+        assert g.terrain[tile(36, y)] == CLEAR
+        assert place(mut g, tile(36, y)) == .Unbuildable
+        assert place(mut g, tile(36, y) - 1) == .Unbuildable
+        assert place(mut g, tile(36, y) + 1) == .Unbuildable
+    }
+    assert place(mut g, tile(35, 27)) == .Ok
+    assert place(mut g, tile(37, 27)) == .Ok
 }
 
 test "sealing a waystone is refused, names the leg and changes nothing" {

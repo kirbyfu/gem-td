@@ -129,7 +129,7 @@ const HOPS: u64 = 5
 
 /// Terrain: what the map itself allows.
 pub const OPEN: u8 = 0
-/// Clear ground round the start and the end: walkable, but not buildable.
+/// Clear ground round the start and the end, and on the way from the last waystone to the end: walkable, but not buildable.
 pub const CLEAR: u8 = 1
 /// Part of a waystone: walkable, but not buildable.
 pub const WAYSTONE: u8 = 2
@@ -578,6 +578,12 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
             let dy = (point_y(cell) - point_y(stop)).abs()
             if dx < 1.5 && dy < 1.5 { g.terrain[cell] = CLEAR }
         }
+    }
+    // The last leg runs down a column. Kept clear, it can't become part of the maze.
+    let last = sim.content.STOPS[sim.content.LEGS - 1]
+    while last < sim.content.STOPS[sim.content.LEGS] {
+        for cell in tile_cells(last) { g.terrain[cell] = CLEAR }
+        last += 2 * sim.content.WIDTH
     }
     for stop in 1..sim.content.LEGS {
         for cell in waystone_cells(stop) { g.terrain[cell] = WAYSTONE }

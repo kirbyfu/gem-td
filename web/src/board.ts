@@ -93,7 +93,7 @@ function noiseMap(): THREE.DataTexture {
   return map
 }
 
-/** For each tile: on the straight walk between the stops in red, bare ground round the ends in green, waystones in blue. */
+/** For each tile: on the straight walk between the stops in red, bare ground round the ends and on the last leg in green, waystones in blue. */
 function planMap(terrain: Uint8Array, stops: readonly number[]): THREE.DataTexture {
   const data = new Uint8Array(COLUMNS * ROWS * 4)
   for (let i = 0; i < COLUMNS * ROWS; i++) {
