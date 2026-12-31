@@ -5,7 +5,7 @@ An experimental browser remake of the StarCraft II custom map Gem TD, with the g
 
 ## Screenshots
 
-![Wave 50 in a spiral maze, with critical hits, poison and slow](docs/screenshots/board.webp)
+![Wave 41 in a spiral maze: jewels in gold settings against a column of beetles, with a critical hit, slow and fire](docs/screenshots/board.webp)
 
 ## Running it
 
