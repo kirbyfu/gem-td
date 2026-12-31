@@ -329,7 +329,7 @@ export class Towers {
       s.flash *= Math.exp(-dt * 8)
       // The cradle: a hard spring towards open or shut.
       const shut = s.since < 0.10
-      const want = shut ? -0.25 : 0.42 + 0.06 * Math.sin(now * 0.9 + s.seed * 9) + s.charge * 0.62
+      const want = shut ? -0.25 : 0.42 + (still ? 0 : 0.06 * Math.sin(now * 0.9 + s.seed * 9)) + s.charge * 0.62
       for (let k = 0; k < steps; k++) {
         s.speed += ((want - s.open) * (shut ? 2600 : 150) - s.speed * (shut ? 60 : 17)) * h
         s.open += s.speed * h
