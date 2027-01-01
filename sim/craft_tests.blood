@@ -113,14 +113,74 @@ test "a special of towers alone leaves the draft open" {
     check_board(g)
 }
 
-test "specials can be made in a wave but not while drafting" {
-    let g = sim.game.Game.new(1, 0, 1, 0)
+/// The towers that make Malachite, recipe 0, in a row from column 3.
+priv fn build_malachite(mut g: sim.game.Game) {
     build(mut g, tile(3, 28), 6, 0.0)
     build(mut g, tile(5, 28), 24, 0.0)
     build(mut g, tile(7, 28), 18, 0.0)
-    assert special(mut g, tile(7, 28), 0) == .WrongPhase
-    g.phase = .Wave
+}
+
+test "specials can be made of towers until the run is over" {
+    for phase in [sim.game.Phase.Draft, .Choose, .Ready, .Wave, .Over, .Lost] {
+        let g = sim.game.Game.new(1, 0, 1, 0)
+        build_malachite(mut g)
+        g.phase = phase
+        let over = phase == .Over || phase == .Lost
+        assert special(mut g, tile(7, 28), 0) == if over { .WrongPhase } else { .Ok }
+        assert g.phase == phase && g.towers.len() == if over { 3 } else { 1 }
+    }
+}
+
+test "a special made while drafting leaves the hand, its placed gems and the phase, and its rocks can be built over at once" {
+    for placed in 0..5 {
+        let g = sim.game.Game.new(1, 0, 1, 0)
+        g.hand = [6, 18, 24, 6, 18]
+        for i in 0..placed { assert sim.game.place(mut g, spot(i)) == .Ok }
+        build_malachite(mut g)
+        let hand = g.hand
+        let drafted = g.drafted
+        assert special(mut g, tile(7, 28), 0) == .Ok
+        assert g.phase == .Draft && g.hand == hand && g.placed == placed && g.drafted == drafted
+        for i in 0..placed { assert is_drafted(g, spot(i)) }
+        assert g.towers.len() == 1 && tower_kind(g, tile(7, 28)) == 48
+        assert g.what[tile(3, 28)] == sim.game.ROCK && g.what[tile(5, 28)] == sim.game.ROCK
+        check_board(g)
+        assert sim.game.place(mut g, tile(3, 28)) == .Ok && is_drafted(g, tile(3, 28))
+        check_board(g)
+    }
+}
+
+test "while drafting a gem of the draft is no ingredient, neither chosen nor taken by itself" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.hand = [6, 18, 24, 6, 0]
+    for i in 0..4 { assert sim.game.place(mut g, spot(i)) == .Ok }
+    build(mut g, tile(5, 28), 24, 0.0)
+    build(mut g, tile(7, 28), 18, 0.0)
+    // The third one is only among the drafted.
+    assert special(mut g, tile(7, 28), 0) == .MissingGems
+    // With a tower of its kind it is still passed over, and no tower goes for a drafted one.
+    build(mut g, tile(3, 28), 6, 0.0)
+    assert special(mut g, spot(0), 0) == .WrongPhase
+    let chosen: [u32; 3] = [tile(7, 28).to_u32(), tile(5, 28).to_u32(), spot(0).to_u32()]
+    assert special_from(mut g, chosen, 0) == .WrongPhase
+    assert g.towers.len() == 3 && g.placed == 4
     assert special(mut g, tile(7, 28), 0) == .Ok
+    for i in 0..4 { assert is_drafted(g, spot(i)) }
+    assert g.what[tile(3, 28)] == sim.game.ROCK && g.phase == .Draft
+    // Once all are placed they count.
+    assert sim.game.place(mut g, spot(4)) == .Ok && g.phase == .Choose
+    assert special(mut g, spot(0), 0) == .Ok && g.phase == .Ready
+}
+
+test "while drafting the Stone of God takes five standing types, and doesn't count the drafted" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.hand = [perfect(4), perfect(0), 0, 0, 0]
+    for i in 0..2 { assert sim.game.place(mut g, spot(i)) == .Ok }
+    for type in 0..4 { build(mut g, tile(3 + 2 * type, 28), perfect(type), 1.0) }
+    assert special(mut g, tile(3, 28), FIVE) == .MissingGems
+    build(mut g, tile(11, 28), perfect(5), 1.0)
+    assert special(mut g, tile(3, 28), FIVE) == .Ok
+    assert g.towers.len() == 1 && is_drafted(g, spot(0)) && is_drafted(g, spot(1)) && g.phase == .Draft
 }
 
 test "drafted gems are used first, then the tower with the most credit, then the lowest anchor" {
@@ -150,9 +210,9 @@ test "no gem counts twice" {
     let g = drafted([6, 6, 0, 0, 0])
     build(mut g, tile(3, 28), 6, 0.0)
     let used: [u64; 5] = [spot(0), NONE, NONE, NONE, NONE]
-    used[1] = spare(g, 6, used)
-    used[2] = spare(g, 6, used)
-    used[3] = spare(g, 6, used)
+    used[1] = spare(g, 6, used, true)
+    used[2] = spare(g, 6, used, true)
+    used[3] = spare(g, 6, used, true)
     assert used == [spot(0), spot(1), tile(3, 28), NONE, NONE]
 }
 

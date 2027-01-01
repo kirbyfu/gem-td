@@ -3,15 +3,19 @@ namespace sim.craft
 
 pub const NONE: u64 = sim.content.NONE
 
-/// How many gems of each kind can be used: drafted ones and towers. As long as `KINDS`.
+/// How many gems there are of each kind. As long as `KINDS`.
 pub struct Stock {
     pub of: [u32; 92]
 }
 
-pub fn stock(g: sim.game.Game) -> Stock {
+/// The gems that can be used now.
+pub fn stock(g: sim.game.Game) -> Stock { count(g, takes_drafted(g)) }
+
+/// The towers, and with `drafted` the gems of this draft too.
+pub fn count(g: sim.game.Game, drafted: bool) -> Stock {
     let all = Stock { of: [0; 92] }
     for cell in g.drafted {
-        if is_drafted(g, cell) { all.of[g.kinds[cell]] += 1 }
+        if drafted && is_drafted(g, cell) { all.of[g.kinds[cell]] += 1 }
     }
     for tower in g.towers { all.of[tower.kind] += 1 }
     all
@@ -24,6 +28,15 @@ pub fn is_drafted(g: sim.game.Game, cell: u64) -> bool {
 /// Whether a drafted gem or a tower is anchored at `cell`.
 pub fn is_gem(g: sim.game.Game, cell: u64) -> bool {
     cell < sim.content.CELLS && g.part[cell] == 0 && (g.what[cell] == sim.game.DRAFTED || g.what[cell] == sim.game.TOWER)
+}
+
+/// Whether gems of this draft can be ingredients. While some are still to be placed they can't: one of them would be the keep and end
+/// the draft early.
+pub fn takes_drafted(g: sim.game.Game) -> bool { g.phase != .Draft }
+
+/// Whether what is anchored at `cell` is a gem or slate that can be an ingredient now.
+pub fn usable(g: sim.game.Game, cell: u64) -> bool {
+    if is_drafted(g, cell) { takes_drafted(g) } else { sim.game.tower_at(g, cell) != NONE }
 }
 
 /// Whether a gem or a slate is anchored at `cell`.
@@ -58,10 +71,16 @@ pub fn ingredients(all: Stock, number: u64) -> u32 {
     if complete { found | 128 } else { found }
 }
 
-/// Whether specials can be made in this phase.
-pub fn can_craft(g: sim.game.Game) -> bool {
-    g.phase == .Choose || g.phase == .Ready || g.phase == .Wave
+/// The bits of `ingredients` with the gems of this draft counted in, except that bit 7 says whether the recipe can be made now: while
+/// drafting, of towers alone.
+pub fn recipe_bits(g: sim.game.Game, there: Stock, now: Stock, number: u64) -> u32 {
+    let bits = ingredients(there, number)
+    if bits & 128 == 0 || (can_craft(g) && ingredients(now, number) & 128 != 0) { return bits }
+    bits ^ 128
 }
+
+/// Whether specials can be made in this phase. While drafting only towers go into them, see `takes_drafted`.
+pub fn can_craft(g: sim.game.Game) -> bool { !sim.game.ended(g) }
 
 /// Whether a gem of this kind can become recipe `number` with what there is.
 pub fn makes(all: Stock, number: u64, kind: u64) -> bool {
@@ -194,6 +213,7 @@ pub fn special(mut g: sim.game.Game, cell: u64, number: u64) -> sim.game.Answer 
     if cell >= sim.content.CELLS { return .OffBoard }
     if !is_drafted(g, cell) && sim.game.tower_at(g, cell) == NONE { return .NoTower }
     if number >= sim.content.RECIPES.len() { return .Unknown }
+    if !usable(g, cell) { return .WrongPhase }
     let used = gather(g, cell, number)
     if !filled(number, used) { return .MissingGems }
     make(mut g, cell, number, used)
@@ -208,6 +228,7 @@ pub fn special_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game
         let cell = one.to_u64()
         if cell >= sim.content.CELLS { return .OffBoard }
         if !is_gem(g, cell) { return .NoTower }
+        if !usable(g, cell) { return .WrongPhase }
         let slot = slot_for(g, cell, number, used)
         if slot == NONE { return .WrongGems }
         used[slot] = cell
@@ -217,39 +238,40 @@ pub fn special_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game
 }
 
 /// The gems for recipe `number` in its order, with the one at `cell` among them. What there isn't is `NONE`, and so
-/// is everything if that gem is no ingredient.
+/// is everything if that gem is no ingredient, or can't be one yet.
 pub fn gather(g: sim.game.Game, cell: u64, number: u64) -> [u64; 5] {
     let used: [u64; 5] = [NONE; 5]
+    if !usable(g, cell) { return used }
     let slot = slot_for(g, cell, number, used)
     if slot == NONE { return used }
     used[slot] = cell
-    complete(g, number, used)
+    complete(g, number, used, takes_drafted(g))
 }
 
-/// Finds gems for the places of a recipe that are still empty.
-pub fn complete(g: sim.game.Game, number: u64, chosen: [u64; 5]) -> [u64; 5] {
+/// Finds gems for the places of a recipe that are still empty, with `drafted` those of this draft too.
+pub fn complete(g: sim.game.Game, number: u64, chosen: [u64; 5], drafted: bool) -> [u64; 5] {
     let used = chosen
     for i in 0..sim.content.RECIPES[number].types {
-        if used[i] == NONE { used[i] = dearest_last(g, number, used) }
+        if used[i] == NONE { used[i] = dearest_last(g, number, used, drafted) }
     }
     for i in 0..sim.content.MOST_GEMS {
         let kind = sim.content.RECIPES[number].from[i]
-        if kind != NONE && used[i] == NONE { used[i] = spare(g, kind, used) }
+        if kind != NONE && used[i] == NONE { used[i] = spare(g, kind, used, drafted) }
     }
     used
 }
 
 /// For a recipe that asks for types, the gem to give up next, of a type not in `used`: one of which there are more, else the
 /// one with the fewest kills. Drafted gems have none, and the lowest anchor decides between equals.
-priv fn dearest_last(g: sim.game.Game, number: u64, used: [u64]) -> u64 {
-    let all = stock(g)
+priv fn dearest_last(g: sim.game.Game, number: u64, used: [u64], drafted: bool) -> u64 {
+    let all = count(g, drafted)
     let best = NONE
     let best_single = true
     let least: f32 = 0.0
     for i in 0..g.towers.len() + sim.content.HAND {
         let tower = i < g.towers.len()
         let cell = if tower { g.towers[i].cell } else { g.drafted[i - g.towers.len()] }
-        if !tower && !is_drafted(g, cell) { continue }
+        if !tower && !(drafted && is_drafted(g, cell)) { continue }
         if slot_for(g, cell, number, used) == NONE { continue }
         let single = all.of[sim.game.kind_at(g, cell)] == 1
         let credit = if tower { g.towers[i].credit } else { 0.0 }
@@ -319,10 +341,10 @@ priv fn make(mut g: sim.game.Game, cell: u64, number: u64, used: [u64; 5]) -> si
 /// The gem of a kind to use up, not in `used`: drafted ones first, then the tower with the most kill credit,
 /// which goes to the special.
 /// The lowest anchor decides between equals.
-priv fn spare(g: sim.game.Game, kind: u64, used: [u64]) -> u64 {
+priv fn spare(g: sim.game.Game, kind: u64, used: [u64], drafted: bool) -> u64 {
     let best = NONE
     for cell in g.drafted {
-        if !is_drafted(g, cell) || g.kinds[cell] != kind || among(used, cell) { continue }
+        if !drafted || !is_drafted(g, cell) || g.kinds[cell] != kind || among(used, cell) { continue }
         if best == NONE || cell < best { best = cell }
     }
     if best != NONE { return best }
