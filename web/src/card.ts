@@ -2,6 +2,7 @@
 // it is part of, with owned ingredients lit and missing ones dimmed and named. Never covers the gem, leaves the screen,
 // flickers, or takes the pointer.
 import { actions } from './actions'
+import { chancesCard } from './chances'
 import { KIND_LOOKS, kindName } from './content'
 import { $, number } from './dom'
 import { game, isGem, kindAt, on, sim, view } from './game'
@@ -64,6 +65,22 @@ function renderCard(kind: number, assume: boolean, gone?: ReadonlySet<number>, o
     card.hidden = false
   }
   return true
+}
+
+/** The button whose card is about itself and not about a gem. It stays while that is pressed, and says what has changed. */
+const chances = $('level')
+
+function showChances(): void {
+  const text = chancesCard()
+  if (text === '') return hideCard()
+  const card = $('card')
+  if (card.hidden || text !== shownKey) {
+    shownKey = text
+    card.style.setProperty('--tint', '#e0b060')
+    card.innerHTML = text
+    card.hidden = false
+  }
+  placeForRect(chances.getBoundingClientRect())
 }
 
 const clamp = (value: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, value))
@@ -173,12 +190,16 @@ function targetInfo(el: HTMLElement): { kind: number; assume: boolean; gone?: Re
   return undefined
 }
 
-const TRIGGERS = '#hand .gem[data-kind], #panel .action button[data-result], #panel #upgrade[data-result], #ready .chip[data-kind], #book .recipe[data-kind]'
+const TRIGGERS = '#level, #hand .gem[data-kind], #panel .action button[data-result], #panel #upgrade[data-result], #ready .chip[data-kind], #book .recipe[data-kind]'
 
 function showForElement(el: HTMLElement): void {
   if (matchMedia('(hover: none)').matches) return
   clearTimer()
   boardCell = -1
+  if (el === chances) {
+    uiTarget = el
+    return showChances()
+  }
   const info = targetInfo(el)
   if (!info) return hideCard()
   uiTarget = el
@@ -199,12 +220,15 @@ hud.addEventListener('pointerout', (event) => {
   const next = (event.relatedTarget as Element | null)?.closest<HTMLElement>(TRIGGERS)
   if (next !== uiTarget) hideCard()
 })
-addEventListener('pointerdown', hideCard, true)
+addEventListener('pointerdown', ({ target }) => {
+  if (uiTarget !== chances || !chances.contains(target as Node)) hideCard()
+}, true)
 addEventListener('blur', hideCard)
 
 on('start', hideCard)
 on('refresh', () => {
   if (uiTarget && !uiTarget.isConnected) hideCard()
+  else if (uiTarget === chances) showChances()
   else if (boardCell >= 0 && (!isGem(boardCell) || game.removing || game.moving >= 0)) hideCard()
   else if (!$('card').hidden && boardCell >= 0 && view.pieces.some((p) => p.anchor === boardCell && p.what !== What.Rock)) {
     if (renderCard(kindAt(boardCell), false)) placeForBoard(boardCell)

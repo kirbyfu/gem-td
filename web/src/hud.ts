@@ -1,6 +1,7 @@
 // The header and the left column.
 import { play } from './audio'
 import { actions, canRaise, goldAction, likelyFor, mainAction, raisePrice, slates, specials } from './actions'
+import { CLEAR } from './chances'
 import { dev } from './dev'
 import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, remember, retrigger } from './dom'
@@ -137,22 +138,14 @@ function drawTools(): void {
   const { luck, luckPrice } = state
   const more = raisePrice() > 0
   const auto = state.autoRaise && more
-  const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}" title="Autocast: spend all gold on chances after each wave">Auto</span>` : ''
-  const autoTip = auto ? ' Autocast is on: all gold goes into chances after each wave, before the next draft. Right-click or Shift+C turns it off.' : more ? ' Right-click or Shift+C: autocast, which spends all gold on chances after each wave, before the next draft.' : ''
-  const now = state.phase === Phase.Draft ? '. Counts for the gems still to be placed' : ''
-  if (price > 0) {
-    level.innerHTML = `<span class="label">Better chances · ${price} gold</span>${autoSwitch}<kbd>C</kbd>`
-    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Brings Lucky Chance' : ''}${now}.${autoTip}`
-  } else {
-    level.innerHTML = luckPrice > 0 ? `<span class="label">Better luck · ${luckPrice} gold</span>${autoSwitch}<kbd>C</kbd>` : '<span class="label">Best chances and luck</span>'
-    level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} per gem instead of ${luckOf(luck)}.${autoTip}` : ''
-  }
+  const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}">Auto</span>` : ''
+  const face = level.querySelector('.face')!
+  const [what, cost] = price > 0 ? ['chances', price] : ['luck', luckPrice]
+  // Beside it are the sparks of the autocast, which would start over if they were written anew.
+  face.innerHTML = more ? `<span class="label"><span class="better">Better </span>${what} · ${cost} gold</span>${autoSwitch}<kbd>C</kbd>` : '<span class="label">Best chances and luck</span>'
   level.classList.toggle('autocast', auto)
   $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>${luck > 0 ? `<p>Luck ${luck} of ${sim.luck(luck).levels - 1}: ${luckOf(luck)}</p>` : ''}`
 }
-/** Shows the shapes of the tiers: the diamond, which has the least colour. */
-const CLEAR = 2 * QUALITIES
-const odds = (quality: number[]): string => quality.map((share, i) => (share ? `${QUALITY_NAMES[i]} ${share}%` : '')).filter(Boolean).join(', ')
 
 /** Specials and slates that can be made now, as buttons that go to the gems for it.
     Ones already offered in the panel for the current selection are hidden to avoid duplicates. */

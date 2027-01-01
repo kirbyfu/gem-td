@@ -34,6 +34,10 @@
   #round:has(#ready:not(:empty, [hidden])) :is(#next, #hand) { order: -2; }
   #round > :is(#rocks, #level) { grid-column: auto; min-height: 32px; border-width: 0; overflow: hidden; }
   #level .auto-switch { display: inline-block; }
+  /* With the switch there is room for the price only without the first word. */
+  #level .better { display: none; }
+  #level .label::first-letter { text-transform: uppercase; }
+  #round > #level.autocast { overflow: visible; }
 
   /* In the place of the sheet while nothing is chosen. */
   #luck, #odds { position: fixed; left: 0; right: 0; bottom: 0; height: var(--sheet); overflow-y: auto; padding: 8px 12px; background: var(--wood); border: 7px solid transparent; border-image: url(./tex/frame.svg) 16 / 16px; background-clip: border-box; background-origin: border-box; }

@@ -29,3 +29,20 @@ html, body { height: 100%; overflow: hidden; background: #04060c; }
 .reading #panel { display: none; }
 #shade { position: absolute; inset: 0; pointer-events: auto; }
 .dialog { position: absolute; inset: 0; margin: auto; height: fit-content; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; }
+/* Autocast: four trains of sparks run around the button. The dashes have no length, so their round caps are dots; the
+   lap is 100 long, and after a quarter of it each train is where the next one was. Colours are the look's. */
+#level .face { display: contents; }
+/* It is written anew under the pointer, and nobody is told that the pointer leaves what is gone: the button itself has to be under it. */
+#level .face > :not(.auto-switch) { pointer-events: none; }
+.sparks { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.autocast .sparks { display: block; }
+.sparks rect { --behind: 0px; --size: 3.6px; width: 100%; height: 100%; fill: none; stroke: var(--spark); stroke-width: var(--size); stroke-linecap: round; stroke-dasharray: 0 25; stroke-dashoffset: var(--behind); animation: lap 1.5s linear infinite; }
+.sparks .glow { --size: 7px; stroke: var(--spark-glow); }
+.sparks .glow:first-child { --size: 12px; stroke-opacity: 0.4; }
+.sparks rect:nth-child(4) { --behind: 1.1px; --size: 3px; }
+.sparks rect:nth-child(5) { --behind: 2.1px; --size: 2.5px; }
+.sparks rect:nth-child(6) { --behind: 3px; --size: 2px; }
+.sparks rect:nth-child(7) { --behind: 3.8px; --size: 1.5px; }
+.sparks rect:nth-child(8) { --behind: 4.5px; --size: 1px; }
+@keyframes lap { to { stroke-dashoffset: calc(var(--behind) - 25px); } }
+@media (prefers-reduced-motion: reduce) { .sparks rect { animation: none; } }

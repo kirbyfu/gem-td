@@ -154,7 +154,9 @@ export const hidden = ({ cellOf, SMALL }) => {
         return [document.getElementById('hand').outerHTML, document.getElementById('tag').outerHTML, document.getElementById('main').outerHTML, document.getElementById('card').hidden, JSON.stringify({ ghost, filling, ranges, aura })]
       })
       const [before, { hand }] = [await shown(), await game.state()]
-      assert.match(await page.locator('#level').getAttribute('title'), /Counts for the gems still to be placed/)
+      await page.hover('#level')
+      assert.match(await game.text('#card'), /Counts for the gems you have still to place/)
+      await page.mouse.move(x, y)
       while ((await game.state()).levelPrice > 0) {
         await page.keyboard.press('c')
         assert.match(await game.text('#toast'), /^(Better chances for the gems still to be placed: level \d|The best chances)/)

@@ -11,6 +11,8 @@ const perfect = (type) => type * 6 + PERFECT
 const percent = (level) => `${Math.round((sim.luck(level).rolls / sim.luck(level).of) * 100)}%`
 
 export const lucky = ({ cellOf, placeHand, SMALL }) => {
+  /** Takes the pointer off everything that has a card. */
+  const aside = (game) => game.page.mouse.move(700, 5)
   const HAND = [0, 1, 2, 3, 4].map((i) => cellOf(17 + 2 * i, 28))
   /** A draft with the best chances and nothing on the board. */
   const save = (seed, luck, gold, more = {}) => ({ v: 5, options: 0, seed, mode: 0, difficulty: NORMAL, wave: WAVE, gold, lives: 15, chances: TOP, kills: 0, hand: [0, 7, 14, 21, 36], placed: [], ready: false, rocks: [], towers: [], ...(luck > 0 && { luck }), ...more })
@@ -47,6 +49,17 @@ export const lucky = ({ cellOf, placeHand, SMALL }) => {
       const begin = (seed) => game.ask((seed) => window.gemtd.begin(seed, 0), seed)
       assert.equal(await on(), true)
       assert.ok(await page.locator('#level.autocast').isVisible())
+      // Its sparks run on when the button is written anew.
+      const spark = () => game.ask(() => {
+        const spark = document.querySelector('.sparks rect')
+        return [spark.getAnimations()[0].currentTime, getComputedStyle(spark).strokeDashoffset]
+      })
+      const [earlier, place] = await spark()
+      await page.waitForTimeout(200)
+      await game.ask(() => window.gemtd.refresh())
+      const [later, next] = await spark()
+      assert.ok(later > earlier + 150, 'the sparks started over')
+      assert.notEqual(next, place, 'the sparks stand still')
       await placeHand(game)
       await game.ask((keep) => window.gemtd.command(keep, window.gemtd.game.drafted[0]), COMMAND.KEEP)
       assert.equal((await game.state()).level, 0)
@@ -72,6 +85,38 @@ export const lucky = ({ cellOf, placeHand, SMALL }) => {
       await begin(9)
       assert.equal(await on(), true)
     },
+    /** The card of the button: each chance now and after the next level, and the autocast, which a right-click switches. */
+    async chancesCard(open) {
+      const game = await open()
+      const { page } = game
+      await game.open('craft')
+      assert.equal(await page.locator('#level').getAttribute('title'), null, 'no card of the browser beside ours')
+      await page.hover('#level')
+      const { level, gold, levelPrice } = await game.state()
+      const rows = () => page.locator('#card .odds li').evaluateAll((all) => all.map((row) => [...row.querySelectorAll('b')].map((b) => parseInt(b.textContent))))
+      const both = (level) => game.ask((level) => window.gemtd.sim.chances(level).quality.map((share, i) => [share, window.gemtd.sim.chances(level + 1).quality[i]]), level)
+      assert.deepEqual(await rows(), await both(level))
+      assert.match(await game.text('#card'), /Autocast\s*Off[\s\S]*turns it on/)
+      await game.shot('card-chances')
+      // It stays while the button is pressed, and then tells of the level after.
+      await page.click('#level')
+      assert.deepEqual(await rows(), await both(level + 1))
+      assert.equal((await game.state()).gold, gold - levelPrice)
+      await page.click('#level', { button: 'right' })
+      assert.equal(await game.ask(() => window.gemtd.state().autoRaise), true)
+      assert.match(await game.text('#card'), /Autocast\s*On[\s\S]*turns it off/)
+      await game.shot('card-autocast')
+      await page.keyboard.press('Shift+C')
+      assert.match(await game.text('#card'), /Autocast\s*Off/)
+      // Also when the button is written anew and the pointer leaves before the next frame, which nobody is told of for what is gone.
+      const busy = game.ask(() => {
+        window.gemtd.refresh()
+        for (const until = performance.now() + 150; performance.now() < until;);
+      })
+      await page.waitForTimeout(40)
+      await Promise.all([busy, aside(game)])
+      await page.waitForFunction(() => document.getElementById('card').hidden, null, { timeout: 2000 })
+    },
     /** The levels: the first with the best chances, the others with the same button and key. */
     async luckLevels(open) {
       const game = await open()
@@ -83,7 +128,9 @@ export const lucky = ({ cellOf, placeHand, SMALL }) => {
       last.free()
       await load(game, save(1, 0, toTop + prices[0] + prices[1], { chances: TOP - 1 }))
       assert.ok(await page.locator('#luck').isHidden())
-      assert.match(await page.locator('#level').getAttribute('title'), /Lucky Chance/)
+      await page.hover('#level')
+      assert.match(await game.text('#card'), /Lucky Chance/)
+      await aside(game)
       // Autocast toggle by right-click and Shift+C.
       await page.click('#level', { button: 'right' })
       assert.equal(await game.ask(() => window.gemtd.state().autoRaise), true)

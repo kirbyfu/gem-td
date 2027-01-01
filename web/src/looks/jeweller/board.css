@@ -39,6 +39,23 @@
 #card .becomes li > .icon { left: -2px; top: -2px; width: 36px; height: 36px; }
 #card .becomes li.ready b { color: var(--good); }
 #card .becomes b { font-size: 15.5px; }
+#card .card-head em { margin-left: auto; padding-left: 18px; font-style: normal; font-weight: 600; color: var(--brass); }
+#card .card-about strong { color: #f8e8c6; }
+#card .odds { display: grid; gap: 1px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; font-variant-numeric: tabular-nums lining-nums; }
+#card .odds li { display: grid; grid-template-columns: 1fr 40px 20px 40px; align-items: center; min-height: 24px; color: var(--soft); }
+#card .odds li:has(.icon) { grid-template-columns: 30px 1fr 40px 20px 40px; }
+#card .odds .icon { width: 26px; height: 26px; }
+#card .odds b { font: inherit; font-weight: 600; text-align: right; }
+#card .odds i { font-style: normal; text-align: center; color: var(--dim); }
+#card .odds .up b:last-child { color: var(--good); }
+#card .odds .down b:last-child { color: var(--dim); }
+#card .odds .never { opacity: 0.45; }
+#card .card-auto { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--hair); font-size: 12.5px; line-height: 1.3; color: var(--soft); }
+#card .card-auto b { font: 600 16px/1.2 var(--serif); color: #f8e8c6; }
+#card .card-auto em { justify-self: end; align-self: center; padding: 1px 8px; border-radius: 9px; font: 600 11.5px/1.35 'Jeweller Sans', sans-serif; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+#card .card-auto.on em { color: #241606; background: var(--brass); box-shadow: 0 0 8px rgb(255 190 80 / 35%); }
+#card .card-auto p { grid-column: 1 / 3; }
+#card .card-auto kbd { margin: 0; padding: 1px 5px; font-size: 11.5px; color: #f8e8c6; border: 1px solid var(--line); opacity: 1; }
 #card small { font-size: 11.5px; line-height: 1.3; }
 #card small .icon { width: 18px; height: 18px; margin: -4px 2px -4px 0; vertical-align: -4px; }
 #leg { padding: 1px 9px 2px; border-color: var(--tint); color: color-mix(in oklab, var(--tint) 70%, white); font-weight: 600; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }

@@ -32,7 +32,7 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 | Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
 | Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
 | Wave | Comes when the draft is settled. There is no draft timer | SC2 |
-| Better chances | Bought in the draft they count for the gems still to be placed, which keep their type and can only get better; the page shows nothing of it. Later they count from the next draft on. They are bought by themselves when a wave ends, before the next draw, unless the player switches that off; the choice also holds for later runs | ours |
+| Better chances | Bought in the draft they count for the gems still to be placed, which keep their type and can only get better; the page shows nothing of it. Later they count from the next draft on. They are bought by themselves when a wave ends, before the next draw, unless the player switches that off, and while they are, sparks run around the button; its card says how to switch it; the choice also holds for later runs | ours |
 | Building in a wave | No drafting and no rocks removed. Specials, upgrades and better chances are allowed | SC2 |
 | Blocking | A placement that fully closes a leg is refused | ours |
 
