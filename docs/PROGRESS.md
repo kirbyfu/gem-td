@@ -57,8 +57,6 @@ In `web/src/looks/jeweller/`, and much the same in `nexus/`:
 | `sound.ts`, `audio-*.ts` | effects, the live score, the mix |
 | `*.css` | the page |
 
-`looks/plain/` is a stub for development: boxes and circles, to show that `look.ts` is all a look needs.
-
 - `mise run web:play [scenario]` plays each feature with real input and checks it in the simulation, in four to five minutes for a look.
 - `mise run web:frames` times it at the stress load in 2560x1440.
 

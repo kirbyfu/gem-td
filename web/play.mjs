@@ -1,7 +1,7 @@
 // Plays the real page in a headless browser with mouse, keyboard and fingers, checks what came of it in the
 // simulation, and takes screenshots. Needs `mise run dev` running.
 // Usage: node play.mjs [scenario...]     (all of them without a name; screenshots go to build/shots/<look>)
-// It plays Jeweller, or the look in `LOOK=`. `plain` is excused from some.
+// It plays Jeweller, or the look in `LOOK=`.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { FIRST_SLATE, NONE, ROUNDS } from '../scripts/sim.mjs'
@@ -953,7 +953,6 @@ const scenarios = {
     // The two tiers that are most like specials, first, then all specials.
     await lay([4, 5].flatMap((tier) => all.filter((kind) => kind % 6 === tier)).concat(Array.from({ length: 31 }, (_, i) => 48 + i)), 8)
     await both('specials')
-    if (LOOK === 'plain') return
     await blacken(game)
     await lay(mixed, 8)
     await both('silhouettes-shuffled')
@@ -1294,12 +1293,7 @@ function collect(seed) {
 
 const names = process.argv.slice(2)
 for (const name of names) if (!scenarios[name]) throw new Error(`no scenario ${name}; there are ${Object.keys(scenarios).join(', ')}`)
-/** These read the signs and figures that Jeweller and Nexus draw, which `plain` doesn't have. */
-const SIGNS = ['drafted', ...Object.keys({ ...crits(OUT), ...coins({ OUT, SMALL }), ...afflictions({ OUT }) })]
-/** These measure whether the page fits small windows, which the bare one of `plain` doesn't try. Any other look has to pass them. */
-const FITTING = ['tiers', 'groups', 'luckSmall', 'resultsLost']
-const skipped = LOOK === 'plain' ? [...SIGNS, ...FITTING] : []
-const queue = names.length ? names : Object.keys(scenarios).filter((name) => !skipped.includes(name))
+const queue = names.length ? names : Object.keys(scenarios)
 const browser = await launch()
 const failures = []
 const began = performance.now()

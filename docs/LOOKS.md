@@ -51,11 +51,11 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 
 ## Writing one
 
-1. Copy `looks/plain/`, the least that works in some 300 lines. Give it an entry in `LOOKS` in `look.ts`, only for `import.meta.env.DEV` until it is done.
+1. Start from the contract in `look.ts`, with Jeweller's folder as the example to copy from. Give it an entry in `LOOKS` in `look.ts`, only for `import.meta.env.DEV` until it is done.
 2. Play with `mise run dev` and `?look=<id>`. The dev mode's scenarios (backtick) show every situation.
 3. `LOOK=<id> mise run web:play` plays the scenarios, without `LOOK` with Jeweller. Pictures go to `build/shots/<id>/`.
    Some read what the look draws: `picture.numbers` with `shown` and `clock` and `picture.signs` (`readSigns` in `web/page.mjs`),
-   as Jeweller and Nexus have them. `plain` is excused from those and from fitting small windows.
+   as Jeweller and Nexus have them. Every look has to pass them all, also those for small windows.
 4. `LOOK=<id> mise run web:frames` times it, if its picture has a WebGL `renderer`. The budget is in [DESIGN.md](DESIGN.md).
 
 In the console `gemtd.picture` is the look's own picture and `gemtd.view` the common state. `mise run web:sound` tests Jeweller's sounds
