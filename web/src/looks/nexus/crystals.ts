@@ -347,7 +347,7 @@ void main() {
     // Native metal: hackly, bright on its edges.
     vec3 base = tint * tint * 0.5 + tint * 0.45; vec3 k = normalize(m + (texture(uNoise3, p * 6.0 + seed).rgb - 0.5) * 0.55); vec3 wk = spin(vTurn, k); float nl = max(dot(wk, uSun), 0.0);
     c = base * (uKey * nl * sun * 0.75 + 0.12 + lamp * max(dot(wk, way), 0.0)) + base * seen(reflect(d, k), 0.25) * 1.6 + base * uKey * pow(max(dot(wk, half_), 0.0), 30.0) * 1.8 * sun + base * smoothstep(0.03, 0.0, e) * 0.35;
-    c += glow * (power * 0.35 + vTint.a) * pow(1.0 - nd, 1.5); gl_FragColor = vec4(back(c, vAnim.z), 1.0); return;
+    c += glow * (power * 0.35 + vTint.a) * pow(1.0 - nd, 1.5); gl_FragColor = vec4(c, 1.0); return;
   }
   vec3 t = refract(d, m, 1.0 / 1.62), out_; float s = leave(p, t, out_); vec3 T = vec3(1.0 - f), sum = vec3(0);
   vec3 dark = -log(clamp(tint, 0.02, 0.96)) * 0.95 + 0.10; float cloudy = body == 4 ? 3.2 : body == 3 ? 7.0 : body == 1 ? 1.25 : 0.24;
@@ -402,7 +402,7 @@ void main() {
 #endif
   // Deep where little light gets, clear where it does.
   c *= mix(0.50, 1.22, smoothstep(0.03, 0.55, max(c.r, max(c.g, c.b))));
-  gl_FragColor = vec4(back(c * uTone, vAnim.z), 1.0);
+  gl_FragColor = vec4(c * uTone, 1.0);
 }`
 
 export class Crystals {

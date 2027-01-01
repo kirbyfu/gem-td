@@ -43,7 +43,7 @@ void main() {
 #endif
 }`
 
-// vAnim: power, seed, how far it steps back. vBaked: sky, the window's way through the stone, the eye's, and the way to the light inside.
+// vAnim: power, seed. vBaked: sky, the window's way through the stone, the eye's, and the way to the light inside.
 const FRAGMENT = /* glsl */ `
 ${LIGHT} ${TURN}
 flat in vec4 vTurn, vTint, vAnim, vHeart, vSecond; flat in float vWide; flat in vec3 vEye, vHold; flat in vec2 vStuff; flat in int vStone, vFine; in vec3 vP, vW, vN; centroid in vec4 vBaked; uniform highp sampler2D uKnown;
@@ -148,7 +148,7 @@ void main() {
     if (stuff == 1) { // Old bronze: dark in the hollows, bright where hands have been.
       vec3 m = reflect(wd, k); float d_ = max(dot(k, WINDOW), 0.0); c = albedo * (uKey * d_ * d_ * lit_ * sun * 0.24 + 0.02 * shade) + albedo * hall(m, 0.05) * 1.5 * mix(0.06, 1.0, shade) * (0.3 + 0.7 * lit_) + albedo * vec3(1.0, 0.8, 0.5) * smoothstep(-0.2, 1.0, m.y) * smoothstep(-0.2, 1.0, m.y) * 0.18 * shade; c += albedo * shine * uKey * lit_ * sun * 0.8;
     } else c = albedo * (uKey * max(dot(k, WINDOW), 0.0) * lit_ * sun * 1.25 + 0.16 * shade + lamp * 0.4 * shade);
-    c *= mix(0.35, 1.0, sky); c += ember * heat * albedo * 1.3 * wrap; gl_FragColor = vec4(back(c, vAnim.z), 1.0); return;
+    c *= mix(0.35, 1.0, sky); c += ember * heat * albedo * 1.3 * wrap; gl_FragColor = vec4(c, 1.0); return;
   }
   vec3 through_ = refract(d, n, 1.0 / 1.6), rim = vec3(0.50, 0.66, 1.0) * pow(1.0 - nv, 2.5) * max(0.0, dot(wn, vec3(0.53, 0.30, -0.79)) + 0.25) * (0.15 + 0.85 * sky);
   if (stuff == 6) { 
@@ -163,7 +163,7 @@ void main() {
     c *= vec3(0.98, 0.56, 0.80);
 #endif
     c *= hollow; float at, core = along(vHeart, vWide, vP, through_, 0.5, at); c += (vec3(0.55, 0.72, 1.0) * core * 0.010 + vec3(0.75, 0.70, 1.0) * ember * 0.35) * heat * nv;
-    c += hall(mirror, soft) * f * mix(0.06, 1.0, sky) * 0.9 + uKey * shine / (1.0 + 0.3 * shine) * lit_ * sun * 0.5 + rim * 0.7; c = deepen(c); c *= 1.0 + flash * 1.6; gl_FragColor = vec4(back(c, vAnim.z), 1.0); return;
+    c += hall(mirror, soft) * f * mix(0.06, 1.0, sky) * 0.9 + uKey * shine / (1.0 + 0.3 * shine) * lit_ * sun * 0.5 + rim * 0.7; c = deepen(c); c *= 1.0 + flash * 1.6; gl_FragColor = vec4(c, 1.0); return;
    }
   float open_ = (1.0 - f) * mix(0.25, 1.0, sky), thin;
 #ifndef FAR
@@ -198,7 +198,7 @@ void main() {
   c = deepen(c);
   // What has no colour lives by contrast: facets are either dark or bright.
   if (vStone >= 0 && hold.b < 0.15) { float m = max(c.r, max(c.g, c.b)); c *= mix(0.30, 1.12, smoothstep(0.10, 0.60, m)); }
-  c *= 1.0 + flash * 0.7; gl_FragColor = vec4(back(c, vAnim.z), 1.0);
+  c *= 1.0 + flash * 0.7; gl_FragColor = vec4(c, 1.0);
 }`
 
 function covers({ lean, front, high }: Stand, g: THREE.BufferGeometry): number {

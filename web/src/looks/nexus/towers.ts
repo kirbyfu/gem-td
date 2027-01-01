@@ -64,12 +64,10 @@ export interface State {
   turn: number; seed: number; lift: number; size: number
   /** Seconds since it fired. */
   since: number
-  /** 1 for what steps back behind new gems. */
-  back: number
 }
 const stateOf = (anchor: number, kind: number, x: number, z: number): State => {
   const seed = (anchor * 0.618) % 1
-  return { anchor, kind, x, z, way: 0, aimed: false, lean: 0, charge: 0, flash: 0, open: 0.45, speed: 0, kick: 0, kickSpeed: 0, turn: seed * 6.28, seed, lift: 0, size: 1, since: 9, back: 1 }
+  return { anchor, kind, x, z, way: 0, aimed: false, lean: 0, charge: 0, flash: 0, open: 0.45, speed: 0, kick: 0, kickSpeed: 0, turn: seed * 6.28, seed, lift: 0, size: 1, since: 9 }
 }
 /** What happens to a gem that has just been made or set down. */
 interface Coming { since: number; flash: number; old: number; parts: { kind: number; x: number; z: number }[] }
@@ -81,12 +79,12 @@ const [q, q2, g] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Qu
 const [UP, RIGHT] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)]
 const FLAT = new THREE.Quaternion()
 
-/** The light that stands in the sockets. aTurn: outline, how clear, how much it is stirred, how bright; aAnim.x: how far it steps back. */
+/** The light that stands in the sockets. aTurn: outline, how clear, how much it is stirred, how bright. */
 const WELL_VERTEX = /* glsl */ `
-attribute vec4 aPos, aTurn, aTint, aAnim; varying vec2 vP; varying vec3 vC; varying vec4 vD; varying float vBack; varying vec3 vW;
-void main() { vP = position.xz * 0.62; vC = aTint.rgb; vD = aTurn; vBack = aAnim.x; vec3 w = aPos.xyz + vec3(vP.x, 0.0, vP.y) * aPos.w; vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`
+attribute vec4 aPos, aTurn, aTint; varying vec2 vP; varying vec3 vC; varying vec4 vD; varying vec3 vW;
+void main() { vP = position.xz * 0.62; vC = aTint.rgb; vD = aTurn; vec3 w = aPos.xyz + vec3(vP.x, 0.0, vP.y) * aPos.w; vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`
 const WELL_FRAGMENT = /* glsl */ `${LIGHT}
-varying vec2 vP; varying vec3 vC; varying vec4 vD; varying float vBack; varying vec3 vW;
+varying vec2 vP; varying vec3 vC; varying vec4 vD; varying vec3 vW;
 float outline(vec2 q, int which) {
   if (which == 8) return length(q) - 0.40 + 0.025 * step(0.0, sin(atan(q.y, q.x) * 12.0));
   return length(q) - 0.50;
@@ -101,7 +99,7 @@ void main() {
   // Its rim only hints at the type, so that the crystal's own outline is what is seen.
   c = mix(c, vC * (0.09 + 0.07 * vD.w + 0.5 * vD.z) * vD.y, line);
   float cover = max(in_, groove * 0.85);
-  gl_FragColor = vec4(back(c, vBack), cover);
+  gl_FragColor = vec4(c, cover);
 }`
 
 export class Towers {
@@ -246,13 +244,13 @@ export class Towers {
     const glow = 0.45 + s.charge * 0.8 + s.flash * 2.6
     const form = this.gems.forms.get(look.crystal)
     if (form) {
-      this.batch(form.base ?? look.base).add(p.set(s.x, s.lift, s.z), s.size, FLAT, light, 0, glow, s.back)
+      this.batch(form.base ?? look.base).add(p.set(s.x, s.lift, s.z), s.size, FLAT, light, 0, glow)
       this.carved(s, look, form)
       return
     }
     const broad = grand ? 1 : 0.92 + 0.08 * look.size
-    this.batch(look.base).add(p.set(s.x, s.lift, s.z), s.size * broad, FLAT, light, 0, glow, s.back)
-    this.wells.add(p.set(s.x, s.lift + look.top * s.size, s.z), s.size * broad * (grand ? 1.25 : 1.05), q.set(grand ? 9 : 8, 1, Math.min(1, s.charge * 0.5 + s.flash), this.deep * (1 + s.charge * 0.35 + s.flash * 1.5)), light, 0, s.back)
+    this.batch(look.base).add(p.set(s.x, s.lift, s.z), s.size * broad, FLAT, light, 0, glow)
+    this.wells.add(p.set(s.x, s.lift + look.top * s.size, s.z), s.size * broad * (grand ? 1.25 : 1.05), q.set(grand ? 9 : 8, 1, Math.min(1, s.charge * 0.5 + s.flash), this.deep * (1 + s.charge * 0.35 + s.flash * 1.5)), light)
 
     // The crystal and all round it lean back, and towards the target.
     g.setFromAxisAngle(RIGHT, LEAN)
@@ -265,7 +263,7 @@ export class Towers {
     const z = s.z - Math.cos(s.way) * back + FRONT * s.size
     const power = 0.36 + s.charge * 0.60 + s.flash * 0.85
     q.setFromAxisAngle(UP, s.seed * 6.28 + (still ? 0 : now * 0.10)).premultiply(g)
-    this.batch(look.crystal, true).add(p.set(x, y, z), k, q, look.tint, s.flash * 0.42, power, s.seed, s.back)
+    this.batch(look.crystal, true).add(p.set(x, y, z), k, q, look.tint, s.flash * 0.42, power, s.seed)
 
     for (const o of ORBITS[tier] ?? []) for (let i = 0; i < o.n; i++) {
       const spread = o.r ? o.r * (0.90 + s.open * 0.26) : (0.30 + s.open * 0.22) * 0.20 + s.open * 0.03
@@ -273,7 +271,7 @@ export class Towers {
       const wave = o.model === 'plate' && !still ? Math.sin(now * 1.1 + i * 2.1 + s.seed * 9) * 0.045 : 0
       off.set(0, o.y + wave, o.r ? spread : spread * o.size).applyQuaternion(q).multiplyScalar(k).applyQuaternion(g)
       if (o.model === 'plate') q.multiply(q2.setFromAxisAngle(RIGHT, -0.22 - s.open * 0.25))
-      this.batch(o.model).add(p.set(x + off.x, y + off.y, z + off.z), k * o.size * (o.r ? 1 : 0.86 + s.open * 0.14), q.premultiply(g), light, 0, glow, s.back)
+      this.batch(o.model).add(p.set(x + off.x, y + off.y, z + off.z), k * o.size * (o.r ? 1 : 0.86 + s.open * 0.14), q.premultiply(g), light, 0, glow)
     }
     if (!grand) return
     // The greatest of all stands between pillars.
@@ -281,7 +279,7 @@ export class Towers {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.28318 + 0.52
       q.setFromAxisAngle(UP, a).multiply(q2.setFromAxisAngle(RIGHT, 0.10 + s.open * 0.24))
-      this.batch('obelisk').add(p.set(s.x + Math.sin(a) * r * s.size, s.lift + 0.06 + bob * 0.5, s.z + Math.cos(a) * r * s.size), big * s.size, q, light, 0, glow, s.back)
+      this.batch('obelisk').add(p.set(s.x + Math.sin(a) * r * s.size, s.lift + 0.06 + bob * 0.5, s.z + Math.cos(a) * r * s.size), big * s.size, q, light, 0, glow)
     }
   }
   /** A sculpture, with the parts of it that move. */
@@ -295,22 +293,21 @@ export class Towers {
     if (!still) g.multiply(q2.setFromAxisAngle(UP, Math.sin(now * 0.55 + s.seed * 20) * 0.11))
     const power = 0.30 + s.charge * 0.55 + s.flash * 0.8
     const [x, y, z] = [s.x - Math.sin(s.way) * s.kick * 0.4, s.lift + form.high * k, s.z + form.front * k - Math.cos(s.way) * s.kick * 0.4]
-    this.batch(look.crystal, true).add(p.set(x, y, z), k, g, look.tint, s.flash * 0.4, power, s.seed, s.back)
+    this.batch(look.crystal, true).add(p.set(x, y, z), k, g, look.tint, s.flash * 0.4, power, s.seed)
     if (this.sparks && s.lift < 1) this.glint(this.sparks, s, look, form, x, y, z, power)
     for (const [i, part] of form.parts.entries()) {
       off.set(part.at[0], part.at[1] + (part.bob ? Math.sin(now * 1.3 + s.seed * 20 + i) * part.bob : 0), part.at[2]).multiplyScalar(k).applyQuaternion(g)
       q.copy(g)
       if (part.pace) q.multiply(q2.setFromAxisAngle(UP, still ? 0 : s.turn * part.pace))
-      this.batch(`${look.crystal}+${i}`, true).add(p.set(x + off.x, y + off.y, z + off.z), k, q, look.tint, s.flash * 0.4, power, s.seed, s.back)
+      this.batch(`${look.crystal}+${i}`, true).add(p.set(x + off.x, y + off.y, z + off.z), k, q, look.tint, s.flash * 0.4, power, s.seed)
     }
   }
   /** Small stars on corners and facets, each of which shows for a moment as the gem sways through its one right place. */
   private glint(e: Energy, s: State, look: Look, form: Form, x: number, y: number, z: number, power: number): void {
     const turn = still ? 0.05 : Math.sin(shared.uTime.value * 0.55 + s.seed * 20) * 0.11
-    const aside = 1 - 0.85 * s.back * shared.uAside.value
     for (const [i, at] of form.glints.entries()) {
       const own = (i * 0.618 + s.seed * 7.3) % 1
-      const light = Math.max(0, Math.cos(turn * (34 + own * 22) + own * 6.283)) ** 14 * aside * (0.75 + power * 0.5) * (this.small ? 1.5 : 1)
+      const light = Math.max(0, Math.cos(turn * (34 + own * 22) + own * 6.283)) ** 14 * (0.75 + power * 0.5) * (this.small ? 1.5 : 1)
       if (light < 0.06) continue
       off.copy(at).multiplyScalar(s.size).applyQuaternion(g)
       const size = (this.small ? 0.16 : 0.066) * (0.6 + own * 0.6) * (0.5 + 0.5 * light)
@@ -326,12 +323,12 @@ export class Towers {
     const form = this.gems.forms.get(look.crystal)
     // A sculpture hangs by its light.
     if (form) p.y += 0.2 - form.heart.y * size
-    this.batch(look.crystal, true).add(p, look.size * size, q, look.tint, power * 0.35, power, 0, 0)
-    for (const [i, { at }] of form?.parts.entries() ?? []) this.batch(`${look.crystal}+${i}`, true).add(off.set(...at).multiplyScalar(size).applyQuaternion(q).add(p), size, q, look.tint, power * 0.35, power, 0, 0)
+    this.batch(look.crystal, true).add(p, look.size * size, q, look.tint, power * 0.35, power)
+    for (const [i, { at }] of form?.parts.entries() ?? []) this.batch(`${look.crystal}+${i}`, true).add(off.set(...at).multiplyScalar(size).applyQuaternion(q).add(p), size, q, look.tint, power * 0.35, power)
   }
 
   /** Turns the gems to what they aim at, and moves everything on by `dt`. */
-  private follow(sim: Sim, dt: number, pace: number, told: (anchor: number, kind: number) => boolean, drafted: ReadonlySet<number>): void {
+  private follow(sim: Sim, dt: number, pace: number): void {
     const t = sim.towers
     const now = shared.uTime.value
     const busy = new Map<number, number>()
@@ -361,13 +358,12 @@ export class Towers {
         s.kick += s.kickSpeed * h
       }
       if (!still) s.turn += dt * (1 + s.charge * 7) * (1 + s.flash * 3)
-      s.back = drafted.has(s.anchor) || told(s.anchor, s.kind) ? 0 : 1
     }
   }
 
   /** Draws all, and their light on the ground. */
-  draw(sim: Sim, dt: number, pace: number, stage: Stage, e: Energy, told: (anchor: number, kind: number) => boolean, drafted: ReadonlySet<number>): void {
-    this.follow(sim, dt, pace, told, drafted)
+  draw(sim: Sim, dt: number, pace: number, stage: Stage, e: Energy): void {
+    this.follow(sim, dt, pace)
     const now = shared.uTime.value
     this.begin()
     this.sparks = e
@@ -391,7 +387,7 @@ export class Towers {
       }
       this.put(s)
       const { light: c, tier } = looks[s.kind]!
-      const k = (0.34 + Math.min(tier, 6) * 0.06 + s.charge * 0.18 + s.flash * 1.5) * (1 - 0.75 * s.back * shared.uAside.value) * (tier < 6 ? 1.45 : 1)
+      const k = (0.34 + Math.min(tier, 6) * 0.06 + s.charge * 0.18 + s.flash * 1.5) * (tier < 6 ? 1.45 : 1)
       if (s.lift < 1.5) stage.lamp(s.x, 0.42 + tier * 0.03 + s.lift, s.z + 0.05, 1.3 + tier * 0.18 + s.flash * 0.8, c.r * k, c.g * k, c.b * k)
       e.shade(s.x + 0.05, s.z + 0.06, 0.78 + tier * 0.02, 0.8)
       // The best sculptures let go of a spark now and then.
@@ -427,7 +423,7 @@ export class Towers {
   }
 
   /** One by itself at a place, for its icon. */
-  single(kind: number, x: number): void { this.put({ ...stateOf(0, kind, x, 0), seed: 0.12, turn: 0.6, charge: 0.4, open: 0.75, back: 0 }) }
+  single(kind: number, x: number): void { this.put({ ...stateOf(0, kind, x, 0), seed: 0.12, turn: 0.6, charge: 0.4, open: 0.75 }) }
   /** One of everything, so that all of it is on the graphics card before it is needed. */
   warm(): void {
     this.begin()

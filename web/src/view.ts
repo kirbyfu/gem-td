@@ -187,10 +187,6 @@ export class View {
   /** Whether the plan marks this gem, so that it needs no other ring. */
   covers(anchor: number): boolean { return this.plan !== undefined && (this.plan.used.includes(anchor) || this.plan.rest.includes(anchor)) }
 
-  /** Whether something is told about a gem, so that it shouldn't step back behind new ones. */
-  readonly told = (anchor: number, kind: number): boolean =>
-    anchor === this.target || this.selected.includes(anchor) || this.highlight.has(kind) || this.covers(anchor)
-
   /** Whether a click on the target would take away what is there, with one of the tools for that. */
   get dooms(): boolean {
     const over = this.onSlate ? What.Tower : this.target >= 0 ? whatOf(this.cells[this.target]!) : What.Empty

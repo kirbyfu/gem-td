@@ -95,8 +95,8 @@ export class Batch {
   }
 }
 
-// Stone and bronze: aTint is the colour of its light, aAnim.x how bright that is, .y how far it steps back for new gems, .z that it lies
-// in the chasm, .w how much it is the blue-black basalt of the rocks.
+// Stone and bronze: aTint is the colour of its light, aAnim.x how bright that is, .z that it lies in the chasm,
+// .w how much it is the blue-black basalt of the rocks.
 // Beasts (RIG): aAnim is stride, how strongly, hurt (cracks), how far it has dissolved.
 const COPY = /* glsl */ `
 attribute vec3 pivot; attribute vec4 rig; attribute vec4 aPos, aTurn, aTint, aAnim; uniform float uTime;
@@ -153,7 +153,7 @@ void main() {
   #ifdef RIG
   gl_FragColor = vec4(c + heat, 1.0);
 #else
-  c = back(c + heat, vAnim.y); c *= mix(1.0, smoothstep(-9.0, -1.0, vW.y) * 0.21, step(0.5, vAnim.z)); gl_FragColor = vec4(c, 1.0);
+  c += heat; c *= mix(1.0, smoothstep(-9.0, -1.0, vW.y) * 0.21, step(0.5, vAnim.z)); gl_FragColor = vec4(c, 1.0);
 #endif
 }`
 export const depthOf = (vertex: string, defines: Record<string, unknown> = {}, uniforms = {}): THREE.ShaderMaterial =>

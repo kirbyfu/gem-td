@@ -165,7 +165,7 @@ void main() {
   vec3 stone = vec3(0.040, 0.037, 0.034) * (0.7 + 0.6 * n) * (1.0 - 0.8 * gap); stone = mix(stone, stone * 0.25, ink.b);
   vec3 c = lit(stone, 0.0, 0.42, up_, vW, v, sunAt(vW, vec3(0.0, 1.0, 0.0)));
   c += own * (ink.r * run * (0.55 + vAnim.y) + rim * (0.42 + vAnim.y * 0.55) + ink.g * (0.05 + vAnim.y * 0.14));
-  gl_FragColor = vec4(back(c, 1.0), 1.0);
+  gl_FragColor = vec4(c, 1.0);
 }`
 const [spot, flat] = [new THREE.Vector3(), new THREE.Quaternion()]
 

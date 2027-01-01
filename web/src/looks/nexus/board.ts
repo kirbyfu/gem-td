@@ -47,7 +47,7 @@ void main() {
   float gloss = mix(0.16 + 0.30 * polish - (m.z - 0.5) * 0.35, 0.55, bronze); vec3 c = lit(albedo, bronze * mix(0.9, 0.65, plate), clamp(gloss, 0.05, 0.75), n, vW, v, sunAt(vW, vec3(0, 1, 0)));
   // The edge between free and taken: a worn lip that the light catches, then the drop.
   float lip = smoothstep(0.10, 0.30, b.b) * smoothstep(0.52, 0.32, b.b); c += vec3(0.050, 0.046, 0.041) * lip; 
-  vec2 rim = vec2(${HX}.0, ${HZ}.0) - abs(vW.xz); c *= 0.70 + 0.30 * smoothstep(0.0, 3.0, min(rim.x, rim.y)); c = back(c, 0.55);
+  vec2 rim = vec2(${HX}.0, ${HZ}.0) - abs(vW.xz); c *= 0.70 + 0.30 * smoothstep(0.0, 3.0, min(rim.x, rim.y));
   if (uPointer.z > 0.004) {
     // The grid wakes round the pointer.
     vec2 g = abs(fract(vW.xz) - 0.5), k = abs(fract(vW.xz * 2.0) - 0.5); float wide = max(0.018, px * 0.9), line = smoothstep(wide + px, wide, 0.5 - max(g.x, g.y)) + 0.35 * smoothstep(wide * 2.0 + px, wide * 2.0, 0.5 - max(k.x, k.y));

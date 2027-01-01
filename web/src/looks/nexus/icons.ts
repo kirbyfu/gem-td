@@ -26,11 +26,10 @@ export async function paintIcons(stage: Stage, towers: Towers, plates: Plates, b
   scene.add(towers.group, plates.mesh, rock.mesh)
   const raw = new THREE.WebGLRenderTarget(SIZE * WIDE, SIZE * HIGH, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: false })
   const done = new THREE.WebGLRenderTarget(SIZE * WIDE, SIZE * HIGH, { depthBuffer: false, generateMipmaps: false })
-  const kept = { time: shared.uTime.value, aside: shared.uAside.value, deep: towers.deep, far: towers.far }
+  const kept = { time: shared.uTime.value, deep: towers.deep, far: towers.far }
   Object.assign(towers, { frustum: undefined, far: false, deep: 1.25 })
   towers.tile = 400
   shared.uTime.value = 3.1
-  shared.uAside.value = 0
   renderer.setClearColor(0x000000, 0)
   renderer.setRenderTarget(raw)
   renderer.clear(true, true)
@@ -69,7 +68,6 @@ export async function paintIcons(stage: Stage, towers: Towers, plates: Plates, b
   await renderer.readRenderTargetPixelsAsync(done, 0, 0, SIZE * WIDE, SIZE * HIGH, bytes)
   renderer.setRenderTarget(null)
   shared.uTime.value = kept.time
-  shared.uAside.value = kept.aside
   Object.assign(towers, { deep: kept.deep, far: kept.far })
   for (const [one, home] of homes) home.add(one)
   for (const one of [raw, done, last]) one.dispose()

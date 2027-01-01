@@ -579,12 +579,11 @@ const scenarios = {
     await game.ask(() => window.gemtd.view.home())
     await page.waitForTimeout(100)
     /**
-     * The new gems that circles close in on, how far the rest has stepped back, the gem that is pointed at, and whether its
+     * The new gems that circles close in on, the gem that is pointed at, and whether its
      * circles are the strongest.
      */
     const marking = () => game.ask(async (anchors) => {
-      const { picture, view } = window.gemtd
-      // By then the rest is done stepping back or coming forward.
+      const { view } = window.gemtd
       for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
       const rings = anchors.map(() => new Set())
       const power = anchors.map(() => 0)
@@ -602,12 +601,12 @@ const scenarios = {
         // One that closes in has another size in every frame. A beat is slight.
         closing: rings.filter((radii) => radii.size > 6 && Math.max(...radii) - Math.min(...radii) > 0.3).length,
         circled: rings.filter((radii) => radii.size > 0).length,
-        aside: Math.round((picture.aside ?? 0) * 100) / 100, picked: view.picked,
+        picked: view.picked,
         strongest: at >= 0 && power.every((strong, i) => i === at || strong < power[at]),
       }
     }, anchors)
     await game.ask(readSigns)
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 0, picked: -1, strongest: false })
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: -1, strongest: false })
     // A second of it, a twentieth at a time.
     await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
     await page.waitForTimeout(400)
@@ -630,7 +629,7 @@ const scenarios = {
     await page.hover('#hand .gem:nth-child(3)')
     assert.equal(await spotlight(), anchors[2])
     await page.waitForTimeout(200)
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 0, picked: anchors[2], strongest: true })
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[2], strongest: true })
     await game.shot('drafted-card')
     await away()
     assert.equal(await spotlight(), -1)
@@ -639,7 +638,7 @@ const scenarios = {
     await page.waitForTimeout(250)
     assert.equal(await page.locator('#hand .gem.lit').count(), 1)
     assert.ok(await page.locator('#hand .gem:nth-child(4).lit').isVisible())
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 0, picked: anchors[3], strongest: true })
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[3], strongest: true })
     await game.shot('drafted-gem')
     await away()
     assert.equal(await page.locator('#hand .gem.lit').count(), 0)
@@ -647,7 +646,7 @@ const scenarios = {
     // While one is selected the others calm down.
     await game.click(anchors[1])
     await away()
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, aside: 0, picked: anchors[1], strongest: true })
+    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[1], strongest: true })
     await game.shot('drafted-selected')
     await page.keyboard.press('Escape')
 
@@ -659,7 +658,7 @@ const scenarios = {
     assert.equal(left, 0, 'circles go on after the choice')
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { closing: 0, circled: 0, aside: 0, picked: -1, strongest: false })
+    assert.deepEqual(await marking(), { closing: 0, circled: 0, picked: -1, strongest: false })
     await both('kept')
 
     // Who asked for less motion gets circles round each that stand still.
@@ -672,7 +671,7 @@ const scenarios = {
     for (const anchor of anchors) await game.click(anchor)
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { closing: 0, circled: 5, aside: 0, picked: -1, strongest: false })
+    assert.deepEqual(await marking(), { closing: 0, circled: 5, picked: -1, strongest: false })
     await game.shot('drafted-calm')
   },
 

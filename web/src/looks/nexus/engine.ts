@@ -24,8 +24,6 @@ export const shared = {
   uLampWay: u<THREE.Texture | null>(null),
   uLampAt: u(new THREE.Vector4(0, 0, 14, 10)),
   uBlock: u<THREE.Texture | null>(null),
-  /** How far everything but the new gems has stepped back while there are any to choose from, 0 to 1. */
-  uAside: u(0),
 }
 
 /** Noise that repeats: four different ones in the four channels, soft in r and g, finer in b, cells in a. */
@@ -123,7 +121,7 @@ function noises(): void {
 
 export const LIGHT = /* glsl */ `
 precision highp sampler3D;
-uniform float uTime, uShadowPixel, uAside; uniform vec3 uSun, uKey; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise, uLamp, uLampWay; uniform sampler3D uNoise3; uniform vec4 uLampAt;
+uniform float uTime, uShadowPixel; uniform vec3 uSun, uKey; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise, uLamp, uLampWay; uniform sampler3D uNoise3; uniform vec4 uLampAt;
 float sunAt(vec3 w, vec3 n) {
   vec3 p = (uShadowM * vec4(w + n * 0.045, 1.0)).xyz;
   if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) return 1.0;
@@ -164,8 +162,6 @@ vec3 lit(vec3 albedo, float metal, float gloss, vec3 n, vec3 w, vec3 v, float su
   c += (albedo * 0.6 + 0.02) * vec3(0.74, 0.70, 0.66) * pow(1.0 - nv, 3.0) * smoothstep(0.3, -0.7, n.z) * 0.8;
   return c;
 }
-/** What has stepped back is dim and has little colour. */
-vec3 back(vec3 c, float much) { return mix(c, mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.45) * 0.38, much * uAside); }
 vec3 spectrum(float h) { return 0.5 + 0.5 * cos(6.28318 * (h + vec3(0.0, 0.33, 0.67))); }`
 
 export const TURN = /* glsl */ `
