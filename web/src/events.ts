@@ -3,16 +3,17 @@
 import { setCloseness } from './audio'
 import { COLOURS, CREATURES, KIND_LOOKS } from './content'
 import * as crits from './crits'
-import { $, make, number, retrigger, toast } from './dom'
+import { $, number, retrigger, toast } from './dom'
 import { fusionOf } from './fusion'
 import { game, look, on, RoundName, sim, view } from './game'
 import { named } from './icons'
 import { sizeOf } from './look'
 import { cheer, luckOf, luckyNews, wishedKind } from './luck'
 import * as report from './report'
+import { float, reveal } from './reveal'
 import { showEnd } from './screens'
 import { moved } from './selection'
-import { anchorAt, Event, EVENT } from './sim'
+import { anchorAt, Event, EVENT, Phase } from './sim'
 
 /** More events than this at once, as at high speed, are a crowd. */
 const CROWD = 250
@@ -45,6 +46,7 @@ function handleEvents(): void {
         // Of one that came true the next event tells all.
         if (i + 1 < count && e[at + EVENT] === Event.Lucky) break
         moments.placed(a, x, y, b)
+        reveal(a, x, y, b)
         break
       case Event.Kept:
         moments.kept(a, x, y, b)
@@ -104,7 +106,7 @@ function handleEvents(): void {
         break
       case Event.ChancesRaised:
         moments.chancesRaised()
-        toast(`Better chances from the next hand on: level ${a}`)
+        toast(`Better chances ${game.state.phase === Phase.Draft ? 'for the gems still to be placed' : 'from the next draft on'}: level ${a}`)
         break
       case Event.LuckRaised:
         moments.chancesRaised()
@@ -219,16 +221,6 @@ function announce(wave: number): void {
   title.innerHTML = `<b>${CREATURES[who]!.name}</b><span>${who === BOSS ? 'It costs a life at every waystone' : 'It cannot die. Hurt it.'}</span>`
   title.style.setProperty('--tint', COLOURS[colour]!.color)
   retrigger(title, 'show')
-}
-
-/** A few words that rise from the board. */
-function float(text: string, x: number, y: number): void {
-  const at = view.projectTile(x, y, 1)
-  const element = make('div', 'float', text)
-  element.style.left = `${at.x}px`
-  element.style.top = `${at.y}px`
-  element.onanimationend = () => element.remove()
-  $('leaks').after(element)
 }
 
 on('events', handleEvents)

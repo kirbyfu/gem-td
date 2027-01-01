@@ -127,16 +127,11 @@ h1 { display: flex; align-items: center; font: 600 27px/1 var(--capitals); lette
 #hand .better b { font-size: 14.5px; }
 #hand .gem:hover:not(:disabled) { filter: brightness(1.22); }
 #hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
-#hand .gem.waiting { opacity: 0.72; }
-#hand .gem.used { opacity: 0.36; }
-/* The next to be placed, or the one chosen, is framed. */
-#hand .gem.next, #hand .gem.chosen, #hand .gem.pick:hover { translate: 2px 0; opacity: 1; }
-#hand .gem.next, #hand .gem.chosen { border-color: #f1cf93; }
-#hand .gem.next::before { content: ''; position: absolute; left: -9px; top: 50%; width: 7px; height: 7px; translate: 0 -50%; rotate: 45deg; background: #f1cf93; }
+/* The one chosen is framed. */
+#hand .gem.chosen, #hand .gem.pick:hover { translate: 2px 0; }
+#hand .gem.chosen { border-color: #f1cf93; }
 #hand .gem.better { box-shadow: var(--sunk), inset 3px 0 var(--good); }
-#hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 2px 0; border-color: #fff6e0; }
-#hand .gem.improved { animation: hand-flash 0.85s ease-out; border-color: #ffe8a8; }
-@keyframes hand-flash { 0% { filter: brightness(1.85); box-shadow: var(--sunk), inset 0 0 0 2px #fff2c2, 0 0 12px rgb(255 224 140 / 60%); } 100% { filter: none; } }
+#hand .gem.lit { translate: 2px 0; border-color: #fff6e0; }
 #hand .gem.swap { cursor: copy; outline: 1px dashed var(--brass); }
 
 #ready:empty { display: none; }
@@ -248,6 +243,6 @@ h1 { display: flex; align-items: center; font: 600 27px/1 var(--capitals); lette
   #main:has(.icon) kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #stats dd.bump, #luck .wished.open .icon, #level.autocast, #hand .gem.improved { animation: none; }
+  #stats dd.bump, #luck .wished.open .icon, #level.autocast { animation: none; }
   *, ::before, ::after { transition: none !important; }
 }

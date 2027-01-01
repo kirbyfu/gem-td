@@ -99,8 +99,8 @@ export class View {
 
   /** Anchors of the selected gems and rocks. */
   selected: readonly number[] = []
-  /** The selected rock that the next gem goes on, and the kind of that gem. */
-  filling: { anchor: number; kind: number } | undefined
+  /** The anchor of the selected rock that the next gem goes on, or -1. Which gem that is, nobody knows yet. */
+  filling = -1
   /** Kinds to point out on the board. */
   highlight: ReadonlySet<number> = new Set()
   /** Range circles; a single one is filled. */

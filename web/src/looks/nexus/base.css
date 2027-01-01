@@ -188,18 +188,13 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #hand .better b { font-size: 13.5px; line-height: 1.1; }
 #hand .gem:hover:not(:disabled) { translate: 0 -5px; background-color: transparent; box-shadow: var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent), 0 14px 26px rgb(0 0 0 / 65%); filter: brightness(1.12); }
 #hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
-#hand .gem:hover::after, #hand .gem:is(.next, .chosen)::after { scale: 1 1; }
+#hand .gem:hover::after, #hand .gem.chosen::after { scale: 1 1; }
 #hand .gem:active:not(:disabled) { translate: 0 -2px; transition-duration: 0.06s; }
-#hand .gem.waiting { filter: brightness(0.82); }
-#hand .gem.used { opacity: 0.74; }
-#hand .gem.used > .icon { opacity: 0.45; }
-/* The next to be placed, or the one chosen, stands higher in a frame. */
-#hand .gem.next, #hand .gem.chosen { translate: 0 -5px; opacity: 1; box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, 0 14px 26px rgb(0 0 0 / 65%); }
+/* The one chosen stands higher in a frame. */
+#hand .gem.chosen { translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, 0 14px 26px rgb(0 0 0 / 65%); }
 #hand .gem.better { box-shadow: var(--edge), inset 0 -2px var(--good), 0 8px 20px rgb(0 0 0 / 50%); }
 #hand .gem.better.chosen { box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, inset 0 -3px var(--good), 0 14px 26px rgb(0 0 0 / 65%); }
-#hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #fff8ea, 0 14px 26px rgb(0 0 0 / 65%); }
-#hand .gem.improved { animation: hand-flash 0.85s var(--ease); box-shadow: var(--edge), inset 0 0 0 1.5px #ffe8b8, 0 8px 20px rgb(0 0 0 / 50%); }
-@keyframes hand-flash { 0% { filter: brightness(1.8); box-shadow: var(--edge), inset 0 0 0 2px #fff2cc, 0 0 16px rgb(240 196 140 / 65%); } 100% { filter: none; } }
+#hand .gem.lit { translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #fff8ea, 0 14px 26px rgb(0 0 0 / 65%); }
 #hand .gem.swap { cursor: copy; outline: 1px dashed var(--bronze); }
 @container hand (max-width: 900px) {
   #hand .gem { --stone: 54px; padding: 2px 5px 2px 54px; }
@@ -275,6 +270,6 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
   #controls #mute { width: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #stats dd.bump, #luck .wished.open .icon, #loading::after, #level.autocast, #hand .gem.improved { animation: none; }
+  #stats dd.bump, #luck .wished.open .icon, #loading::after, #level.autocast { animation: none; }
   *, ::before, ::after { transition: none !important; }
 }

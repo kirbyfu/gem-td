@@ -80,45 +80,24 @@ function swapping(card: HTMLElement, slot: number): HTMLElement {
   return card
 }
 
-/** Last draft hand seen, to flash unplaced cards whose kind improved when chances were raised mid-draft. */
-let lastDraft: { wave: number; hand: number[] } | undefined
-const improvedUntil = new Map<number, number>()
-const FLASH_MS = 850
-
+/** A card for each gem of the draft that is on the board. Before one is placed, nothing tells what it will be. */
 function drawHand(): void {
   const { state } = game
   const hand = $('hand')
-  hand.hidden = state.phase !== Phase.Draft && state.phase !== Phase.Choose
   view.spotlight = -1
-  if (state.phase !== Phase.Draft) {
-    lastDraft = undefined
-    improvedUntil.clear()
-  }
-  if (hand.hidden) return
-  const now = performance.now()
-  if (state.phase === Phase.Draft) {
-    if (lastDraft && lastDraft.wave === state.wave) {
-      for (let i = state.placed; i < state.hand.length; i++) {
-        if (state.hand[i] !== lastDraft.hand[i]) improvedUntil.set(i, now + FLASH_MS)
-      }
-    } else improvedUntil.clear()
-    lastDraft = { wave: state.wave, hand: [...state.hand] }
-  }
   // With a gem of the dev mode's palette in hand, a click here swaps it in.
   const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK && !isSlateKind(game.brush)
-  const cards = state.hand.map((kind, i) => {
+  // Then all five are there, also those still to come.
+  const shown = state.phase === Phase.Choose || (state.phase === Phase.Draft && swap) ? state.hand : state.phase === Phase.Draft ? state.hand.slice(0, state.placed) : []
+  hand.hidden = shown.length === 0
+  const cards = shown.map((kind, i) => {
     const { color, name } = KIND_LOOKS[kind]!
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
     card.style.setProperty('--tint', color)
     card.dataset.kind = String(kind)
     card.onpointerenter = () => (view.spotlight = game.drafted[i] ?? -1)
     card.onpointerleave = () => (view.spotlight = -1)
-    if (state.phase === Phase.Draft) {
-      card.classList.add(i === state.placed ? 'next' : i < state.placed ? 'used' : 'waiting')
-      if (i >= state.placed && (improvedUntil.get(i) ?? 0) > now) card.classList.add('improved')
-      card.toggleAttribute('disabled', !swap && i >= state.placed)
-      return swap ? swapping(card, i) : card
-    }
+    if (swap) return swapping(card, i)
     const cell = game.drafted[i]!
     const best = likelyFor(cell)
     if (best && best.command !== Command.Keep) {
@@ -129,7 +108,7 @@ function drawHand(): void {
     card.classList.toggle('chosen', selection().includes(cell))
     card.onclick = (event) => (event.shiftKey || isAdding() ? toggle(cell) : select([cell]))
     pointsTo(card, best)
-    return swap ? swapping(card, i) : card
+    return card
   })
   hand.replaceChildren(...cards)
   for (const card of cards) look.dress?.('card', card)
@@ -160,9 +139,10 @@ function drawTools(): void {
   const auto = state.autoRaise && more
   const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}" title="Autocast: spend all gold on chances after each wave">Auto</span>` : ''
   const autoTip = auto ? ' Autocast is on: all gold goes into chances after each wave, before the next draft. Right-click or Shift+C turns it off.' : more ? ' Right-click or Shift+C: autocast, which spends all gold on chances after each wave, before the next draft.' : ''
+  const now = state.phase === Phase.Draft ? '. Counts for the gems still to be placed' : ''
   if (price > 0) {
     level.innerHTML = `<span class="label">Better chances · ${price} gold</span>${autoSwitch}<kbd>C</kbd>`
-    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Brings Lucky Chance' : ''}.${autoTip}`
+    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Brings Lucky Chance' : ''}${now}.${autoTip}`
   } else {
     level.innerHTML = luckPrice > 0 ? `<span class="label">Better luck · ${luckPrice} gold</span>${autoSwitch}<kbd>C</kbd>` : '<span class="label">Best chances and luck</span>'
     level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} per gem instead of ${luckOf(luck)}.${autoTip}` : ''
@@ -254,8 +234,6 @@ $('auto').onclick = () => setAuto(!game.auto)
 
 on('start', () => {
   shown.clear()
-  lastDraft = undefined
-  improvedUntil.clear()
   drawSwitches()
 })
 on('refresh', () => {

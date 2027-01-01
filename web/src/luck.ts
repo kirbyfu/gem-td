@@ -38,7 +38,7 @@ function draw(): void {
   wished.hidden = !chosen
   if (chosen) {
     const kind = wishedKind(wish)
-    const [state, text] = lucky ? ['came', 'Lucky! It is in your hand.'] : phase === Phase.Draft ? ['open', `${luckOf(luck)} chance with each gem`] : ['lost', 'No luck this time']
+    const [state, text] = lucky ? ['came', 'Lucky! It is on the board.'] : phase === Phase.Draft ? ['open', `${luckOf(luck)} chance with each gem`] : ['lost', 'No luck this time']
     wished.className = `wished ${state}`
     box.style.setProperty('--tint', KIND_LOOKS[kind]!.color)
     wished.innerHTML = `${iconOf(kind)}<b>${KIND_LOOKS[kind]!.name}</b><span>${text}</span>`

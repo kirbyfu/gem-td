@@ -153,10 +153,10 @@ function rockParts(rocks: number[], besideGems: boolean): HTMLElement[] {
     heading.title = 'Blocks the way. Select in a group to fill with Space in the next draft.'
     parts.push(heading)
   }
-  if (next) {
-    const place = button(`Place on next rock <kbd>Space</kbd><br>${named(next.kind)}`, fillNext, 'go')
+  if (next !== undefined) {
+    const place = button(`Place on next rock <kbd>Space</kbd>`, fillNext, 'go')
     place.id = 'fill'
-    place.title = 'Puts the next gem of the hand on the marked rock'
+    place.title = 'Puts the next gem on the marked rock'
     const row = make('div', 'action')
     row.append(place)
     parts.push(row)

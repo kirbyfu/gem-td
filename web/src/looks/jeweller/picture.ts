@@ -351,9 +351,9 @@ export class JewellerPicture implements Picture {
       if (view.covers(anchor)) continue
       const [x, y] = middle(anchor)
       const rock = whatOf(view.cells[anchor]!) === What.Rock
-      if (view.filling?.anchor === anchor) {
-        signs.brackets(worldX(x), worldZ(y), 0.56 + beat, KINDS[view.filling.kind]!, 1, 0.055)
-        this.ringAt(anchor, 0.78 + beat, KINDS[view.filling.kind]!, 1, 0.045)
+      if (view.filling === anchor) {
+        signs.brackets(worldX(x), worldZ(y), 0.56 + beat, IVORY, 1, 0.055)
+        this.ringAt(anchor, 0.78 + beat, IVORY, 1, 0.045)
       } else if (rock) signs.brackets(worldX(x), worldZ(y), 0.54 + beat, IVORY, 1, 0.045)
       else {
         this.ringAt(anchor, 0.68 + beat, IVORY, 1, 0.045)

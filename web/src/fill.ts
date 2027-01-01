@@ -1,20 +1,18 @@
-// Puts the gems of the hand on the selected rocks, one after the other, and shows on the board which goes where.
+// Puts the gems of the hand on the selected rocks, one after the other, and shows on the board in which order.
 import { play } from './audio'
 import { $, make, toast } from './dom'
 import { command, ended, game, on, view } from './game'
-import { iconOf, named } from './icons'
 import { onSelect, postpone, selectedRocks } from './selection'
 import { Command, HAND, middle, Phase } from './sim'
 
-export interface Filling { anchor: number; kind: number }
-/** The rocks that the gems left in the hand go on, in order. Empty outside the draft. */
-export const fillings = (): Filling[] => (game.state.phase === Phase.Draft ? selectedRocks().slice(0, HAND - game.state.placed).map((anchor, i) => ({ anchor, kind: game.state.hand[game.state.placed + i]! })) : [])
+/** The rocks that the gems still to be placed go on, in order. Empty outside the draft. */
+export const fillings = (): number[] => (game.state.phase === Phase.Draft ? selectedRocks().slice(0, HAND - game.state.placed) : [])
 
 /** Puts the next gem on the next selected rock. If the simulation refuses, that rock goes to the end of the row. */
 export function fillNext(): void {
   const [next] = fillings()
-  if (next) {
-    if (!command(Command.Place, next.anchor)) postpone(next.anchor)
+  if (next !== undefined) {
+    if (!command(Command.Place, next)) postpone(next)
     return
   }
   play.refuse()
@@ -25,8 +23,8 @@ export function fillNext(): void {
 let labels: { element: HTMLElement; anchor: number }[] = []
 function draw(): void {
   const all = fillings()
-  view.filling = all[0]
-  labels = all.map(({ anchor, kind }, i) => ({ anchor, element: i === 0 ? make('div', 'first', `${named(kind)} <kbd>Space</kbd>`) : make('div', '', iconOf(kind)) }))
+  view.filling = all[0] ?? -1
+  labels = all.map((anchor, i) => ({ anchor, element: i === 0 ? make('div', 'first', '1 <kbd>Space</kbd>') : make('div', '', String(i + 1)) }))
   // The first one last, so that it lies over the others.
   $('filling').replaceChildren(...labels.map(({ element }) => element).reverse())
   placeFilling()

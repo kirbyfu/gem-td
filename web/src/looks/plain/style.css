@@ -20,14 +20,12 @@ header h1 { display: none; }
 #ready { max-height: 100px; overflow-y: auto; pointer-events: auto; }
 #luck { pointer-events: auto; }
 .gem { text-align: left; border: 2px solid transparent; }
-.gem.next, .gem.lit, .gem.chosen { border-color: var(--tint); }
-.gem.used { opacity: 0.5; }
+.gem.lit, .gem.chosen { border-color: var(--tint); }
 .gem em { display: block; }
 #odds .never { opacity: 0.3; }
 #level.autocast { border: 2px solid #fc6; }
 #level .auto-switch { display: none; margin-left: 6px; }
 @media (pointer: coarse) { #level .auto-switch { display: inline; } }
-.gem.improved { outline: 2px solid #fc6; }
 
 #panel, #book, #settings, #dev, .dialog { padding: 10px; background: #1a1a1a; border: 1px solid #666; }
 #panel, #book, #dev { position: absolute; right: 8px; top: 58px; width: 240px; max-height: calc(100% - 66px); overflow-y: auto; }
@@ -47,6 +45,7 @@ header h1 { display: none; }
 #report { display: flex; gap: 8px; }
 #report .close { position: static; }
 #top { position: absolute; left: 220px; right: 0; top: 58px; display: grid; justify-items: center; gap: 4px; }
+.float.reveal { translate: -50% -100%; white-space: nowrap; }
 #toast { opacity: 0; background: #111; padding: 3px 8px; }
 #toast.show { opacity: 1; }
 #legend i { display: inline-block; width: 20px; height: 8px; background: #f00; }

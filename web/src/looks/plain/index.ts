@@ -174,7 +174,7 @@ class PlainPicture implements Picture {
     if (stop >= 0) this.ring(view.stops[stop]!, 0.7, WHITE)
     else if (view.target >= 0) this.ring(view.target, 0.55, view.hoverBad ? BAD : view.dooms ? DOOMED : GREY)
     for (const anchor of view.selected) this.ring(anchor, 0.68, WHITE)
-    if (filling) this.ring(filling.anchor, 0.85, KINDS[filling.kind]!)
+    if (filling >= 0) this.ring(filling, 0.85, WHITE)
     for (const { anchor, radius, kind, aura } of view.ranges) this.ring(anchor, radius, aura ? GREY : KINDS[kind]!)
     if (plan) {
       for (const anchor of plan.used) this.ring(anchor, 0.8, GOLD)

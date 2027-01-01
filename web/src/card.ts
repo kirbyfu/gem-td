@@ -7,6 +7,7 @@ import { $, number } from './dom'
 import { game, isGem, kindAt, on, sim, view } from './game'
 import { iconOf, named } from './icons'
 import { partOfRecipes, recipeRowsMarkup } from './panel'
+import { namedFor } from './reveal'
 import { only, onSelect } from './selection'
 import { KINDS, What } from './sim'
 
@@ -138,7 +139,7 @@ export function hoverBoardGem(anchor: number, x: number, _y: number, quiet: bool
     if (renderCard(kindAt(anchor), false)) placeForBoard(anchor)
   }
   if (wasShown) show()
-  else timer = window.setTimeout(show, BOARD_DELAY)
+  else timer = window.setTimeout(show, Math.max(BOARD_DELAY, namedFor(anchor)))
 }
 
 /** Finds what hover card a UI element should show, if any. */
@@ -146,10 +147,8 @@ function targetInfo(el: HTMLElement): { kind: number; assume: boolean; gone?: Re
   const handCard = el.closest<HTMLElement>('#hand .gem[data-kind]')
   if (handCard) {
     const kind = Number(handCard.dataset.kind)
-    // Unplaced gems in the hand during Draft aren't on the board yet, so count them as present.
-    const unplaced = handCard.classList.contains('next') || handCard.classList.contains('waiting')
     const box = handCard.getBoundingClientRect()
-    return { kind, assume: unplaced, preferAbove: box.bottom > innerHeight - 140 }
+    return { kind, assume: false, preferAbove: box.bottom > innerHeight - 140 }
   }
   const actionBtn = el.closest<HTMLElement>('#panel .action button[data-result]')
   if (actionBtn) {

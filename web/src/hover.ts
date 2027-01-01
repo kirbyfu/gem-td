@@ -4,7 +4,6 @@ import { aimAura } from './auras'
 import { hideCard, hoverBoardGem } from './card'
 import { $, signed } from './dom'
 import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isSlateKind, isTower, kindAt, sim, view, withSlates } from './game'
-import { fillings } from './fill'
 import { hoverRoute } from './route'
 import { isAdding, only, selectedGems } from './selection'
 import { Command, KINDS, NONE, Phase, What, whatOf } from './sim'
@@ -81,7 +80,7 @@ export function hoverChanged(): void {
   view.erasing = tool && game.brush === ERASER
   view.hoverBad = false
   let blocks = -1
-  /** Where a gem would go, and its kind. */
+  /** Where a gem or slate that is known would go, and its kind. */
   let next: [anchor: number, kind: number] | undefined
   const stop = pointer.over && !laying ? view.stopAt(view.hover) : -1
   $('view').classList.toggle('removing', removing || view.erasing)
@@ -112,10 +111,8 @@ export function hoverChanged(): void {
     trial = sim.route(Command.Place, cell)
     if (trial.code === 0) {
       const change = Math.round((trial.length - state.length) / 10)
-      next = [cell, state.hand[state.placed]!]
-      const reaches = aimAura(...next)
-      tag(`${under === What.Rock ? 'Replace the rock: ' : ''}${signed(change)}${reaches}`, change < 0)
-      ranges = circles(...next, false)
+      // Nothing here tells which gem it will be: placing it is the roll.
+      tag(`${under === What.Rock ? 'Replace the rock: ' : ''}${signed(change)}`, change < 0)
     } else blocks = refused(trial.code)
   } else if (under === What.Rock && building()) {
     trial = sim.route(Command.Clear, cell)
@@ -130,9 +127,7 @@ export function hoverChanged(): void {
   if (!ranges) {
     const one = only()
     const gems = selectedGems()
-    const [filling] = fillings()
     if (onGem && !gems.includes(cell)) ranges = circles(cell, kindAt(cell), true)
-    else if (filling && gems.length === 0) ranges = circles(filling.anchor, filling.kind, true)
     else if (isDrafted(one) || isTower(one)) ranges = circles(one, kindAt(one), true)
     else ranges = gems.flatMap((anchor) => circles(anchor, kindAt(anchor), false))
   }
