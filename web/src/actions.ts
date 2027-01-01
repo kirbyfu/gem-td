@@ -94,10 +94,11 @@ export const resultOf = (number: number): number => (sim.recipes[number] ?? sim.
 
 export function specials(): Recipe[] {
   const bits = sim.recipeState()
+  const over = ended()
   return sim.recipes.map(({ result, types }, number) => {
     const slots = slotsOf(number)
     return {
-      number, result, slots, have: slots.map((_, i) => (bits[number]! & (1 << i)) !== 0), offer: bits[number]! & 128 ? offerOf(number) : undefined,
+      number, result, slots, have: slots.map((_, i) => (bits[number]! & (1 << i)) !== 0), offer: !over && bits[number]! & 128 ? offerOf(number) : undefined,
       ...(types > 0 && { among: TYPES.map((_, type) => (bits[number]! & (256 << type)) !== 0) }),
     }
   })
@@ -107,7 +108,7 @@ export function slates(): Recipe[] {
   const drafted = game.drafted.filter(isDrafted)
   const laid = [...view.slates.all.keys()]
   const kinds = new Set([...drafted, ...laid].map(kindAt))
-  const offers = [...laid, ...drafted].flatMap((anchor) => sim.offers([anchor])).filter((offer) => offer.command === Command.Slate)
+  const offers = ended() ? [] : [...laid, ...drafted].flatMap((anchor) => sim.offers([anchor])).filter((offer) => offer.command === Command.Slate)
   return sim.slates.map(({ result }, row) => {
     const slots = slotsOf(sim.recipes.length + row)
     return { number: sim.recipes.length + row, result, slots, have: slots.map((able) => able.some((kind) => kinds.has(kind))), offer: offers.find((offer) => offer.arg === row) }

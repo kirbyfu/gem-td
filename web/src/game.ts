@@ -168,6 +168,10 @@ export function refresh(): void {
   }
   game.drafted = game.state.drafted.filter((anchor) => anchor !== NONE)
   game.cells = sim.cells()
+  if (game.viewing) {
+    // Strip the "ready to combine" bit: nothing can be made on a finished board.
+    for (let i = 0; i < game.cells.length; i++) game.cells[i]! &= ~65536
+  }
   sim.readTowers()
   sim.readMoving()
   if (!building()) game.removing = false

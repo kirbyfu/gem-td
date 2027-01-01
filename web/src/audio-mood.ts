@@ -12,7 +12,7 @@ const MANY = 12
 function theme(): Mood['theme'] {
   const { phase, wave, waves } = game.state
   // The start screen may lie over a run that has ended.
-  if (phase < Phase.Wave || !$('start').hidden) return 'calm'
+  if (phase < Phase.Wave || !$('start').hidden || !$('history').hidden) return 'calm'
   if (phase === Phase.Over) return 'won'
   if (phase === Phase.Lost) return 'lost'
   return wave > waves ? 'finale' : sim.wave(wave).boss ? 'boss' : 'wave'

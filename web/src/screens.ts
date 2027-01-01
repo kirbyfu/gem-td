@@ -3,12 +3,13 @@ import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, forget, make, number, recall, remember, toast } from './dom'
 import { ended, game, look, newSeed, on, roundName, startRun } from './game'
+import { historyLabel, leaveToList, recordFinished, recordToResults, saveHistoryHandover, showHistory, type HistoryRecord } from './history'
 import type { LookEntry } from './look'
 import { arrive, liveResults, results } from './results'
 import { flush, handOver, isHere, kept, resume } from './saved'
 import { Option, Phase } from './sim'
 
-const DIALOGS = ['start', 'ask', 'end']
+const DIALOGS = ['start', 'ask', 'end', 'history']
 /** Whether something is open that the game waits for. */
 export const waiting = (): boolean => DIALOGS.some((id) => !$(id).hidden)
 
@@ -23,10 +24,12 @@ function open(id: string): void {
   for (const other of DIALOGS) $(other).hidden = other !== id
   $('shade').hidden = false
   // At the end of a run the screen itself, because a Space meant for the game would start another.
-  if (id === 'end') $(id).focus()
+  if (id === 'end' || id === 'history') $(id).focus()
   else $(id).querySelector<HTMLElement>('.go')?.focus()
 }
 const close = (): void => { for (const id of ['shade', ...DIALOGS]) $(id).hidden = true }
+export const openDialog = open
+export const closeDialogs = close
 
 // ---------- Start ----------
 
@@ -112,6 +115,10 @@ $('slates').onclick = () => {
   play.click()
   drawStart()
 }
+$('start-history').onclick = () => {
+  play.click()
+  showHistory()
+}
 
 /** A seed as typed: a number as it is, words by their letters. */
 function seedFrom(text: string): number {
@@ -167,8 +174,11 @@ function ask(title: string, text: string, ...answers: HTMLElement[]): void {
 export function changeLook({ id, name }: LookEntry): void {
   play.click()
   const starting = !$('start').hidden
+  const inHistory = Boolean(game.viewing) || !$('history').hidden
   const change = (): void => {
-    if (starting) {
+    if (inHistory) {
+      saveHistoryHandover()
+    } else if (starting) {
       // The start screen comes back, with what is set there. It offers the run behind it, if there is one.
       flush()
       remember('difficulty', difficulty)
@@ -182,14 +192,24 @@ export function changeLook({ id, name }: LookEntry): void {
     location.reload()
   }
   const back = button('Keep playing <kbd>Esc</kbd>', close)
-  if (starting) change()
+  if (starting || inHistory) change()
   else if (game.state.phase === Phase.Wave) ask(`Change to ${name}?`, 'The page loads anew and this wave starts over. All from before it stays.', button(`Change to ${name}`, change, 'go'), back)
   else if (ended()) ask(`Change to ${name}?`, 'The page loads anew. This run is over, so its results and board are gone then.', button(`Change to ${name}`, change, 'go'), back)
   else change()
 }
 
-/** Closes the question or the results. The start screen needs an answer. */
+/** Closes the question or the results, or steps back from history. The start screen needs an answer. */
 export function cancel(): boolean {
+  if (!$('history').hidden) {
+    play.click()
+    showStart()
+    return true
+  }
+  if (!$('end').hidden && game.viewing) {
+    play.click()
+    leaveToList()
+    return true
+  }
   if ($('ask').hidden && $('end').hidden) return false
   close()
   return true
@@ -218,9 +238,10 @@ function verdict(): HTMLElement {
 
 /** The end of a run: its score or what it was lost to, and how it came to that. */
 export function showEnd(): void {
+  recordFinished()
   $('end').replaceChildren(
     ...results(liveResults(), verdict(), close),
-    choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board <kbd>Esc</kbd>', close)),
+    choices(button('New run', again, 'go'), button('Same gems again', same), button('History', () => { play.click(); showHistory() }), button('Start screen', () => showStart()), button('Look at the board <kbd>Esc</kbd>', close)),
   )
   // The name of the finale would come up again once this is closed.
   $('title').classList.remove('show')
@@ -228,6 +249,22 @@ export function showEnd(): void {
   open('end')
   arrive()
 }
+
+/** Shows the results screen for a finished run from history, never writing best scores. */
+export function showHistoryEnd(record: HistoryRecord, lost: readonly string[]): void {
+  const note = make('p', '', `${historyLabel(record)}.`)
+  const parts = results(recordToResults(record), note, close)
+  if (lost.length > 0) parts[0]!.append(make('p', 'since', `This save no longer fits the rules in part: ${lost.join(', ')}.`))
+  $('end').replaceChildren(
+    ...parts,
+    choices(button('Look at the board', close, 'go'), button('Back to history <kbd>Esc</kbd>', () => { play.click(); leaveToList() })),
+  )
+  $('end').classList.remove('arriving')
+  $('title').classList.remove('show')
+  look.dress?.('end', $('end'))
+  open('end')
+}
+
 /** Opens them again after a look at the board. */
 export const showResults = (): void => {
   play.click()

@@ -80,6 +80,7 @@
       <div id="filling"></div>
       <div id="tag" hidden></div>
       <div id="top">
+        <div id="history-bar" hidden></div>
         <div id="score" hidden></div>
         <div id="banner" hidden></div>
         <div id="legend" hidden></div>
@@ -99,12 +100,14 @@
         <div id="skins" role="group" aria-labelledby="skins-name"><b id="skins-name">Look</b><div class="joined"></div></div>
         <div class="choices">
           <label>Seed <input id="seed" placeholder="random" autocomplete="off" spellcheck="false" maxlength="24" /></label>
+          <button id="start-history" type="button">History</button>
           <button id="start-dev" type="button" title="Jump to any situation, change anything, save and load (`)">Dev mode</button>
           <button id="play" type="submit">Play</button>
         </div>
       </form>
       <section id="ask" class="dialog" hidden></section>
       <section id="end" class="dialog" tabindex="-1" role="dialog" aria-label="Results" hidden></section>
+      <section id="history" class="dialog" tabindex="-1" role="dialog" aria-label="History" hidden></section>
       <aside id="dev" hidden>
         <h2>Dev mode</h2>
         <button id="dev-close" class="close" title="Close (`)">×</button>

@@ -14,6 +14,7 @@ import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
 import { Dev } from './save'
 import { cancel, waiting } from './screens'
+import { leaveHistoryBoard } from './history'
 import { previewed } from './preview'
 import { add, boxed, isAdding, only, putFirst, onSelect, recallGroup, sameKindOnScreen, select, selectKind, selectedGems, selectedRocks, selectedTowers, selection, setAdding, setGroup, toggle } from './selection'
 import { Command, Phase, What } from './sim'
@@ -260,7 +261,7 @@ const KEYS: Record<string, () => void> = {
   '.': () => changeSpeed(1),
   home: () => view.home(),
   // One step back at a time.
-  escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (selection().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
+  escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (selection().length > 0 ? (select([]), true) : false) || unpin() || dismiss() || leaveHistoryBoard()),
 }
 
 /** Whether a field takes this key as text. */

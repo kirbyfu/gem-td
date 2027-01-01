@@ -13,8 +13,10 @@ import { BASIC, FIRST_SLATE, KINDS, Phase, QUALITIES } from './sim'
 
 const panel = $('dev')
 const isOpen = (): boolean => !panel.hidden
+let suspended = false
 
 export function toggleDev(show = !isOpen()): void {
+  if (game.viewing) return
   panel.hidden = !show
   $('hud').classList.toggle('dev', show)
   $('dev-toggle').innerHTML = `Dev mode <b>${show ? 'On' : 'Off'}</b>`
@@ -24,6 +26,27 @@ export function toggleDev(show = !isOpen()): void {
   dock()
   view.resize()
   draw()
+}
+
+/** Temporarily hides the dev panel while inspecting a history board without changing its saved setting. */
+export function suspendDev(hide: boolean): void {
+  if (hide) {
+    if (!suspended && isOpen()) {
+      suspended = true
+      panel.hidden = true
+      $('hud').classList.remove('dev')
+      setBrush(NO_BRUSH)
+      dock()
+      view.resize()
+    }
+  } else if (suspended) {
+    suspended = false
+    panel.hidden = false
+    $('hud').classList.add('dev')
+    dock()
+    view.resize()
+    draw()
+  }
 }
 
 /** Leaves the board the room beside the panel. On a phone there isn't enough for both. */
