@@ -59,7 +59,7 @@
   .history-list .top-gems { grid-row: 1; grid-column: 2; min-width: 0; }
   .history-list .top-gems .icon { width: 28px; height: 28px; }
   #hud.viewing #round { top: 46px; padding: 4px; }
-  #hud.viewing #top { top: 98px; }
+  #hud.viewing #top { top: 108px; }
   #history-bar { max-width: calc(100vw - 12px); gap: 8px; padding: 3px 6px 3px 12px; }
   #history-bar span { font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
 }
