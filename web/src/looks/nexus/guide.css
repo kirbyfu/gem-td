@@ -1,0 +1,33 @@
+/* Maze guide: start-screen first-run row, header button sizing, and history/phone adjustments in Nexus. */
+#hud.viewing #guide-toggle { display: none !important; }
+#controls #guide-toggle { min-width: 104px; }
+
+#start-guide { order: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
+#start-guide b { font: 500 15px/1.2 var(--sans); color: var(--soft); white-space: nowrap; }
+#start-guide button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 4px 12px; font-size: 14px; }
+.guide-mini { width: 28px; height: 22px; flex: none; display: block; color: var(--bronze); }
+.guide-stops { fill: #fff4e2; }
+#start-guide button.on .guide-mini { color: #ffe6c0; }
+
+@media (max-height: 760px) {
+  #start-guide { margin-top: 6px; }
+  #start-guide button { min-height: 30px; padding: 3px 10px; font-size: 13.5px; }
+  .guide-mini { width: 24px; height: 19px; }
+}
+@container start (max-width: 560px) {
+  #start-guide { gap: 6px 9px; }
+  #start-guide button { padding-inline: 8px; font-size: 13.5px; }
+}
+
+/* Portrait phone: give Maze guide its own slot on the second header row so it is directly reachable. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #controls > button { font-size: 11.5px; }
+  #controls #auto { left: 0; width: 14%; }
+  #controls #cover { left: 14%; width: 13.5%; }
+  #controls #route-toggle { left: 27.5%; width: 9.5%; }
+  #controls #guide-toggle { left: 37%; width: 15.5%; min-width: 0; }
+  #controls #book-toggle { left: 52.5%; width: 12%; }
+  #controls #restart { left: 64.5%; width: 11%; }
+  #controls #mute { left: 75.5%; width: 15.5%; }
+  #controls #settings-toggle { left: 91%; width: 9%; }
+}

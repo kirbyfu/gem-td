@@ -10,6 +10,7 @@
   <body>
     <div id="loading">Gem TD</div>
     <canvas id="view"></canvas>
+    <canvas id="guide" hidden></canvas>
     <div id="hurt"></div>
     <div id="hud">
       <div id="leaks"></div>
@@ -35,6 +36,7 @@
           <button id="auto" title="Start each wave by itself once a gem is kept (A)">Auto-start</button>
           <button id="cover" title="Show how much damage each part of the route gets (hold Alt)">Coverage</button>
           <button id="route-toggle" title="Show or hide the way creatures walk (T)">Route</button>
+          <button id="guide-toggle" title="Show a maze template to build: Off, Spiral, Zigzag (G)">Maze guide</button>
           <button id="book-toggle" title="What can be made, and of what (V)">Recipes</button>
           <button id="restart" title="Start over or change the difficulty">Restart</button>
           <button id="mute"></button>
@@ -68,6 +70,7 @@
         <button id="numbers" title="Shows the damage of critical hits on the board"></button>
         <button id="coins" title="Shows the gold that comes in, where creatures die"></button>
         <button id="quality" title="Auto lowers the resolution when the machine can't keep up"></button>
+        <button id="guide-setting" title="Show a maze template to build: Off, Spiral, Zigzag (G)"></button>
         <div id="looks" hidden><h3>Look</h3></div>
         <div id="controls-help"><h3>Controls</h3></div>
         <button id="dev-toggle" title="Jump to any situation, change anything, save and load (`)"></button>
@@ -97,6 +100,7 @@
         <div id="difficulties" class="cards"></div>
         <button id="slates" type="button" role="switch"><b>Slates</b><span>Some gems of a draft can make a plate for the floor instead. Creatures walk over it, and that is when it strikes. Not in the original map; scores are kept apart.</span><em></em></button>
         <div id="skins" role="group" aria-labelledby="skins-name"><b id="skins-name">Look</b><div class="joined"></div></div>
+        <div id="start-guide" role="group" aria-labelledby="start-guide-name" hidden><b id="start-guide-name">Show a maze to build</b><div class="joined"></div></div>
         <div class="choices">
           <label>Seed <input id="seed" placeholder="random" autocomplete="off" spellcheck="false" maxlength="24" /></label>
           <button id="start-history" type="button">History</button>

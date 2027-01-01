@@ -5,6 +5,7 @@ import { $, toast } from './dom'
 import { brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, removeRocks, setBrush, setMoving, setRemoving, sim, view } from './game'
 import { dev, useBrush } from './dev'
 import { toggleDev } from './dev-panel'
+import { cycleGuide } from './guide'
 import { hoverChanged, pointAt, pointAway, standing } from './hover'
 import { changeSpeed, raiseChances, runMain, setAuto, setAutoRaise, togglePause } from './hud'
 import { KEY_BINDINGS } from './keys'
@@ -259,6 +260,7 @@ const ACTIONS: Record<string, () => void> = {
   autoRaise: () => setAutoRaise(!game.autoRaise),
   book: () => toggleBook(),
   route: toggleRoute,
+  guide: cycleGuide,
   pause: togglePause,
   faster: () => changeSpeed(1),
   slower: () => changeSpeed(-1),
