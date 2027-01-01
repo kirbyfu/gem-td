@@ -135,7 +135,6 @@ export class Plates {
           outgoingLight *= lampPool(vWorld);
           outgoingLight += glowLight(vWorld, vec3(0.0, 1.0, 0.0)) * (diffuseColor.rgb + 0.02);
           outgoingLight += own * (ink.r * vTint.a * 0.55 + ink.g * vTint.a * 0.10);
-          outgoingLight = stepBack(outgoingLight, 1.0);
           #include <opaque_fragment>`)
     }
     this.mesh = new THREE.InstancedMesh(geometry, material, this.most)

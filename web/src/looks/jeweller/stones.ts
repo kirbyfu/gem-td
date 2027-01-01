@@ -215,7 +215,7 @@ vec3 domed(vec3 p, vec3 n, vec3 eye, int body) {
 }
 
 void main() {
-  int body = int(floor(vBody.a + 0.001)); float back = fract(vBody.a + 0.001) * 2.0;
+  int body = int(floor(vBody.a + 0.001));
   vec3 px = dFdx(vP), py = dFdy(vP), sum = vec3(0.0);
   float blur = 0.6;
 #ifdef FACETS
@@ -235,7 +235,7 @@ void main() {
 #endif
   sum *= mix(0.55, 1.0, lampPool(vWorld));
   sum += glowLight(vWorld, vTurn * vN) * (vBody.rgb * 0.3 + 0.03);
-  gl_FragColor = vec4(stepBack(sum, min(1.0, back)), 1.0);
+  gl_FragColor = vec4(sum, 1.0);
 }`
 
 /** Small diamonds are many: a finest gem has twelve. */
@@ -275,7 +275,7 @@ export class Stones {
 
   get meshes(): THREE.Mesh[] { return [...this.byName.values()].map(({ mesh }) => mesh) }
   begin(): void { for (const cut of this.byName.values()) cut.count = 0 }
-  put(name: string, matrix: THREE.Matrix4, color: THREE.Color, body: number, charge: number, own: number, ior: number, spread: number, back = 1): void {
+  put(name: string, matrix: THREE.Matrix4, color: THREE.Color, body: number, charge: number, own: number, ior: number, spread: number): void {
     let cut = this.byName.get(name)
     if (!cut) {
       this.byName.set(name, cut = new Cut(name, this.room))
@@ -284,7 +284,7 @@ export class Stones {
     if (cut.count >= cut.most) return
     const at = cut.count++
     matrix.toArray(cut.mesh.instanceMatrix.array, at * 16)
-    cut.body.setXYZW(at, color.r, color.g, color.b, body + back * 0.5)
+    cut.body.setXYZW(at, color.r, color.g, color.b, body)
     cut.light.setXYZW(at, charge, own, ior, spread)
   }
   end(): void {

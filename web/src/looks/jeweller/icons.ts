@@ -33,10 +33,9 @@ export async function paintIcons(light: Light, towers: Towers, plates: Plates): 
   scene.environmentIntensity = 1
   const raw = new THREE.WebGLRenderTarget(SIZE * WIDE, SIZE * HIGH, { type: THREE.HalfFloatType, samples: 4 })
   const done = new THREE.WebGLRenderTarget(SIZE * WIDE, SIZE * HIGH, { depthBuffer: false })
-  const kept = { pool: shared.uPool.value.clone(), time: shared.uTime.value, aside: shared.uAside.value }
+  const kept = { pool: shared.uPool.value.clone(), time: shared.uTime.value }
   shared.uPool.value.set(0, 0, 100, 1)
   shared.uTime.value = 3.1
-  shared.uAside.value = 0
   effort.uBounces.value = 5
   effort.uSamples.value = 4
   towers.far = false
@@ -58,7 +57,7 @@ export async function paintIcons(light: Light, towers: Towers, plates: Plates): 
     else if (slate) { plates.one(kind, 0, 0); camera.position.set(0, 3.5, 1.1); camera.lookAt(0, 0, 0) }
     else {
       const { tier, seat } = looks[kind]!
-      towers.put(kind, { anchor: 0, kind, x: 0, z: 0, yaw: -0.32, lean: 0.2, kick: 0, speed: 0, charge: 0.12, flash: 0, aimed: false, own: 0.31, height: 0, scale: 1, back: 0 })
+      towers.put(kind, { anchor: 0, kind, x: 0, z: 0, yaw: -0.32, lean: 0.2, kick: 0, speed: 0, charge: 0.12, flash: 0, aimed: false, own: 0.31, height: 0, scale: 1 })
       // Small ones are shown larger than life, but not all alike.
       const far = [3.3, 3.45, 3.6, 3.75, 3.95, 4.6, 7.2][tier]!
       camera.position.set(0, seat + far * 0.86, far * 0.62)
@@ -77,7 +76,6 @@ export async function paintIcons(light: Light, towers: Towers, plates: Plates): 
   renderer.setRenderTarget(null)
   shared.uPool.value.copy(kept.pool)
   shared.uTime.value = kept.time
-  shared.uAside.value = kept.aside
   for (const [one, home] of homes) home.add(one)
   rock.mesh.dispose()
   sun.dispose()

@@ -157,12 +157,11 @@ export class Combat {
     const t = shared.uTime.value
     for (const s of this.towers.states.values()) {
       const look = looks[s.kind]!
-      const seen = 1 - s.back * shared.uAside.value * 0.8
       // The lamp stands up to the left, so what goes through the stone lands to its right.
       if (look.tier >= 1 && near) {
         const far = 0.42 + look.tier * 0.05
         const tint = look.body < 2 ? { r: look.color.r * 0.8 + 0.06, g: look.color.g * 0.8 + 0.06, b: look.color.b * 0.8 + 0.06 } : times(look.light, 0.35)
-        e.markNow(s.x + far, s.z + far * 0.62, Mark.Caustic, 0.34 + look.tier * 0.07, tint, ((look.body < 2 ? 0.75 : 0.25) + s.charge * 0.5 + s.flash * 1.4) * seen, s.own, 0.052)
+        e.markNow(s.x + far, s.z + far * 0.62, Mark.Caustic, 0.34 + look.tier * 0.07, tint, (look.body < 2 ? 0.75 : 0.25) + s.charge * 0.5 + s.flash * 1.4, s.own, 0.052)
       }
       if (s.charge > 0.3 && look.tier > 1) e.sparkNow(s.x, look.seat + 0.16, s.z, times(look.light, 0.4 * s.charge), 0.42 + look.tier * 0.06, Spark.Glow)
     }

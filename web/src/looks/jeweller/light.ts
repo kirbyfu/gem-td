@@ -7,8 +7,6 @@ export const GLOWS = 8
 /** What every material shares. */
 export const shared = {
   uTime: { value: 0 },
-  /** How far everything but the new gems has stepped back while there are any to choose from, 0 to 1. */
-  uAside: { value: 0 },
   /** The pool of light under the lamp: middle x, z, reach, how dark it is outside. */
   uPool: { value: new THREE.Vector4(0, 0, 16, 0.16) },
   uGlowAt: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, 0, 0, 1)) },
@@ -17,10 +15,8 @@ export const shared = {
 
 /** Fades what lies outside the lamp's pool, and adds the light of attacks. */
 export const SHARED_GLSL = /* glsl */`
-uniform float uTime; uniform float uAside; uniform vec4 uPool; uniform vec4 uGlowAt[${GLOWS}]; uniform vec3 uGlowColor[${GLOWS}];
+uniform float uTime; uniform vec4 uPool; uniform vec4 uGlowAt[${GLOWS}]; uniform vec3 uGlowColor[${GLOWS}];
 float lampPool(vec3 w) { float d = length((w.xz - uPool.xy) * vec2(1.0, 1.15)) / uPool.z; return mix(uPool.w, 1.0, 1.0 - smoothstep(0.35, 1.25, d)); }
-/** What has stepped back is dim and has little colour. */
-vec3 stepBack(vec3 c, float much) { return mix(c, mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.35) * 0.42, much * uAside); }
 vec3 glowLight(vec3 w, vec3 n) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < ${GLOWS}; i++) {

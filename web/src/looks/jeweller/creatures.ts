@@ -226,11 +226,11 @@ export class Creatures {
       matrix.compose(place, q.multiply(q2), size3.setScalar(build.size * (0.6 + 0.4 * grown)))
       const color = plate(one.colour)
       const state = (bits & Effect.Slow ? 1 : 0) + (bits & Effect.Poison ? 2 : 0) + (bits & Effect.Burn ? 4 : 0)
-      ;(this.far && this.simple[look] || this.batches[look]!).put(matrix, color.r, color.g, color.b, Math.min(1, one.hit) ** 2 * 0.14 + state * 4, one.gait, (id * 0.61) % 7, 0, -1, 0)
+      ;(this.far && this.simple[look] || this.batches[look]!).put(matrix, color.r, color.g, color.b, Math.min(1, one.hit) ** 2 * 0.14 + state * 4, one.gait, (id * 0.61) % 7, 0, -1)
       if (look >= BOSS) for (const [k, side] of models.get(build.model)!.stones.entries()) {
         const turn = look === 7 ? now * 0.8 : 0
         stone.copy(matrix).multiply(move.makeTranslation(...side.at)).multiply(spin.makeRotationFromEuler(euler.set(side.tilt[1], turn, -side.tilt[0]))).multiply(UPRIGHT).scale(size3.setScalar(side.size))
-        this.stones.put('round', stone, look === 7 ? WHITE : color, Body.Clear, 0.25 + one.hit * 0.5, k, look === 7 ? 2.3 : 1.8, 0.03, 0)
+        this.stones.put('round', stone, look === 7 ? WHITE : color, Body.Clear, 0.25 + one.hit * 0.5, k, look === 7 ? 2.3 : 1.8, 0.03)
       }
       const high = build.fly + one.raised
       if (bars < 400) this.effects.markNow(x + high * 0.45, z + high * 0.3, Mark.Shade, build.foot * (high > 0.5 ? 1.05 : 1.25), { r: 0, g: 0, b: 0 }, high > 0.5 ? 0.35 : 0.8, 0, 0.016)

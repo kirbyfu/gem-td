@@ -186,7 +186,6 @@ export class Board {
         .replace('#include <opaque_fragment>', /* glsl */`
           outgoingLight *= lampPool(vWorld);
           outgoingLight += glowLight(vWorld, vec3(0.0, 1.0, 0.0)) * (diffuseColor.rgb * 1.3 + 0.012) + vec3(0.62, 0.46, 0.24) * grid * 0.5 + vec3(0.30, 0.21, 0.10) * rim * 0.8;
-          outgoingLight = stepBack(outgoingLight, 0.45);
           #include <opaque_fragment>`)
     }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(COLUMNS, ROWS).rotateX(-Math.PI / 2), slab)

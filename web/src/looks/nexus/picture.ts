@@ -235,9 +235,6 @@ export class NexusPicture implements Picture {
     studio.aim(view.focus.x, view.focus.z, Math.min(high * camera.aspect, 58))
     towers.frustum = this.frustum.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
 
-    const { uAside } = shared
-    uAside.value += ((this.drafted.size > 0 ? 1 : 0) - uAside.value) * (1 - Math.exp(-dt * 4))
-    if (this.drafted.size === 0 && uAside.value < 0.004) uAside.value = 0
     this.crowding(this.crowded)
     towers.draw(sim, step, view.speed, studio, energy, view.told, this.drafted)
     this.beasts.draw(sim, alpha, step, this.caught ** 2, energy, studio)

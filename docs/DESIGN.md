@@ -185,9 +185,7 @@ gem, and without room the bigger one wins. The setting "Damage numbers" turns th
 
 **New gems:** until one is kept, circles in the colour of each new gem close in on it, one after another in 0.4 s, faster
 and faster, and vanish at its edge. They are thin and half see-through, a hint and not a sign, and lie over
-floor and rocks but under every gem: nothing bright is ever drawn over one. Everything else steps back meanwhile: older
-gems, rocks, plates, slates, ready signs and burning ground are darker and duller, but still tell what they are. Gems that
-are pointed at, selected or part of a plan keep their colour. The new gem that is pointed at, on the board or by its card,
+floor and rocks but under every gem: nothing bright is ever drawn over one. Older gems keep their full light and colour. The new gem that is pointed at, on the board or by its card,
 or selected has stronger circles, and those of the others fade. With less motion asked for, one circle round each stands still.
 
 ## Architecture

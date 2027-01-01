@@ -72,9 +72,9 @@ export function image(name: keyof typeof IMAGES, color = false): THREE.Texture {
 
 const PARTS = 32
 const VERTEX_HEAD = /* glsl */`
-attribute vec2 aMeta; attribute float aOpen; attribute vec4 iColor; attribute vec4 iMotion; attribute float iBack; uniform float uSize;
+attribute vec2 aMeta; attribute float aOpen; attribute vec4 iColor; attribute vec4 iMotion; uniform float uSize;
 uniform vec4 uPartA[${PARTS}]; uniform vec4 uPartB[${PARTS}]; uniform vec4 uPartC[${PARTS}]; uniform float uClock;
-varying vec3 vLocal; varying vec3 vLocalN; varying vec3 vWorld; flat varying float vMat; varying float vAo; flat varying vec4 vPaint; flat varying float vBack;
+varying vec3 vLocal; varying vec3 vLocalN; varying vec3 vWorld; flat varying float vMat; varying float vAo; flat varying vec4 vPaint;
 mat3 about(vec3 u, float a) { float c = cos(a), s = sin(a), t = 1.0 - c; return mat3(t*u.x*u.x+c, t*u.x*u.y+s*u.z, t*u.x*u.z-s*u.y, t*u.x*u.y-s*u.z, t*u.y*u.y+c, t*u.y*u.z+s*u.x, t*u.x*u.z+s*u.y, t*u.y*u.z-s*u.x, t*u.z*u.z+c); }
 // iMotion: stride (or beat of the wings), time of its own, where it aims, how far it is open (below 0: by itself).
 void moveParts(inout vec3 p, inout vec3 n) {
@@ -104,7 +104,7 @@ const list = (of: (one: [string, number, number]) => string): string => TABLE.ma
 const vec = (hex: string): string => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})` }
 
 const FRAGMENT_HEAD = /* glsl */`
-varying vec3 vLocal; varying vec3 vLocalN; varying vec3 vWorld; flat varying float vMat; varying float vAo; flat varying vec4 vPaint; flat varying float vBack;
+varying vec3 vLocal; varying vec3 vLocalN; varying vec3 vWorld; flat varying float vMat; varying float vAo; flat varying vec4 vPaint;
 uniform sampler2D tDetail; uniform sampler2D tRock; uniform sampler2D tRockN;
 ${SHARED_GLSL}
 const vec3 KIT[14] = vec3[14](${list(([c]) => vec(c))});
@@ -146,7 +146,7 @@ function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMat
       .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 movedP = position * uSize; moveParts(movedP, objectNormal);')
       .replace('#include <begin_vertex>', depth ? 'vec3 transformed = position * uSize; { vec3 unused = vec3(0.0); moveParts(transformed, unused); }' : /* glsl */`vec3 transformed = movedP;
-        vLocal = position * uSize; vLocalN = normal; vMat = aMeta.x; vAo = aOpen; vPaint = iColor; vBack = iBack;`)
+        vLocal = position * uSize; vLocalN = normal; vMat = aMeta.x; vAo = aOpen; vPaint = iColor;`)
       .replace('#include <project_vertex>', depth ? '#include <project_vertex>' : '#include <project_vertex>\nvWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;')
   }
   const main = new THREE.MeshPhysicalMaterial({ clearcoat: rock ? 0 : 1, clearcoatRoughness: 0.08, metalness: 1, roughness: 1 })
@@ -216,7 +216,6 @@ function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMat
         vec3 worldN = inverseTransformDirection(normal, viewMatrix);
         outgoingLight += glowLight(vWorld, worldN) * (diffuseColor.rgb * 0.62 + 0.012) * vAo;
         ${rock ? '' : 'if (kind == 4) outgoingLight += vPaint.rgb * 0.05 + (vPaint.rgb * 0.7 + 0.3) * flash * 1.2; else outgoingLight += vec3(1.0, 0.9, 0.8) * flash * 0.5; if (kind == 11) outgoingLight += vec3(0.35, 0.02, 0.02) * (0.4 + flash); outgoingLight += heat;'}
-        outgoingLight = stepBack(outgoingLight, vBack);
         #include <opaque_fragment>`)
   }
   main.customProgramCacheKey = () => `kit-${rock}`
@@ -232,7 +231,6 @@ export class Batch {
   readonly model: Model
   private readonly color: THREE.InstancedBufferAttribute
   private readonly motion: THREE.InstancedBufferAttribute
-  private readonly back: THREE.InstancedBufferAttribute
   count = 0
 
   constructor(name: string, most: number, { rock = false, shadows = true } = {}) {
@@ -243,8 +241,6 @@ export class Batch {
     geometry.setIndex(this.model.geometry.index)
     this.color = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4)
     this.motion = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4)
-    this.back = new THREE.InstancedBufferAttribute(new Float32Array(most), 1)
-    geometry.setAttribute('iBack', this.back)
     geometry.setAttribute('iColor', this.color)
     geometry.setAttribute('iMotion', this.motion)
     const [main, depth] = material(this.model, rock)
@@ -253,23 +249,22 @@ export class Batch {
     this.mesh.frustumCulled = false
     this.mesh.castShadow = this.mesh.receiveShadow = shadows
     this.mesh.count = 0
-    for (const one of [this.mesh.instanceMatrix, this.color, this.motion, this.back]) one.setUsage(THREE.DynamicDrawUsage)
+    for (const one of [this.mesh.instanceMatrix, this.color, this.motion]) one.setUsage(THREE.DynamicDrawUsage)
   }
 
   begin(): void { this.count = 0 }
-  put(matrix: THREE.Matrix4, r = 1, g = 1, b = 1, flash = 0, gait = 0, own = 0, aim = 0, open = -1, back = 1): void {
+  put(matrix: THREE.Matrix4, r = 1, g = 1, b = 1, flash = 0, gait = 0, own = 0, aim = 0, open = -1): void {
     if (this.count >= this.mesh.instanceMatrix.count) return
     const at = this.count++
     matrix.toArray(this.mesh.instanceMatrix.array, at * 16)
     this.color.setXYZW(at, r, g, b, flash)
     this.motion.setXYZW(at, gait, own, aim, open)
-    this.back.setX(at, back)
   }
   end(): void {
     this.mesh.count = this.count
     this.mesh.visible = this.count > 0
     if (this.count === 0) return
-    for (const one of [this.mesh.instanceMatrix, this.color, this.motion, this.back]) {
+    for (const one of [this.mesh.instanceMatrix, this.color, this.motion]) {
       one.clearUpdateRanges()
       one.addUpdateRange(0, this.count * one.itemSize)
       one.needsUpdate = true

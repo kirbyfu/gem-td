@@ -82,11 +82,11 @@ const [turned, tilt] = [new THREE.Quaternion(), new THREE.Quaternion()]
 const angles = new THREE.Euler()
 const ball = new THREE.Sphere()
 
-export interface State { anchor: number; kind: number; x: number; z: number; yaw: number; lean: number; kick: number; speed: number; charge: number; flash: number; aimed: boolean; own: number; height: number; scale: number; back: number }
+export interface State { anchor: number; kind: number; x: number; z: number; yaw: number; lean: number; kick: number; speed: number; charge: number; flash: number; aimed: boolean; own: number; height: number; scale: number }
 const stateOf = (anchor: number, kind: number): State => {
   const [x, y] = middle(anchor)
   const own = (anchor * 0.618) % 1
-  return { anchor, kind, x: worldX(x), z: worldZ(y), yaw: own * 1.4 - 0.7, lean: 0.12, kick: 0, speed: 0, charge: 0, flash: 0, aimed: false, own, height: 0, scale: 1, back: 1 }
+  return { anchor, kind, x: worldX(x), z: worldZ(y), yaw: own * 1.4 - 0.7, lean: 0.12, kick: 0, speed: 0, charge: 0, flash: 0, aimed: false, own, height: 0, scale: 1 }
 }
 
 /** What happens to a gem that has just been made or set down. */
@@ -192,10 +192,10 @@ export class Towers {
     const simple = this.far && !grand ? '~' : ''
     const { enamel, light } = look
     base.compose(place.set(s.x, s.height, s.z), turned.identity(), size3.setScalar(s.scale))
-    this.batch(look.base + simple).put(base, enamel.r * this.deep, enamel.g * this.deep, enamel.b * this.deep, s.flash * 0.12, 0, s.own * 40, s.yaw, -1, s.back)
+    this.batch(look.base + simple).put(base, enamel.r * this.deep, enamel.g * this.deep, enamel.b * this.deep, s.flash * 0.12, 0, s.own * 40, s.yaw, -1)
     if (special && step > 0) {
       const rank = `rank${step}`
-      this.batch(rank + simple).put(base, 1, 1, 1, s.flash * 0.1, 0, 0, 0, -1, s.back)
+      this.batch(rank + simple).put(base, 1, 1, 1, s.flash * 0.1, 0, 0, 0, -1)
       this.around(models.get(rank)!.stones, base, look, s, s.flash)
     }
     const rock = Math.sin(t * 0.8 + s.own * 6) * 0.05
@@ -204,7 +204,7 @@ export class Towers {
     const back = s.kick * 0.32
     place.set(s.x - Math.sin(s.yaw) * back * 0.5, s.height + (look.seat - Math.abs(back) * 0.4) * s.scale, s.z - Math.cos(s.yaw) * back * 0.5)
     tilted.compose(place, turned, size3.setScalar(big * s.scale))
-    this.batch(look.holder + simple).put(tilted, light.r, light.g, light.b, s.flash * 0.22 + s.charge * 0.03, 0, s.own * 40, s.yaw, -1, s.back)
+    this.batch(look.holder + simple).put(tilted, light.r, light.g, light.b, s.flash * 0.22 + s.charge * 0.03, 0, s.own * 40, s.yaw, -1)
     const glow = s.charge * 0.3 + s.flash * 1.3
     if (look.holder === 'S-spires') this.spires(look, glow, s)
     else {
@@ -212,16 +212,16 @@ export class Towers {
       if (look.holder === 'S-gold') stone.premultiply(one.makeTranslation(0, 0.18 * s.scale, 0))
       if (look.cut.startsWith('shard')) stone.multiply(one.makeRotationX(0.45)).multiply(one.makeTranslation(0, 0, 0.12))
       if (look.cut === 'pebble') stone.multiply(one.makeTranslation(0, 0, 0.1))
-      this.stones.put(look.cut, stone, look.color, look.body, glow, s.own, look.ior, look.spread, s.back)
+      this.stones.put(look.cut, stone, look.color, look.body, glow, s.own, look.ior, look.spread)
     }
     this.around(models.get(look.holder)!.stones, tilted, look, s, glow)
   }
-  private around(stones: Model['stones'], on: THREE.Matrix4, look: Look, s: State, glow: number): void {
+  private around(stones: Model['stones'], on: THREE.Matrix4, look: Look, _s: State, glow: number): void {
     const t = shared.uTime.value
     for (const [i, side] of stones.entries()) {
       const color = side.tint === undefined ? look.side : TINTS[side.tint]!
       stone.copy(on).multiply(one.makeTranslation(...side.at)).multiply(spin.makeRotationFromEuler(angles.set(side.tilt[1], 0, -side.tilt[0]))).multiply(UPRIGHT).scale(size3.setScalar(side.size))
-      this.stones.put(side.tint === undefined ? 'round1' : 'cushion1', stone, color, Body.Clear, glow * 0.5 * (0.5 + 0.5 * Math.sin(t * 5 + i)), i, side.tint === undefined ? 2.2 : 1.7, 0.03, s.back)
+      this.stones.put(side.tint === undefined ? 'round1' : 'cushion1', stone, color, Body.Clear, glow * 0.5 * (0.5 + 0.5 * Math.sin(t * 5 + i)), i, side.tint === undefined ? 2.2 : 1.7, 0.03)
     }
   }
   /** Red Crystal: seven whole crystals that stand in a cup. */
@@ -232,7 +232,7 @@ export class Towers {
       stone.copy(tilted)
         .multiply(one.makeRotationY(a)).multiply(one.makeTranslation(0, i === 6 ? 0.18 : 0.06, i === 6 ? 0 : 0.17)).multiply(one.makeRotationX(i === 6 ? 0 : 0.5)).multiply(UPRIGHT)
         .multiply(one.makeScale(long * 0.75, long * 0.75, long * 0.8))
-      this.stones.put(look.cut, stone, look.color, Body.Clear, glow, s.own + i, look.ior, look.spread, s.back)
+      this.stones.put(look.cut, stone, look.color, Body.Clear, glow, s.own + i, look.ior, look.spread)
     }
   }
   end(): void {
@@ -241,7 +241,7 @@ export class Towers {
   }
 
   /** Turns the gems to what they aim at, and moves everything on by `dt`. */
-  private follow(sim: Sim, dt: number, speed: number, told: (anchor: number, kind: number) => boolean, drafted: ReadonlySet<number>): void {
+  private follow(sim: Sim, dt: number, speed: number): void {
     const now = shared.uTime.value
     const t = sim.towers
     const busy = new Map<number, number>()
@@ -266,13 +266,12 @@ export class Towers {
       }
       s.kick = Math.max(-0.35, Math.min(0.35, s.kick))
       s.flash *= Math.exp(-dt * 9)
-      s.back = drafted.has(s.anchor) || told(s.anchor, s.kind) ? 0 : 1
     }
   }
 
   /** Begins a frame. `end` is for the caller, once creatures have set their stones too. */
-  draw(sim: Sim, dt: number, speed: number, effects: Effects, told: (anchor: number, kind: number) => boolean, drafted: ReadonlySet<number>): void {
-    this.follow(sim, dt, speed, told, drafted)
+  draw(sim: Sim, dt: number, speed: number, effects: Effects): void {
+    this.follow(sim, dt, speed)
     const now = shared.uTime.value
     this.begin()
     for (const s of this.states.values()) {
@@ -318,7 +317,7 @@ export class Towers {
   loose(kind: number, x: number, y: number, z: number, turn: number, glow: number): void {
     const look = looks[kind]!
     stone.compose(place.set(x, y, z), turned.setFromEuler(angles.set(0.35, turn, 0.2)), size3.setScalar(1)).multiply(UPRIGHT).scale(size3.setScalar(look.size * 0.9))
-    this.stones.put(look.cut, stone, look.color, look.body, glow, turn % 7, look.ior, look.spread, 0)
+    this.stones.put(look.cut, stone, look.color, look.body, glow, turn % 7, look.ior, look.spread)
   }
   /** One of everything, so that all of it is on the graphics card before it is needed. */
   warm(): void {

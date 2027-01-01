@@ -92,8 +92,7 @@ export class JewellerPicture implements Picture {
     scene.add(light.sun, light.sun.target, this.board.group, this.plates.mesh, this.towers.group, this.creatures.group, this.effects.group, ...this.signs.meshes, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
   }
   private get ribbons(): Ribbon[] { return [this.route, this.trial, this.lit, this.coverage] }
-  // For the scripts that check and time it. `aside`: how far all but the new gems has stepped back, 0 to 1.
-  get aside(): number { return shared.uAside.value }
+  // For the scripts that check and time it.
   get renderer(): THREE.WebGLRenderer { return this.light.renderer }
 
   size(width: number, height: number, ratio: number): void {
@@ -229,10 +228,7 @@ export class JewellerPicture implements Picture {
     light.aim(view.focus.x, view.focus.z, high * camera.aspect)
     towers.frustum = this.frustum.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
 
-    const { uAside } = shared
-    uAside.value += ((this.drafted.size > 0 ? 1 : 0) - uAside.value) * (1 - Math.exp(-dt * 4))
-    if (this.drafted.size === 0 && uAside.value < 0.004) uAside.value = 0
-    towers.draw(sim, step, view.speed, effects, view.told, this.drafted)
+    towers.draw(sim, step, view.speed, effects)
     this.creatures.draw(sim, alpha, step, this.caught ** 2)
     towers.end()
     this.plates.draw()
@@ -271,13 +267,11 @@ export class JewellerPicture implements Picture {
   private drawSigns(): void {
     const now = shared.uTime.value
     const { view, sim, signs } = this
-    const calm = 1 - 0.6 * shared.uAside.value
     const hazes: { x: number; z: number; reach: number; kind: number; seed: number }[] = []
-    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number, seen: number): void => {
+    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void => {
       if (ready && !view.covers(anchor)) {
-        // While new gems are to be chosen from, the arrow is enough for the old ones.
-        if (seen > 0.9) signs.ring(x, z, 0.62, READY, 0.9 * seen, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
-        signs.up(Sign.Ready, x, high + (still ? 0 : Math.sin(now * 4) * 0.06), z, 0.28 + 0.12 * seen, READY, 1.15, seen)
+        signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
+        signs.up(Sign.Ready, x, high + (still ? 0 : Math.sin(now * 4) * 0.06), z, 0.4, READY, 1.15, 1)
       }
       if (!view.highlight.has(kind)) return
       const beat = still ? 0 : Math.sin(now * 7) * 0.07
@@ -292,16 +286,16 @@ export class JewellerPicture implements Picture {
     for (const { anchor, x, z, what, kind, ready } of view.pieces) {
       if (what === What.Rock) continue
       if (what === What.Tower) haze(x, z, kind, anchor)
-      mark(anchor, x, z, kind, ready, 1.45, what === What.Drafted ? 1 : calm)
+      mark(anchor, x, z, kind, ready, 1.45)
     }
     for (const { anchor, x, z, kind, ready } of view.slates.all.values()) {
       haze(x, z, kind, anchor)
-      mark(anchor, x, z, kind, ready, 0.6, calm)
+      mark(anchor, x, z, kind, ready, 0.6)
     }
     // The more there are close together the fainter each is, or their light would drown the board.
     for (const { x, z, reach, kind, seed } of hazes) {
       const near = hazes.filter((other) => Math.hypot(other.x - x, other.z - z) < (reach + other.reach) * 0.5).length
-      this.effects.markNow(x, z, Mark.Haze, reach, looks[kind]!.light, (0.09 * calm) / near, (seed * 0.137) % 5, 0.05)
+      this.effects.markNow(x, z, Mark.Haze, reach, looks[kind]!.light, 0.09 / near, (seed * 0.137) % 5, 0.05)
     }
   }
 
