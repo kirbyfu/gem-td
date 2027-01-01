@@ -62,8 +62,12 @@ export const continuing = ({ cellOf, SMALL }) => {
       }
       await page.click('[data-speed="4"]')
       await page.keyboard.press('p')
+      // Buying chances by itself, which the next wave then does here and in Node.
+      assert.equal(await game.ask((command) => window.gemtd.sim.command(command, 0, 1), COMMAND.AUTO_RAISE), 0)
+      assert.equal(run.command(COMMAND.AUTO_RAISE, 0, 1), 0)
       const before = await whole(game)
       assert.equal(before.state.placed, 3)
+      assert.equal(before.state.autoRaise, true)
       assert.equal(before.state.dev, false)
       await reload(game)
       assert.ok(await offered(game))
