@@ -420,12 +420,12 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       assert.equal(await aura(), undefined)
       await game.click(chipped)
       assert.match(await game.text('#panel'), /, but all have as much from others/)
-      // An opal in hand tells whom it would reach before it is placed, and drafted before it is kept.
+      // An opal that is still to be placed tells nothing of its aura. Drafted, it tells whom it would reach before it is kept.
       await page.keyboard.press('Escape')
       const { x, y } = await game.at(HAND[1])
       await page.mouse.move(x, y)
-      assert.match(await game.text('#tag'), /, reaches 3 gems$/)
-      assert.equal((await aura()).reached.length, 3)
+      assert.match(await game.text('#tag'), /^[+−±]\d+$/)
+      assert.equal(await aura(), undefined)
       await page.waitForTimeout(150)
       await game.shot('aura-placing')
       await game.click(HAND[1])
