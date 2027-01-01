@@ -116,19 +116,35 @@ function show(element: HTMLElement, text: string): void {
     }
     tip.hidden = false
   }
-  place(element.getBoundingClientRect())
+  place(element)
 }
 
-/** Under the element or else over it, and never on the card, which says more: with no room beside that, only the card shows. */
-function place(rect: DOMRect): void {
+/** Columns of things to press. A tip under one of them would lie on the next. */
+const COLUMNS = '#round, #panel, #book, #settings, #dev'
+
+/**
+ * Beside the column that the element is in, or under the element, or else over it. Never on the card, which says more: with no
+ * room beside that, only the card shows.
+ */
+function place(element: HTMLElement): void {
+  const rect = element.getBoundingClientRect()
   const { width, height } = tip.getBoundingClientRect()
   const card = $('card').hidden ? undefined : $('card').getBoundingClientRect()
-  const x = Math.round(Math.max(EDGE, Math.min(innerWidth - width - EDGE, rect.left + (rect.width - width) / 2)))
-  const y = [Math.ceil(rect.bottom + GAP), Math.floor(rect.top - GAP - height)].find((y) =>
-    y >= EDGE && y + height <= innerHeight - EDGE
+  const column = element.closest(COLUMNS)?.getBoundingClientRect()
+  const spots: [x: number, y: number][] = []
+  if (column) {
+    const x = column.left + column.width / 2 < innerWidth / 2 ? column.right + GAP : column.left - GAP - width
+    const y = Math.max(EDGE, Math.min(innerHeight - height - EDGE, rect.top))
+    spots.push([x, y])
+    if (card) spots.push([x, card.bottom + GAP], [x, card.top - GAP - height])
+  }
+  const x = Math.max(EDGE, Math.min(innerWidth - width - EDGE, rect.left + (rect.width - width) / 2))
+  spots.push([x, rect.bottom + GAP], [x, rect.top - GAP - height])
+  const spot = spots.find(([x, y]) =>
+    x >= EDGE && x + width <= innerWidth - EDGE && y >= EDGE && y + height <= innerHeight - EDGE
     && !(card && x < card.right && x + width > card.left && y < card.bottom && y + height > card.top))
-  tip.style.visibility = y === undefined ? 'hidden' : ''
-  if (y !== undefined) tip.style.transform = `translate(${x}px, ${y}px)`
+  tip.style.visibility = spot ? '' : 'hidden'
+  if (spot) tip.style.transform = `translate(${Math.round(spot[0])}px, ${Math.round(spot[1])}px)`
 }
 
 document.addEventListener('pointerover', ({ target, pointerType, buttons }) => {
