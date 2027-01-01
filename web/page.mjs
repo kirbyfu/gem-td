@@ -46,12 +46,13 @@ export const readSigns = () => {
   })
 }
 
-export async function openPage(browser, { size = [1600, 900], touch = false, query = '', autocast = false } = {}) {
+export async function openPage(browser, { size = [1600, 900], touch = false, query = '', fresh = false } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
   // As if chosen in the settings before, so that it outlasts reloads.
   await context.addInitScript((look) => { try { localStorage['gemtd.look'] ??= JSON.stringify(look) } catch { /* A scenario may forbid storage. */ } }, LOOK)
-  // New runs buy better chances by themselves, which would spend the gold that the scenarios count on.
-  if (!autocast) await context.addInitScript(() => { try { localStorage['gemtd.autocast'] ??= 'false' } catch { /* As above. */ } })
+  // Without what helps a new player: buying chances by itself would spend the gold that the scenarios count on, and the
+  // maze guide pulls clicks to its spots. `fresh` leaves both as a first visit has them.
+  if (!fresh) await context.addInitScript(() => { try { localStorage['gemtd.autocast'] ??= 'false'; localStorage['gemtd.guide'] ??= '"off"' } catch { /* As above. */ } })
   const page = await context.newPage()
   const problems = []
   page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(message.text()))

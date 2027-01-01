@@ -15,7 +15,7 @@ mkdirSync(POLISH, { recursive: true })
 export const guiding = ({ cellOf, SMALL }) => ({
   async guide(open) {
     // 1. First run ever: start screen offers Off / Spiral / Zigzag in one line with mini pictures, fitting 1280x720.
-    const first = await open({ size: SMALL })
+    const first = await open({ size: SMALL, fresh: true })
     {
       const { page } = first
       assert.equal(await page.locator('#start-guide').isVisible(), true, 'first-run start screen must offer the maze guide')
@@ -26,22 +26,33 @@ export const guiding = ({ cellOf, SMALL }) => ({
         return start.scrollHeight - start.clientHeight
       })
       assert.ok(over <= 0, `start screen overflows 1280x720 by ${over} px with the first-run guide row`)
-      // Pick Spiral on the start screen and verify it starts active and hides the first-run line afterwards.
-      await page.click('#start-guide button[data-guide="spiral"]')
-      assert.equal(await first.ask(() => window.gemtd.guide.mode()), 'spiral')
+      // Spiral is chosen already, starts active and the first-run line is gone afterwards.
+      const mode = () => first.ask(() => window.gemtd.guide.mode())
+      assert.equal(await mode(), 'spiral')
+      assert.equal(await page.locator('#start-guide button[data-guide="spiral"]').getAttribute('aria-pressed'), 'true')
       await page.fill('#seed', '7')
       await page.click('#play')
       assert.equal(await first.ask(() => window.gemtd.guide.visible()), true)
       await page.click('#restart')
       await page.click('#ask button:has-text("Start screen")')
       assert.equal(await page.locator('#start-guide').isVisible(), false, 'first-run line should not show after a run has begun')
+      // Switched off, it stays off in the next run and on the next visit.
+      await page.click('#play')
+      await page.keyboard.press('g')
+      await page.keyboard.press('g')
+      assert.equal(await mode(), 'off')
+      await first.ask(() => window.gemtd.begin(8, 0))
+      assert.equal(await mode(), 'off')
+      await page.reload()
+      await page.waitForFunction(() => window.gemtd)
+      assert.equal(await mode(), 'off')
     }
 
     // 2. Main board tests at 1600x900: off state draws nothing, G & button cycle, snapping & building 5 pieces, wave hiding, blocked & leg-closing skips.
     const game = await open({ query: '?seed=12&difficulty=0' })
     const { page } = game
 
-    // Default off state draws nothing.
+    // Switched off, it draws nothing.
     assert.equal(await game.ask(() => window.gemtd.guide.mode()), 'off')
     assert.equal(await game.ask(() => window.gemtd.guide.visible()), false)
     assert.equal(await game.ask(() => document.getElementById('guide').hidden), true)

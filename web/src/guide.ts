@@ -28,7 +28,7 @@ const canvas = $<HTMLCanvasElement>('guide')
 const ctx = canvas.getContext('2d')!
 
 function recallMode(): GuideMode {
-  const saved = recall<string>('guide', 'off')
+  const saved = recall<string>('guide', 'spiral')
   return ORDER.includes(saved as GuideMode) ? (saved as GuideMode) : 'off'
 }
 

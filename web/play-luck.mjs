@@ -41,7 +41,7 @@ export const lucky = ({ cellOf, placeHand, SMALL }) => {
   return {
     /** A new run buys better chances by itself, until that is switched off: then the next ones don't either. */
     async autocastDefault(open) {
-      const game = await open({ query: '?seed=5&difficulty=0', autocast: true })
+      const game = await open({ query: '?seed=5&difficulty=0', fresh: true })
       const { page } = game
       const on = () => game.ask(() => window.gemtd.state().autoRaise)
       const begin = (seed) => game.ask((seed) => window.gemtd.begin(seed, 0), seed)

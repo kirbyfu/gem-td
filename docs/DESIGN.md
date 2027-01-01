@@ -152,7 +152,7 @@ route and coverage work, and nothing can be changed or touch a run in progress.
 - Pointing at a waystone shows the leg that leaves it in full with its length, and the rest faint. A click pins it.
 - While placing, preview the *new* route and the change in length ("+14") before the click.
 - **Coverage view** (hold Alt): tint the route by expected damage per second, so holes are obvious.
-- **Maze guide** (G or the header button): cycles Off, Spiral and Zigzag templates encapsulating waystones 1, 3 and 5 so six of the eight legs walk the maze. Ghost outlines lie on the ground with the next five numbered 1 to 5; done spots clear, blocked or leg-closing spots step back, and clicks within half a tile snap while placing. Hidden during waves and while viewing finished runs from History; remembered in settings and offered on the first run ever.
+- **Maze guide** (G or the header button): on with Spiral from the first visit, and as the player last left it after that; cycles Off, Spiral and Zigzag templates encapsulating waystones 1, 3 and 5 so six of the eight legs walk the maze. Ghost outlines lie on the ground with the next five numbered 1 to 5; done spots clear, blocked or leg-closing spots step back, and clicks within half a tile snap while placing. Hidden during waves and while viewing finished runs from History; remembered in settings and offered on the first run ever.
 - **Leak report** after each wave: markers where leaked units took their last damage, plus health remaining.
 
 ## Fixing what players complained about in SC2
