@@ -122,7 +122,7 @@ async function first() {
     ['finger on a speed button', true, (game) => game.button('[data-speed="2"]')],
     ['mouse on Enable sound, then a gem', false, async (game) => { await game.button('#mute'); await game.place() }],
     ['finger on Enable sound, then a gem', true, async (game) => { await game.button('#mute'); await game.place() }],
-    ['keyboard', false, (game) => game.page.keyboard.press('u')],
+    ['keyboard', false, (game) => game.page.keyboard.press('c')],
   ]
   for (const [name, touch, act] of firsts) {
     const game = await open(touch)
@@ -162,8 +162,8 @@ async function round() {
     const { sim, view } = window.gemtd
     return view.project(sim.cells().findIndex((cell) => (cell & 63) === 2))
   })()`))
-  await heard('keeping a gem', () => game.page.keyboard.press('k'))
-  await heard('removing a rock', () => game.page.keyboard.press('x').then(async () => game.press(await game.ask(`(() => {
+  await heard('keeping a gem', () => game.page.keyboard.press(' '))
+  await heard('removing a rock', () => game.page.keyboard.press('d').then(async () => game.press(await game.ask(`(() => {
     const { sim, view } = window.gemtd
     return view.project(sim.cells().findIndex((cell) => (cell & 63) === 1))
   })()`))))
@@ -181,7 +181,7 @@ async function round() {
     return all.slice(0, 4).map(({ theme }) => theme).join() + (all[4].danger > 0 && mood().danger === 0)
   })()`)
   check(told === 'boss,finale,won,losttrue', `and later of ${told.replace('true', '')} and few lives`)
-  await heard('a refused command', () => game.page.keyboard.press('k').then(() => game.page.keyboard.press('u')).then(() => game.page.keyboard.press('u')))
+  await heard('a refused command', () => game.page.keyboard.press('c').then(() => game.page.keyboard.press('c')))
   await game.close()
 }
 

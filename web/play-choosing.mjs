@@ -191,6 +191,9 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
 
       // Select the drafted Flawed Ruby and hover Downgrade: shows Chipped Ruby as result, counting Chipped Ruby itself as lit.
       await game.click(HAND[0])
+      // The panel says it all now, so the card mustn't lie over its buttons.
+      await page.waitForTimeout(220)
+      assert.equal(await cardBox(), null)
       // No action button's text may collide with its hotkey label.
       const kbdOverlap = await game.ask(() => {
         const hits = []
