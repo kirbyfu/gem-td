@@ -24,7 +24,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { code: 'KeyS', shift: false, label: 'S', about: 'Forget target focus', action: 'unfocus' },
   { code: 'KeyD', shift: false, label: 'D', about: 'Remove selected rocks, or rock tool', action: 'rocks' },
   { code: 'KeyC', shift: false, label: 'C', about: 'Better chances or luck', action: 'chances' },
-  { code: 'KeyC', shift: true, label: 'Shift+C', about: 'Auto-buy chances', action: 'autoRaise' },
+  { code: 'KeyC', shift: true, label: 'Shift+C', about: 'Autocast of better chances', action: 'autoRaise' },
   { code: 'KeyV', shift: false, label: 'V', about: 'Recipe book', action: 'book' },
   { code: 'KeyT', shift: false, label: 'T', about: 'Show or hide route', action: 'route' },
   { code: 'KeyZ', shift: false, label: 'Z', about: 'Pause', action: 'pause' },
@@ -43,6 +43,6 @@ export const MOUSE_CONTROLS: readonly [string, string][] = [
   ['Shift+click', 'Add or remove from selection'],
   ['Double-click', 'All of kind on screen'],
   ['Ctrl+click', 'All of kind on board'],
-  ['Right-click', 'Remove rocks, focus target, or auto-buy chances'],
+  ['Right-click', 'Remove rocks, focus target, or autocast chances'],
   ['Middle-drag / Wheel', 'Pan / zoom'],
 ]

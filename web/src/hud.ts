@@ -42,7 +42,9 @@ export function drawStats(): void {
   $('lives').classList.toggle('low', state.lives <= state.fullLives / 3)
   stat('gold', state.gold, number(state.gold))
   stat('route', Math.round(state.length / 10))
-  $('level').toggleAttribute('disabled', !canRaise() && !(game.autoRaise && raisePrice() > 0))
+  const level = $('level')
+  level.toggleAttribute('disabled', raisePrice() === 0 || ended())
+  level.classList.toggle('poor', !canRaise() && raisePrice() > 0)
   $('dev-run').hidden = !state.dev
   $('slate-run').hidden = !withSlates()
   const score = $('score')
@@ -155,9 +157,9 @@ function drawTools(): void {
   const level = $<HTMLButtonElement>('level')
   const { luck, luckPrice } = state
   const more = raisePrice() > 0
-  const auto = game.autoRaise && more
-  const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}" title="Auto-buy when affordable">Auto</span>` : ''
-  const autoTip = auto ? ' Auto-buy is on (right-click or Shift+C to turn off).' : more ? ' Right-click or Shift+C to auto-buy when you have the gold.' : ''
+  const auto = state.autoRaise && more
+  const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}" title="Autocast: spend all gold on chances after each wave">Auto</span>` : ''
+  const autoTip = auto ? ' Autocast is on: all gold goes into chances after each wave, before the next draft. Right-click or Shift+C turns it off.' : more ? ' Right-click or Shift+C: autocast, which spends all gold on chances after each wave, before the next draft.' : ''
   if (price > 0) {
     level.innerHTML = `<span class="label">Better chances · ${price} gold</span>${autoSwitch}<kbd>C</kbd>`
     level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Brings Lucky Chance' : ''}.${autoTip}`
@@ -166,8 +168,6 @@ function drawTools(): void {
     level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} per gem instead of ${luckOf(luck)}.${autoTip}` : ''
   }
   level.classList.toggle('autocast', auto)
-  level.classList.toggle('poor', !canRaise() && more)
-  level.disabled = !canRaise() && !auto
   $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>${luck > 0 ? `<p>Luck ${luck} of ${sim.luck(luck).levels - 1}: ${luckOf(luck)}</p>` : ''}`
 }
 /** Shows the shapes of the tiers: the diamond, which has the least colour. */
@@ -220,12 +220,9 @@ export function setAuto(value: boolean): void {
 
 /** Toggles autocast of better chances (right-click or Shift+C). */
 export function setAutoRaise(value: boolean): void {
-  // MERGE: connect to sim's "auto raise" command (arg 1/0) and state flag here.
-  if (raisePrice() === 0 && value) return
-  if (value === game.autoRaise) return
-  game.autoRaise = value
-  play.click()
-  drawTools()
+  // At the top there is nothing left to buy.
+  if (raisePrice() === 0 || value === game.state.autoRaise) return
+  if (command(Command.AutoRaise, 0, Number(value))) play.click()
 }
 
 /** Buys the next level of the chances, and after the last of luck. */
@@ -243,13 +240,13 @@ for (const one of document.querySelectorAll<HTMLElement>('[data-speed]')) one.on
 $('level').onclick = (event) => {
   if ((event.target as Element | null)?.closest('.auto-switch')) {
     event.stopPropagation()
-    return setAutoRaise(!game.autoRaise)
+    return setAutoRaise(!game.state.autoRaise)
   }
   raiseChances()
 }
 $('level').oncontextmenu = (event) => {
   event.preventDefault()
-  setAutoRaise(!game.autoRaise)
+  setAutoRaise(!game.state.autoRaise)
 }
 $('main').onclick = runMain
 $('rocks').onclick = () => setRemoving(!game.removing)
@@ -259,7 +256,6 @@ on('start', () => {
   shown.clear()
   lastDraft = undefined
   improvedUntil.clear()
-  game.autoRaise = false
   drawSwitches()
 })
 on('refresh', () => {

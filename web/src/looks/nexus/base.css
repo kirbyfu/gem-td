@@ -184,7 +184,7 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #hand .gem b { font: 600 14.5px/1.15 var(--sans); min-width: 0; overflow-wrap: break-word; }
 #hand .gem em { margin-top: 2px; font: 600 12px/1.15 var(--sans); color: var(--good); min-width: 0; overflow-wrap: break-word; }
 #hand .gem em .named { display: inline; white-space: normal; }
-#hand .gem em .icon { width: 18px; height: 18px; margin: -5px 2px -4px 0; }
+#hand .gem em .icon { display: none; }
 #hand .better b { font-size: 13.5px; line-height: 1.1; }
 #hand .gem:hover:not(:disabled) { translate: 0 -5px; background-color: transparent; box-shadow: var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent), 0 14px 26px rgb(0 0 0 / 65%); filter: brightness(1.12); }
 #hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
@@ -206,7 +206,6 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
   #hand .gem b { font-size: 13px; line-height: 1.1; }
   #hand .better b { font-size: 12px; }
   #hand .gem em { font-size: 11px; line-height: 1.1; letter-spacing: -0.01em; }
-  #hand .gem em .icon { display: none; }
 }
 @container hand (max-width: 640px) {
   #hand .gem { --stone: 40px; padding: 2px 4px 2px 40px; }

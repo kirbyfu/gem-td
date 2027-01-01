@@ -150,7 +150,10 @@ test "gems that don't belong together, older gems, one twice and the wrong time 
     assert sim.craft.keep(mut g, spot(0)) == .Ok && g.towers.len() == 1
     assert sim.run_make(mut g, 12, two, 0) == .NoTower
     let h = new()
-    assert sim.run_make(mut h, 12, two, 0) == .WrongPhase
+    h.hand = hand_for(0, 0)
+    for i in 0..4 { assert sim.game.place(mut h, spot(i)) == .Ok }
+    assert sim.run_make(mut h, 12, two, 0) == .WrongPhase && h.phase == .Draft && h.placed == 4
+    assert sim.choice.offers(h, two).len() == 0 && !makes_any(h, pool(h), spot(0))
 }
 
 test "four gems of one draft make a combined slate at once" {
@@ -176,8 +179,8 @@ test "one gem is offered every slate it can go into, with the others that takes"
     assert kinds[HOLD] && kinds[ANCIENT] && !kinds[AIR]
 }
 
-test "two stored slates combine at the first, any time but in the draft, without a rock" {
-    for phase in [sim.game.Phase.Choose, .Ready, .Wave] {
+test "two stored slates combine at the first, at any time until the run is over, without a rock" {
+    for phase in [sim.game.Phase.Draft, .Choose, .Ready, .Wave] {
         let g = new()
         g.phase = phase
         let a = add(mut g, tile(5, 20), HOLD)
@@ -197,6 +200,7 @@ test "two stored slates combine at the first, any time but in the draft, without
     let _ = add(mut g, tile(5, 20), HOLD)
     let _ = add(mut g, tile(9, 20), AIR)
     let two: [u32; 2] = [tile(5, 20).to_u32(), tile(9, 20).to_u32()]
+    g.phase = .Lost
     assert sim.run_make(mut g, 12, two, 2) == .WrongPhase
 }
 

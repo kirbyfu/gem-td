@@ -18,12 +18,21 @@ use(look.sound)
 export const NO_BRUSH = -1
 export const ERASER = -2
 
+/** Final state of a finished run from history, overlaid onto `game.state` while its board is being inspected. */
+export interface Viewing {
+  id: string; at: number; seed: number; mode: number; difficulty: number; options: number
+  phase: number; wave: number; waves: number; number: number; numbers: number
+  lives: number; gold: number; kills: number; score: number; luck: number; dev: boolean; endless: boolean
+}
+
 export const game = {
   seed: 0,
   mode: 0,
   difficulty: 1,
   /** Bits of `Option` that the run began with. */
   options: 0,
+  /** Set while inspecting a past run's final board; nothing can be changed then. */
+  viewing: undefined as Viewing | undefined,
   /** What the simulation said after the last command or tick. */
   state: sim.state() as State,
   cells: sim.cells(),
@@ -35,8 +44,6 @@ export const game = {
   pace: 1,
   /** Whether waves start by themselves. */
   auto: false,
-  /** Whether better chances are bought automatically when affordable. */
-  autoRaise: false,
   /** Whether the tool for removing rocks is on. */
   removing: false,
   /** The anchor of the slate that is being moved, or -1. */
@@ -60,14 +67,14 @@ export const building = (): boolean => game.state.phase < Phase.Wave
 export const ended = (): boolean => game.state.phase >= Phase.Over
 export const at = (cell: number): number => (cell >= 0 ? game.cells[cell]! : 0)
 /** What a round is called: a wave by its number, the boss, or the finale. */
-export function roundName(round: number): string {
+export function roundName(round: number, waves = game.state.waves): string {
   const { boss, number } = sim.wave(round)
-  return !boss ? `wave ${number}` : round > game.state.waves ? 'the finale' : 'the boss'
+  return !boss ? `wave ${number}` : round > waves ? 'the finale' : 'the boss'
 }
 /** The same as the start of a sentence. */
-export const RoundName = (round: number): string => roundName(round).replace(/^./, (letter) => letter.toUpperCase())
+export const RoundName = (round: number, waves = game.state.waves): string => roundName(round, waves).replace(/^./, (letter) => letter.toUpperCase())
 /** The same where there is little room. */
-export const roundMark = (round: number): string => roundName(round).replace('wave ', '').replace('the b', 'B').replace('the f', 'F')
+export const roundMark = (round: number, waves = game.state.waves): string => roundName(round, waves).replace('wave ', '').replace('the b', 'B').replace('the f', 'F')
 /** Whether slates are part of this run. */
 export const withSlates = (): boolean => (game.options & Option.Slates) !== 0
 export const isSlate = (anchor: number): boolean => view.slates.all.has(anchor)
@@ -85,8 +92,20 @@ export const brushing = (): boolean => game.brush !== NO_BRUSH && building()
 /** The dev command that the tool stands for. */
 export const brushCommand = (): number => (game.brush === ERASER ? Dev.Erase : Dev.Put)
 
+interface Parked {
+  seed: number; mode: number; difficulty: number; options: number
+  speed: number; pace: number; auto: boolean; removing: boolean; moving: number; brush: number; coverage: boolean; blocked: number
+  focusX: number; focusZ: number; distance: number
+}
+let parked: Parked | undefined
+let switching = false
+/** True while putting back a parked live run after leaving history, so storage ignores the refresh. */
+export const restoringView = (): boolean => switching
+
 /** Begins a run. `fill` may put something in it before it shows. */
 export function startRun(seed: number, difficulty: number, mode = 0, options = 0, fill?: () => void): void {
+  parked = undefined
+  game.viewing = undefined
   tell('leave')
   Object.assign(game, { seed, mode, difficulty, options, removing: false, moving: -1 })
   sim.start(seed, mode, difficulty, options)
@@ -98,11 +117,61 @@ export function startRun(seed: number, difficulty: number, mode = 0, options = 0
   refresh()
 }
 
+/** Shows a history record's rebuilt board in a run of its own, keeping any active run parked untouched. */
+export function enterView(entry: Viewing, fill: () => void): void {
+  if (!parked) {
+    parked = {
+      seed: game.seed, mode: game.mode, difficulty: game.difficulty, options: game.options,
+      speed: game.speed, pace: game.pace, auto: game.auto, removing: game.removing, moving: game.moving, brush: game.brush, coverage: game.coverage, blocked: game.blocked,
+      focusX: view.focus.x, focusZ: view.focus.z, distance: view.distance,
+    }
+  }
+  game.viewing = entry
+  Object.assign(game, { seed: entry.seed, mode: entry.mode, difficulty: entry.difficulty, options: entry.options, removing: false, moving: -1, brush: NO_BRUSH, coverage: false, blocked: -1 })
+  sim.enterPreview(entry.seed, entry.mode, entry.difficulty, entry.options)
+  fill()
+  sim.takeEvents()
+  view.reset()
+  refresh()
+}
+
+/** Closes the history board and restores the parked active run untouched. */
+export function leaveView(): boolean {
+  if (!parked) return false
+  const back = parked
+  parked = undefined
+  game.viewing = undefined
+  switching = true
+  try {
+    sim.leavePreview()
+    Object.assign(game, {
+      seed: back.seed, mode: back.mode, difficulty: back.difficulty, options: back.options,
+      speed: back.speed, pace: back.pace, auto: back.auto, removing: back.removing, moving: back.moving, brush: back.brush, coverage: back.coverage, blocked: back.blocked,
+    })
+    view.reset()
+    view.focus.set(back.focusX, 0, back.focusZ)
+    view.distance = back.distance
+    view.aim()
+    refresh()
+  } finally {
+    switching = false
+  }
+  return true
+}
+
 /** Reads everything again, after a command or a change of phase. */
 export function refresh(): void {
   game.state = sim.state()
+  if (game.viewing) {
+    const { phase, wave, waves, number, numbers, lives, gold, kills, score, dev, endless, luck } = game.viewing
+    game.state = { ...game.state, phase, wave, waves, number, numbers, lives, gold, kills, score, dev, endless, luck, levelPrice: 0, luckPrice: 0, placed: 0 }
+  }
   game.drafted = game.state.drafted.filter((anchor) => anchor !== NONE)
   game.cells = sim.cells()
+  if (game.viewing) {
+    // Strip the "ready to combine" bit: nothing can be made on a finished board.
+    for (let i = 0; i < game.cells.length; i++) game.cells[i]! &= ~65536
+  }
   sim.readTowers()
   sim.readMoving()
   if (!building()) game.removing = false
@@ -127,11 +196,11 @@ export function advance(count: number): void {
 }
 
 /** Sends a command, shows what came of it, and answers whether it was allowed. */
-export const command = (kind: number, cell = 0, arg = 0): boolean => settle(sim.command(kind, cell, arg))
+export const command = (kind: number, cell = 0, arg = 0): boolean => (!game.viewing && settle(sim.command(kind, cell, arg)))
 /** Makes something out of exactly these gems. The first becomes the result. */
-export const makeFrom = (kind: number, cells: readonly number[], arg = 0): boolean => settle(sim.make(kind, cells, arg))
+export const makeFrom = (kind: number, cells: readonly number[], arg = 0): boolean => (!game.viewing && settle(sim.make(kind, cells, arg)))
 /** The same for a command of the dev mode. Send them with `dev` in dev.ts. */
-export const devCommand = (kind: number, cell = 0, arg = 0): boolean => settle(sim.dev(kind, cell, arg))
+export const devCommand = (kind: number, cell = 0, arg = 0): boolean => (!game.viewing && settle(sim.dev(kind, cell, arg)))
 
 function settle(code: number): boolean {
   if (code !== 0) {
@@ -144,6 +213,7 @@ function settle(code: number): boolean {
 
 /** Sends the same command for several gems. It is refused only if none of them could do it. */
 export function commandAll(kind: number, cells: readonly number[], arg = 0): boolean {
+  if (game.viewing) return false
   const codes = cells.map((cell) => sim.command(kind, cell, arg))
   if (codes.every((code) => code !== 0)) {
     if (codes.length > 0) refuse(codes[0]!)

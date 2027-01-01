@@ -88,3 +88,13 @@ header h1 { display: none; }
 .lucky b { translate: -50% -100%; font-size: 30px; }
 /* What the pointer is on must not move away when the text over it grows. */
 #dev-tool { height: 110px; overflow: hidden; }
+#history { display: flex; flex-direction: column; max-height: calc(100% - 24px); }
+.history-head { display: flex; justify-content: space-between; align-items: center; }
+.history-head .close { position: static; }
+.history-list { list-style: none; padding: 0; overflow-y: auto; display: grid; gap: 4px; margin: 8px 0; }
+.history-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.history-list .entry { display: flex; align-items: center; gap: 10px; text-align: left; }
+.history-list .meta { display: flex; gap: 6px; margin-right: auto; }
+#history-bar { display: flex; align-items: center; gap: 8px; padding: 3px 8px; background: #111; border: 1px solid #666; }
+#hud.viewing :is(#controls .joined, #auto, #restart, #report, #leaks, #dev) { display: none !important; }
+#hud.viewing #round > :not(#main) { display: none !important; }

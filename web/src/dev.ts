@@ -24,6 +24,7 @@ on('refresh', () => {
 
 /** Sends a dev command. Behind the start screen it goes to a new run. */
 export function dev(kind: number, cell = 0, arg = 0): boolean {
+  if (game.viewing) return false
   if (waiting()) leave()
   if (!devCommand(kind, cell, arg)) return false
   follow(kind)

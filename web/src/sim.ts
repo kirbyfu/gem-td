@@ -26,6 +26,8 @@ export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 
 export const Command = {
   Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11, Slate: 12, Move: 13,
   RaiseLuck: 14, Wish: 15,
+  /** Switches with `arg` 1 or 0 whether the end of a wave buys better chances and luck by itself. */
+  AutoRaise: 16,
 } as const
 /** What a run can be begun with, as bits. */
 export const Option = { Slates: 1 } as const
@@ -34,7 +36,7 @@ export const Event = {
   Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
   WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
   Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Nova: 25,
-  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32, LuckRaised: 33, Wished: 34, Lucky: 35,
+  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32, LuckRaised: 33, Wished: 34, Lucky: 35, Improved: 36,
 } as const
 /** Bits of a creature's effects. */
 export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, Weakened: 16, Marked: 32, Lifted: 64 } as const
@@ -60,6 +62,8 @@ export interface State {
   luck: number; luckPrice: number
   /** The type wished for in this draft, or `NONE`; whether a gem has become it; and the answer code to a wish now. */
   wish: number; lucky: boolean; wishAnswer: number
+  /** Whether the end of a wave buys better chances and luck by itself. */
+  autoRaise: boolean
 }
 /** What was counted in a run, in the places that sim/stats.blood lists. */
 export interface Stats {
@@ -244,6 +248,21 @@ const STATS = 177
 const STATS_WAVES = 21
 const PER_WAVE = 3
 
+/** Turns the flat array of `sim_stats` (or a trimmed copy from a save) into structured run statistics. */
+export function statsFromCounts(s: readonly number[]): Stats {
+  const at = (i: number): number => s[i] ?? 0
+  const top = (i: number): Top => ({ damage: at(i), kind: at(i + 1), wave: at(i + 2) })
+  return {
+    since: at(0), start: at(1), killGold: at(2), waveGold: at(3), foundGold: at(4), onChances: at(5), onUpgrades: at(6),
+    placed: at(7), combined: at(8), specials: at(9), slates: at(10), upgrades: at(11), ticks: at(12), route: at(13), routeWave: at(14),
+    hit: top(15), crit: top(18),
+    waves: Array.from({ length: (STATS - STATS_WAVES) / PER_WAVE }, (_, i) => {
+      const base = STATS_WAVES + i * PER_WAVE
+      return { gold: at(base), lives: at(base + 1), through: at(base + 2) }
+    }),
+  }
+}
+
 export class Sim {
   /** Filled by `readTowers`, `readMoving` and `takeEvents`. */
   towers!: Float32Array
@@ -264,6 +283,8 @@ export class Sim {
 
   private readonly wasm: Exports
   private run: bigint
+  /** The active run while a history board is rebuilt on a separate handle. */
+  private parked: bigint | undefined
   private readonly u32: Shared<Uint32Array>
   /** Anchors that go in. */
   private readonly chosen: Shared<Uint32Array>
@@ -307,9 +328,33 @@ export class Sim {
 
   /** Begins another run. */
   start(seed: number, mode: number, difficulty: number, options = 0): void {
+    if (this.parked !== undefined) {
+      this.wasm.sim_free(this.parked)
+      this.parked = undefined
+    }
     this.wasm.sim_free(this.run)
     this.run = this.wasm.sim_new(seed, mode, difficulty, options)
     this.takeEvents()
+    this.readTowers()
+    this.readMoving()
+  }
+
+  /** Opens a separate run handle (for viewing history) while keeping the active run untouched. */
+  enterPreview(seed: number, mode: number, difficulty: number, options = 0): void {
+    if (this.parked === undefined) this.parked = this.run
+    else this.wasm.sim_free(this.run)
+    this.run = this.wasm.sim_new(seed, mode, difficulty, options)
+    this.takeEvents()
+    this.readTowers()
+    this.readMoving()
+  }
+
+  /** Closes the preview handle and puts back the parked active run untouched. */
+  leavePreview(): void {
+    if (this.parked === undefined) return
+    this.wasm.sim_free(this.run)
+    this.run = this.parked
+    this.parked = undefined
     this.readTowers()
     this.readMoving()
   }
@@ -338,7 +383,7 @@ export class Sim {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
       mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!, number: s[29]!, numbers: s[30]!,
-      luck: s[31]!, luckPrice: s[32]!, wish: s[33]!, lucky: s[34] === 1, wishAnswer: s[35]!,
+      luck: s[31]!, luckPrice: s[32]!, wish: s[33]!, lucky: s[34] === 1, wishAnswer: s[35]!, autoRaise: s[36] === 1,
     }
   }
 
@@ -348,19 +393,7 @@ export class Sim {
     return Array.from(this.u32.view.subarray(0, STATS))
   }
 
-  stats(): Stats {
-    const s = this.counts()
-    const top = (at: number): Top => ({ damage: s[at]!, kind: s[at + 1]!, wave: s[at + 2]! })
-    return {
-      since: s[0]!, start: s[1]!, killGold: s[2]!, waveGold: s[3]!, foundGold: s[4]!, onChances: s[5]!, onUpgrades: s[6]!,
-      placed: s[7]!, combined: s[8]!, specials: s[9]!, slates: s[10]!, upgrades: s[11]!, ticks: s[12]!, route: s[13]!, routeWave: s[14]!,
-      hit: top(15), crit: top(18),
-      waves: Array.from({ length: (STATS - STATS_WAVES) / PER_WAVE }, (_, i) => {
-        const at = STATS_WAVES + i * PER_WAVE
-        return { gold: s[at]!, lives: s[at + 1]!, through: s[at + 2]! }
-      }),
-    }
-  }
+  stats(): Stats { return statsFromCounts(this.counts()) }
 
   /** The damage behind the score. */
   scored(): number {
@@ -461,7 +494,8 @@ export class Sim {
   /** Whether a slate of a kind may lie on a place, one that is there now left out: 0, or why not. */
   lay(kind: number, cell: number, without = NONE): number { return this.wasm.sim_lay(this.run, kind, cell, without) >>> 0 }
 
-  /** Per recipe, a bit for each ingredient there is and bit 7 when all are. For one that takes any types, from bit 8 on one for each type there is. */
+  /** Per recipe, a bit for each ingredient there is, gems of this draft too, and bit 7 when it can be made now: while drafting of towers alone,
+      so all ingredients without bit 7 means after placing. For one that takes any types, from bit 8 on one for each type there is. */
   recipeState(): number[] {
     const count = this.wasm.sim_recipe_state(this.run, this.u32.at, this.u32.length)
     return Array.from(this.u32.view.subarray(0, count))

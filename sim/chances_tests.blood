@@ -1,0 +1,229 @@
+namespace sim.game
+
+/// Places the gems still in hand, keeps the first and fights the wave without a loss.
+priv fn finish_round(mut g: Game, row: u64) {
+    for i in g.placed..sim.content.HAND { assert place(mut g, tile(20 + i, row)) == .Ok }
+    assert sim.craft.keep(mut g, g.drafted[0]) == .Ok && start_wave(mut g) == .Ok
+    assert sim.dev.win(mut g) == .Ok
+}
+
+/// Buys so many levels, whatever they cost.
+priv fn buy(mut g: Game, levels: u64) {
+    for _ in 0..levels {
+        g.gold += sim.content.CHANCES[g.level].price
+        assert raise_chances(mut g) == .Ok
+    }
+}
+
+priv fn quality(kind: u64) -> u64 { kind % sim.content.QUALITIES }
+
+test "no roll brings less at a higher level, for every pair of levels" {
+    for low in 0..sim.content.CHANCES.len() {
+        for high in low + 1..sim.content.CHANCES.len() {
+            for rolled in 0u32..100 { assert quality_of(high, rolled) >= quality_of(low, rolled) }
+        }
+    }
+}
+
+test "chances bought before the first gem make the hand that they would have dealt" {
+    for seed in 1u32..40 {
+        for round in [1u32, 2, 17] {
+            for level in 1..sim.content.CHANCES.len() {
+                let g = Game.new(seed, 0, 1, 0)
+                assert sim.dev.draft(mut g, round) == .Ok
+                let before = g.draft_rng
+                buy(mut g, level)
+                let dealt = Game.new(seed, 0, 1, 0)
+                assert sim.dev.set_level(mut dealt, level) == .Ok && sim.dev.draft(mut dealt, round) == .Ok
+                assert g.hand == dealt.hand && g.draft_rng == before && dealt.draft_rng == before
+            }
+        }
+    }
+}
+
+test "only gems still in hand get better, keep their type, and are told one by one" {
+    let improved: u64 = 0
+    for seed in 1u32..60 {
+        for placed in 0..5 {
+            let g = Game.new(seed, 0, 1, 0)
+            for i in 0..placed { assert place(mut g, tile(20 + i, 28)) == .Ok }
+            let old = g.hand
+            g.gold = 20
+            g.events.clear()
+            assert raise_chances(mut g) == .Ok && g.gold == 0 && g.phase == .Draft && g.placed == placed
+            let at = EVENT_SIZE
+            assert g.events[0] == CHANCES_RAISED.to_f32()
+            for i in 0..sim.content.HAND {
+                assert g.hand[i] / sim.content.QUALITIES == old[i] / sim.content.QUALITIES && g.hand[i] >= old[i]
+                if i < placed { assert g.hand[i] == old[i] && g.kinds[g.drafted[i]] == old[i] }
+                if g.hand[i] == old[i] { continue }
+                improved += 1
+                assert g.events[at] == IMPROVED.to_f32() && g.events[at + 1] == g.hand[i].to_f32()
+                assert g.events[at + 6] == old[i].to_f32() && g.events[at + 7] == i.to_f32()
+                at += EVENT_SIZE
+            }
+            assert g.events.len() == at
+        }
+    }
+    assert improved > 0
+}
+
+test "chances bought when the hand is placed, before or in a wave only count for the next hand" {
+    for when in 0..3 {
+        let g = Game.new(4, 0, 1, 0)
+        for i in 0..5 { assert place(mut g, tile(20 + i, 28)) == .Ok }
+        let old = g.hand
+        if when > 0 { assert sim.craft.keep(mut g, tile(20, 28)) == .Ok }
+        if when > 1 { assert start_wave(mut g) == .Ok }
+        let towers = g.towers.len()
+        buy(mut g, 8)
+        assert g.hand == old && count(g, IMPROVED) == 0 && g.towers.len() == towers
+        if when == 0 {
+            for i in 0..5 { assert g.kinds[tile(20 + i, 28)] == old[i] }
+        } else { assert g.towers[0].kind == old[0] }
+        let next = Game.new(4, 0, 1, 0)
+        assert sim.dev.set_level(mut next, 8) == .Ok && sim.dev.draft(mut next, 2) == .Ok
+        if when == 0 { assert sim.craft.keep(mut g, tile(20, 28)) == .Ok }
+        if when < 2 { assert start_wave(mut g) == .Ok }
+        assert sim.dev.win(mut g) == .Ok && g.hand == next.hand
+    }
+}
+
+test "when chances are bought changes no later hand" {
+    let early = Game.new(9, 0, 1, 0)
+    let late = Game.new(9, 0, 1, 0)
+    for round in 0..6u64 {
+        buy(mut early, 1)
+        assert place(mut early, tile(20, 10 + round)) == .Ok && place(mut late, tile(20, 10 + round)) == .Ok
+        finish_round(mut early, 10 + round)
+        buy(mut late, 1)
+        finish_round(mut late, 10 + round)
+        // The last purchase came before its second gem, so the next hands are dealt alike.
+        assert early.hand == late.hand && early.draft_rng == late.draft_rng && early.combat_rng == late.combat_rng
+    }
+}
+
+test "a hand that was put away and built again improves as it would have" {
+    for seed in 1u32..30 {
+        let g = Game.new(seed, 0, 1, 0)
+        finish_round(mut g, 28)
+        buy(mut g, 2)
+        assert place(mut g, tile(20, 20)) == .Ok && place(mut g, tile(21, 20)) == .Ok
+        // As `restore` in the page does it.
+        let other = Game.new(seed, 0, 1, 0)
+        assert sim.dev.draft(mut other, 2) == .Ok && sim.dev.set_level(mut other, g.level) == .Ok
+        for i in 0..5 { assert sim.dev.set_hand(mut other, i, g.hand[i]) == .Ok }
+        assert place(mut other, tile(20, 20)) == .Ok && place(mut other, tile(21, 20)) == .Ok
+        let numbers: Vec<f64> = []
+        for i in 0..sim.resume.count(g) { numbers.push(sim.resume.carried(g, i)) }
+        assert sim.resume.resume(mut other, numbers, false) == .Ok && other.hand == g.hand
+        buy(mut g, 6)
+        buy(mut other, 6)
+        assert other.hand == g.hand
+    }
+}
+
+test "what the dev mode has put in the hand never gets worse, and its own level leaves the hand alone" {
+    for seed in 1u32..40 {
+        let g = Game.new(seed, 0, 1, 0)
+        let old = g.hand
+        assert sim.dev.set_level(mut g, 7) == .Ok && g.hand == old
+        for i in 0..5 { assert sim.dev.set_hand(mut g, i, 7 * sim.content.QUALITIES + i) == .Ok }
+        buy(mut g, 1)
+        for i in 0..5 { assert g.hand[i] / sim.content.QUALITIES == 7 && quality(g.hand[i]) >= i }
+        assert g.hand[4] == 7 * sim.content.QUALITIES + 4
+    }
+}
+
+test "a wish comes true at the same place whether the best chances were bought in this draft or before it" {
+    for seed in 1u32..80 {
+        let g = Game.new(seed, 0, 1, 0)
+        buy(mut g, 8)
+        let before = Game.new(seed, 0, 1, 0)
+        assert sim.dev.set_level(mut before, 8) == .Ok && sim.dev.draft(mut before, 1) == .Ok
+        g.gold = 125
+        before.gold = 125
+        assert make_wish(mut g, 5) == .Ok && make_wish(mut before, 5) == .Ok
+        for i in 0..5 {
+            assert place(mut g, tile(20 + i, 28)) == .Ok && place(mut before, tile(20 + i, 28)) == .Ok
+            assert g.hand == before.hand && g.lucky == before.lucky
+        }
+    }
+}
+
+test "buying by itself is switched at any time until the run is over, and buys nothing then" {
+    let g = Game.new(1, 0, 1, 0)
+    g.gold = 1000
+    assert !g.auto_raise && set_auto_raise(mut g, 2) == .Unknown && !g.auto_raise
+    assert set_auto_raise(mut g, 1) == .Ok && g.auto_raise && g.gold == 1000 && g.level == 0 && !g.dev
+    for phase in [Phase.Draft, .Choose, .Ready, .Wave] {
+        g.phase = phase
+        assert set_auto_raise(mut g, 0) == .Ok && !g.auto_raise && set_auto_raise(mut g, 1) == .Ok
+    }
+    for phase in [Phase.Over, .Lost] {
+        g.phase = phase
+        assert set_auto_raise(mut g, 0) == .WrongPhase && g.auto_raise
+    }
+    assert g.gold == 1000 && g.events.len() == 0
+}
+
+test "after a wave it buys as often as the gold allows, before the next hand is dealt" {
+    let g = Game.new(3, 0, 1, 0)
+    assert set_auto_raise(mut g, 1) == .Ok
+    // The ten kills of the first wave pay the last ten of 20 + 50.
+    g.gold = 60
+    finish_round(mut g, 28)
+    assert g.level == 2 && g.gold == 0 && g.stats.of[sim.stats.ON_CHANCES] == 70
+    assert count(g, CHANCES_RAISED) == 2 && count(g, IMPROVED) == 0
+    let ended_at: u64 = NONE
+    for i in 0..g.events.len() / EVENT_SIZE {
+        if g.events[i * EVENT_SIZE] == WAVE_ENDED.to_f32() { ended_at = i }
+        if g.events[i * EVENT_SIZE] == CHANCES_RAISED.to_f32() { assert ended_at != NONE }
+    }
+    let dealt = Game.new(3, 0, 1, 0)
+    assert sim.dev.set_level(mut dealt, 2) == .Ok && sim.dev.draft(mut dealt, 2) == .Ok
+    assert g.hand == dealt.hand
+    // Too little is left alone, and switched off it is too.
+    finish_round(mut g, 10)
+    assert g.level == 2 && g.gold > 0 && g.gold < 80
+    assert set_auto_raise(mut g, 0) == .Ok
+    g.gold = 1000
+    finish_round(mut g, 12)
+    assert g.level == 2 && g.gold > 1000
+}
+
+test "it goes on with luck after the best chances, and stops at the top" {
+    let g = Game.new(3, 0, 1, 0)
+    assert set_auto_raise(mut g, 1) == .Ok && sim.dev.set_level(mut g, 7) == .Ok
+    // 230 for the last level of the chances, which brings luck, and 100 for its second.
+    g.gold = 325
+    finish_round(mut g, 28)
+    assert g.level == 8 && g.luck == 2 && g.gold == 5 && count(g, LUCK_RAISED) == 2
+    g.gold = 1000
+    finish_round(mut g, 10)
+    assert g.luck == 3 && g.gold > 850 && g.stats.of[sim.stats.ON_CHANCES] == 480
+    let gold = g.gold
+    finish_round(mut g, 12)
+    assert g.luck == 3 && g.gold > gold && g.wish == NONE
+}
+
+test "it buys nothing when the run ends" {
+    let g = Game.new(3, 0, 1, 0)
+    assert sim.dev.draft(mut g, last_wave(g)) == .Ok && set_auto_raise(mut g, 1) == .Ok
+    g.gold = 1000
+    finish_round(mut g, 28)
+    assert g.phase == .Over && g.level == 0 && g.gold == 1000
+}
+
+test "the host switches it with a command and reads it" {
+    let run = sim.new_game(1, 0, 1, 0)
+    let out: [u32; 37] = [0; 37]
+    sim.read_state(run, mut out)
+    assert out[36] == 0 && sim.command(run, sim.COMMAND_AUTO_RAISE, 0, 1) == 0
+    sim.read_state(run, mut out)
+    assert out[36] == 1 && out[21] == 0
+    assert sim.command(run, sim.COMMAND_AUTO_RAISE, 0, 7) == 255 && sim.command(run, sim.COMMAND_AUTO_RAISE, 0, 0) == 0
+    sim.read_state(run, mut out)
+    assert out[36] == 0
+    sim.free_game(run)
+}

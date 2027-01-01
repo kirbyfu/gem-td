@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 export const PHASE = { DRAFT: 0, CHOOSE: 1, READY: 2, WAVE: 3, OVER: 4, LOST: 5 }
 export const COMMAND = {
   PLACE: 1, KEEP: 2, COMBINE: 3, CLEAR: 4, START: 5, RAISE_CHANCES: 6, DOWNGRADE: 7, SPECIAL: 8, UPGRADE: 9, PRIORITY: 10, FOCUS: 11, SLATE: 12, MOVE: 13,
-  RAISE_LUCK: 14, WISH: 15,
+  RAISE_LUCK: 14, WISH: 15, AUTO_RAISE: 16,
 }
 /** Bits of the options that a run starts with. */
 export const OPTION = { SLATES: 1 }
@@ -118,6 +118,8 @@ export async function load() {
             number: s[29],
             /** Level of Lucky Chance and the price of the next, the type wished for in this draft or `NONE`, whether it came true, and the answer to a wish now. */
             luck: s[31], luckPrice: s[32], wish: s[33], lucky: s[34] === 1, wishAnswer: s[35],
+            /** Whether the end of a wave buys better chances and luck by itself. */
+            autoRaise: s[36] === 1,
           }
         },
         /** What was counted in this run, in the places that sim/stats.blood lists. */
