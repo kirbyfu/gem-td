@@ -74,13 +74,13 @@ export const kinds = ({ placeHand, SMALL }) => ({
 
     // Tools keep the meaning of a click.
     await page.keyboard.press('Escape')
-    await page.keyboard.press('x')
+    await page.keyboard.press('d')
     await press(['Control'], () => game.click(first))
     assert.deepEqual(await selected(), [])
     const rocks = (await game.anchors(1)).length
     await press(['Control'], () => game.click(rock))
     assert.equal((await game.anchors(1)).length, rocks - 1, 'the tool removes with Ctrl too')
-    await page.keyboard.press('x')
+    await page.keyboard.press('d')
 
     // A special that there is only one of, on its own and in a small window, during the wave.
     const cell = perfect.at(-1)
@@ -95,7 +95,6 @@ export const kinds = ({ placeHand, SMALL }) => ({
     await press(['Control'], () => game.click(cell))
     assert.deepEqual(await selected(), [cell])
     assert.equal(await heading(), '1 × Silver')
-    assert.match(await game.text('#panel'), /The only one on the board/)
     await game.shot('kinds-one-720')
     await game.advance(200)
     rubies = await standing(FLAWED_RUBY)

@@ -25,7 +25,7 @@ function chipOf(number: number, group: number[], selected: readonly number[]): H
   const parts = [gems.length > 0 ? `${iconOf(mainKind(gems))}<span>${gems.length}</span>` : '', rocks.length > 0 ? `${ROCK_ICON}<span>${rocks.length}</span>` : '']
   const chip = make('button', 'group', `<b>${number}</b>${parts.join('')}`)
   chip.dataset.group = String(number)
-  chip.title = `Group ${number}: ${countOf(group)}${gems.length > 0 ? `, mostly ${kindName(mainKind(gems))}` : ''}. Click or press ${number}: select it. Twice: go there. Shift-click or Shift+${number}: add what is selected.${rocks.length > 0 ? ' G puts the next gem on its next rock, in the draft.' : ''}`
+  chip.title = `Group ${number}: ${countOf(group)}${gems.length > 0 ? `, mostly ${kindName(mainKind(gems))}` : ''}. Click or press ${number}: select it. Twice: go there. Shift-click or Shift+${number}: add what is selected.${rocks.length > 0 ? ' Space puts the next gem on its next rock, in the draft.' : ''}`
   chip.classList.toggle('on', group.length === selected.length && group.every((anchor) => selected.includes(anchor)))
   chip.onclick = (event) => (event.shiftKey ? setGroup(number, true) : recallGroup(number))
   return chip

@@ -50,8 +50,15 @@ export const lucky = ({ cellOf, SMALL }) => {
       last.free()
       await load(game, save(1, 0, toTop + prices[0] + prices[1], { chances: TOP - 1 }))
       assert.ok(await page.locator('#luck').isHidden())
-      assert.match(await page.locator('#level').getAttribute('title'), /Lucky Chance comes with it/)
-      await page.keyboard.press('u')
+      assert.match(await page.locator('#level').getAttribute('title'), /Lucky Chance/)
+      // Autocast toggle by right-click and Shift+C.
+      await page.click('#level', { button: 'right' })
+      assert.equal(await game.ask(() => window.gemtd.game.autoRaise), true)
+      assert.ok(await page.locator('#level.autocast').isVisible())
+      await page.keyboard.press('Shift+C')
+      assert.equal(await game.ask(() => window.gemtd.game.autoRaise), false)
+      assert.equal(await page.locator('#level.autocast').count(), 0)
+      await page.keyboard.press('c')
       let state = await game.state()
       assert.deepEqual([state.level, state.luck, state.gold], [TOP, 1, prices[0] + prices[1]])
       assert.match(await game.text('#toast'), /Lucky Chance/)
@@ -62,13 +69,16 @@ export const lucky = ({ cellOf, SMALL }) => {
       await page.click('#level')
       assert.equal((await game.state()).luck, 2)
       assert.match(await game.text('#luck'), new RegExp(percent(2)))
-      await page.keyboard.press('u')
+      await page.keyboard.press('c')
       state = await game.state()
       assert.deepEqual([state.luck, state.gold], [LEVELS, 0])
       assert.equal(await game.text('#level'), 'Best chances and luck')
       assert.ok(await page.locator('#level').isDisabled())
-      await page.keyboard.press('u')
+      await page.keyboard.press('c')
       assert.match(await game.text('#toast'), /already at their best/)
+      // When an unplaced gem in hand improves mid-draft, its card flashes `.improved`.
+      await game.ask(() => window.gemtd.dev.send(107, 2, 10))
+      assert.ok(await page.locator('#hand .gem:nth-child(3).improved').isVisible(), 'improved unplaced card must flash')
     },
 
     /** Choosing with the mouse, a refused place, and the gem that comes true. */
@@ -115,7 +125,7 @@ export const lucky = ({ cellOf, SMALL }) => {
       state = await game.state()
       assert.deepEqual(state.hand, dealt.with(1, perfect(RUBY)), 'once a round')
       await game.click(HAND[1])
-      await page.keyboard.press('k')
+      await page.click('#panel button:has-text("Keep")')
       state = await game.state()
       assert.deepEqual([state.phase, state.wish, await game.kind(HAND[1])], [PHASE.READY, NONE, perfect(RUBY)])
       assert.ok(await page.locator('#luck').isHidden())
@@ -177,7 +187,7 @@ export const lucky = ({ cellOf, SMALL }) => {
       await page.waitForTimeout(300)
       await game.shot('luck-none')
       await game.click(HAND[0])
-      await page.keyboard.press('k')
+      await page.click('#panel button:has-text("Keep")')
       assert.equal((await game.state()).wish, NONE)
 
       // One from before there was luck has the level that comes with its chances.

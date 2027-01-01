@@ -37,7 +37,7 @@ export const continuing = ({ cellOf, SMALL }) => {
   const round = async (game, cells) => {
     for (const cell of cells) await game.click(cell)
     await game.click(cells[0])
-    await game.page.keyboard.press('k')
+    await game.page.click('#panel button:has-text("Keep")')
     assert.equal((await game.state()).phase, PHASE.READY)
   }
 
@@ -61,7 +61,7 @@ export const continuing = ({ cellOf, SMALL }) => {
         await page.keyboard.press(`Shift+Digit${number}`)
       }
       await page.click('[data-speed="4"]')
-      await page.keyboard.press('p')
+      await page.keyboard.press('z')
       const before = await whole(game)
       assert.equal(before.state.placed, 3)
       assert.equal(before.state.dev, false)
@@ -101,7 +101,7 @@ export const continuing = ({ cellOf, SMALL }) => {
         assert.equal(run.command(COMMAND.PLACE, cell), 0)
       }
       await game.click(free[1])
-      await page.keyboard.press('k')
+      await page.click('#panel button:has-text("Keep")')
       await page.keyboard.press(' ')
       assert.equal(run.command(COMMAND.KEEP, free[1]), 0)
       run.command(COMMAND.START)
@@ -129,7 +129,7 @@ export const continuing = ({ cellOf, SMALL }) => {
       await game.advance(300)
       assert.ok((await game.state()).alive > 0)
       // From Restart and back it is the same wave, not one from before it.
-      await page.keyboard.press('p')
+      await page.keyboard.press('z')
       await page.click('#restart')
       const during = await whole(game)
       await page.click('#ask button:has-text("Start screen")')

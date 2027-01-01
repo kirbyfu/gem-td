@@ -51,7 +51,7 @@ export const looks = ({ cellOf, placeHand }) => ({
     assert.deepEqual(await run(), before)
     await placeHand(game)
     await game.click((await game.anchors(2))[0])
-    await page.keyboard.press('k')
+    await page.click('#panel button:has-text("Keep")')
     before = await run()
     assert.equal(before.phase, PHASE.READY)
 

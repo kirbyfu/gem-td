@@ -95,5 +95,5 @@ export function buffsOf(anchor: number, now: Buffs): string {
   if (now.slateMightFrom >= 0) rows.push(from(now.slateMightFrom, 'damage', `<b class="damage">${whole(now.slateMight)}</b> damage`))
   if (now.grown > 0) rows.push(`<li><i class="star">⚔</i><span>Kills: <b>+${Math.round(now.grown)}</b> damage</span></li>`)
   if (now.level > 0) rows.push(`<li><i class="star">★</i><span>Level ${now.level}: <b>${whole(now.levelShare)}</b> damage</span></li>`)
-  return rows.length === 0 ? '<p class="none">No buffs</p>' : `<ul class="buffs">${rows.join('')}</ul>`
+  return rows.length === 0 ? '' : `<ul class="buffs">${rows.join('')}</ul>`
 }

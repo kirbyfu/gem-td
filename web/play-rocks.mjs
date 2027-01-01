@@ -61,12 +61,10 @@ export const planning = ({ cellOf, SMALL }) => {
       })
       const order = [row[3], row[5], row[0]]
       assert.deepEqual(await selected(game), order, 'Shift takes a rock out again, and the order stays')
-      assert.match(await game.text('#panel'), /3 rocks[\s\S]*In the next draft, G puts a gem on each/)
+      assert.match(await game.text('#panel'), /^3 rocks/)
       assert.equal(await page.locator('#fill').count(), 0)
       await page.keyboard.press('Shift+4')
       assert.deepEqual(await chips(game), ['4 3'])
-      await page.keyboard.press('g')
-      assert.match(await game.text('#toast'), /in the next draft/)
       await both(game, 'plan-wave')
       // A gem and two rocks: what is made of gems ignores the rocks.
       await game.click(gems[0])
@@ -82,8 +80,9 @@ export const planning = ({ cellOf, SMALL }) => {
       await page.keyboard.press('4')
       assert.deepEqual(await selected(game), order)
       assert.equal(await labels(game), 3)
+      assert.equal(await page.locator('#main').isVisible(), false, 'gold button is #fill in panel')
       await both(game, 'plan-draft')
-      await page.keyboard.press('g')
+      await page.keyboard.press(' ')
       assert.deepEqual(await whats(game, order), [2, 1, 1], 'one press, one gem')
       assert.deepEqual([await selected(game), await chips(game)], [order.slice(1), ['4 2', '5 1 1']])
 
@@ -94,17 +93,16 @@ export const planning = ({ cellOf, SMALL }) => {
         sim.command = (kind, at, arg) => (at === cell ? 5 | (2 << 8) : real.call(sim, kind, at, arg))
         window.allow = () => { sim.command = real }
       }, row[5])
-      await page.keyboard.press('g')
+      await page.keyboard.press(' ')
       assert.match(await game.text('#toast'), /cut off waystone 2 from waystone 3/)
       assert.deepEqual([await selected(game), (await game.state()).placed], [[row[0], row[5]], 1])
-      await page.keyboard.press('g')
+      await page.keyboard.press(' ')
       assert.deepEqual(await whats(game, order), [2, 1, 2], 'the next press fills the next rock')
       await game.ask(() => window.allow())
-      await page.keyboard.press('g')
+      await page.keyboard.press(' ')
       assert.deepEqual([await selected(game), await chips(game), (await game.state()).placed], [[], ['5 1 1'], 3], 'an empty group goes')
       await page.keyboard.press('4')
-      await page.keyboard.press('g')
-      assert.match(await game.text('#toast'), /Select the rocks/)
+      await page.keyboard.press(' ')
       assert.equal((await game.state()).placed, 3)
 
       // By hand onto a rock of a group: its place doesn't come to mean the gem.
@@ -121,7 +119,7 @@ export const planning = ({ cellOf, SMALL }) => {
       await page.click('#fill')
       assert.equal((await game.state()).phase, PHASE.CHOOSE)
       await game.click(row[3])
-      await page.keyboard.press('k')
+      await page.click('#panel button:has-text("Keep")')
       assert.deepEqual(await whats(game, [row[3], row[0]]), [3, 1])
       assert.deepEqual(await chips(game), ['5 1', '6 1'])
     },
@@ -141,18 +139,17 @@ export const planning = ({ cellOf, SMALL }) => {
       await both(game, 'plan-box')
       assert.equal(await labels(game), 5, 'no more labels than gems')
       await page.keyboard.press('Shift+1')
-      // The tool still removes, and what it took is in no group.
-      await page.keyboard.press('x')
+      // D with rocks selected removes them; without rocks selected it toggles the rock tool.
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('d')
       await game.click(row[6])
       await page.keyboard.press('Escape')
       assert.deepEqual(await chips(game), ['1 6'])
       await page.keyboard.press('1')
-      for (let i = 0; i < 5; i++) await page.keyboard.press('g')
+      for (let i = 0; i < 5; i++) await page.keyboard.press(' ')
       assert.equal((await game.state()).phase, PHASE.CHOOSE)
       assert.deepEqual([await chips(game), (await selected(game)).length], [['1 1'], 1])
-      await page.keyboard.press('g')
-      assert.match(await game.text('#toast'), /in the next draft/)
-      await page.keyboard.press('Delete')
+      await page.keyboard.press('d')
       assert.deepEqual([await chips(game), await selected(game)], [[], []])
 
       // In a full maze: the marks among rocks on all sides.

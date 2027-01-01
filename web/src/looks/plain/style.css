@@ -24,7 +24,10 @@ header h1 { display: none; }
 .gem.used { opacity: 0.5; }
 .gem em { display: block; }
 #odds .never { opacity: 0.3; }
-#hint { font-size: 11px; }
+#level.autocast { border: 2px solid #fc6; }
+#level .auto-switch { display: none; margin-left: 6px; }
+@media (pointer: coarse) { #level .auto-switch { display: inline; } }
+.gem.improved { outline: 2px solid #fc6; }
 
 #panel, #book, #settings, #dev, .dialog { padding: 10px; background: #1a1a1a; border: 1px solid #666; }
 #panel, #book, #dev { position: absolute; right: 8px; top: 58px; width: 240px; max-height: calc(100% - 66px); overflow-y: auto; }
@@ -32,7 +35,8 @@ header h1 { display: none; }
 #hud.dev :is(#panel, #book) { right: calc(var(--dock) + 8px); }
 #dev { z-index: 3; pointer-events: auto; }
 #dev input, #dev select, #dev textarea { width: 100%; pointer-events: auto; }
-#settings { position: absolute; z-index: 4; right: 8px; top: 52px; display: grid; gap: 5px; width: 220px; }
+#settings { position: absolute; z-index: 4; right: 8px; top: 52px; display: grid; gap: 5px; width: 380px; max-height: calc(100% - 60px); overflow-y: auto; }
+#controls-help .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
 .close { position: absolute; right: 4px; top: 4px; width: auto !important; }
 .recipe { border: 1px solid #444; padding: 4px; }
 .recipe.ready { border-color: #8f8; }

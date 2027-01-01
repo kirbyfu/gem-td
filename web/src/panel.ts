@@ -1,14 +1,14 @@
 // The panel on the right: the selected gem, rock or group.
-import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
+import { actionButton, actions, panelExtras, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
 import { pointBuff, reachWords } from './auras'
 import { KIND_LOOKS, PRIORITIES, TYPES } from './content'
 import { $, button, make, number } from './dom'
 import { fillings, fillNext } from './fill'
-import { building, command, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, look, on, removeRocks, setMoving, sim, view, withSlates } from './game'
+import { building, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, look, on, removeRocks, setMoving, sim, withSlates } from './game'
 import { iconOf, named, ROCK_ICON } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
 import { add, isCounting, only, onSelect, putFirst, sameKind, select, selectedGems, selectedRocks, selectedTowers } from './selection'
-import { BASIC, Command, HAND, NONE, Phase, TOWER, type Offer } from './sim'
+import { BASIC, Command, NONE, Phase, TOWER, type Offer } from './sim'
 import { buffsOf, statsOf } from './stats'
 
 const table = (rows: Iterable<[string, string]>): string => `<table>${[...rows].map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join('')}</table>`
@@ -28,7 +28,7 @@ const aims = (anchor: number): boolean => {
 /** The choice of whom to attack, for one or many towers. */
 function priorityRow(towers: number[]): HTMLElement[] {
   const able = towers.filter(aims)
-  if (able.length === 0) return [make('p', '', 'Hits everything in range, so it has no target to choose.')]
+  if (able.length === 0) return []
   const now = new Set(able.map((anchor) => sim.towers[recordOf(anchor) + 8]))
   const row = make('div', 'choice')
   row.append(...PRIORITIES.map(([name, about], i) => {
@@ -38,7 +38,7 @@ function priorityRow(towers: number[]): HTMLElement[] {
   }))
   const parts = [make('h3', '', 'Attacks first'), row]
   if (game.state.phase === Phase.Wave) {
-    const stop = button('Forget the focus <kbd>S</kbd>', clearFocus)
+    const stop = button('Forget focus <kbd>S</kbd>', clearFocus)
     stop.id = 'unfocus'
     parts.push(stop)
   }
@@ -52,33 +52,55 @@ export function clearFocus(): void {
   if (game.state.phase === Phase.Wave && towers.length > 0) commandAll(Command.Focus, towers, 0)
 }
 
-export function upgradeSelected(): void {
-  const anchor = only()
-  if (isTower(anchor) && sim.options(anchor).upgrade !== NONE) command(Command.Upgrade, anchor)
-}
-
 function upgradePart(anchor: number): HTMLElement[] {
-  const { upgrade, price } = sim.options(anchor)
-  if (upgrade === NONE) return []
+  const extra = panelExtras().find((one) => one.kind === 'upgrade')
+  if (!extra) return []
+  const upgrade = extra.result!
+  const price = extra.price!
   const [now, then] = [statsOf(sim.kinds[kindAt(anchor)]!), statsOf(sim.kinds[upgrade]!)]
   const changes = [...then].filter(([name, value]) => now.get(name) !== value)
   const compared = make('table', 'compare', changes.map(([name, value]) => `<tr><td>${name}</td><td><s>${now.get(name) ?? 'none'}</s> ${value}</td></tr>`).join(''))
-  const buy = button(`Upgrade · ${price} gold <kbd>E</kbd>`, upgradeSelected, 'go')
+  const buy = button(`Upgrade · ${price} gold${extra.key ? ` <kbd>${extra.key}</kbd>` : ''}`, extra.run)
   buy.id = 'upgrade'
   buy.dataset.price = String(price)
+  buy.dataset.result = String(upgrade)
   return [make('h3', '', `Next: ${named(upgrade)}`), compared, buy]
+}
+
+/** Missing ingredient count for sorting recipe rows (ready or closest first). */
+const missingOf = ({ have }: Recipe): number => have.filter((one) => !one).length
+
+/** Recipe rows for a kind (shared with the hover card). Optional `assume` counts that kind as present. */
+export function partOfRecipes(kind: number, assume = false): Recipe[] {
+  const all = [...specials(), ...(withSlates() ? slates() : [])].filter(({ slots }) => slots.some((able) => able.includes(kind)))
+  const mapped = !assume ? all : all.map((recipe) => {
+    if (recipe.among) {
+      const type = Math.floor(kind / 6)
+      if (recipe.among[type]) return recipe
+      const among = recipe.among.with(type, true)
+      const count = among.filter(Boolean).length
+      return { ...recipe, among, have: recipe.have.map((_, i) => i < count) }
+    }
+    const idx = recipe.slots.findIndex((able, i) => !recipe.have[i] && able.includes(kind))
+    return idx < 0 ? recipe : { ...recipe, have: recipe.have.with(idx, true) }
+  })
+  return mapped.sort((a, b) => Number(b.offer !== undefined) - Number(a.offer !== undefined) || missingOf(a) - missingOf(b) || a.number - b.number)
+}
+
+/** Markup for the "Part of" list (shared by the panel and the hover card). */
+export function recipeRowsMarkup(recipes: readonly Recipe[]): string {
+  return recipes.map((recipe) => `<li>${iconOf(recipe.result)}<b>${KIND_LOOKS[recipe.result]!.name}</b> ${ingredients(recipe)}</li>`).join('')
 }
 
 /** The specials and slates that a kind is part of, and which of the other gems are there. */
 function becomes(kind: number): HTMLElement[] {
-  const rows = [...specials(), ...(withSlates() ? slates() : [])].filter(({ slots }) => slots.some((able) => able.includes(kind)))
-    .map((recipe) => `<li>${iconOf(recipe.result)}<b>${KIND_LOOKS[recipe.result]!.name}</b> ${ingredients(recipe)}</li>`)
-  return rows.length === 0 ? [] : [make('h3', '', 'Part of'), make('ul', 'becomes', rows.join(''))]
+  const rows = partOfRecipes(kind)
+  return rows.length === 0 ? [] : [make('h3', '', 'Part of'), make('ul', 'becomes', recipeRowsMarkup(rows))]
 }
 
 /** The gems of a recipe, with those that are missing dimmed. */
 export const ingredients = ({ slots, have, among }: Recipe): string => among
-  ? `<small class="among"><span class="types">${among.map((there, i) => `<span class="${there ? 'have' : ''}" title="${KIND_LOOKS[slots[0]![i]!]!.name}">${iconOf(slots[0]![i]!)}</span>`).join('')}</span> <b>${have.filter(Boolean).length} of ${slots.length} types</b> <span>of Perfect gems, any</span></small>`
+  ? `<small class="among"><span class="types">${among.map((there, i) => `<span class="${there ? 'have' : ''}" title="${KIND_LOOKS[slots[0]![i]!]!.name}">${iconOf(slots[0]![i]!)}</span>`).join('')}</span> <b>${have.filter(Boolean).length} of ${slots.length} Perfects</b></small>`
   : `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : ''}">${eitherOf(able)}</span>`).join(' ')}</small>`
 /** Kinds of which one will do. */
 const eitherOf = (kinds: readonly number[]): string => kinds.map(named).join(' <i class="or">or</i> ')
@@ -114,41 +136,46 @@ function rockParts(rocks: number[], besideGems: boolean): HTMLElement[] {
     const list = make('div', 'kinds')
     list.append(row)
     parts.push(list)
-  } else parts.push(make('h2', '', one ? 'Rock' : many), make('p', '', one ? 'Blocks the way and does nothing else.' : 'They block the way and do nothing else.'))
+  } else {
+    const heading = make('h2', '', one ? 'Rock' : many)
+    heading.title = 'Blocks the way. Select in a group to fill with Space in the next draft.'
+    parts.push(heading)
+  }
   if (next) {
-    const place = button(`Place on next rock <kbd>G</kbd><br>${named(next.kind)}`, fillNext, 'go')
+    const place = button(`Place on next rock <kbd>Space</kbd><br>${named(next.kind)}`, fillNext, 'go')
     place.id = 'fill'
-    place.title = 'Puts the next gem of the hand on the marked rock. The one after it goes on the next rock.'
-    const left = HAND - game.state.placed
+    place.title = 'Puts the next gem of the hand on the marked rock'
     const row = make('div', 'action')
-    row.append(place, make('small', 'goes', `${left} ${left === 1 ? 'gem' : 'gems'} left to place.`))
+    row.append(place)
     parts.push(row)
-  } else if (!ended() && !besideGems) parts.push(make('div', 'part', `In the next draft, <kbd>G</kbd> puts a gem ${one ? 'here' : 'on each'}. A group keeps ${one ? 'it' : 'them'} at hand until then.`))
-  if (building() && !besideGems) parts.push(button(`Remove ${one ? 'this rock' : `these ${many}`} <kbd>Del</kbd>`, () => removeRocks(rocks)))
+  }
+  if (building() && !besideGems) {
+    const clear = button(`Remove <kbd>D</kbd>`, () => removeRocks(rocks))
+    clear.title = one ? 'Remove this rock' : `Remove these ${many}`
+    parts.push(clear)
+  }
   return parts
 }
 
-const turn = (count: number): string => (count === 0 ? '' : `The other ${count === 1 ? 'gem of this draft turns' : `${count} of this draft turn`} to rock.`)
-
-/** Says which gems an offer takes, by picture and name. */
-function goes({ command, used, rest, place }: Offer): string {
-  const [stays, ...others] = used
-  const lines: string[] = []
-  if (command === Command.Combine) lines.push(`<span class="named">${used.map((anchor) => iconOf(kindAt(anchor))).join('')}</span> Takes ${used.length} ${KIND_LOOKS[kindAt(stays!)]!.name}.`)
-  else if (others.length > 0) lines.push(`Takes ${others.map((anchor) => named(kindAt(anchor))).join(' ')} too.`)
-  if (command === Command.Slate && isDrafted(stays!)) lines.push('It lies in the floor, so its tile opens.')
-  if (place !== stays) lines.push('It has to keep off another of its family, so it comes to lie where the board shows.')
-  return [...lines, turn(rest.length)].filter(Boolean).join(' ')
+/** Compact icon strip of extra gems used by an offer (no prose sentences). */
+function usesStrip({ command: kind, used }: Offer): HTMLElement | undefined {
+  const others = kind === Command.Combine ? used : used.slice(1)
+  if (others.length === 0) return undefined
+  const strip = make('small', 'uses', others.map((anchor) => `<span title="${KIND_LOOKS[kindAt(anchor)]!.name}">${iconOf(kindAt(anchor))}</span>`).join(''))
+  return strip
 }
 
-/** The buttons for what can be made, each with the gems that go for it. */
-function actionRows(all: readonly Action[]): HTMLElement[] {
+/** The buttons for what can be made. `showUses` omits the icon strip when `placeRow` already lists those gems. */
+function actionRows(all: readonly Action[], showUses = true): HTMLElement[] {
   return all.map((action) => {
     const row = make('div', 'action')
-    row.append(actionButton(action))
-    // Keeping and downgrading take the same, so it is said once, with the first.
-    const text = action.offer.command === Command.Downgrade ? '' : goes(action.offer)
-    if (text) row.append(make('small', 'goes', text))
+    const btn = actionButton(action)
+    btn.dataset.result = String(action.offer.result)
+    row.append(btn)
+    if (showUses) {
+      const strip = usesStrip(action.offer)
+      if (strip) row.append(strip)
+    }
     row.dataset.offer = offerKey(action.offer)
     pointsTo(row, action.offer)
     return row
@@ -166,22 +193,22 @@ function markShown(): void {
 /** Values with buffs, then what they come from. Levels change them during a wave. */
 function valuesOf(anchor: number): string {
   const now = sim.buffs(anchor)
-  const heading = isDrafted(anchor) ? 'Buffs if you keep it' : 'Buffs'
+  const heading = isDrafted(anchor) ? 'Buffs if kept' : 'Buffs'
   const buffs = buffsOf(anchor, now)
   const reach = reachWords(anchor, kindAt(anchor), isDrafted(anchor))
-  return `${table(statsOf(sim.kinds[kindAt(anchor)]!, now))}${buffs.startsWith('<ul') ? `<h3>${heading}</h3>` : ''}${buffs}${reach ? `<p class="reach">${reach}</p>` : ''}`
+  return `${table(statsOf(sim.kinds[kindAt(anchor)]!, now))}${buffs ? `<h3>${heading}</h3>${buffs}` : ''}${reach ? `<p class="reach">${reach}</p>` : ''}`
 }
 
 /** What a slate can do that gems can't: lie somewhere else. */
 function movePart(anchor: number): HTMLElement[] {
-  const moves = view.slates.all.get(anchor)?.moves ?? 0
-  if (game.moving === anchor) return [make('div', 'part', 'Click the place where it should lie.'), button('Leave it here <kbd>Esc</kbd>', () => setMoving(-1))]
-  if (moves === 0) return [make('div', 'part', 'It has been moved and stays here now.')]
-  const move = button('Move it <kbd>M</kbd>', () => setMoving(anchor))
+  if (game.moving === anchor) return [button('Leave here <kbd>Esc</kbd>', () => setMoving(-1))]
+  const extra = panelExtras().find((one) => one.kind === 'move')
+  if (!extra) return []
+  const move = button(`Move${extra.key ? ` <kbd>${extra.key}</kbd>` : ''}`, extra.run)
   move.id = 'move'
-  return [move, make('small', 'goes', moves === 1 ? 'Only once, at any time, to anywhere.' : `${moves} times, at any time, to anywhere.`)]
+  move.title = extra.moves === 1 ? 'Move this slate anywhere (once)' : `Move this slate anywhere (${extra.moves} moves left)`
+  return [move]
 }
-export const moveSelected = (): void => { if (isSlate(only())) setMoving(only()) }
 
 const countedAs = (count: number, kind: number): string => `<b class="count">${count} ×</b> ${KIND_LOOKS[kind]!.name}`
 
@@ -192,7 +219,9 @@ function drawOne(panel: HTMLElement, anchor: number): void {
   panel.dataset.kind = String(kind)
   // Asked how many there are, it answers that also for one.
   const alone = isCounting() && sameKind(anchor).length === 1
-  const parts: HTMLElement[] = [make('h2', 'gem-name', `${iconOf(kind)}<span>${alone ? countedAs(1, kind) : name}</span>`), make('p', '', alone ? `The only one on the board. ${about}` : about), ...actionRows(actions())]
+  const heading = make('h2', 'gem-name', `${iconOf(kind)}<span>${alone ? countedAs(1, kind) : name}</span>`)
+  heading.title = about
+  const parts: HTMLElement[] = [heading, ...actionRows(actions())]
   if (isSlate(anchor) && !ended()) parts.push(...movePart(anchor))
   const values = make('div')
   values.dataset.live = 'values'
@@ -204,40 +233,39 @@ function drawOne(panel: HTMLElement, anchor: number): void {
 }
 
 /** Lets the player say which of the gems an action takes stays and becomes the result. */
-function placeRow({ used }: Offer, gems: readonly number[]): HTMLElement[] {
+function placeRow({ used }: Offer): HTMLElement[] {
   const row = make('div', 'tiles')
   row.append(...used.map((anchor, i) => {
     const kind = kindAt(anchor)
     const tile = button(`${iconOf(kind)}${i === 0 ? 'stays' : 'goes'}`, () => putFirst(anchor), i === 0 ? 'on' : '')
-    tile.title = i === 0 ? `The result stands here, in place of this ${KIND_LOOKS[kind]!.name}` : `Let the result stand here, in place of this ${KIND_LOOKS[kind]!.name}`
+    tile.title = i === 0 ? `Result stands here (${KIND_LOOKS[kind]!.name})` : `Put result here (${KIND_LOOKS[kind]!.name})`
     return tile
   }))
-  const extra = gems.length - used.length
-  return [make('h3', '', 'Click one to put the result there'), row, ...(extra > 0 ? [make('p', '', `${extra} more selected ${extra === 1 ? "isn't" : "aren't"} needed for this.`)] : [])]
+  const heading = make('h3', '', 'Result stands at')
+  heading.title = 'Click a gem to put the result there'
+  return [heading, row]
 }
 
-/** What the selected gems are part of, and what would complete it. */
+/** What the selected gems are part of, and a button to add any remaining ingredients on the board. */
 function partRows(gems: readonly number[]): HTMLElement[] {
   return sim.fits(gems).flatMap(({ number, chosen, gems: found }) => {
     const result = resultOf(number)
     const slots = slotsOf(number)
-    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, name: anchor === NONE ? (slots[i]!.length === TYPES.length ? 'a Perfect gem of another type' : eitherOf(slots[i]!)) : named(kindAt(anchor)) }]))
-    // With all chosen it is one of the actions, or will be.
-    if (others.length === 0) return game.state.phase === Phase.Draft ? [make('div', 'part', `These make ${named(result)} once all five gems are placed.`)] : []
+    const others = found.flatMap((anchor, i) => (chosen & (1 << i) ? [] : [{ anchor, name: anchor === NONE ? (slots[i]!.length === TYPES.length ? 'another Perfect' : eitherOf(slots[i]!)) : named(kindAt(anchor)) }]))
+    if (others.length === 0) return game.state.phase === Phase.Draft ? [make('div', 'part', `${named(result)} · after placing`)] : []
     const there = others.filter(({ anchor }) => anchor !== NONE)
     const absent = others.filter(({ anchor }) => anchor === NONE)
-    const row = make('div', 'part', `Part of ${named(result)}.${absent.length > 0 ? ` You don't have ${absent[0]!.name}${absent.length > 1 && absent.every(({ name }) => name === absent[0]!.name) ? `, ${absent.length} times` : absent.slice(1).map(({ name }) => ` ${name}`).join('')} yet.` : ''}`)
+    const row = make('div', 'part', `${named(result)}${absent.length > 0 ? `<small>Missing ${absent.map(({ name }) => name).join(' ')}</small>` : ''}`)
     if (there.length > 0) row.append(button(`Add ${there.map(({ name }) => name).join(' ')}`, () => add(there.map(({ anchor }) => anchor))))
     return [row]
   })
 }
 
-/** Why gems that are all alike can't be combined now. */
+/** Brief status when drafted gems are waiting for the hand to finish placing. */
 function alikeNote(gems: readonly number[]): HTMLElement[] {
   const kind = kindAt(gems[0]!)
   if (kind >= BASIC || !gems.every((anchor) => kindAt(anchor) === kind)) return []
-  if (!gems.every(isDrafted)) return [make('div', 'part', 'Gems that are alike only combine in the draft they were placed in.')]
-  return game.state.phase === Phase.Draft ? [make('div', 'part', 'These combine once all five gems are placed.')] : []
+  return game.state.phase === Phase.Draft && gems.every(isDrafted) ? [make('div', 'part', 'Combines after placing')] : []
 }
 
 function drawMany(panel: HTMLElement, gems: number[]): void {
@@ -258,8 +286,8 @@ function drawMany(panel: HTMLElement, gems: number[]): void {
     panel.dataset.kind = String(kind)
   }
   const heading = alike ? make('h2', 'gem-name', `${iconOf(kind!)}<span>${countedAs(gems.length, kind!)}</span>`) : make('h2', '', gems.some(isSlate) ? `${gems.length} selected` : `${gems.length} gems`)
-  const parts = [heading, ...actionRows(all)]
-  if (all.length > 0) parts.push(...placeRow(all[0]!.offer, gems))
+  const parts = [heading, ...actionRows(all, false)]
+  if (all.length > 0) parts.push(...placeRow(all[0]!.offer))
   else parts.push(...(ended() ? [] : [...alikeNote(gems), ...partRows(gems)]))
   // Unless the gems were just shown one by one, or the heading says it all.
   if (!alike && all[0]?.offer.used.length !== gems.length) parts.push(list)

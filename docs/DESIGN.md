@@ -110,8 +110,9 @@ Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see grou
 **Controls:** click and drag-box select, double-click for all of a type on screen, Ctrl-click (Cmd on a Mac) for all of it on
 the board with their number, Shift with any of them adds, in every phase. Shift+1..9 puts the selection in a control group and makes it if needed, because browsers on Windows keep Ctrl+1..8
 for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
-board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: G puts the next gem of
+board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: Space puts the next gem of
 the draft on the next of them, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.
+All hotkeys stay under the left hand (Space for the gold action, Q/W/E/R for the panel's other actions, A auto-start, S forget focus, D remove rocks, C / Shift+C better chances and autocast, V recipes, T route, Z pause, X / Shift+X speed).
 Skill comes from focusing what takes more damage at the moment, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
 

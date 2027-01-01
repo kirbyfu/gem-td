@@ -58,7 +58,7 @@ async function placeHand(game, plan = PLAN) {
 /** Keeps the gem at an anchor as it is, whatever else it could be. */
 async function keep(game, anchor) {
   await game.click(anchor)
-  await game.page.keyboard.press('k')
+  await game.page.click('#panel button:has-text("Keep")')
   assert.equal((await game.state()).phase, PHASE.READY)
 }
 
@@ -117,20 +117,27 @@ const scenarios = {
     await game.shot('draft')
     let placed = await placeHand(game)
     // First a gem without a partner: one press keeps it, though that gives up the pair.
+    assert.equal(await game.ask(() => document.getElementById('hint') === null && document.getElementById('note') === null), true, 'removed clutter elements must be gone')
+    assert.equal(await game.text('#main'), 'Choose a gem')
     const lone = pair.hand.findIndex((kind) => kind !== pair.kind)
     await game.click(placed[lone])
-    assert.equal(await page.locator('#note').isVisible(), false)
+    assert.equal(await page.locator('#main').isVisible(), false, 'no duplicate gold button in the left column')
+    assert.equal(await page.locator('#hud .go:visible').count(), 1, 'exactly one gold button on screen')
     await page.keyboard.press(' ')
-    assert.equal((await game.state()).phase, PHASE.READY, 'Space asked again')
+    assert.equal((await game.state()).phase, PHASE.READY, 'Space must settle to Ready and not start the wave')
     assert.equal(await game.kind(placed[lone]), pair.hand[lone])
     await game.ask((seed) => window.gemtd.begin(seed, 0), pair.seed)
     placed = await placeHand(game)
     const one = placed[pair.hand.indexOf(pair.kind)]
     await game.click(one)
-    assert.match(await game.text('#main'), /^Combine into\s+Flawed/)
+    assert.equal(await page.locator('#main').isVisible(), false)
+    assert.match(await game.text('#panel .go'), /^Combine into\s+Flawed/)
+    assert.match(await game.text('#panel .go kbd'), /^Space$/)
+    assert.match(await game.text('#panel button:has-text("Keep") kbd'), /^Q$/)
     await page.waitForTimeout(150)
     await game.shot('choose-combine')
     await page.keyboard.press(' ')
+    assert.equal((await game.state()).phase, PHASE.READY, 'one Space must not both settle and start the wave')
     assert.equal(await game.kind(one), pair.kind + 1)
     assert.equal((await game.anchors(1)).length, 4)
 
@@ -152,11 +159,11 @@ const scenarios = {
     // Three gems kept in different rounds that make a special, and the gold to upgrade it.
     const { run, number } = search(collect)
     await game.replay(run)
-    await page.keyboard.press('r')
+    await page.keyboard.press('v')
     await page.hover(`[data-recipe="${number}"]`)
     await page.waitForTimeout(200)
     await game.shot('recipes')
-    await page.keyboard.press('r')
+    await page.keyboard.press('v')
     await placeHand(game)
     const { result, from } = sim.recipes()[number]
     const tower = run.towers().find((tower) => from.includes(tower.kind)).cell
@@ -174,6 +181,7 @@ const scenarios = {
     const { gold } = await game.state()
     await page.waitForTimeout(150)
     await game.shot('upgrade')
+    assert.match(await game.text('#upgrade kbd'), /^Q$/)
     await page.click('#upgrade')
     assert.equal(await game.kind(tower), sim.kind(result)[30])
     assert.equal((await game.state()).gold, gold - sim.kind(result)[31])
@@ -208,7 +216,7 @@ const scenarios = {
         assert.equal((await game.state()).phase, phase)
       }
       if (name === 'draft') await page.click('#rocks')
-      else await page.keyboard.press('x')
+      else await page.keyboard.press('d')
       assert.equal(await game.ask(() => window.gemtd.game.removing), true)
       await game.click(cellOf(3, 29))
       const { x, y } = await game.at((await pick()).rock)
@@ -236,7 +244,7 @@ const scenarios = {
     await each(PHASE.READY, 'ready')
     await game.click((await pick()).rock)
     const left = await count()
-    await page.click('#panel button:has-text("Remove this rock")')
+    await page.click('#panel button:has-text("Remove")')
     assert.equal(await count(), left - 1)
     await page.keyboard.press(' ')
     assert.equal((await game.state()).phase, PHASE.WAVE)
@@ -260,7 +268,13 @@ const scenarios = {
       const { advance, sim } = window.gemtd
       for (let i = 0; i < 300 && sim.shotCount < 2; i++) advance(10)
     })
-    await page.keyboard.press('p')
+    await page.keyboard.press('z')
+    assert.equal(await game.ask(() => window.gemtd.game.speed), 0, 'Z pauses')
+    await page.keyboard.press('x')
+    assert.equal(await game.ask(() => window.gemtd.game.speed), 2, 'X speeds up')
+    await page.keyboard.press('Shift+X')
+    assert.equal(await game.ask(() => window.gemtd.game.speed), 1, 'Shift+X slows down')
+    await page.keyboard.press('z')
 
     const towers = await game.anchors(3)
     const corners = await game.ask((towers) => {
@@ -683,7 +697,7 @@ const scenarios = {
     // On free ground at a half-tile offset, then in a corridor, where the walls take some of the four cells.
     await point(32, 21, 'free')
     await point(36.5, 26.5, 'refused')
-    await page.keyboard.press('x')
+    await page.keyboard.press('d')
     await point(38, 33, 'rock-tool')
     await page.keyboard.press('Escape')
 
@@ -738,13 +752,13 @@ const scenarios = {
     await page.keyboard.press('Escape')
     assert.equal(await pinned(), -1)
     await click(4)
-    await page.keyboard.press('x')
+    await page.keyboard.press('d')
     await toStop(6)
     assert.match(await label(), /^6 → 7/, 'stops answer under the rock tool too')
     const free = await game.at(cellOf(4, 27))
     await page.mouse.click(free.x, free.y)
     assert.equal(await pinned(), -1, 'a click on empty ground lets go')
-    await page.keyboard.press('x')
+    await page.keyboard.press('d')
     assert.equal((await game.state()).placed, 0, 'a click on a stop placed a gem')
 
     // Without the route only the leg that is asked for shows.
@@ -1233,9 +1247,14 @@ const scenarios = {
     await game.click(run.towers()[0].cell)
     await game.page.waitForTimeout(150)
     await game.shot('tower-720')
-    await game.page.keyboard.press('r')
+    await game.page.keyboard.press('v')
     await game.page.waitForTimeout(150)
     await game.shot('recipes-720')
+    // Settings panel shows the Controls list generated from the hotkey table.
+    await game.page.click('#settings-toggle')
+    const controlsText = await game.text('#controls-help')
+    assert.match(controlsText, /Space[\s\S]*Q W E R[\s\S]*Shift\+C[\s\S]*Shift\+X/)
+    await game.page.click('#settings-toggle')
   },
 }
 

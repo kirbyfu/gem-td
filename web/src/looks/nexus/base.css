@@ -129,16 +129,18 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 .chip:disabled { color: #a9b5a0; box-shadow: inset 0 0 0 1px var(--faint); }
 .chip:hover:not(:disabled) { color: #d9f6d2; box-shadow: inset 2px 0 var(--good), inset 0 0 0 1px rgb(165 217 155 / 60%); }
 
-#rocks, #level { width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 30px; padding: 3px 9px; text-align: left; white-space: nowrap; }
+#rocks, #level { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 30px; padding: 3px 9px; text-align: left; white-space: nowrap; }
 #rocks { order: 1; }
-#level { order: 2; margin-top: -5px; }
-#odds { order: 3; }
-#hint { order: 4; }
+#level { order: 2; margin-top: -5px; position: relative; }
+#level .label { overflow: hidden; text-overflow: ellipsis; }
+#level.poor { color: #9b9388; }
+#level .auto-switch { display: none; margin-left: auto; padding: 1px 6px; font: 600 11px/1.3 var(--sans); color: var(--dim); box-shadow: inset 0 0 0 1px var(--faint); }
+#level .auto-switch.on { color: #1c1208; background: var(--bronze); box-shadow: none; }
+#level.autocast { box-shadow: inset 0 0 0 1.5px var(--bronze), inset 0 0 10px rgb(211 164 112 / 26%), 0 0 8px rgb(211 164 112 / 28%); animation: autocast-pulse 1.8s ease-in-out infinite; }
+@keyframes autocast-pulse { 0%, 100% { box-shadow: inset 0 0 0 1.5px #d3a470, inset 0 0 8px rgb(211 164 112 / 20%), 0 0 5px rgb(211 164 112 / 22%); } 50% { box-shadow: inset 0 0 0 1.5px #ffe5ba, inset 0 0 14px rgb(246 211 162 / 42%), 0 0 12px rgb(211 164 112 / 55%); } }
+#odds { order: 3; padding-top: 2px; }
 #rocks.on { color: #1d0f06; background: #df966a; box-shadow: none; }
 #rocks.on kbd { color: #3a1c08; }
-#hint { padding-top: 8px; border-top: 1px solid var(--faint); font-size: 12.5px; line-height: 1.4; color: var(--dim); }
-#hint b { color: var(--soft); font-weight: 600; }
-#hint span { display: inline-block; white-space: nowrap; margin-right: 6px; }
 #odds { font-size: 13px; line-height: 1.2; color: var(--dim); }
 #odds div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 3px -5px 0; font-size: 13px; color: var(--bone); text-align: center; }
 #odds .icon { display: block; width: 33px; height: 33px; margin: 0 auto -1px; }
@@ -168,8 +170,8 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 @keyframes hope { from { filter: brightness(1.3); } to { filter: brightness(0.75); } }
 
 /* ---------- The foot of the page: the five gems of a draft, and what to do now ---------- */
-#hand, #main, #note { position: fixed; bottom: 12px; }
-#hud.dev :is(#main, #note) { right: calc(var(--gap) + var(--dock) / var(--scale)); }
+#hand, #main { position: fixed; bottom: 12px; }
+#hud.dev #main { right: calc(var(--gap) + var(--dock) / var(--scale)); }
 #hand { container: hand / inline-size; left: calc(var(--column) + var(--gap) * 2); right: calc(var(--column) + var(--gap) * 2); height: var(--foot); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 #hud.dev #hand { right: calc(var(--column) + var(--gap) * 2 + var(--dock) / var(--scale)); }
 #hand .gem {
@@ -196,6 +198,8 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #hand .gem.better { box-shadow: var(--edge), inset 0 -2px var(--good), 0 8px 20px rgb(0 0 0 / 50%); }
 #hand .gem.better.chosen { box-shadow: var(--edge), inset 0 0 0 1.5px #f3dcb8, inset 0 -3px var(--good), 0 14px 26px rgb(0 0 0 / 65%); }
 #hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #fff8ea, 0 14px 26px rgb(0 0 0 / 65%); }
+#hand .gem.improved { animation: hand-flash 0.85s var(--ease); box-shadow: var(--edge), inset 0 0 0 1.5px #ffe8b8, 0 8px 20px rgb(0 0 0 / 50%); }
+@keyframes hand-flash { 0% { filter: brightness(1.8); box-shadow: var(--edge), inset 0 0 0 2px #fff2cc, 0 0 16px rgb(240 196 140 / 65%); } 100% { filter: none; } }
 #hand .gem.swap { cursor: copy; outline: 1px dashed var(--bronze); }
 @container hand (max-width: 900px) {
   #hand .gem { --stone: 54px; padding: 2px 5px 2px 54px; }
@@ -219,8 +223,6 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #main .icon { position: absolute; left: 6px; top: 50%; translate: 0 -50%; width: 52px; height: 52px; margin: 0; }
 /* While there is nothing to press it only says what is missing. */
 #main:disabled { min-height: 58px; padding: 6px 16px; color: var(--bone); background: var(--plate); box-shadow: var(--edge), inset 3px 0 var(--bronze), 0 8px 20px rgb(0 0 0 / 50%); font-size: 17px; }
-#note { right: var(--gap); width: var(--column); font-size: 12.5px; line-height: 1.3; color: var(--soft); }
-#round:has(#note:not([hidden])) #main { bottom: 48px; min-height: 40px; font-size: 15.5px; }
 
 /* ---------- Sizes ---------- */
 @media (max-width: 1400px) {
@@ -248,22 +250,18 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
   #luck .types button { padding: 0; font-size: 13px; }
   #luck .types .icon { width: 25px; height: 25px; margin-right: 0; }
   #odds .icon { width: 30px; height: 30px; }
-  #hand, #main, #note { bottom: 8px; }
+  #hand, #main { bottom: 8px; }
   #hand { gap: 6px; }
   #main { min-height: 52px; padding-left: 14px; font-size: 17px; }
   #main:has(.icon) { padding-left: 54px; font-size: 15px; }
   #main .icon { left: 4px; width: 48px; height: 48px; }
   #main:disabled { min-height: 52px; font-size: 16px; padding-inline: 14px 8px; }
-  #round:has(#note:not([hidden])) #main { bottom: 43px; min-height: 34px; padding-block: 4px; font-size: 14px; }
 }
-/* In a low window the picker takes the place of what whoever has luck knows by now: the hint, and the odds, which no longer change. */
-@media (max-height: 940px) { #luck:not([hidden]) ~ #hint { display: none; } }
 @media (max-height: 800px) {
   #luck.choosing ~ #odds { display: none; }
   #luck.choosing ~ #ready { max-height: 61px; }
-  #hud:has(#report:not([hidden]), #groups .group) #hint { display: none; }
 }
-@media (pointer: coarse) { #luck .types button { height: 32px; } #rocks, #level { min-height: 34px; } }
+@media (pointer: coarse) { #luck .types button { height: 32px; } #rocks, #level { min-height: 34px; } #level .auto-switch { display: inline-block; } }
 @media (max-width: 1020px) {
   :root { --column: 184px; }
   h1 { display: none; }
@@ -278,6 +276,6 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
   #controls #mute { width: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #stats dd.bump, #luck .wished.open .icon, #loading::after { animation: none; }
+  #stats dd.bump, #luck .wished.open .icon, #loading::after, #level.autocast, #hand .gem.improved { animation: none; }
   *, ::before, ::after { transition: none !important; }
 }

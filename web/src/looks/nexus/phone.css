@@ -33,7 +33,7 @@
   #next .weak .icon { width: 42px; height: 42px; margin: -2px 0; }
   #next .weak b { font-size: 15px; }
 
-  #hand, #main, #note, #hud.dev :is(#hand, #main, #note) { position: static; width: auto; }
+  #hand, #main, #hud.dev :is(#hand, #main) { position: static; width: auto; }
   /* Its picture has its place in it. */
   #main, #hud.dev #main { position: relative; right: auto; bottom: auto !important; }
   #hand { gap: 3px; height: 56px; }
@@ -47,31 +47,32 @@
 
   #ready { order: 0; display: flex; gap: 3px; max-height: 38px !important; overflow: auto hidden; scrollbar-width: none; }
   .chip { flex: none; min-height: 38px; }
-  #main, #main:disabled, #round:has(#note:not([hidden])) #main { min-height: 38px; padding: 3px 14px; font-size: 15px; }
+  #main, #main:disabled { min-height: 38px; padding: 3px 14px; font-size: 15px; }
   #main:disabled { padding-left: 12px; }
   #main:has(.icon) { min-height: 38px; padding: 2px 6px 2px 46px; font-size: 14px; line-height: 1.12; }
   #main .icon { left: 3px; width: 40px; height: 40px; }
-  #note { font-size: 12px; line-height: 1.15; }
-  /* What it could become takes the place of the two tools. */
-  #round:has(#note:not([hidden])) :is(#rocks, #level) { display: none; }
   #round:has(#ready:not(:empty, [hidden])) :is(#main, #ready) { grid-column: auto; }
   #round:has(#ready:not(:empty, [hidden])) #main { order: -1; }
   #round:has(#ready:not(:empty, [hidden])) :is(#next, #hand) { order: -2; }
   #round > :is(#rocks, #level) { grid-column: auto; min-height: 29px; margin: 0; overflow: hidden; font-size: 13.5px; }
+  #level .auto-switch { display: inline-block; }
 
   /* In the place of the sheet while nothing is chosen. */
-  #luck, #hint, #odds { position: fixed; left: 0; right: 0; bottom: 0; }
-  #luck, #hint { height: var(--sheet); overflow-y: auto; padding: 10px 14px; border: 0; background: var(--plate); box-shadow: var(--edge); }
+  #luck, #odds { position: fixed; left: 0; right: 0; bottom: 0; height: var(--sheet); overflow-y: auto; padding: 10px 14px; border: 0; background: var(--plate); box-shadow: var(--edge); }
   #luck { align-content: start; gap: 6px; }
   #luck .types button { height: 34px; font-size: 14.5px; }
-  #round:has(#luck[hidden]) #hint { display: block !important; padding-top: 88px; font-size: 13px; }
-  #round:has(#luck[hidden]) #odds { display: block; z-index: 1; top: calc(100% - var(--sheet)); bottom: auto; padding: 10px 14px 0; }
   #round:has(#luck:not([hidden])) #odds, #hud:has(:is(#panel, #book, #settings, #dev, #shade):not([hidden])) #odds { display: none !important; }
 
-  #panel, #book, #settings, #dev, #hud.dev :is(#panel, #book), #hud:has(#main[hidden]) :is(#panel, #book) { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: var(--sheet); max-height: none; padding: 10px 14px; overscroll-behavior: contain; }
-  .gem-name::before { margin: -10px -14px 9px; }
+  #panel, #book, #settings, #dev, #hud.dev :is(#panel, #book), #hud:has(#main[hidden]):has(#hand[hidden]) :is(#panel, #book) { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: var(--sheet); max-height: none; padding: 8px 14px; overscroll-behavior: contain; }
+  /* Compact gem header on phones so the gold button is always reachable without scrolling. */
+  .gem-name { --well: 54px; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 0 8px; }
+  .gem-name::before { grid-area: 1 / 1 / 2 / 3; margin: -8px -14px 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 34%, transparent), transparent 88%), linear-gradient(rgb(6 6 6 / 62%), rgb(6 6 6 / 48%)), var(--rock); }
+  .gem-name .icon { grid-area: 1 / 1; align-self: center; width: 58px; height: 58px; margin: -12px -4px 0 -8px; }
+  .gem-name > span { grid-area: 1 / 2; align-self: center; margin-top: -12px; }
+  #panel h2.gem-name { font-size: 17px; line-height: 1.05; }
   #book-list, #book-slates { margin-inline: -14px; }
-  #settings { align-content: start; }
+  #settings { align-content: start; max-width: none; }
+  #controls-help .controls-grid { grid-template-columns: 1fr; }
   /* Both want the sheet: the gem or the recipes have it until they are closed. */
   #hud.dev:has(#panel:not([hidden]), #book:not([hidden])) #dev { visibility: hidden; }
   #panel .action button, #panel #upgrade { min-height: 42px; }

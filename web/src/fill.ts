@@ -26,7 +26,7 @@ let labels: { element: HTMLElement; anchor: number }[] = []
 function draw(): void {
   const all = fillings()
   view.filling = all[0]
-  labels = all.map(({ anchor, kind }, i) => ({ anchor, element: i === 0 ? make('div', 'first', `${named(kind)} <kbd>G</kbd>`) : make('div', '', iconOf(kind)) }))
+  labels = all.map(({ anchor, kind }, i) => ({ anchor, element: i === 0 ? make('div', 'first', `${named(kind)} <kbd>Space</kbd>`) : make('div', '', iconOf(kind)) }))
   // The first one last, so that it lies over the others.
   $('filling').replaceChildren(...labels.map(({ element }) => element).reverse())
   placeFilling()

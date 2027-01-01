@@ -56,7 +56,7 @@ function rowOf(recipe: Recipe): HTMLElement {
     row.onclick = () => showOffer(offer)
     pointsTo(row, offer)
   }
-  if (whole) row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'All here. Make it once the hand is placed.'))
+  if (whole) row.append(offer ? button('Select its gems', () => {}, 'go') : make('small', '', 'After placing'))
   look.dress?.('recipe', row)
   return row
 }
@@ -72,7 +72,9 @@ function drawBook(): void {
   const plates = $('book-slates')
   plates.hidden = !withSlates()
   if (plates.hidden) return
-  plates.replaceChildren(make('h2', '', 'Slates'), make('p', '', 'The two gems have to be of the same draft. A combined slate takes two that lie on the board, or all four gems of one draft.'), ...slates().map(rowOf))
+  const heading = make('h2', '', 'Slates')
+  heading.title = 'The two gems have to be of the same draft. A combined slate takes two that lie on the board, or all four gems of one draft.'
+  plates.replaceChildren(heading, ...slates().map(rowOf))
 }
 
 $('book-toggle').onclick = () => toggleBook()

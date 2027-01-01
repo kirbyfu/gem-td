@@ -35,6 +35,8 @@ export const game = {
   pace: 1,
   /** Whether waves start by themselves. */
   auto: false,
+  /** Whether better chances are bought automatically when affordable. */
+  autoRaise: false,
   /** Whether the tool for removing rocks is on. */
   removing: false,
   /** The anchor of the slate that is being moved, or -1. */

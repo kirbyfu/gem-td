@@ -1,7 +1,8 @@
 // Settings of the picture: shaking, how much to draw, and which look the game has. Remembered between visits.
 import { play } from './audio'
-import { $, button, recall, remember } from './dom'
+import { $, button, make, recall, remember } from './dom'
 import { look, view } from './game'
+import { KEY_BINDINGS, MOUSE_CONTROLS } from './keys'
 import { chosen as shown, LOOKS, type LookEntry } from './look'
 import { changeLook } from './screens'
 
@@ -101,6 +102,11 @@ const choice = (entry: LookEntry, text: string): HTMLButtonElement => {
   return one
 }
 $('looks').append(...LOOKS.map((entry) => choice(entry, `<b>${entry.name}</b><span>${entry.about}</span>`)))
+// Controls list generated from the single hotkey table, two columns: keys and mouse.
+const controls = $('controls-help')
+const keyRows = KEY_BINDINGS.filter((one) => one.label !== '').map(({ label, about }) => `<div><dt><kbd>${label}</kbd></dt><dd>${about}</dd></div>`).join('')
+const mouseRows = MOUSE_CONTROLS.map(([label, about]) => `<div><dt><b>${label}</b></dt><dd>${about}</dd></div>`).join('')
+controls.append(make('div', 'controls-grid', `<dl><h4>Keys</h4>${keyRows}</dl><dl><h4>Mouse</h4>${mouseRows}</dl>`))
 // The same on the start screen, in short.
 $('skins').querySelector('.joined')!.append(...LOOKS.map((entry) => choice(entry, entry.name)))
 addEventListener('resize', apply)

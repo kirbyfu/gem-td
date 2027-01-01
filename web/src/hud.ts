@@ -1,17 +1,18 @@
 // The header and the left column.
 import { play } from './audio'
-import { canRaise, likelyFor, mainAction, slates, specials } from './actions'
+import { actions, canRaise, goldAction, likelyFor, mainAction, raisePrice, slates, specials } from './actions'
 import { dev } from './dev'
-import { COLOURS, CREATURES, EFFECT_MARKS, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
+import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
 import { $, button, dot, make, number, retrigger } from './dom'
-import { brushing, building, command, ended, ERASER, game, isSlateKind, look, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
+import { fillNext, fillings } from './fill'
+import { building, command, ended, ERASER, game, isSlateKind, look, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
 import { luckOf } from './luck'
 import { pointsTo } from './preview'
 import { showOffer } from './recipes'
 import { Dev, ROCK } from './save'
 import { isAdding, onSelect, select, selection, toggle } from './selection'
-import { Command, Effect, Phase, QUALITIES } from './sim'
+import { Command, Phase, QUALITIES } from './sim'
 
 const shown = new Map<string, number>()
 /** When each was last nudged. One that changes in every frame still gets to move. */
@@ -41,7 +42,7 @@ export function drawStats(): void {
   $('lives').classList.toggle('low', state.lives <= state.fullLives / 3)
   stat('gold', state.gold, number(state.gold))
   stat('route', Math.round(state.length / 10))
-  $('level').toggleAttribute('disabled', !canRaise())
+  $('level').toggleAttribute('disabled', !canRaise() && !(game.autoRaise && raisePrice() > 0))
   $('dev-run').hidden = !state.dev
   $('slate-run').hidden = !withSlates()
   const score = $('score')
@@ -60,12 +61,12 @@ function drawNext(): void {
   const finale = wave > state.waves
   view.showFlight = flies
   view.airborne = now && flies
-  const traits = [boss && !finale ? 'boss' : '', toll > 0 ? 'a life at every waystone' : '', flies ? `${count === 1 ? 'flies' : 'fly'} over the maze` : '', trait].filter(Boolean).join(', ')
+  const traits = [boss && !finale ? 'boss' : '', toll > 0 ? 'a life per waystone' : '', flies ? `${count === 1 ? 'flies' : 'fly'}` : '', trait].filter(Boolean).join(', ')
   $('next').innerHTML = `
     <h2>${now ? RoundName(wave) : `Next: ${roundName(wave)}`}</h2>
     <p><b>${count === 1 ? name : `${count} ${plural}`}</b>${traits ? `, ${traits}` : ''}</p>
     <p>${dot(color)}${types.length ? `weak to ${weak}: ${types.join(', ')}` : 'weak to nothing'}</p>
-    <p class="dim">${health > 0 ? `health ${number(health)}, speed ${Math.round(speed * 100) / 100}` : 'All damage before the end is your score'}${taken === 1 ? '' : `, takes ${Math.round(taken * 100)}% damage`}</p>`
+    <p class="dim">${health > 0 ? `health ${number(health)}, speed ${Math.round(speed * 100) / 100}` : 'All damage is your score'}${taken === 1 ? '' : `, ${Math.round(taken * 100)}% damage`}</p>`
   look.dress?.('next', $('next'))
 }
 
@@ -77,24 +78,42 @@ function swapping(card: HTMLElement, slot: number): HTMLElement {
   return card
 }
 
+/** Last draft hand seen, to flash unplaced cards whose kind improved when chances were raised mid-draft. */
+let lastDraft: { wave: number; hand: number[] } | undefined
+const improvedUntil = new Map<number, number>()
+const FLASH_MS = 850
+
 function drawHand(): void {
   const { state } = game
   const hand = $('hand')
   hand.hidden = state.phase !== Phase.Draft && state.phase !== Phase.Choose
   view.spotlight = -1
+  if (state.phase !== Phase.Draft) {
+    lastDraft = undefined
+    improvedUntil.clear()
+  }
   if (hand.hidden) return
+  const now = performance.now()
+  if (state.phase === Phase.Draft) {
+    if (lastDraft && lastDraft.wave === state.wave) {
+      for (let i = state.placed; i < state.hand.length; i++) {
+        if (state.hand[i] !== lastDraft.hand[i]) improvedUntil.set(i, now + FLASH_MS)
+      }
+    } else improvedUntil.clear()
+    lastDraft = { wave: state.wave, hand: [...state.hand] }
+  }
   // With a gem of the dev mode's palette in hand, a click here swaps it in.
   const swap = game.brush !== NO_BRUSH && game.brush !== ERASER && game.brush !== ROCK && !isSlateKind(game.brush)
   const cards = state.hand.map((kind, i) => {
-    const { color, about, name } = KIND_LOOKS[kind]!
+    const { color, name } = KIND_LOOKS[kind]!
     const card = make('button', 'gem', `${iconOf(kind)}<b>${name}</b>`)
     card.style.setProperty('--tint', color)
     card.dataset.kind = String(kind)
-    card.title = about
     card.onpointerenter = () => (view.spotlight = game.drafted[i] ?? -1)
     card.onpointerleave = () => (view.spotlight = -1)
     if (state.phase === Phase.Draft) {
       card.classList.add(i === state.placed ? 'next' : i < state.placed ? 'used' : 'waiting')
+      if (i >= state.placed && (improvedUntil.get(i) ?? 0) > now) card.classList.add('improved')
       card.toggleAttribute('disabled', !swap && i >= state.placed)
       return swap ? swapping(card, i) : card
     }
@@ -114,22 +133,13 @@ function drawHand(): void {
   for (const card of cards) look.dress?.('card', card)
 }
 
-const HINTS: Record<number, string> = {
-  [Phase.Draft]: 'Click the board to place the marked gem. A click on a rock replaces it. With rocks selected, by Shift-click or their group, <b>G</b> puts the next gem on the next one. X or a right-click removes rocks.',
-  [Phase.Choose]: 'Click a gem to see what it can become. Shift-click or drag to choose exactly which gems go together. X or a right-click removes rocks.',
-  [Phase.Ready]: 'X or a right-click removes rocks. Click a gem for its options, drag a box for several, Ctrl-click for all of its kind. <b>Shift+1</b> makes them a group, or rocks that should take gems in the next draft.',
-}
-const marks = (): string => EFFECT_MARKS.filter(({ bit }) => bit !== Effect.Marked || withSlates()).map((mark) => `<span>${dot(mark.color)}${mark.name}</span>`).join(' ')
-
 export function drawMain(): void {
   const main = $<HTMLButtonElement>('main')
-  const { text, note, run } = mainAction()
+  const { text, run } = mainAction(fillings().length > 0)
   main.hidden = text === ''
   main.innerHTML = run ? `${text} <kbd>Space</kbd>` : text
   main.disabled = !run
   main.classList.toggle('go', run !== undefined)
-  $('note').innerHTML = note
-  $('note').hidden = note === ''
 }
 
 function drawTools(): void {
@@ -137,39 +147,46 @@ function drawTools(): void {
   const tool = $('rocks')
   tool.hidden = !building()
   tool.classList.toggle('on', game.removing)
-  tool.innerHTML = game.removing ? 'Done removing <kbd>Esc</kbd>' : 'Remove rocks <kbd>X</kbd>'
+  tool.innerHTML = game.removing ? 'Done removing <kbd>Esc</kbd>' : 'Remove rocks <kbd>D</kbd>'
   $('banner').hidden = !game.removing && game.moving < 0
   $('banner').textContent = game.removing ? 'Removing rocks: click or drag over them' : 'Moving a slate: click its new place'
-  $('hint').innerHTML = game.removing ? 'Click a rock or drag over several. They come away for free.'
-    : game.moving >= 0 ? 'Click where the slate should lie. It can lie on the way, on waystones and over other kinds of slates, but not under gems or rocks. A right-click or <b>Esc</b> leaves it where it is.'
-    : brushing() ? 'The dev mode has a tool in hand: a click on the board uses it. <b>Esc</b> puts it down.'
-    : state.phase === Phase.Wave ? `Right-click a creature to focus the selected gems on it.${$('ready').hidden ? '' : ' What is ready can be made now.'}<br>${marks()}` : HINTS[state.phase] ?? ''
 
   const { quality, levels, price } = sim.chances(state.level)
-  const level = $('level')
+  const level = $<HTMLButtonElement>('level')
   const { luck, luckPrice } = state
+  const more = raisePrice() > 0
+  const auto = game.autoRaise && more
+  const autoSwitch = more ? `<span class="auto-switch${auto ? ' on' : ''}" role="switch" aria-checked="${auto}" title="Auto-buy when affordable">Auto</span>` : ''
+  const autoTip = auto ? ' Auto-buy is on (right-click or Shift+C to turn off).' : more ? ' Right-click or Shift+C to auto-buy when you have the gold.' : ''
   if (price > 0) {
-    level.innerHTML = `Better chances · ${price} gold <kbd>U</kbd>`
-    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Lucky Chance comes with it: pay to pick a type before a draft, and one of its gems may become a Perfect of it' : ''}`
+    level.innerHTML = `<span class="label">Better chances · ${price} gold</span>${autoSwitch}<kbd>C</kbd>`
+    level.title = `Then ${odds(sim.chances(state.level + 1).quality)}${state.level + 2 === levels ? '. Brings Lucky Chance' : ''}.${autoTip}`
   } else {
-    level.innerHTML = luckPrice > 0 ? `Better luck · ${luckPrice} gold <kbd>U</kbd>` : 'Best chances and luck'
-    level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} for each gem instead of ${luckOf(luck)}, when you pick a lucky one` : ''
+    level.innerHTML = luckPrice > 0 ? `<span class="label">Better luck · ${luckPrice} gold</span>${autoSwitch}<kbd>C</kbd>` : '<span class="label">Best chances and luck</span>'
+    level.title = luckPrice > 0 ? `Then ${luckOf(luck + 1)} per gem instead of ${luckOf(luck)}.${autoTip}` : ''
   }
-  $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>${luck > 0 ? `<p>Luck ${luck} of ${sim.luck(luck).levels - 1}: ${luckOf(luck)} for each gem</p>` : ''}`
+  level.classList.toggle('autocast', auto)
+  level.classList.toggle('poor', !canRaise() && more)
+  level.disabled = !canRaise() && !auto
+  $('odds').innerHTML = `Chances ${state.level} of ${levels - 1}<div>${quality.map((share, i) => `<span class="${share ? '' : 'never'}" title="${QUALITY_NAMES[i]}: ${share}%">${iconOf(CLEAR + i)}${share}%</span>`).join('')}<span class="made" title="Great: only from two Perfect gems">${iconOf(CLEAR + QUALITIES - 1)}–</span></div>${luck > 0 ? `<p>Luck ${luck} of ${sim.luck(luck).levels - 1}: ${luckOf(luck)}</p>` : ''}`
 }
 /** Shows the shapes of the tiers: the diamond, which has the least colour. */
 const CLEAR = 2 * QUALITIES
 const odds = (quality: number[]): string => quality.map((share, i) => (share ? `${QUALITY_NAMES[i]} ${share}%` : '')).filter(Boolean).join(', ')
 
-/** Specials and slates that can be made now, as buttons that go to the gems for it. */
+/** Specials and slates that can be made now, as buttons that go to the gems for it.
+    Ones already offered in the panel for the current selection are hidden to avoid duplicates. */
 function drawReady(): void {
   const ready = $('ready')
+  const shown = new Set(actions().map(({ offer }) => `${offer.command}:${offer.arg}`))
   const able = ended() ? [] : [...specials().filter(({ have }) => !have.includes(false)), ...(withSlates() ? slates().filter(({ offer }) => offer) : [])]
+    .filter(({ offer }) => !offer || !shown.has(`${offer.command}:${offer.arg}`))
   ready.hidden = able.length === 0
   ready.replaceChildren(...able.map(({ result, offer }) => {
-    const chip = button(`${named(result)} ${offer ? 'is ready' : 'after placing'}`, () => { if (offer) showOffer(offer) }, 'chip')
+    const chip = button(`${named(result)}${offer ? '' : ' · after placing'}`, () => { if (offer) showOffer(offer) }, 'chip')
     chip.disabled = !offer
-    if (offer) chip.title = 'Select its gems, to make it now'
+    chip.dataset.kind = String(result)
+    chip.title = offer ? 'Ready: select its gems' : 'All ingredients on the board; make after placing'
     pointsTo(chip, offer)
     return chip
   }))
@@ -202,19 +219,48 @@ export function setAuto(value: boolean): void {
   drawSwitches()
 }
 
+/** Toggles autocast of better chances (right-click or Shift+C). */
+export function setAutoRaise(value: boolean): void {
+  // MERGE: connect to sim's "auto raise" command (arg 1/0) and state flag here.
+  if (raisePrice() === 0 && value) return
+  if (value === game.autoRaise) return
+  game.autoRaise = value
+  play.click()
+  drawTools()
+}
+
 /** Buys the next level of the chances, and after the last of luck. */
 export const raiseChances = (): void => void command(game.state.levelPrice > 0 ? Command.RaiseChances : Command.RaiseLuck)
-/** Does what the big button says. */
-export const runMain = (): void => mainAction().run?.()
+
+/** Runs the single Space action on screen: place on selected rock, settle draft from panel, start wave, or show results. */
+export function runMain(): void {
+  if (game.state.phase === Phase.Draft && fillings().length > 0) return fillNext()
+  const gold = goldAction()
+  if (gold) return gold.run()
+  mainAction().run?.()
+}
 
 for (const one of document.querySelectorAll<HTMLElement>('[data-speed]')) one.onclick = () => setSpeed(Number(one.dataset.speed))
-$('level').onclick = raiseChances
+$('level').onclick = (event) => {
+  if ((event.target as Element | null)?.closest('.auto-switch')) {
+    event.stopPropagation()
+    return setAutoRaise(!game.autoRaise)
+  }
+  raiseChances()
+}
+$('level').oncontextmenu = (event) => {
+  event.preventDefault()
+  setAutoRaise(!game.autoRaise)
+}
 $('main').onclick = runMain
 $('rocks').onclick = () => setRemoving(!game.removing)
 $('auto').onclick = () => setAuto(!game.auto)
 
 on('start', () => {
   shown.clear()
+  lastDraft = undefined
+  improvedUntil.clear()
+  game.autoRaise = false
   drawSwitches()
 })
 on('refresh', () => {
@@ -228,4 +274,5 @@ on('refresh', () => {
 onSelect(() => {
   drawHand()
   drawMain()
+  drawReady()
 })

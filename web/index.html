@@ -26,16 +26,16 @@
         </dl>
         <div id="controls">
           <div class="joined">
-            <button data-speed="0" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor"><path d="M1.5 1h3v10h-3zM7.5 1h3v10h-3z" /></svg></button>
-            <button data-speed="1" class="on" title="Normal speed (, and . change it)">1×</button>
-            <button data-speed="2" title="Double speed">2×</button>
-            <button data-speed="4" title="Four times the speed">4×</button>
-            <button data-speed="8" title="Eight times the speed">8×</button>
+            <button data-speed="0" title="Pause (Z)" aria-label="Pause"><svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor"><path d="M1.5 1h3v10h-3zM7.5 1h3v10h-3z" /></svg></button>
+            <button data-speed="1" class="on" title="Normal speed (X faster, Shift+X slower)">1×</button>
+            <button data-speed="2" title="Double speed (X faster, Shift+X slower)">2×</button>
+            <button data-speed="4" title="Four times the speed (X faster, Shift+X slower)">4×</button>
+            <button data-speed="8" title="Eight times the speed (X faster, Shift+X slower)">8×</button>
           </div>
           <button id="auto" title="Start each wave by itself once a gem is kept (A)">Auto-start</button>
           <button id="cover" title="Show how much damage each part of the route gets (hold Alt)">Coverage</button>
           <button id="route-toggle" title="Show or hide the way creatures walk (T)">Route</button>
-          <button id="book-toggle" title="What can be made, and of what (R)">Recipes</button>
+          <button id="book-toggle" title="What can be made, and of what (V)">Recipes</button>
           <button id="restart" title="Start over or change the difficulty">Restart</button>
           <button id="mute"></button>
           <button id="settings-toggle" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></svg></button>
@@ -47,11 +47,9 @@
         <div id="luck" hidden></div>
         <div id="ready"></div>
         <button id="main"></button>
-        <p id="note" hidden></p>
-        <button id="rocks"></button>
+        <button id="rocks" title="Click or drag over rocks to remove them for free (or right-click)"></button>
         <button id="level"></button>
         <div id="odds"></div>
-        <p id="hint"></p>
       </section>
       <div id="bottom">
         <div id="groups"></div>
@@ -59,9 +57,8 @@
       </div>
       <aside id="panel" hidden></aside>
       <aside id="book" hidden>
-        <h2>Recipes</h2>
-        <button id="book-close" class="close" title="Close (R)">×</button>
-        <p>Point at one to see its gems on the board. Gems from any round count.</p>
+        <h2 title="Point at one to see its gems on the board. Gems from any round count.">Recipes</h2>
+        <button id="book-close" class="close" title="Close (V)">×</button>
         <div id="book-list"></div>
         <div id="book-slates" hidden></div>
       </aside>
@@ -72,6 +69,7 @@
         <button id="coins" title="Shows the gold that comes in, where creatures die"></button>
         <button id="quality" title="Auto lowers the resolution when the machine can't keep up"></button>
         <div id="looks" hidden><h3>Look</h3></div>
+        <div id="controls-help"><h3>Controls</h3></div>
         <button id="dev-toggle" title="Jump to any situation, change anything, save and load (`)"></button>
       </aside>
       <div id="title"></div>

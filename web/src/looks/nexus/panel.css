@@ -1,7 +1,7 @@
 /* What opens at the right: the chosen gem, the recipes, the settings and the dev mode. */
 #panel, #book { position: absolute; right: var(--gap); top: calc(var(--bar) + 14px); width: 254px; max-height: calc(100% - var(--bar) - var(--foot) - 38px); overflow-y: auto; padding: 12px 14px 14px; }
 /* Nothing to press below it. */
-#hud:has(#main[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 28px); }
+#hud:has(#main[hidden]):has(#hand[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 28px); }
 #panel h2, #book h2, #settings h2, #dev h2 { font: 400 21px/1.15 var(--capitals); -webkit-text-stroke: 0.35px; }
 #panel p, #book p { margin: 6px 0 10px; font-size: 13.5px; line-height: 1.4; color: var(--soft); }
 #panel h3 { margin: 13px 0 6px; padding-top: 10px; border-top: 1px solid var(--faint); font: 600 14px/1.15 var(--sans); color: var(--bronze); }
@@ -29,9 +29,8 @@
 #panel .action button .icon { position: absolute; left: 5px; top: 50%; translate: 0 -50%; width: 44px; height: 44px; margin: 0; }
 /* The one that the board shows. */
 #panel .action.shown { box-shadow: -14px 0 0 -11px #f3dcb8; }
-#panel .goes { margin: 6px 1px 0 5px; }
-#panel .goes .named { color: var(--bone); }
-#panel .goes + div { margin-top: 6px; }
+#panel .uses { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 4px 1px 0 4px; }
+#panel .uses .icon { width: 23px; height: 23px; margin: 0; }
 #panel .tiles { display: flex; gap: 4px; margin: 5px 0; }
 #panel .tiles button { flex: 1; display: grid; justify-items: center; padding: 3px 1px 5px; font-size: 12.5px; line-height: 1.1; }
 #panel .tiles .icon { width: 42px; height: 42px; margin: -1px 0; }
@@ -88,22 +87,31 @@ small .have::after { content: ' ✓'; }
 .among b { color: var(--bone); white-space: nowrap; }
 
 /* ---------- Settings ---------- */
-#settings { position: absolute; z-index: 4; right: var(--gap); top: calc(var(--bar) + 14px); width: 266px; max-height: calc(100% - var(--bar) - 28px); overflow-y: auto; display: grid; gap: 3px; padding: 13px 14px 12px; }
-#settings h2 { margin-bottom: 8px; }
-#settings > button { display: flex; justify-content: space-between; align-items: center; min-height: 36px; padding: 3px 11px; }
+#settings { position: absolute; z-index: 4; right: var(--gap); top: calc(var(--bar) + 14px); width: 472px; max-width: calc(100% - var(--gap) * 2); max-height: calc(100% - var(--bar) - 28px); overflow-y: auto; display: grid; gap: 3px; padding: 12px 14px 12px; }
+#settings h2 { margin-bottom: 6px; }
+#settings > button { display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 3px 11px; }
 #settings > button b { font-weight: 600; color: #f0c48c; }
-#settings #dev-toggle { order: 2; margin-top: 8px; }
-#settings label { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 12px; min-height: 36px; color: var(--soft); }
+#settings #dev-toggle { order: 3; margin-top: 8px; }
+#settings label { display: grid; grid-template-columns: 54px 1fr; align-items: center; gap: 12px; min-height: 32px; color: var(--soft); }
 #settings input { appearance: none; width: 100%; min-width: 0; height: 24px; margin: 0; padding: 0; border: 0; box-shadow: none; cursor: pointer; background: linear-gradient(rgb(211 164 112 / 60%), rgb(211 164 112 / 60%)) center / 100% 2px no-repeat; }
 #settings input::-webkit-slider-thumb { appearance: none; width: 10px; height: 22px; background: var(--metal); clip-path: polygon(0 0, 65% 0, 100% 20%, 100% 100%, 35% 100%, 0 80%); }
 #settings input::-moz-range-thumb { width: 10px; height: 22px; border: 0; border-radius: 0; background: var(--metal); clip-path: polygon(0 0, 65% 0, 100% 20%, 100% 100%, 35% 100%, 0 80%); }
-#looks { order: 1; display: grid; gap: 3px; margin-top: 9px; }
-#looks h3 { margin-bottom: 3px; font: 600 14px/1.3 var(--sans); color: var(--bronze); }
-#looks button { display: grid; gap: 1px; padding: 8px 11px 9px; text-align: left; }
-#looks button b { font: 400 16.5px/1.15 var(--capitals); -webkit-text-stroke: 0.3px; }
-#looks span { font-weight: 400; font-size: 13px; line-height: 1.3; color: var(--dim); }
+#looks { order: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
+#looks h3 { grid-column: 1 / -1; margin-bottom: 2px; font: 600 14px/1.3 var(--sans); color: var(--bronze); }
+#looks button { display: grid; gap: 1px; padding: 7px 10px 8px; text-align: left; }
+#looks button b { font: 400 15.5px/1.15 var(--capitals); -webkit-text-stroke: 0.3px; }
+#looks span { font-weight: 400; font-size: 12.5px; line-height: 1.28; color: var(--dim); }
 #looks .on span { color: var(--soft); }
 #looks .on { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 var(--bronze); }
+#controls-help { order: 2; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--faint); }
+#controls-help h3 { margin-bottom: 6px; font: 600 14px/1.2 var(--sans); color: var(--bronze); }
+#controls-help .controls-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; font-size: 12px; line-height: 1.3; }
+#controls-help h4 { margin-bottom: 4px; font: 600 12.5px/1.1 var(--sans); color: var(--soft); }
+#controls-help dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 7px; align-items: baseline; padding: 2px 0; border-top: 1px solid rgb(255 255 255 / 6%); }
+#controls-help dt { white-space: nowrap; color: var(--bone); }
+#controls-help dt kbd { margin: 0; font-size: 11.5px; color: #f0c48c; }
+#controls-help dt b { font-weight: 600; color: #f0c48c; }
+#controls-help dd { color: var(--dim); }
 
 /* ---------- Dev mode: a column at the right that the camera leaves free (`dock` in dev-panel.ts). Above the dialogs, so that a
    scenario can be opened from the start screen. ---------- */
@@ -155,7 +163,7 @@ small .have::after { content: ' ✓'; }
 }
 @media (max-width: 1400px) {
   #panel, #book { top: calc(var(--bar) + 10px); width: 226px; max-height: calc(100% - var(--bar) - var(--foot) - 26px); padding: 10px 11px; }
-  #hud:has(#main[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 18px); }
+  #hud:has(#main[hidden]):has(#hand[hidden]) :is(#panel, #book) { max-height: calc(100% - var(--bar) - 18px); }
   #panel h2, #book h2, #settings h2 { font-size: 18.5px; }
   .gem-name { --well: 112px; }
   .gem-name::before { margin: -10px -11px 9px; }
@@ -181,7 +189,7 @@ small .have::after { content: ' ✓'; }
   .recipe { min-height: 60px; padding: 8px 8px 8px 65px; }
   .recipe h3 { font-size: 15px; }
   .recipe h3 .icon { left: 4px; width: 58px; height: 58px; }
-  #settings { top: calc(var(--bar) + 10px); max-height: calc(100% - var(--bar) - 18px); width: 250px; padding: 10px 11px; }
+  #settings { top: calc(var(--bar) + 10px); max-height: calc(100% - var(--bar) - 18px); width: 440px; padding: 10px 11px; }
   #dev { --head: 116px; top: calc(var(--bar) + 10px); width: 222px; max-height: calc(100% - var(--bar) - 18px); padding: 6px 7px 7px; }
   #dev button { font-size: 13px; }
   #dev label { grid-template-columns: 1fr 104px; }

@@ -60,7 +60,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       const { gem, beside: [beside] } = { gem: base[0].gem, beside: base[0].with }
       await draft(game, [gem, beside])
       assert.doesNotMatch(await game.text('#hand'), /Slate/)
-      await page.keyboard.press('r')
+      await page.keyboard.press('v')
       assert.ok(await page.locator('#book-slates').isHidden())
       await page.click('#restart')
       await page.click('#ask button:has-text("Start screen")')
@@ -101,7 +101,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
           await page.keyboard.up('Shift')
           await page.click('#panel .action button')
         } else if (i === 2) await page.keyboard.press(' ')
-        else await page.keyboard.press('l')
+        else await page.keyboard.press(' ')
         assert.equal((await game.state()).phase, PHASE.READY)
         const place = i === 1 ? HAND[1] : at
         assert.deepEqual(await selected(game), [place])
@@ -113,12 +113,12 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       }
       const now = await laid(game)
       assert.deepEqual(now.map(({ kind }) => kind).toSorted((a, b) => a - b), base.map(({ result }) => result))
-      assert.match(await game.text('#panel'), /stays here now/)
+      assert.equal(await page.locator('#move').count(), 0)
       await page.keyboard.press('Escape')
       // The rocks that are left over from the last hand hide nothing.
       await page.waitForTimeout(700)
       await both(game, 'slates-base')
-      await page.keyboard.press('r')
+      await page.keyboard.press('v')
       await page.locator('#book-slates .recipe').first().scrollIntoViewIfNeeded()
       await both(game, 'slates-book')
     },
@@ -144,7 +144,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       assert.deepEqual((await laid(game)).map(({ kind }) => kind), [ANCIENT, ANCIENT])
       assert.deepEqual(await selected(game), [spot(1)])
 
-      await page.keyboard.press('m')
+      await page.keyboard.press('q')
       const near = four.anchor + 2
       const to = await game.at(near)
       await page.mouse.move(to.x, to.y)
@@ -159,10 +159,10 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       await both(game, 'slates-refused')
       await page.keyboard.press('Escape')
       assert.deepEqual(await game.ask(() => [window.gemtd.game.moving, ...window.gemtd.selection()]), [-1, spot(1)], 'Esc only puts it down')
-      await page.keyboard.press('m')
+      await page.keyboard.press('q')
       await game.click(spot(3), { button: 'right' })
       assert.equal(await game.ask(() => window.gemtd.game.moving), -1)
-      await page.keyboard.press('m')
+      await page.keyboard.press('q')
       const free = await game.at(spot(3))
       await page.mouse.move(free.x, free.y)
       await both(game, 'slates-moving')
@@ -171,7 +171,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       await page.keyboard.press('Escape')
       await page.keyboard.press('4')
       assert.deepEqual(await selected(game), [spot(3)], 'its group follows it')
-      await page.keyboard.press('m')
+      await page.keyboard.press('q')
       assert.equal(await game.ask(() => window.gemtd.game.moving), -1, 'it moves once')
     },
 
@@ -194,7 +194,7 @@ export const slating = ({ cellOf, placeHand, SMALL }) => {
       await both(game, 'slates-wave')
       const [one] = await laid(game)
       await game.click(one.anchor)
-      await page.keyboard.press('m')
+      await page.click('#move')
       await game.click(cellOf(20, 24))
       assert.deepEqual(await selected(game), [cellOf(20, 24)], 'moved during a wave')
       await game.finishWave()

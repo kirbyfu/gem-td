@@ -1,14 +1,14 @@
 // Mouse, fingers and keys. What each does depends on the phase and on whether rocks are being removed.
 import { play } from './audio'
-import { runKey } from './actions'
+import { runSlot } from './actions'
 import { $, toast } from './dom'
 import { brushing, building, command, ERASER, game, isGem, isRock, NO_BRUSH, on, refresh, removeRock, removeRocks, setBrush, setMoving, setRemoving, sim, view } from './game'
 import { dev, useBrush } from './dev'
 import { toggleDev } from './dev-panel'
 import { hoverChanged, pointAt, pointAway, standing } from './hover'
-import { changeSpeed, raiseChances, runMain, setAuto, togglePause } from './hud'
-import { clearFocus, focusOn, moveSelected, upgradeSelected } from './panel'
-import { fillNext } from './fill'
+import { changeSpeed, raiseChances, runMain, setAuto, setAutoRaise, togglePause } from './hud'
+import { KEY_BINDINGS } from './keys'
+import { clearFocus, focusOn } from './panel'
 import { closeBook, toggleBook } from './recipes'
 import { dismiss } from './report'
 import { pin, toggleRoute, unpin } from './route'
@@ -238,26 +238,29 @@ $('cover').onclick = () => {
   showCoverage()
 }
 
-const KEYS: Record<string, () => void> = {
-  ' ': runMain,
-  p: togglePause,
-  u: raiseChances,
-  r: () => toggleBook(),
-  x: () => setRemoving(!game.removing),
-  g: fillNext,
-  delete: () => { if (selectedGems().length === 0) removeRocks(selectedRocks()) },
-  e: upgradeSelected,
-  m: moveSelected,
-  s: clearFocus,
-  t: toggleRoute,
-  a: () => setAuto(!game.auto),
-  k: () => void runKey('K'),
-  c: () => void runKey('C'),
-  d: () => void runKey('D'),
-  f: () => void runKey('F'),
-  l: () => void runKey('L'),
-  ',': () => changeSpeed(-1),
-  '.': () => changeSpeed(1),
+/** Removes selected rocks if only rocks are selected, else toggles the rock tool. */
+function rocksKey(): void {
+  if (!building()) return
+  if (selectedGems().length === 0 && selectedRocks().length > 0) removeRocks(selectedRocks())
+  else setRemoving(!game.removing)
+}
+
+const ACTIONS: Record<string, () => void> = {
+  main: runMain,
+  slot0: () => void runSlot(0),
+  slot1: () => void runSlot(1),
+  slot2: () => void runSlot(2),
+  slot3: () => void runSlot(3),
+  auto: () => setAuto(!game.auto),
+  unfocus: clearFocus,
+  rocks: rocksKey,
+  chances: raiseChances,
+  autoRaise: () => setAutoRaise(!game.autoRaise),
+  book: () => toggleBook(),
+  route: toggleRoute,
+  pause: togglePause,
+  faster: () => changeSpeed(1),
+  slower: () => changeSpeed(-1),
   home: () => view.home(),
   // One step back at a time.
   escape: () => void (closeBook() || (game.moving >= 0 ? (setMoving(-1), true) : false) || (game.brush !== NO_BRUSH ? (setBrush(NO_BRUSH), true) : false) || (game.removing ? (setRemoving(false), true) : false) || (isAdding() ? (setAdding(false), true) : false) || (selection().length > 0 ? (select([]), true) : false) || unpin() || dismiss()),
@@ -274,7 +277,7 @@ addEventListener('keydown', (event) => {
     return
   }
   if (waiting()) {
-    if (event.key === 'Escape') cancel()
+    if (event.code === 'Escape' || event.key === 'Escape') cancel()
     return
   }
   if (typing(event)) return
@@ -297,19 +300,19 @@ addEventListener('keydown', (event) => {
     return
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return
-  const key = event.key.toLowerCase()
-  held.add(key)
-  const act = KEYS[key]
+  held.add(event.code)
+  const binding = KEY_BINDINGS.find((one) => one.code === event.code && (one.shift === undefined || one.shift === event.shiftKey))
+  const act = binding ? ACTIONS[binding.action] : undefined
   if (!act) return
   event.preventDefault()
   if (event.repeat) return
-  // The page's buttons also react to Space; let only one of them act.
-  if (key === ' ') (document.activeElement as HTMLElement | null)?.blur()
+  // The page's buttons also react to Space; let only one of them act, and never let one Space both settle and start the wave.
+  if (event.code === 'Space') (document.activeElement as HTMLElement | null)?.blur()
   act()
 })
 addEventListener('keyup', (event) => {
-  held.delete(event.key.toLowerCase())
-  if (event.key === ' ' && !waiting()) event.preventDefault()
+  held.delete(event.code)
+  if (event.code === 'Space' && !waiting()) event.preventDefault()
   if (event.key === 'Alt') {
     altDown = false
     showCoverage()
@@ -322,9 +325,9 @@ addEventListener('blur', () => {
 })
 
 export function panFromKeys(dt: number): void {
-  const down = (key: string): number => Number(held.has(key))
-  const dx = down('arrowright') - down('arrowleft')
-  const dz = down('arrowdown') - down('arrowup')
+  const down = (code: string): number => Number(held.has(code))
+  const dx = down('ArrowRight') - down('ArrowLeft')
+  const dz = down('ArrowDown') - down('ArrowUp')
   if (dx !== 0 || dz !== 0) view.pan(dx * 24 * dt, dz * 24 * dt)
 }
 

@@ -1,30 +1,44 @@
-// What can be made of the selected gems, in words, and what Space does. The simulation says what is possible and which
-// gems go for it; an action then uses exactly those.
-import { TYPES } from './content'
+// What can be made of the selected gems, in words, and what Space / Q W E R do.
+// The simulation says what is possible and which gems go for it; an action then uses exactly those.
+import { KIND_LOOKS, TYPES } from './content'
 import { button } from './dom'
-import { command, game, isDrafted, kindAt, makeFrom, on, roundName, sim, view } from './game'
+import { command, ended, game, isDrafted, isSlate, isTower, kindAt, makeFrom, on, roundName, setMoving, sim, view } from './game'
 import { named } from './icons'
-import { onSelect, select, selectedGems, setAdding } from './selection'
+import { only, onSelect, select, selectedGems, setAdding } from './selection'
 import { showResults } from './screens'
-import { Command, HAND, Phase, QUALITIES, TOWER, type Offer } from './sim'
+import { Command, HAND, NONE, Phase, QUALITIES, TOWER, type Offer } from './sim'
+
+const SLOTS = ['Q', 'W', 'E', 'R'] as const
 
 export interface Action {
   offer: Offer
-  /** Markup, as in `Main`. */
+  /** Markup label without key. */
   text: string
+  /** Assigned key: 'Space', 'Q', 'W', 'E', 'R', or ''. */
   key: string
   /** Combining, specials and slates: what a player would rather do than keep the gem as it is. */
   better: boolean
+  /** True only when this action is the single gold Space button on screen. */
+  gold: boolean
   run(): void
 }
 
-/** How each command is offered. `better` and `key` as in `Action`; only the first of a sort has the key. */
-const SORTS: Record<number, { verb: string; key: string; better: boolean }> = {
-  [Command.Special]: { verb: 'Make', key: 'F', better: true },
-  [Command.Slate]: { verb: 'Make', key: 'L', better: true },
-  [Command.Combine]: { verb: 'Combine into', key: 'C', better: true },
-  [Command.Keep]: { verb: 'Keep', key: 'K', better: false },
-  [Command.Downgrade]: { verb: 'Downgrade to', key: 'D', better: false },
+export interface PanelExtra {
+  kind: 'upgrade' | 'move'
+  key: string
+  result?: number
+  price?: number
+  moves?: number
+  run(): void
+}
+
+/** How each command is offered. */
+const SORTS: Record<number, { verb: string; better: boolean }> = {
+  [Command.Special]: { verb: 'Make', better: true },
+  [Command.Slate]: { verb: 'Make', better: true },
+  [Command.Combine]: { verb: 'Combine into', better: true },
+  [Command.Keep]: { verb: 'Keep', better: false },
+  [Command.Downgrade]: { verb: 'Downgrade to', better: false },
 }
 
 function run({ command: kind, arg, used, place }: Offer): void {
@@ -36,11 +50,27 @@ function run({ command: kind, arg, used, place }: Offer): void {
 
 function actionsFor(gems: readonly number[]): Action[] {
   const offers = gems.length > 0 ? sim.offers(gems) : []
-  return offers.map((offer, i) => {
-    const { verb, key, better } = SORTS[offer.command]!
-    const first = offers.findIndex((other) => other.command === offer.command) === i
-    return { offer, text: `${verb} ${named(offer.result)}`, key: first ? key : '', better, run: () => run(offer) }
+  const list: Action[] = offers.map((offer) => {
+    const { verb, better } = SORTS[offer.command]!
+    return { offer, text: `${verb} ${named(offer.result)}`, key: '', better, gold: false, run: () => run(offer) }
   })
+  // In Choose, Space takes the first special/slate/combine that settles the draft, else keep.
+  if (game.state.phase === Phase.Choose) {
+    const settling = list.filter(({ offer }) => offer.used.some(isDrafted))
+    const best = settling.find((one) => one.better) ?? settling.find((one) => one.offer.command === Command.Keep)
+    if (best) {
+      best.gold = true
+      best.key = 'Space'
+      const at = list.indexOf(best)
+      if (at > 0) {
+        list.splice(at, 1)
+        list.unshift(best)
+      }
+    }
+  }
+  let slot = 0
+  for (const one of list) if (!one.gold) one.key = SLOTS[slot++] ?? ''
+  return list
 }
 
 let known: Action[] | undefined
@@ -51,20 +81,65 @@ onSelect(forget)
     action takes the gems it was shown with, even if other ones have done less by now. */
 export const actions = (): Action[] => (known ??= actionsFor(selectedGems()))
 
+/** Extra panel actions after craft/draft offers: upgrade for gold, then move a slate, taking the next QWER letters. */
+export function panelExtras(): PanelExtra[] {
+  const anchor = only()
+  if (anchor < 0 || ended()) return []
+  const extras: PanelExtra[] = []
+  let slot = actions().filter((one) => !one.gold).length
+  if (isTower(anchor)) {
+    const { upgrade, price } = sim.options(anchor)
+    if (upgrade !== NONE) extras.push({ kind: 'upgrade', key: SLOTS[slot++] ?? '', result: upgrade, price, run: () => void command(Command.Upgrade, anchor) })
+  }
+  if (isSlate(anchor) && game.moving !== anchor) {
+    const moves = view.slates.all.get(anchor)?.moves ?? 0
+    if (moves > 0) extras.push({ kind: 'move', key: SLOTS[slot++] ?? '', moves, run: () => setMoving(anchor) })
+  }
+  return extras
+}
+
+/** The gold Space action in the panel, if the selection settles the draft in Choose. */
+export const goldAction = (): Action | undefined => actions().find((one) => one.gold)
+
 /** What is shown on the board while no action is pointed at: what a player most likely wants. */
-export const likely = (): Action | undefined => actions().find((one) => one.better) ?? actions().find((one) => one.key === 'K')
+export const likely = (): Action | undefined => goldAction() ?? actions().find((one) => one.better) ?? actions().find((one) => one.offer.command === Command.Keep)
 /** The same for a gem that needn't be selected. */
 export const likelyFor = (anchor: number): Offer | undefined => actionsFor([anchor])[0]?.offer
 
-/** Runs the action with this key for the selected gems. */
-export function runKey(key: string): boolean {
+/** Runs the Q/W/E/R panel action at `index` (0..3). */
+export function runSlot(index: number): boolean {
+  const key = SLOTS[index]
+  if (!key) return false
   const action = actions().find((one) => one.key === key)
-  action?.run()
-  return action !== undefined
+  if (action) {
+    action.run()
+    return true
+  }
+  const extra = panelExtras().find((one) => one.key === key)
+  if (extra) {
+    extra.run()
+    return true
+  }
+  return false
 }
 
-export const actionButton = (action: Action): HTMLButtonElement =>
-  button(`${action.text}${action.key ? ` <kbd>${action.key}</kbd>` : ''}`, action.run, action.better ? 'go' : '')
+/** Short explanation for an offer's tooltip, without cluttering the panel. */
+export function offerTitle({ command: kind, used, place }: Offer): string {
+  const [stays, ...others] = used
+  const lines: string[] = []
+  if (kind === Command.Combine) lines.push(`Uses ${used.length} ${KIND_LOOKS[kindAt(stays!)]!.name}`)
+  else if (others.length > 0) lines.push(`Uses ${others.map((anchor) => KIND_LOOKS[kindAt(anchor)]!.name).join(', ')}`)
+  if (kind === Command.Slate && isDrafted(stays!)) lines.push('Lies in the floor, opening its tile')
+  if (place !== stays) lines.push('Placed away from another of its family, where the board shows')
+  return lines.join('. ')
+}
+
+export const actionButton = (action: Action): HTMLButtonElement => {
+  const one = button(`${action.text}${action.key ? ` <kbd>${action.key}</kbd>` : ''}`, action.run, action.gold ? 'go' : '')
+  const tip = offerTitle(action.offer)
+  if (tip) one.title = tip
+  return one
+}
 
 // ---------- Specials and slates ----------
 
@@ -132,24 +207,18 @@ function offerOf(number: number): Offer | undefined {
   return maker < 0 ? undefined : sim.offers([maker]).find((offer) => offer.command === Command.Special && offer.arg === number)
 }
 
-// ---------- The big button ----------
+// ---------- The column's main button ----------
 
-/** What the big button and Space do now. Without `run` there is nothing to do yet. */
-export interface Main { text: string; note: string; run?: () => void }
+/** What the left column's main button shows. In Choose with a settling selection, or Draft with rocks, the gold button is in the panel instead. */
+export interface Main { text: string; run?: () => void }
 
-export function mainAction(): Main {
+export function mainAction(filling = false): Main {
   const { state } = game
-  if (state.phase === Phase.Draft) return { text: `Place ${HAND - state.placed} more`, note: '' }
-  if (state.phase === Phase.Ready) return { text: `Start ${roundName(state.wave + 1)}`, note: '', run: () => void command(Command.Start) }
-  if (state.phase >= Phase.Over) return { text: 'Show the results', note: '', run: showResults }
-  if (state.phase !== Phase.Choose) return { text: '', note: '' }
-  // Only what settles the draft: a special of towers alone leaves it open.
-  const settling = actions().filter(({ offer }) => offer.used.some(isDrafted))
-  const better = settling.filter((action) => action.better)
-  if (better.length > 1) return { text: `Pick one of ${better.length} on the right`, note: `This can become ${better.map(({ offer }) => named(offer.result)).join(' or ')}.` }
-  const action = better[0] ?? settling.find((one) => one.key === 'K')
-  if (action) return { text: action.text, note: '', run: action.run }
-  return { text: 'Choose a gem to keep', note: '' }
+  if (state.phase === Phase.Draft) return filling ? { text: '' } : { text: `Place ${HAND - state.placed} more` }
+  if (state.phase === Phase.Ready) return { text: `Start ${roundName(state.wave + 1)}`, run: () => void command(Command.Start) }
+  if (state.phase >= Phase.Over) return { text: 'Show results', run: showResults }
+  if (state.phase === Phase.Choose) return goldAction() ? { text: '' } : { text: 'Choose a gem' }
+  return { text: '' }
 }
 
 /** What better chances cost now, or once those are the best, better luck. 0 when both are. */
