@@ -23,7 +23,7 @@ view, and answers a `Look`:
 
 What is pointed at, selected, planned or considered isn't an event. It is plain state in `View` (`web/src/view.ts`), and the look reads it in
 each `draw`: `target`, `selected`, `ranges`, `plan`, `aura`, `ghost`, `filling`, `highlight`, `picked`, `dooms`, `prey()`. The board is `view.pieces`
-and `view.slates`, creatures and shots are in `sim`. While `moments` are called the board is still the one from before, so gems that go into something can be shown
+and `view.slates`, creatures and shots are in `sim`. What the next gem is, a look never shows: `filling` is only the rock that it goes on. While `moments` are called the board is still the one from before, so gems that go into something can be shown
 going.
 
 The page is `web/index.html` and what the modules make, with ids and classes that stay. `web/src/style.css` holds only what every look needs;

@@ -85,7 +85,10 @@ Not in the bot, so its effect on balance is unmeasured.
 
 **The page says less and has left-hand keys:** the column is about the round, the panel about the selection; Space is the one gold button. No dimming in a draft.
 
-**Better chances in the draft are done:** they improve the gems still in hand, and with a right-click buy themselves after each wave
+**What a gem is shows only once it is placed:** `state.hand` holds all five, and the page keeps quiet about the rest (`hud.ts`, `reveal.ts`).
+`web:play hidden` and its two neighbours deal different hands and compare the whole page (`play-hidden.mjs`).
+
+**Better chances in the draft are done:** they improve the gems still to be placed, and with a right-click buy themselves after each wave
 (`sim/chances_tests.blood`). Specials can be made from standing gems while drafting too.
 
 **Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands

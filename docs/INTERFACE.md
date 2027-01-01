@@ -109,15 +109,17 @@ Interpolate between the last and current position with the time since the tick.
 **Specials in the draft.** Until all five are placed (phase 1), a drafted gem is never an ingredient, because it would be the keep and end the draft early.
 It is passed over where the sim picks the gems, has no offers and no `ready`, and naming it in 8 or `sim_make` is answered with 1.
 
+**The hand in the draft.** `sim_state` has all five kinds from the start, which saves need. The page shows none before it is placed.
+
 **Better chances in the draft.** The gems still in hand are read again from the same rolls with the new level's table: the type stays and the quality stays or
-rises, never falls. Each that rose has an event 36, after 15 and 33. The rolls come from the seed and the round, so nothing else is kept for it,
+rises, never falls. Each that rose has an event 36, after 15 and 33, which the page keeps to itself. The rolls come from the seed and the round, so nothing else is kept for it,
 no other hand changes, and saving and opening again gives the same. Bought later in the round it counts from the next hand on.
 
 **Buying by itself.** While 16 is on, the end of a wave pays for levels of chances, then of luck, one after the other for as long as the gold lasts: after its
 event 12 and before the next hand is dealt, as commands 6 and 14 would, with their events and statistics. Switching it on buys nothing, and neither does the end of the run.
 
 **Lucky Chance.** The first level comes with the last level of the chances (events 15, then 33). A wish is rolled for as each gem is
-placed: `hand` shows what was dealt until then, and nothing tells beforehand. A gem that comes true changes in `hand` too, and event 35
+placed: `hand` holds what was dealt until then, and nothing tells beforehand. A gem that comes true changes in `hand` too, and event 35
 follows its Placed. Each place of each hand has one roll, worked out from the seed, the round and the place, so a refused
 command uses none up, and hands and fights are the same with a wish or without. The wish ends with the draft.
 

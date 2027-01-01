@@ -343,7 +343,7 @@ Exact rules from the script, so that they can be built from here. Waves are coun
   replay.
 - Between waves and before the first gem of a hand is placed, 125 gold picks one of the eight types. Each gem placed in this hand is then, with a
   chance of 6, 11 or 16 in 101 by level (meant as 5, 10 and 15%), a Perfect of that type. It happens at most once a round, and what isn't used is lost when the wave starts.
-- **Ours:** built. The hand is dealt and shown before it is placed, so the lucky gem replaces a dealt one as it is placed, and the
+- **Ours:** built. The simulation deals the hand before it is placed, unseen, so the lucky gem replaces a dealt one as it is placed, and the
   roll is one of its own that no other depends on. The wish ends with the draft.
 
 ### Player levels and unlocks

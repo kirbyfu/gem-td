@@ -23,7 +23,7 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 
 | Step | Rule | Source |
 |---|---|---|
-| Draw | Place 5 gems one at a time. Each shows its random type and quality when placed | SC2 |
+| Draw | Place 5 gems one at a time. Each shows its random type and quality when placed, and nothing tells before | SC2 |
 | Keep | Keep one of the five. The other four become rocks | SC2 |
 | Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great, four the Stone of God | SC2 |
 | One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
@@ -32,7 +32,7 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 | Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
 | Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
 | Wave | Comes when the draft is settled. There is no draft timer | SC2 |
-| Better chances | Bought in the draft they count for the gems still in hand, which keep their type and can only get better. Later they count from the next draft on. On request they are bought by themselves when a wave ends, before the next draw | ours |
+| Better chances | Bought in the draft they count for the gems still to be placed, which keep their type and can only get better; the page shows nothing of it. Later they count from the next draft on. On request they are bought by themselves when a wave ends, before the next draw | ours |
 | Building in a wave | No drafting and no rocks removed. Specials, upgrades and better chances are allowed | SC2 |
 | Blocking | A placement that fully closes a leg is refused | ours |
 
@@ -112,7 +112,7 @@ Amethyst and Red Crystal only see fliers; Diamond and Pink Diamond only see grou
 the board with their number, Shift with any of them adds, in every phase. Shift+1..9 puts the selection in a control group and makes it if needed, because browsers on Windows keep Ctrl+1..8
 for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
 board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: Space puts the next gem of
-the draft on the next of them, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.
+the draft on the next of them, which are numbered, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.
 All hotkeys stay under the left hand (Space for the gold action, Q/W/E/R for the panel's other actions, A auto-start, S forget focus, D remove rocks, C / Shift+C better chances and autocast, V recipes, T route, G maze guide, Z pause, X / Shift+X speed).
 Skill comes from focusing what takes more damage at the moment, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
@@ -126,8 +126,12 @@ just those gems, drafted ones and towers alike; the first one selected stays, an
 does it, without asking again. Specials can be made during a wave.
 
 A selected gem shows its real damage and speed, and the buffs that count with the gem each comes from; pointing at one
-marks its source on the board with a quiet ring. Hovering or placing an aura gem shows whom it reaches, except while a
+marks its source on the board with a quiet ring. Hovering an aura gem shows whom it reaches, except while a
 multi-gem plan is shown. Speed is told as what it adds to attacks per second, not as wait.
+
+**Placing a gem is the roll.** Until it lands, the page tells only where it would go and what that does to the way: no card, colour,
+range or reach. Then its name stands over it for a moment and its card joins the row. Only the dev mode shows all five, while a gem
+of its palette is the tool, so that they can be swapped.
 
 ## The end of a run
 
