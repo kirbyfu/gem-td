@@ -296,10 +296,8 @@ export class NexusPicture implements Picture {
     const now = shared.uTime.value
     const { view, sim, signs } = this
     const hazes: { x: number; z: number; reach: number; kind: number; seed: number }[] = []
-    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number, fresh = false): void => {
+    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void => {
       if (ready && !view.covers(anchor)) {
-        // A new gem has its outline, which a ring would cross.
-        if (!fresh) signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
         signs.up(Sign.Ready, x, high + (still ? 0 : Math.sin(now * 4) * 0.06), z, 0.4, READY, 1.15, 1)
       }
       if (!view.highlight.has(kind)) return
@@ -315,7 +313,7 @@ export class NexusPicture implements Picture {
     for (const { anchor, x, z, what, kind, ready } of view.pieces) {
       if (what === What.Rock) continue
       if (what === What.Tower) haze(x, z, kind, anchor)
-      mark(anchor, x, z, kind, ready, 1.45, what === What.Drafted)
+      mark(anchor, x, z, kind, ready, 1.45)
     }
     for (const { anchor, x, z, kind, ready } of view.slates.all.values()) {
       haze(x, z, kind, anchor)
