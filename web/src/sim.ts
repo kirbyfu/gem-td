@@ -248,6 +248,21 @@ const STATS = 177
 const STATS_WAVES = 21
 const PER_WAVE = 3
 
+/** Turns the flat array of `sim_stats` (or a trimmed copy from a save) into structured run statistics. */
+export function statsFromCounts(s: readonly number[]): Stats {
+  const at = (i: number): number => s[i] ?? 0
+  const top = (i: number): Top => ({ damage: at(i), kind: at(i + 1), wave: at(i + 2) })
+  return {
+    since: at(0), start: at(1), killGold: at(2), waveGold: at(3), foundGold: at(4), onChances: at(5), onUpgrades: at(6),
+    placed: at(7), combined: at(8), specials: at(9), slates: at(10), upgrades: at(11), ticks: at(12), route: at(13), routeWave: at(14),
+    hit: top(15), crit: top(18),
+    waves: Array.from({ length: (STATS - STATS_WAVES) / PER_WAVE }, (_, i) => {
+      const base = STATS_WAVES + i * PER_WAVE
+      return { gold: at(base), lives: at(base + 1), through: at(base + 2) }
+    }),
+  }
+}
+
 export class Sim {
   /** Filled by `readTowers`, `readMoving` and `takeEvents`. */
   towers!: Float32Array
@@ -268,6 +283,8 @@ export class Sim {
 
   private readonly wasm: Exports
   private run: bigint
+  /** The active run while a history board is rebuilt on a separate handle. */
+  private parked: bigint | undefined
   private readonly u32: Shared<Uint32Array>
   /** Anchors that go in. */
   private readonly chosen: Shared<Uint32Array>
@@ -311,9 +328,33 @@ export class Sim {
 
   /** Begins another run. */
   start(seed: number, mode: number, difficulty: number, options = 0): void {
+    if (this.parked !== undefined) {
+      this.wasm.sim_free(this.parked)
+      this.parked = undefined
+    }
     this.wasm.sim_free(this.run)
     this.run = this.wasm.sim_new(seed, mode, difficulty, options)
     this.takeEvents()
+    this.readTowers()
+    this.readMoving()
+  }
+
+  /** Opens a separate run handle (for viewing history) while keeping the active run untouched. */
+  enterPreview(seed: number, mode: number, difficulty: number, options = 0): void {
+    if (this.parked === undefined) this.parked = this.run
+    else this.wasm.sim_free(this.run)
+    this.run = this.wasm.sim_new(seed, mode, difficulty, options)
+    this.takeEvents()
+    this.readTowers()
+    this.readMoving()
+  }
+
+  /** Closes the preview handle and puts back the parked active run untouched. */
+  leavePreview(): void {
+    if (this.parked === undefined) return
+    this.wasm.sim_free(this.run)
+    this.run = this.parked
+    this.parked = undefined
     this.readTowers()
     this.readMoving()
   }
@@ -352,19 +393,7 @@ export class Sim {
     return Array.from(this.u32.view.subarray(0, STATS))
   }
 
-  stats(): Stats {
-    const s = this.counts()
-    const top = (at: number): Top => ({ damage: s[at]!, kind: s[at + 1]!, wave: s[at + 2]! })
-    return {
-      since: s[0]!, start: s[1]!, killGold: s[2]!, waveGold: s[3]!, foundGold: s[4]!, onChances: s[5]!, onUpgrades: s[6]!,
-      placed: s[7]!, combined: s[8]!, specials: s[9]!, slates: s[10]!, upgrades: s[11]!, ticks: s[12]!, route: s[13]!, routeWave: s[14]!,
-      hit: top(15), crit: top(18),
-      waves: Array.from({ length: (STATS - STATS_WAVES) / PER_WAVE }, (_, i) => {
-        const at = STATS_WAVES + i * PER_WAVE
-        return { gold: s[at]!, lives: s[at + 1]!, through: s[at + 2]! }
-      }),
-    }
-  }
+  stats(): Stats { return statsFromCounts(this.counts()) }
 
   /** The damage behind the score. */
   scored(): number {

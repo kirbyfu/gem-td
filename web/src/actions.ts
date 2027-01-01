@@ -2,7 +2,7 @@
 // gems go for it; an action then uses exactly those.
 import { TYPES } from './content'
 import { button } from './dom'
-import { command, game, isDrafted, kindAt, makeFrom, on, roundName, sim, view } from './game'
+import { command, ended, game, isDrafted, kindAt, makeFrom, on, roundName, sim, view } from './game'
 import { named } from './icons'
 import { onSelect, select, selectedGems, setAdding } from './selection'
 import { showResults } from './screens'
@@ -35,7 +35,7 @@ function run({ command: kind, arg, used, place }: Offer): void {
 }
 
 function actionsFor(gems: readonly number[]): Action[] {
-  const offers = gems.length > 0 ? sim.offers(gems) : []
+  const offers = ended() || gems.length === 0 ? [] : sim.offers(gems)
   return offers.map((offer, i) => {
     const { verb, key, better } = SORTS[offer.command]!
     const first = offers.findIndex((other) => other.command === offer.command) === i

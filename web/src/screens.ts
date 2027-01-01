@@ -4,7 +4,7 @@ import { DIFFICULTIES, MODES } from './content'
 import { $, button, forget, make, number, recall, remember, toast } from './dom'
 import { ended, game, look, newSeed, on, roundName, startRun } from './game'
 import type { LookEntry } from './look'
-import { arrive, results } from './results'
+import { arrive, liveResults, results } from './results'
 import { flush, handOver, isHere, kept, resume } from './saved'
 import { Option, Phase } from './sim'
 
@@ -219,7 +219,7 @@ function verdict(): HTMLElement {
 /** The end of a run: its score or what it was lost to, and how it came to that. */
 export function showEnd(): void {
   $('end').replaceChildren(
-    ...results(verdict(), close),
+    ...results(liveResults(), verdict(), close),
     choices(button('New run', again, 'go'), button('Same gems again', same), button('Start screen', () => showStart()), button('Look at the board <kbd>Esc</kbd>', close)),
   )
   // The name of the finale would come up again once this is closed.
