@@ -1,6 +1,7 @@
 /.blood/
 /.cache/
 /.tools/
+/.wrangler/
 node_modules/
 /dist/
 /build/

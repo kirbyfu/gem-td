@@ -49,3 +49,18 @@ description = "Build the game and serve it on http://127.0.0.1:4320, for Tailsca
 depends = ["web:build"]
 dir = "{{config_root}}/web"
 run = "pnpm exec vite preview"
+
+[tasks."web:publish"]
+description = "Build the game and put it on Cloudflare Pages, where anyone can play it; needs `mise run web:login` once"
+depends = ["web:build"]
+dir = "{{config_root}}"
+tools."npm:wrangler" = "4.177.0"
+env.WRANGLER_SEND_METRICS = "false"
+run = "wrangler pages deploy dist --project-name gem-td --branch main"
+
+[tasks."web:login"]
+description = "Sign in to Cloudflare in the browser, for web:publish"
+dir = "{{config_root}}"
+tools."npm:wrangler" = "4.177.0"
+env.WRANGLER_SEND_METRICS = "false"
+run = "wrangler login"

@@ -3,6 +3,8 @@
 An experimental browser remake of the StarCraft II custom map Gem TD, with the game rules written in
 [Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly.
 
+**[Play it in the browser](https://gem-td-hnd.pages.dev)**
+
 ## Screenshots
 
 ![Wave 41 in a spiral maze: jewels in gold settings against a column of beetles, with a critical hit, slow and fire](docs/screenshots/board.webp)
@@ -12,6 +14,7 @@ An experimental browser remake of the StarCraft II custom map Gem TD, with the g
 ```sh
 mise trust && mise install   # once
 mise run dev                 # play on http://localhost:5173 (add ?seed=7&difficulty=1 to skip the start screen, &slates for slates)
+mise run web:publish         # build it and put it on Cloudflare Pages (mise run web:login once)
 ```
 
 ## Controls
