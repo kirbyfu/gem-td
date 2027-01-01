@@ -21,7 +21,6 @@
 .gem-name::before { content: ''; grid-area: 1 / 1; height: var(--well); background: radial-gradient(90% 120% at 42% 22%, transparent, rgb(0 0 0 / 62%)), var(--velvet), color-mix(in oklab, var(--tint) 36%, #1a0f0e); background-blend-mode: normal, soft-light, soft-light, normal; box-shadow: var(--sunk); }
 .gem-name .icon { grid-area: 1 / 1; z-index: 1; justify-self: center; width: calc(var(--well) + 14px); height: calc(var(--well) + 14px); margin: -7px 0; filter: drop-shadow(0 7px 7px rgb(0 0 0 / 60%)); }
 .gem-name span { grid-row: 2; }
-.gem-name span[data-rank]::after { content: attr(data-rank); display: block; font: italic 500 16px/1.1 var(--serif); color: var(--soft); }
 .gem-name .count { font-variant-numeric: lining-nums; }
 
 #panel .action { margin-bottom: 8px; }

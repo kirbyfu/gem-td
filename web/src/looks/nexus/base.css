@@ -77,10 +77,6 @@ button svg { display: block; margin: auto; }
 .good { color: var(--good) !important; }
 .bad { color: var(--bad) !important; }
 small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
-/* The quality of a gem as six steps (dress.ts). */
-.steps { display: inline-flex; gap: 3px; }
-.steps i { width: 11px; height: 3px; background: rgb(255 255 255 / 15%); }
-.steps i.on { background: color-mix(in oklab, var(--tint) 78%, white); }
 
 /* ---------- The bar ---------- */
 header { position: absolute; left: 0; right: 0; top: 0; height: var(--bar); display: flex; align-items: center; padding: 0 8px 0 20px; box-shadow: inset 0 -1px var(--line), 0 8px 26px rgb(0 0 0 / 50%); }
@@ -177,18 +173,17 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #hand { container: hand / inline-size; left: calc(var(--column) + var(--gap) * 2); right: calc(var(--column) + var(--gap) * 2); height: var(--foot); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 #hud.dev #hand { right: calc(var(--column) + var(--gap) * 2 + var(--dock) / var(--scale)); }
 #hand .gem {
-  --stone: 84px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: var(--foot); padding: 0 8px 0 calc(var(--stone) + 9px); text-align: left; white-space: nowrap; color: var(--bone);
+  --stone: 72px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: var(--foot); padding: 2px 8px 2px calc(var(--stone) + 4px); text-align: left; color: var(--bone); overflow: hidden;
   background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 32%, transparent), color-mix(in srgb, var(--tint) 7%, transparent) 84px, transparent), var(--plate); box-shadow: var(--edge), 0 8px 20px rgb(0 0 0 / 50%); transition: translate 0.28s var(--ease), box-shadow 0.18s, filter 0.18s, opacity 0.18s;
 }
 /* A bar of its colour along the top draws itself out when it is pointed at. */
 #hand .gem::after { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: color-mix(in oklab, var(--tint) 80%, white); scale: 0 1; transform-origin: 0 0; transition: scale 0.35s var(--ease); }
 #hand .gem > .icon { position: absolute; left: 0; top: 50%; translate: 0 -50%; width: var(--stone); height: var(--stone); margin: 0; transition: scale 0.4s var(--ease); }
-#hand .gem b { display: flex; flex-direction: column-reverse; font: 600 16.5px/1.1 var(--sans); }
-#hand .gem b span { font: 400 13.5px/1.25 var(--sans); color: var(--soft); }
-#hand .gem .steps { margin-top: 6px; }
-#hand .gem em { margin-top: 2px; font: 600 13px/1.25 var(--sans); color: var(--good); }
-#hand .gem em .icon { width: 22px; height: 22px; margin: -7px 1px -5px 0; }
-#hand .better .steps { margin-top: 3px; }
+#hand .gem b { font: 600 14.5px/1.15 var(--sans); min-width: 0; overflow-wrap: break-word; }
+#hand .gem em { margin-top: 2px; font: 600 12px/1.15 var(--sans); color: var(--good); min-width: 0; overflow-wrap: break-word; }
+#hand .gem em .named { display: inline; white-space: normal; }
+#hand .gem em .icon { width: 18px; height: 18px; margin: -5px 2px -4px 0; }
+#hand .better b { font-size: 13.5px; line-height: 1.1; }
 #hand .gem:hover:not(:disabled) { translate: 0 -5px; background-color: transparent; box-shadow: var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent), 0 14px 26px rgb(0 0 0 / 65%); filter: brightness(1.12); }
 #hand .gem:hover:not(:disabled) > .icon { scale: 1.1; }
 #hand .gem:hover::after, #hand .gem:is(.next, .chosen)::after { scale: 1 1; }
@@ -203,17 +198,17 @@ h1 { font: 400 22px/1 var(--capitals); letter-spacing: 0.09em; white-space: nowr
 #hand .gem.lit, #hand .gem.used:hover { opacity: 1; translate: 0 -5px; box-shadow: var(--edge), inset 0 0 0 1.5px #fff8ea, 0 14px 26px rgb(0 0 0 / 65%); }
 #hand .gem.swap { cursor: copy; outline: 1px dashed var(--bronze); }
 @container hand (max-width: 900px) {
-  #hand .gem { --stone: 62px; padding: 0 4px 0 65px; }
-  #hand .gem b { font-size: 15.5px; }
-  #hand .gem em { font-size: 12.5px; letter-spacing: -0.01em; }
+  #hand .gem { --stone: 54px; padding: 2px 5px 2px 54px; }
+  #hand .gem b { font-size: 13px; line-height: 1.1; }
+  #hand .better b { font-size: 12px; }
+  #hand .gem em { font-size: 11px; line-height: 1.1; letter-spacing: -0.01em; }
   #hand .gem em .icon { display: none; }
-  .steps i { width: 8px; }
 }
 @container hand (max-width: 640px) {
-  #hand .gem { --stone: 44px; padding-left: 44px; }
-  #hand .gem b { font-size: 14px; }
-  #hand .gem b span { font-size: 12.5px; }
-  #hand .gem em { font-size: 12px; white-space: normal; line-height: 1.1; }
+  #hand .gem { --stone: 40px; padding: 2px 4px 2px 40px; }
+  #hand .gem b { font-size: 12px; }
+  #hand .better b { font-size: 11px; }
+  #hand .gem em { font-size: 10.5px; line-height: 1.05; }
 }
 
 #main { right: var(--gap); width: var(--column); min-height: 58px; padding: 6px 54px 6px 18px; text-align: left; font: 400 19px/1.12 var(--capitals); -webkit-text-stroke: 0.5px; }

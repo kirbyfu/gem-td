@@ -872,18 +872,56 @@ const scenarios = {
         await game.shot(`tiers-${name}${end}`)
       }
     }
-    // A hand of every tier, with the longest names. Each fits on its line.
+    // Every basic kind, plus pairs that combine into the longest names (and specials), must fit inside its card at all sizes.
+    const checkFit = async (label) => {
+      const over = await game.ask(() => [...document.querySelectorAll('#hand .gem')].flatMap((card) => {
+        const box = card.getBoundingClientRect()
+        return [...card.querySelectorAll('b, em')].flatMap((el) => {
+          const r = el.getBoundingClientRect()
+          if (r.width === 0 && r.height === 0) return []
+          return r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5 || el.scrollWidth > el.clientWidth + 1 ? [`${card.textContent.trim()} (${el.tagName})`] : []
+        })
+      }))
+      assert.deepEqual(over, [], `${label}: text overflows its card`)
+    }
+    // Check all 48 basic kinds across 10 hands (the first 5 in each, plus pairs that combine).
+    const hands = [
+      ...Array.from({ length: 10 }, (_, g) => Array.from({ length: 5 }, (_, i) => Math.min(47, g * 5 + i))),
+      [9, 9, 7, 7, 10], // Flawless Aquamarine -> Perfect Aquamarine, Flawed Aquamarine -> Normal Aquamarine
+    ]
+    for (const [size, label] of [[[1600, 900], '1600x900'], [SMALL, '1280x720'], [[390, 844], 'phone']]) {
+      await page.setViewportSize({ width: size[0], height: size[1] })
+      for (const [idx, hand] of hands.entries()) {
+        await game.ask((hand) => {
+          const { sim, refresh } = window.gemtd
+          window.origState ??= sim.state.bind(sim)
+          sim.state = () => ({ ...window.origState(), hand })
+          refresh()
+        }, hand)
+        await checkFit(`${label} hand ${idx}`)
+      }
+      // Also check choose phase with a pair ("Flawless Aquamarine" -> "Perfect Aquamarine") and a special ("Paraiba Tourmaline").
+      await game.ask(() => {
+        const { dev, sim, refresh } = window.gemtd
+        if (window.origState) { sim.state = window.origState; delete window.origState }
+        dev.openScenario('early')
+        // Flawless Aquamarine x2 (combines -> Perfect Aquamarine) + Tourmaline ingredients (Perfect Aquamarine 10, Flawed Opal 25, Flawed Emerald 19)
+        ;[9, 9, 10, 25, 19].forEach((k, i) => dev.send(107, i, k))
+        for (let i = 0; i < 5; i++) window.gemtd.command(1, 20 * 160 + (6 + i * 2) * 2)
+        refresh()
+      })
+      await checkFit(`${label} choose`)
+      // No Roman grades or rank subheaders.
+      const grades = await game.ask(() => document.querySelectorAll('#hand [data-grade], #hand .steps, #hand b span').length)
+      assert.equal(grades, 0, `${label}: cards must show whole name without grades or steps`)
+    }
+    await page.setViewportSize({ width: 1600, height: 900 })
     await game.ask(() => {
-      const { sim, refresh } = window.gemtd
-      const state = sim.state.bind(sim)
-      sim.state = () => ({ ...state(), hand: [6, 7, 44, 9, 10] })
-      refresh()
+      const { dev } = window.gemtd
+      dev.openScenario('early')
+      ;[6, 7, 44, 9, 10].forEach((k, i) => dev.send(107, i, k))
     })
     await both('hand')
-    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
-    const over = await game.ask(() => [...document.querySelectorAll('#hand b')].filter((name) => name.getBoundingClientRect().right > name.parentElement.getBoundingClientRect().right - 3 || name.scrollWidth > name.clientWidth).map((name) => name.textContent))
-    assert.deepEqual(over, [], 'names that do not fit on their card')
-    await page.setViewportSize({ width: 1600, height: 900 })
     await page.keyboard.press('t')
     await game.ask(() => (document.getElementById('hud').style.opacity = 0))
     const all = Array.from({ length: 48 }, (_, kind) => kind)
