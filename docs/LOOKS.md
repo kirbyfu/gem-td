@@ -47,6 +47,8 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 - In CSS: what the pointer is on must not move when text beside it changes (`#dev-tool`, `#tag`). `.float` and `.lucky b` need an
   animation, whose end removes them. `#settings` lies over `#dev`, which lies over the dialogs. `--dock` is the width of the dev panel.
   `framing.insets` and the widths in the stylesheet belong together.
+- A look styles `#tip`, which shows the `title` of what the pointer is on, like its `#card`, with a `kbd` in it for the key. `tip.ts` takes the
+  attribute off meanwhile, so never select by `[title]`, and what has one must take the pointer.
 - Fonts and textures come through imports in the look's folder, so they load with it. List them in `docs/CREDITS.md`.
 
 ## Writing one

@@ -34,6 +34,7 @@ In `web/src/`:
 | `content.ts` | names, colours and words for every number the simulation uses |
 | `actions.ts`, `keys.ts` | what a gem can become, and what Space and Q W E R do; the one table of keys, also for the Controls in the settings |
 | `card.ts` | the card by the pointer: what a gem, or what a button makes, is part of |
+| `tip.ts` | shows every `title` on a card of the game instead of the browser's own |
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
 | `history.ts` | finished runs kept in the browser, their list and read-only board inspection |

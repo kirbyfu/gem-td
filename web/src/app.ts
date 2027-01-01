@@ -23,6 +23,7 @@ import { current, takeOver } from './saved'
 import { select, selection } from './selection'
 import { watchFrames } from './settings'
 import { Command, Option, Phase, TICK, PACE } from './sim'
+import './tip'
 
 // ---------- Sound button ----------
 

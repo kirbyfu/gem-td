@@ -24,6 +24,7 @@ import { results } from './play-results.mjs'
 import { history } from './play-history.mjs'
 import { guiding } from './play-guide.mjs'
 import { hidden } from './play-hidden.mjs'
+import { tips } from './play-tips.mjs'
 import { blacken, compare, shapes } from './silhouettes.mjs'
 
 const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
@@ -80,6 +81,7 @@ const scenarios = {
   ...history({ cellOf, SMALL }),
   ...guiding({ cellOf, SMALL }),
   ...hidden({ cellOf, SMALL }),
+  ...tips({ SMALL }),
   ...looks({ cellOf, placeHand }),
   ...lanes(),
   /** The start screen, a chosen difficulty and seed, and starting over. */

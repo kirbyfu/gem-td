@@ -17,6 +17,8 @@
   #filling .first kbd { font-size: calc(12px * var(--scale)); }
   #filling > div:not(.first) { font-size: calc(15px * var(--scale)); }
   #tag, #leg { padding: calc(4px * var(--scale)) calc(11px * var(--scale)); font-size: calc(14px * var(--scale)); }
+  #tip { max-width: calc(280px * var(--scale)); padding: calc(7px * var(--scale)) calc(11px * var(--scale)) calc(8px * var(--scale)); font-size: calc(13px * var(--scale)); }
+  #tip kbd { font-size: calc(11.5px * var(--scale)); }
   .leak { font-size: calc(13.5px * var(--scale)); }
   .float { font-size: calc(18px * var(--scale)); }
 }

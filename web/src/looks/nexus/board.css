@@ -24,6 +24,13 @@
   background: linear-gradient(172deg, rgb(28 26 25 / 95%), rgb(13 13 13 / 97%)), var(--rock);
   box-shadow: var(--edge), inset 0 2px color-mix(in oklab, var(--tint) 75%, white), 0 12px 32px rgb(0 0 0 / 72%);
 }
+#tip {
+  width: max-content; max-width: 280px; padding: 7px 11px 8px;
+  background: linear-gradient(172deg, rgb(28 26 25 / 95%), rgb(13 13 13 / 97%)), var(--rock);
+  box-shadow: var(--edge), inset 0 2px color-mix(in oklab, var(--bronze) 75%, black), 0 12px 32px rgb(0 0 0 / 72%);
+  font-size: 13px; line-height: 1.4; text-wrap: pretty; color: var(--soft);
+}
+#tip kbd { display: inline-block; margin: 0 0 0 3px; padding: 2px 5px; font-size: 11.5px; white-space: nowrap; color: var(--bone); border: 1px solid var(--faint); }
 #card .card-head { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--faint); }
 #card .card-head .icon { width: 36px; height: 36px; margin: -5px 0 -5px -4px; }
 #card .card-head b { font: 600 15.5px/1.15 var(--sans); color: var(--bone); }
