@@ -61,7 +61,17 @@ export const hidden = ({ cellOf, SMALL }) => {
         assert.ok(await game.ask(() => { const { ranges, ghost, aura } = window.gemtd.view; return ranges.length === 0 && !ghost && !aura }))
         assert.match(await game.text('#tag'), /^[+−±]\d+$/, 'only what it does to the way')
       }
-      if (i === 2) await game.shot(`${name}-mid`)
+      if (i === 2) {
+        await game.shot(`${name}-mid`)
+        // Notes when the name and the card come, by the page's own clock, however slow the machine is.
+        if (!touch) await game.ask(() => {
+          const came = (window.came = {})
+          new MutationObserver(() => {
+            if (document.querySelector('.float.reveal')) came.name ??= performance.now()
+            if (came.name && !document.getElementById('card').hidden) came.card ??= performance.now()
+          }).observe(document.body, { childList: true, subtree: true, attributes: true })
+        })
+      }
       if (touch) await game.page.touchscreen.tap(x, y)
       else await game.page.mouse.click(x, y)
       await tellsIt(game, i)
@@ -69,9 +79,9 @@ export const hidden = ({ cellOf, SMALL }) => {
         await game.page.waitForTimeout(200)
         await game.shot(`${name}-landed`)
         if (touch) continue
-        assert.ok(await game.page.locator('#card').isHidden(), 'the card leaves room for the name')
-        await game.page.waitForTimeout(1300)
-        assert.ok(await game.page.locator('#card').isVisible())
+        await game.page.locator('#card').waitFor()
+        const { name: named, card } = await game.ask(() => window.came)
+        assert.ok(card - named > 1100, 'the card leaves room for the name')
       }
     }
     assert.equal((await game.state()).phase, PHASE.CHOOSE)
@@ -104,6 +114,14 @@ export const hidden = ({ cellOf, SMALL }) => {
     }
   }
 
+  /** Fixes the quality, which a busy machine would change between two looks at the page. */
+  async function steady(game) {
+    await game.ask(() => { localStorage['gemtd.quality'] = '1' })
+    await game.page.reload()
+    await game.page.waitForFunction(() => window.gemtd)
+    return game
+  }
+
   /** A run in which the next level of chances, bought after two gems, betters one that is still to come. */
   function bettered() {
     for (let seed = 1; seed < 500; seed++) {
@@ -121,12 +139,12 @@ export const hidden = ({ cellOf, SMALL }) => {
 
   return {
     async hidden(open) {
-      const game = await open()
+      const game = await steady(await open())
       await byPointer(game, 'hidden')
       await byRocks(game, 'hidden')
     },
     async hiddenPhone(open) {
-      const game = await open({ size: PHONE, touch: true })
+      const game = await steady(await open({ size: PHONE, touch: true }))
       await byPointer(game, 'hidden-phone', true)
       await byRocks(game, 'hidden-phone', true)
     },
