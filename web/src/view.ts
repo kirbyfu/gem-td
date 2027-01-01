@@ -116,6 +116,8 @@ export class View {
 
   /** Pixels at the right that a docked panel takes. Call `resize` after a change. */
   dock = 0
+  /** Optional snap hook for the maze guide while placing on empty ground. */
+  snapTarget?: (cellX: number, cellY: number) => number
   private look!: Look
   /** Pixels drawn for each of the window's. */
   private ratio = 1
@@ -326,6 +328,10 @@ export class View {
     const slate = this.slates.find(x / 2 - 0.5, y / 2 - 0.5)
     if (whatOf(this.cells[this.hover]!) !== What.Empty) this.target = anchorOf(this.cells, this.hover)
     else if (slate >= 0) [this.target, this.onSlate] = [slate, true]
+    else if (this.snapTarget) {
+      const guided = this.snapTarget(x, y)
+      if (guided >= 0) this.target = guided
+    }
   }
 
   /** Where a place on the board, given in tiles, is on the screen. */

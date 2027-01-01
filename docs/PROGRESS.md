@@ -39,6 +39,7 @@ In `web/src/`:
 | `history.ts` | finished runs kept in the browser, their list and read-only board inspection |
 | `events.ts`, `fusion.ts`, `crits.ts`, `report.ts` | reading events into words and moments for the look; which gems go into what; how big a crit is; leaks and best gems |
 | `route.ts`, `coverage.ts`, `preview.ts`, `auras.ts`, `fill.ts`, `slates.ts` | what is to be marked on the board; where the slates lie |
+| `guide.ts`, `mazes.ts` | beginner maze guide overlay (Spiral and Zigzag templates, half-tile snapping) |
 | `view.ts` | camera, picking, and all that is pointed at or marked, as plain state |
 | `look.ts` | what a look has to bring, and which there are: [LOOKS.md](LOOKS.md) |
 | `audio.ts`, `audio-mood.ts`, `settings.ts` | when sound is allowed, volumes, the music's mood; shake, quality and the choice of the look |
@@ -104,6 +105,8 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 Aura gems get no credit there for what they add to others.
 
 **History of finished runs is done:** the newest 30 finished runs plus each difficulty's best score are kept in the browser (`history.ts`), and opening one rebuilds its final board on a separate handle with its results screen on top without touching a kept or in-progress run (`play-history.mjs`).
+
+**Maze guide is done:** Spiral and Zigzag templates encapsulating waystones 1, 3 and 5 (`scripts/mazes.mjs`, `web/src/mazes.ts`, `web/src/guide.ts`), drawn as a look-independent ground overlay with the next five spots numbered 1 to 5, half-tile snapping while placing, key G and header/settings toggle, first-run start-screen offer, and hidden during waves and history viewing (`play-guide.mjs`). In 60-seed `mise run balance` runs the bot finishes 98% (Easy) / 95% (Normal) in Spiral and 100% / 93% in Zigzag, versus 25% / 8% in the old spiral.
 
 **Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen on the start screen, in the settings or with `?look=`: Jeweller (the default, which the user liked
 best) and Nexus. The first look, Classic, is on the branch `look-classic`; the prototypes, with the unused Storybook, are on `look-prototypes`.

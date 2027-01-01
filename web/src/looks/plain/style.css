@@ -96,5 +96,9 @@ header h1 { display: none; }
 .history-list .entry { display: flex; align-items: center; gap: 10px; text-align: left; }
 .history-list .meta { display: flex; gap: 6px; margin-right: auto; }
 #history-bar { display: flex; align-items: center; gap: 8px; padding: 3px 8px; background: #111; border: 1px solid #666; }
-#hud.viewing :is(#controls .joined, #auto, #restart, #report, #leaks, #dev) { display: none !important; }
+#hud.viewing :is(#controls .joined, #auto, #guide-toggle, #restart, #report, #leaks, #dev) { display: none !important; }
 #hud.viewing #round > :not(#main) { display: none !important; }
+#start-guide { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#start-guide button { display: inline-flex; align-items: center; gap: 5px; }
+.guide-mini { width: 24px; height: 19px; color: #ddd; }
+.guide-stops { fill: #fff; }

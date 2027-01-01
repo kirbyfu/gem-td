@@ -27,6 +27,7 @@ export const KEY_BINDINGS: readonly KeyBinding[] = [
   { code: 'KeyC', shift: true, label: 'Shift+C', about: 'Autocast of better chances', action: 'autoRaise' },
   { code: 'KeyV', shift: false, label: 'V', about: 'Recipe book', action: 'book' },
   { code: 'KeyT', shift: false, label: 'T', about: 'Show or hide route', action: 'route' },
+  { code: 'KeyG', shift: false, label: 'G', about: 'Maze guide (Off / Spiral / Zigzag)', action: 'guide' },
   { code: 'KeyZ', shift: false, label: 'Z', about: 'Pause', action: 'pause' },
   { code: 'KeyX', shift: false, label: 'X', about: 'Faster', action: 'faster' },
   { code: 'KeyX', shift: true, label: 'Shift+X', about: 'Slower', action: 'slower' },

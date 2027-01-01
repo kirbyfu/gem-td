@@ -8,6 +8,7 @@ import './events'
 import './coverage'
 import { dev, openScenario, openText, SCENARIOS } from './dev'
 import { toggleDev } from './dev-panel'
+import { drawGuide, guideApi } from './guide'
 import { drawStats, runMain } from './hud'
 import { drawLive } from './panel'
 import { panFromKeys } from './input'
@@ -92,6 +93,7 @@ function frame(now: number): void {
   placeFilling()
   view.speed = game.speed
   view.render(sim, owed / TICK, dt)
+  drawGuide()
   watchFrames(now)
 }
 
@@ -116,10 +118,11 @@ if (params.has('dev')) {
 
 await look.picture.warm()
 view.render(sim, 0, 0)
+drawGuide(true)
 document.body.classList.add('drawn')
 view.loop(frame)
 
 declare global { interface Window { gemtd: unknown } }
 // For the scripts beside this folder and for the console. Nothing in the game reads it.
 // `picture` is the look's own: what is in it differs from look to look.
-window.gemtd = { sim, view, look, picture: look.picture, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state(), history: { list: listHistory }, dev: { send: dev, current, openScenario, openText, SCENARIOS } }
+window.gemtd = { sim, view, look, picture: look.picture, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state(), guide: guideApi, history: { list: listHistory }, dev: { send: dev, current, openScenario, openText, SCENARIOS } }

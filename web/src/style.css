@@ -4,15 +4,16 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: #04060c; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#guide { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
 #hud button, #hud input, #hand, #panel, #book, #settings, .dialog, #report, #history-bar { pointer-events: auto; }
 #view.removing { cursor: crosshair; }
 /* Until the first frame is drawn. */
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 34px/1 ui-serif, Georgia, serif; letter-spacing: 0.06em; color: #ffc46b; pointer-events: none; }
 .drawn #loading { display: none; }
-#view, #hud { opacity: 0; }
+#view, #guide, #hud { opacity: 0; }
 #view { transition: opacity 0.4s; }
-.drawn #view, .drawn #hud { opacity: 1; }
+.drawn #view, .drawn #guide, .drawn #hud { opacity: 1; }
 
 /* The code moves these over the board. */
 #tag, #card, #leg, #becomes, #filling > div, #box, .leak { position: absolute; left: 0; top: 0; }

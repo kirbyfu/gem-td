@@ -22,6 +22,7 @@ import { looks } from './play-looks.mjs'
 import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, readSigns, sim } from './page.mjs'
 import { results } from './play-results.mjs'
 import { history } from './play-history.mjs'
+import { guiding } from './play-guide.mjs'
 import { blacken, compare, shapes } from './silhouettes.mjs'
 
 const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
@@ -76,6 +77,7 @@ const scenarios = {
   ...afflictions({ OUT }),
   ...results({ SMALL }),
   ...history({ cellOf, SMALL }),
+  ...guiding({ cellOf, SMALL }),
   ...looks({ cellOf, placeHand }),
   ...lanes(),
   /** The start screen, a chosen difficulty and seed, and starting over. */

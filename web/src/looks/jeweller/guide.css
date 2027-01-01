@@ -1,0 +1,23 @@
+/* Maze guide: start-screen first-run row, header button sizing, and history/phone adjustments in Jeweller. */
+#hud.viewing #guide-toggle { display: none !important; }
+#controls #guide-toggle { min-width: 102px; }
+
+#start-guide { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; padding-left: 1px; }
+#start-guide b { font: 600 18px/1 var(--serif); color: var(--soft); white-space: nowrap; }
+#start-guide button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 11px 4px; font-size: 15.5px; }
+.guide-mini { width: 28px; height: 22px; flex: none; display: block; color: var(--brass); }
+.guide-stops { fill: #fff2cf; }
+#start-guide button.on .guide-mini { color: #ffe9bd; }
+
+@media (max-width: 1400px) {
+  #controls #guide-toggle { min-width: 94px; }
+}
+@media (max-height: 760px) {
+  #start-guide { margin-top: 6px; }
+  #start-guide button { min-height: 30px; padding: 2px 9px 3px; font-size: 15px; }
+  .guide-mini { width: 24px; height: 19px; }
+}
+@container start (max-width: 560px) {
+  #start-guide { gap: 6px 9px; }
+  #start-guide button { padding-inline: 8px; font-size: 14.5px; }
+}

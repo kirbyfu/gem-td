@@ -113,7 +113,7 @@ the board with their number, Shift with any of them adds, in every phase. Shift+
 for their tabs; Ctrl+1..9 replaces a group where it gets through. 1..9 recalls, double-tap centres the camera. The bar under the
 board does the same for mouse and fingers. Rocks can be selected and grouped too, to plan where gems go: Space puts the next gem of
 the draft on the next of them, and a filled rock leaves its group. A box takes rocks only if it has no gems. Right-click focuses fire, S clears it.
-All hotkeys stay under the left hand (Space for the gold action, Q/W/E/R for the panel's other actions, A auto-start, S forget focus, D remove rocks, C / Shift+C better chances and autocast, V recipes, T route, Z pause, X / Shift+X speed).
+All hotkeys stay under the left hand (Space for the gold action, Q/W/E/R for the panel's other actions, A auto-start, S forget focus, D remove rocks, C / Shift+C better chances and autocast, V recipes, T route, G maze guide, Z pause, X / Shift+X speed).
 Skill comes from focusing what takes more damage at the moment, burst timing on the boss, and holding
 slow heavy towers off targets that are already dying.
 
@@ -148,6 +148,7 @@ route and coverage work, and nothing can be changed or touch a run in progress.
 - Pointing at a waystone shows the leg that leaves it in full with its length, and the rest faint. A click pins it.
 - While placing, preview the *new* route and the change in length ("+14") before the click.
 - **Coverage view** (hold Alt): tint the route by expected damage per second, so holes are obvious.
+- **Maze guide** (G or the header button): cycles Off, Spiral and Zigzag templates encapsulating waystones 1, 3 and 5 so six of the eight legs walk the maze. Ghost outlines lie on the ground with the next five numbered 1 to 5; done spots clear, blocked or leg-closing spots step back, and clicks within half a tile snap while placing. Hidden during waves and while viewing finished runs from History; remembered in settings and offered on the first run ever.
 - **Leak report** after each wave: markers where leaked units took their last damage, plus health remaining.
 
 ## Fixing what players complained about in SC2

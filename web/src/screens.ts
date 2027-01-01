@@ -3,6 +3,7 @@ import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, forget, make, number, recall, remember, toast } from './dom'
 import { ended, game, look, newSeed, on, roundName, startRun } from './game'
+import { drawStartGuide } from './guide'
 import { historyLabel, leaveToList, recordFinished, recordToResults, saveHistoryHandover, showHistory, type HistoryRecord } from './history'
 import type { LookEntry } from './look'
 import { arrive, liveResults, results } from './results'
@@ -39,6 +40,7 @@ let options: number = recall('slates', false) ? Option.Slates : 0
 export function showStart(seed = ''): void {
   flush()
   drawStart()
+  drawStartGuide()
   drawOffer()
   look.dress?.('start', $('start'))
   $<HTMLInputElement>('seed').value = seed
