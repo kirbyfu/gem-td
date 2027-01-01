@@ -123,7 +123,7 @@ export function hoverChanged(): void {
     if (change === 0) trial = undefined
   }
   ;[...$('hand').children].forEach((card, i) => card.classList.toggle('lit', under === What.Drafted && game.drafted[i] === cell))
-  aimAura(...(next ?? [-1]) as [number, number])
+  aimAura(...(next ?? (onGem && cell >= 0 ? [cell, kindAt(cell)] : [-1])) as [number, number])
   hoverRoute(stop, trial?.code === 0 ? trial : undefined, blocks)
   if (!ranges) {
     const one = only()

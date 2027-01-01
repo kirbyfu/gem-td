@@ -299,18 +299,34 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       assert.match(text, /Black Opal: \+30% damage/)
       assert.match(text, /Level 3: \+30% damage/)
       assert.doesNotMatch(text, /Chipped Opal: /, 'a covered buff counts for nothing')
-      assert.deepEqual((await aura()).sources.map(({ anchor }) => anchor), [perfect, black])
+      // Selecting a gem does not clutter the board with buff arrows or rings.
       await aside(game)
+      assert.equal(await aura(), undefined, 'selecting a gem should not show buff arrows or rings')
       await both(game, 'buffs')
+      // Pointing at a buff line in the panel marks its source with one quiet ring and no arrow.
+      await page.hover('#panel .buffs li:has-text("Perfect Opal")')
+      let shown = await aura()
+      assert.deepEqual(shown.sources, [])
+      assert.deepEqual(shown.reached.map(({ anchor }) => anchor), [perfect])
+      await page.hover('#panel .buffs li:has-text("Black Opal")')
+      shown = await aura()
+      assert.deepEqual(shown.sources, [])
+      assert.deepEqual(shown.reached.map(({ anchor }) => anchor), [black])
+      await aside(game)
+      assert.equal(await aura(), undefined)
       await game.click(lone)
       assert.match(await game.text('#panel'), /No buffs/)
       await game.click(perfect)
       assert.match(await game.text('#panel'), /Its aura reaches 3 gems\./)
       assert.match((await game.text('#panel')).replace(/\s+/g, ' '), /\+35% attack speed within 5\.5/)
       assert.doesNotMatch(await game.text('#panel'), /less wait/)
+      // Hovering an aura gem rings whom it reaches; moving off hides them.
+      const atPerfect = await game.at(perfect)
+      await page.mouse.move(atPerfect.x, atPerfect.y)
       assert.deepEqual(sorted((await aura()).reached.map(({ anchor }) => anchor)), sorted([aquamarine, chipped, black]))
-      await aside(game)
       await both(game, 'aura')
+      await aside(game)
+      assert.equal(await aura(), undefined)
       await game.click(chipped)
       assert.match(await game.text('#panel'), /, but all have as much from others/)
       // An opal in hand tells whom it would reach before it is placed, and drafted before it is kept.
@@ -327,6 +343,14 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       await aside(game)
       await page.waitForTimeout(150)
       await game.shot('aura-drafted')
+      // Aura rings never show while a multi-gem plan is shown.
+      await board(game, [CHIPPED_OPAL, CHIPPED_OPAL, 0, 1, 2], [CHIPPED_AQUAMARINE])
+      await placeHand(game, HAND)
+      await game.click(HAND[0])
+      const atOpal = await game.at(HAND[0])
+      await page.mouse.move(atOpal.x, atOpal.y)
+      assert.ok((await plan(game)).used.length > 1)
+      assert.equal(await aura(), undefined, 'aura rings must not mix with a multi-gem plan')
     },
 
     /** Fingers: the Add switch, boxes, moving the result, and the bar of groups. */

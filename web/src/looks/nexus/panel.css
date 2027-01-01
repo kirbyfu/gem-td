@@ -55,6 +55,7 @@ small .have::after { content: ' ✓'; }
 .or { font-style: normal; opacity: 0.85; }
 .buffs { list-style: none; padding: 0; font-size: 13.5px; line-height: 1.3; }
 .buffs li { display: grid; grid-template-columns: 28px 1fr; align-items: center; min-height: 26px; }
+.buffs li[data-source]:hover { background: rgb(255 238 212 / 8%); }
 .buffs .icon { width: 29px; height: 29px; margin: -3px 0 -3px -4px; }
 /* The colours of the marks on the board. */
 .buffs b { font-weight: 600; color: #ffd58f; }

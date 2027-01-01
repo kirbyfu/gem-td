@@ -1,5 +1,6 @@
-// Which gems speed up or strengthen which: marks on the board for the selected gem, or for one about to be placed.
-import { isGem, kindAt, on, sim, view } from './game'
+// Which gems speed up or strengthen which: marks on the board for a gem being placed or hovered, or for a buff source pointed at in the panel.
+import { on, sim, view } from './game'
+import { onPreview } from './preview'
 import { only, onSelect } from './selection'
 import type { Reached } from './sim'
 import type { AuraSort } from './view'
@@ -11,21 +12,34 @@ const reachOf = (anchor: number, kind: number): Reached[] => {
 }
 
 let aimed: { anchor: number; kind: number } | undefined
+let source: { anchor: number; sort: AuraSort } | undefined
+
+/** Whether a multi-gem plan is shown on the board, which must not be mixed with aura rings. */
+const hasPlan = (): boolean => (view.plan?.used.length ?? 0) > 1
 
 function draw(): void {
-  const anchor = only()
-  if (aimed) view.aura = { ...aimed, sources: [], reached: reachOf(aimed.anchor, aimed.kind), sort: sortOf(aimed.kind) }
-  else if (isGem(anchor)) {
-    const { hasteFrom, rushFrom, mightFrom, slateHasteFrom, slateMightFrom, blessingFrom } = sim.buffs(anchor)
-    const kind = kindAt(anchor)
-    const sources = ([
-      { anchor: hasteFrom, sort: 'speed' }, { anchor: rushFrom, sort: 'speed' }, { anchor: slateHasteFrom, sort: 'speed' }, { anchor: mightFrom, sort: 'damage' }, { anchor: slateMightFrom, sort: 'damage' }, { anchor: blessingFrom, sort: 'damage' },
-    ] satisfies { anchor: number; sort: AuraSort }[]).filter((source) => source.anchor >= 0)
-    view.aura = { anchor, sources, reached: reachOf(anchor, kind), sort: sortOf(kind) }
-  } else view.aura = undefined
+  if (source) {
+    // One quiet ring on the buff's source, no arrow: `reached` draws a ring without a link.
+    view.aura = { anchor: only(), sources: [], reached: [{ anchor: source.anchor, covered: false }], sort: source.sort }
+    return
+  }
+  if (aimed && !hasPlan()) {
+    const reached = reachOf(aimed.anchor, aimed.kind)
+    view.aura = reached.length > 0 ? { ...aimed, sources: [], reached, sort: sortOf(aimed.kind) } : undefined
+    return
+  }
+  view.aura = undefined
 }
 
 const gems = (count: number): string => `${count} ${count === 1 ? 'gem' : 'gems'}`
+
+/** Marks the source of one buff from the panel's list, or with -1 stops that. */
+export function pointBuff(anchor: number, sort: AuraSort = 'speed'): void {
+  if (anchor < 0 && !source) return
+  if (source && source.anchor === anchor && source.sort === sort) return
+  source = anchor < 0 ? undefined : { anchor, sort }
+  draw()
+}
 
 /** Shows whom a gem of this kind would reach from a place, or with -1 stops that. Answers it in words, if it has an aura. */
 export function aimAura(anchor: number, kind = -1): string {
@@ -34,7 +48,7 @@ export function aimAura(anchor: number, kind = -1): string {
   draw()
   if (!aimed) return ''
   const { haste, might } = sim.kinds[kind]!
-  return haste > 0 || might > 0 ? `, reaches ${gems(view.aura!.reached.length)}` : ''
+  return haste > 0 || might > 0 ? `, reaches ${gems(reachOf(anchor, kind).length)}` : ''
 }
 
 /** The same for a gem on the board, as a sentence. */
@@ -48,4 +62,8 @@ export function reachWords(anchor: number, kind: number, drafted: boolean): stri
 }
 
 on('refresh', draw)
-onSelect(draw)
+onPreview(draw)
+onSelect(() => {
+  source = undefined
+  draw()
+})

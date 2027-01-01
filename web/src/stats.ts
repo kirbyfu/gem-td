@@ -81,18 +81,19 @@ function castWords({ shape, damage, reach, most, air, slow, slowTime, weaken, we
 
 /** The buffs that count for a gem, each with where it comes from, as markup. */
 export function buffsOf(anchor: number, now: Buffs): string {
-  const from = (source: number): string => {
+  const from = (source: number, sort: 'speed' | 'damage', text: string): string => {
     const kind = kindAt(source)
-    return `${iconOf(kind)}<span>${kindName(kind)}${source === anchor ? ', itself' : ''}: `
+    const mark = source === anchor ? '' : ` data-source="${source}" data-sort="${sort}"`
+    return `<li${mark}>${iconOf(kind)}<span>${kindName(kind)}${source === anchor ? ', itself' : ''}: ${text}</span></li>`
   }
   const rows: string[] = []
-  if (now.hasteFrom >= 0) rows.push(`${from(now.hasteFrom)}<b class="speed">${whole(now.haste)}</b> attack speed</span>`)
-  if (now.rushFrom >= 0) rows.push(`${from(now.rushFrom)}<b class="speed">${whole(now.rush)}</b> attack speed</span>`)
-  if (now.mightFrom >= 0) rows.push(`${from(now.mightFrom)}<b class="damage">${whole(now.might)}</b> damage</span>`)
-  if (now.blessingFrom >= 0) rows.push(`${from(now.blessingFrom)}<b class="damage">${whole(now.blessing)}</b> damage</span>`)
-  if (now.slateHasteFrom >= 0) rows.push(`${from(now.slateHasteFrom)}<b class="speed">${whole(now.slateHaste)}</b> attack speed</span>`)
-  if (now.slateMightFrom >= 0) rows.push(`${from(now.slateMightFrom)}<b class="damage">${whole(now.slateMight)}</b> damage</span>`)
-  if (now.grown > 0) rows.push(`<i class="star">⚔</i><span>Kills: <b>+${Math.round(now.grown)}</b> damage</span>`)
-  if (now.level > 0) rows.push(`<i class="star">★</i><span>Level ${now.level}: <b>${whole(now.levelShare)}</b> damage</span>`)
-  return rows.length === 0 ? '<p class="none">No buffs</p>' : `<ul class="buffs">${rows.map((row) => `<li>${row}</li>`).join('')}</ul>`
+  if (now.hasteFrom >= 0) rows.push(from(now.hasteFrom, 'speed', `<b class="speed">${whole(now.haste)}</b> attack speed`))
+  if (now.rushFrom >= 0) rows.push(from(now.rushFrom, 'speed', `<b class="speed">${whole(now.rush)}</b> attack speed`))
+  if (now.mightFrom >= 0) rows.push(from(now.mightFrom, 'damage', `<b class="damage">${whole(now.might)}</b> damage`))
+  if (now.blessingFrom >= 0) rows.push(from(now.blessingFrom, 'damage', `<b class="damage">${whole(now.blessing)}</b> damage`))
+  if (now.slateHasteFrom >= 0) rows.push(from(now.slateHasteFrom, 'speed', `<b class="speed">${whole(now.slateHaste)}</b> attack speed`))
+  if (now.slateMightFrom >= 0) rows.push(from(now.slateMightFrom, 'damage', `<b class="damage">${whole(now.slateMight)}</b> damage`))
+  if (now.grown > 0) rows.push(`<li><i class="star">⚔</i><span>Kills: <b>+${Math.round(now.grown)}</b> damage</span></li>`)
+  if (now.level > 0) rows.push(`<li><i class="star">★</i><span>Level ${now.level}: <b>${whole(now.levelShare)}</b> damage</span></li>`)
+  return rows.length === 0 ? '<p class="none">No buffs</p>' : `<ul class="buffs">${rows.join('')}</ul>`
 }

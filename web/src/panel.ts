@@ -1,6 +1,6 @@
 // The panel on the right: the selected gem, rock or group.
 import { actionButton, actions, resultOf, slates, slotsOf, specials, type Action, type Recipe } from './actions'
-import { reachWords } from './auras'
+import { pointBuff, reachWords } from './auras'
 import { KIND_LOOKS, PRIORITIES, TYPES } from './content'
 import { $, button, make, number } from './dom'
 import { fillings, fillNext } from './fill'
@@ -299,3 +299,10 @@ export function drawLive(): void {
 on('refresh', drawPanel)
 onSelect(drawPanel)
 onPreview(markShown)
+
+$('panel').addEventListener('pointerover', (event) => {
+  const item = (event.target as Element | null)?.closest<HTMLElement>('.buffs li[data-source]')
+  if (item) pointBuff(Number(item.dataset.source), item.dataset.sort as 'speed' | 'damage')
+  else pointBuff(-1)
+})
+$('panel').addEventListener('pointerleave', () => pointBuff(-1))

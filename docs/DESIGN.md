@@ -123,8 +123,9 @@ shows that one. One selected gem takes what it needs by itself. Several selected
 just those gems, drafted ones and towers alike; the first one selected stays, and a click on another moves that. One press
 does it, without asking again. Specials can be made during a wave.
 
-A selected gem shows its real damage and speed, the buffs that count with the gem each comes from, and arrows from those. An
-aura gem shows whom it reaches, also before it is placed. Speed is told as what it adds to attacks per second, not as wait.
+A selected gem shows its real damage and speed, and the buffs that count with the gem each comes from; pointing at one
+marks its source on the board with a quiet ring. Hovering or placing an aura gem shows whom it reaches, except while a
+multi-gem plan is shown. Speed is told as what it adds to attacks per second, not as wait.
 
 ## The end of a run
 
