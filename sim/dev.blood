@@ -69,7 +69,7 @@ pub fn set_lives(mut g: sim.game.Game, lives: u32) -> sim.game.Answer {
     .Ok
 }
 
-/// Counts from the next hand on, as a level that was paid for does. Luck comes with the last level and goes with it.
+/// Counts from the next hand on. This one stays as it is, unlike with a level that is paid for: `set_hand` is there to change it. Luck comes with the last level and goes with it.
 pub fn set_level(mut g: sim.game.Game, level: u64) -> sim.game.Answer {
     if sim.game.ended(g) { return .WrongPhase }
     if level >= sim.content.CHANCES.len() { return .Unknown }

@@ -19,6 +19,7 @@ pub const COMMAND_SLATE: u32 = 12
 pub const COMMAND_MOVE: u32 = 13
 pub const COMMAND_RAISE_LUCK: u32 = 14
 pub const COMMAND_WISH: u32 = 15
+pub const COMMAND_AUTO_RAISE: u32 = 16
 
 /// Commands of `sim_dev`. Numbered apart, because `sim_route` takes both sorts.
 pub const DEV_DRAFT: u32 = 101
@@ -99,6 +100,7 @@ pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.
         COMMAND_MOVE => slates.move_to(mut g, cell, arg.to_u64())
         COMMAND_RAISE_LUCK => game.raise_luck(mut g)
         COMMAND_WISH => game.make_wish(mut g, arg.to_u64())
+        COMMAND_AUTO_RAISE => game.set_auto_raise(mut g, arg)
         _ => .Unknown
     }
 }
@@ -226,6 +228,7 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         out[33] = g.wish.to_u32()
         out[34] = if g.lucky { 1 } else { 0 }
         out[35] = answer_code(game.try_wish(g))
+        out[36] = if g.auto_raise { 1 } else { 0 }
     }
 }
 
