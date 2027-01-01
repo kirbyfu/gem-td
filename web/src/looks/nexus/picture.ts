@@ -12,6 +12,7 @@ import { Combat } from './combat'
 import { Crystals } from './crystals'
 import { Stage as Studio, shared, still } from './engine'
 import { Beam, Decal, Energy, Mote } from './energy'
+import { Gems } from './gems'
 import { paintIcons } from './icons'
 import { Numbers } from './numbers'
 import { Ribbon } from './ribbon'
@@ -69,11 +70,11 @@ export class NexusPicture implements Picture {
   static async open(stage: Stage): Promise<NexusPicture> {
     const studio = new Studio(stage.canvas)
     const fonts = ['100px "Nexus Capitals"', '600 100px "Nexus Sans"'].map((font) => document.fonts.load(font, '0123456789.kM!+'))
-    const [board, cradles, beasts] = await Promise.all([Board.load(stage.view.stops, stage.view.terrain), Baked.load('cradles', false, 0.42), Baked.load('creatures', true), ...fonts])
-    return new NexusPicture(stage, studio, board, cradles, beasts)
+    const [gems, board, cradles, beasts] = await Promise.all([Gems.load(), Board.load(stage.view.stops, stage.view.terrain), Baked.load('cradles', false, 0.42), Baked.load('creatures', true), ...fonts])
+    return new NexusPicture(stage, studio, board, cradles, beasts, gems)
   }
 
-  private constructor(stage: Stage, studio: Studio, board: Board, cradles: Baked, beasts: Baked) {
+  private constructor(stage: Stage, studio: Studio, board: Board, cradles: Baked, beasts: Baked, gems: Gems) {
     const { sim, view } = stage
     this.stage = stage
     this.sim = sim
@@ -82,7 +83,7 @@ export class NexusPicture implements Picture {
     this.board = board
     this.energy = new Energy(studio)
     this.crystals = new Crystals()
-    this.towers = new Towers(cradles, this.crystals, (shape, material, most) => new Batch(shape, material, most))
+    this.towers = new Towers(cradles, this.crystals, gems, (shape, material, most) => new Batch(shape, material, most))
     this.plates = new Plates(view)
     this.beasts = new Beasts(beasts, this.signs)
     this.combat = new Combat(this.energy, this.towers, this.beasts, this.crystals)
@@ -130,6 +131,7 @@ export class NexusPicture implements Picture {
     // The simple crystals have a shader of their own, so both are drawn once.
     for (const far of [false, true]) {
       towers.far = far
+      towers.tile = far ? 30 : 400
       // Where shaders can't be compiled beside the page, asking for it only gives a warning.
       if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(studio.scene, view.camera)
       else renderer.compile(studio.scene, view.camera)
@@ -227,6 +229,7 @@ export class NexusPicture implements Picture {
     const tile = (innerHeight * this.ratio) / high
     const far = tile < CLOSE
     towers.far = this.beasts.far = board.far = far
+    towers.tile = tile
     // The wells are a glow in the socket that hints at the type, a little stronger from far.
     towers.deep = 0.75 + 0.45 * Math.min(1, Math.max(0, (90 - tile) / 55))
     this.crystals.tone.value = 1 + 0.45 * Math.min(1, Math.max(0, (70 - tile) / 40))

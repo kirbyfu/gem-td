@@ -50,7 +50,7 @@ In `web/src/looks/jeweller/`, and much the same in `nexus/`:
 | File | Holds |
 |---|---|
 | `index.ts`, `framing.ts`, `dress.ts` | puts it together; camera and times; what is added to the page |
-| `picture.ts`, `towers.ts`, `stones.ts`, `slates.ts`, `creatures.ts`, `combat.ts`, `board.ts`, `ribbon.ts`, `fx.ts` | drawing, all instanced. In Nexus `crystals.ts`, `beasts.ts`, `energy.ts` |
+| `picture.ts`, `towers.ts`, `stones.ts`, `slates.ts`, `creatures.ts`, `combat.ts`, `board.ts`, `ribbon.ts`, `fx.ts` | drawing, all instanced. In Nexus `gems.ts` (basic gems), `crystals.ts` (specials), `beasts.ts`, `energy.ts` |
 | `signs.ts`, `numbers.ts` | rings, brackets and what marks effects on creatures; damage of critical hits and gold |
 | `kit.ts`, `light.ts`, `icons.ts` | the models, light and grading, pictures for the page. In Nexus `stock.ts`, `engine.ts` |
 | `feel.ts`, `hear.ts` | what sight and which sound each event has |
@@ -113,6 +113,9 @@ best) and Nexus. The first look, Classic, is on the branch `look-classic`; the p
 `LOOK=<id> mise run web:play` plays one, `node play-<id>.mjs` in `web/` takes the pictures of Jeweller and Nexus. Both hold 60 frames a second at 1600x900
 in real waves. At the stress load in 1440p Jeweller doesn't, and Nexus barely. The middle of a big fight is busy in both, and the Endless One is hard to
 find deep in a maze.
+
+**The basic gems of Nexus are carved figures**, 48 of them: fire, frost, growth, moon, dragon, sea, arms and sun, each richer with the quality
+([ASSETS.md](ASSETS.md)). They add 5 MB to the look, 17 MB in all. Earlier trials are on `look-nexus-forms`. Specials are still raw crystals.
 
 **The ground shows the plan:** lanes from stop to stop, waystones as whole Ts and tiles that can be counted, in both looks; in Nexus blue-black rocks on
 warmer, lighter ground (`play-lanes.mjs`).

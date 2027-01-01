@@ -28,6 +28,7 @@ export async function paintIcons(stage: Stage, towers: Towers, plates: Plates, b
   const done = new THREE.WebGLRenderTarget(SIZE * WIDE, SIZE * HIGH, { depthBuffer: false, generateMipmaps: false })
   const kept = { time: shared.uTime.value, aside: shared.uAside.value, deep: towers.deep, far: towers.far }
   Object.assign(towers, { frustum: undefined, far: false, deep: 1.25 })
+  towers.tile = 400
   shared.uTime.value = 3.1
   shared.uAside.value = 0
   renderer.setClearColor(0x000000, 0)
@@ -44,10 +45,12 @@ export async function paintIcons(stage: Stage, towers: Towers, plates: Plates, b
     if (kind === KINDS) rock.add(new THREE.Vector3(AWAY, 0, 0), 0.86, new THREE.Quaternion(), { r: 0.75, g: 0.7, b: 0.65 }, 0.9)
     else if (KIND_LOOKS[kind]!.slate) { plates.one(kind, AWAY, 0); height = 3.5; deep = 1.1 }
     else {
-      const { tier } = looks[kind]!
+      const { tier, crystal } = looks[kind]!
+      const covers = towers.gems.forms.get(crystal)?.covers
       towers.single(kind, AWAY)
-      const far = [3.6, 4.1, 4.2, 4.6, 5.4, 5.3, 5.2, 8.8][tier]!
-      high = [0.20, 0.26, 0.36, 0.28, 0.54, 0.46, 0.46, 0.86][tier]!
+      // A sculpture fills its picture from the foot of the dais to its top, and the small ones stay a little smaller.
+      const far = covers ? Math.max([3.7, 3.8, 4.0, 4.2, 4.3, 4.5][tier]!, (0.66 + covers * 0.66) * 2.95) : [5.2, 8.8][tier - 6]!
+      high = covers ? covers * 0.42 - 0.30 : [0.46, 0.86][tier - 6]!
       height = high + far * 0.80
       deep = far * 0.62
     }

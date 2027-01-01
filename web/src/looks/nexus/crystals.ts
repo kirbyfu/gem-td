@@ -35,7 +35,7 @@ class Dice {
   }
 }
 
-/** Planes round the y axis, from the ground up: how the eight kinds grow. `r` is the radius, `l` the length. */
+/** Planes round the y axis, from the ground up: how the kinds grow. `r` is the radius, `l` the length. */
 type Habit = (r: number, l: number, d: Dice) => Plane[]
 const slope = (a: number, up: number, d: number): Plane => [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up), d]
 const through = (a: number, up: number, r: number, y: number): Plane => slope(a, up, Math.cos(up) * r + Math.sin(up) * y)
@@ -111,7 +111,6 @@ const trigon: Habit = (r, l, d) => [
   ...ring(3, 0.5).map((a) => through(a, rad(68), 0, l * d.in(0.98, 1.01))),
   FLOOR(),
 ]
-const HABITS: Habit[] = [quartz, tooth, octa, column, quartz, blade, needle, cube]
 
 /** Grows clusters out of single crystals. */
 class Cluster {
@@ -134,21 +133,19 @@ class Cluster {
       .multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), roll))
     return this.put(habit(r, l, this.d), q, at, r, l, body)
   }
-  /** With `ball` it is one of that radius, its middle `high` over the place, and cut by at most one plane. */
-  put(planes: Plane[], q: THREE.Quaternion, at: THREE.Vector3, r: number, l: number, body = this.body, ball?: number, high = 0): this {
+  put(planes: Plane[], q: THREE.Quaternion, at: THREE.Vector3, r: number, l: number, body = this.body): this {
     this.list.push({
       planes: planes.map((p) => {
         const n = V(p[0], p[1], p[2]).normalize().applyQuaternion(q)
         return [n.x, n.y, n.z, p[3] + n.dot(at)]
       }),
-      origin: V(0, high, 0).applyQuaternion(q).add(at),
+      origin: at.clone(),
       axis: V(0, 1, 0).applyQuaternion(q),
       radius: r,
       length: l,
       seed: this.d.next(),
       body,
       along: habitGrain,
-      ...(ball === undefined ? {} : { ball }),
     })
     return this
   }
@@ -159,7 +156,6 @@ class Cluster {
 }
 /** Fine lines on the sides: 0 across, 1 along, as in nature. */
 let habitGrain = 0
-const GRAIN = [0, 1, 0.5, 1, 0, 0.5, 1, 0.5]
 
 function balls(c: Cluster, count: number, wide: number, high: number, size: number): void {
   // On a dome, the largest in the middle.
@@ -170,130 +166,6 @@ function balls(c: Cluster, count: number, wide: number, high: number, size: numb
       r = Math.sqrt(t) * wide
     c.ball(Math.cos(a) * r, high * 0.56 * (1 - t * 0.85) + size * 0.1, Math.sin(a) * r, size * (0.88 - 0.42 * t) * c.d.in(0.85, 1.12))
   }
-}
-/** One crystal of a type before it is set down: its planes from its foot, or a ball `high` over it. */
-interface Part {
-  planes: Plane[]
-  r: number
-  l: number
-  ball?: number
-  high?: number
-}
-/** How thick against how long the types are. Opals are balls and Topaz blocks, sized by their thickness. */
-const FORM = [
-  [1, 1],
-  [1.08, 1.06],
-  [1.42, 0.86],
-  [1.12, 0.84],
-  [1.3, 1],
-  [1.4, 0.96],
-  [0.86, 1.14],
-  [1, 1],
-] as const
-/** The same for those that float. */
-const FLOATING = [
-  [1, 1.02],
-  [1.06, 1.1],
-  [1.2, 1],
-  [1.06, 0.74],
-  [1.12, 1],
-  [1.28, 1.02],
-  [0.93, 1.1],
-  [0.92, 1],
-] as const
-const OPAL = 4
-const TOPAZ = 7
-const raised = (planes: Plane[], by: number): Plane[] => planes.map(([x, y, z, d]) => [x, y, z, d + y * by])
-/** One that stands on the ground, whole. */
-function whole(type: number, r: number, l: number, d: Dice): Part {
-  const [wide, long] = [r * FORM[type]![0], l * FORM[type]![1]]
-  if (type === OPAL) return { planes: [], r: wide, l: wide * 2, ball: wide, high: wide * 0.92 }
-  if (type === TOPAZ) return { planes: raised(cube(wide, wide, d), wide), r: wide, l: wide * 2 }
-  return { planes: HABITS[type]!(wide, long, d), r: wide, l: long }
-}
-/** One that never touched the ground: it ends below as it does above. */
-function floating(type: number, r: number, l: number, d: Dice): Part {
-  const [wide, long] = [r * FLOATING[type]![0], l * FLOATING[type]![1]]
-  const pointed = (n: number, turn: number, waist = 0.5): Plane[] =>
-    ring(n, turn).flatMap((a) => [through(a, Math.atan(wide / (long * (1 - waist))), wide * d.in(0.95, 1.03), long * waist), through(a, -Math.atan(wide / (long * waist)), wide, long * waist)])
-  if (type === OPAL) return { planes: [], r: wide, l: wide * 2, ball: wide, high: long / 2 }
-  if (type === TOPAZ) {
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.615, 0, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 4))
-    const turned = cube(wide, wide, d).map(([x, y, z, far]): Plane => {
-      const n = V(x, y, z).applyQuaternion(q)
-      return [n.x, n.y, n.z, far]
-    })
-    return { planes: raised(turned, long / 2), r: wide, l: long }
-  }
-  const planes: Plane[][] = [
-    [...ring(6).map((a) => through(a, 0, wide * d.in(0.92, 1), 0)), ...ring(6).flatMap((a) => [through(a, rad(50), 0, long), through(a, rad(-50), 0, 0)])],
-    pointed(6, 0.2, 0.42),
-    pointed(4, 0.5),
-    [...ring(6).map((a) => through(a, 0, wide, 0)), [0, 1, 0, long], [0, -1, 0, 0], ...ring(6).flatMap((a) => [through(a, rad(45), wide * 0.72, long), through(a, rad(-45), wide * 0.72, 0)])],
-    [],
-    [[0, 0, 1, wide * 0.24], [0, 0, -1, wide * 0.24], ...pointed(2, 0, 0.45), ...[0.75, -0.75, Math.PI - 0.75, Math.PI + 0.75].flatMap((a) => [through(a, rad(24), wide * 0.62, long * 0.62), through(a, rad(-24), wide * 0.62, long * 0.34)])],
-    pointed(6, 0, 0.4),
-  ]
-  return { planes: planes[type]!, r: wide, l: long }
-}
-
-/** The parts that a gem consists of, and what travels with them: see `basic`. */
-export const ROOT = 'root'
-export const SHARD = 'shard'
-/**
- * The qualities. Each is a form of its own, the same for all types:
- * a snapped stump beside its crumbs; one split in two halves that fell apart; a whole one; four round an open middle; a large
- * one that floats over the root it broke from; and a heart with a ring of shards round it. The last two come in two parts, as they move apart from each other.
- */
-function basic(type: number, tier: number, part = ''): Cluster {
-  const c = new Cluster(type * 7 + tier * 31)
-  const { d } = c
-  habitGrain = GRAIN[type]!
-  thick = 0.27
-  if (type === OPAL) c.body = Body.Opal
-  const stand = (one: Part, { x = 0, y = 0, z = 0, tilt = 0, way = 0, roll = 0, cuts = [] }: { x?: number; y?: number; z?: number; tilt?: number; way?: number; roll?: number; cuts?: Plane[] } = {}): void => {
-    const q = new THREE.Quaternion().setFromAxisAngle(V(Math.sin(way), 0, Math.cos(way)), -rad(tilt)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), roll))
-    // Cuts are given as the crystal stands, whatever its roll.
-    const back = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -roll)
-    const more = cuts.map(([a, b, e, far]): Plane => {
-      const n = V(a, b, e).normalize().applyQuaternion(back)
-      return [n.x, n.y, n.z, far]
-    })
-    c.put([...one.planes, ...more], q, V(x, y, z), one.r, one.l, c.body, one.ball, one.high)
-  }
-  const crumb = (x: number, z: number, r: number, roll: number): void =>
-    stand(whole(type, r, r * 2.6, d), { x, z, roll, tilt: type === OPAL ? 0 : 62, way: roll, cuts: [[0.3, 1, 0, r * 1.5]] })
-  /** The great Sapphires bristle: needles round the one in the middle. */
-  const spray = (y: number, l: number, tilt: number): void => {
-    if (type === 6) for (const a of ring(6, 0.5)) stand(whole(type, 0.055, l, d), { y, tilt, way: a, roll: a })
-  }
-  const broken = (h: number): Plane[] => [
-    [0.42, 1, 0.12, h],
-    [-0.5, 1, 0.5, h * 1.12],
-  ]
-  if (tier === 0) {
-    stand(whole(type, 0.15, 0.7, d), { x: -0.13, z: -0.05, tilt: 7, way: Math.PI, cuts: type === OPAL ? [[0.5, 1, 0.35, 0.18]] : broken(0.23) })
-    crumb(0.22, 0.04, 0.075, 0.4)
-    crumb(0.07, 0.22, 0.06, 2.1)
-  } else if (tier === 1) {
-    const [r, l] = [0.19, 0.58]
-    stand(whole(type, r, l, d), { x: -0.09, tilt: 12, way: Math.PI, cuts: [[1, 0.06, 0, -0.012]] })
-    stand(whole(type, r, l, d), { x: 0.12, tilt: 46, way: 0, cuts: [[-1, 0.06, 0, -0.012]] })
-  } else if (tier === 2) stand(whole(type, 0.21, 0.76, d))
-  else if (tier === 3) {
-    for (const a of ring(4, Math.PI / 4)) stand(whole(type, type === 5 ? 0.15 : 0.138, 0.36, d), { x: Math.cos(a) * 0.39, z: -Math.sin(a) * 0.39, tilt: 20, way: a })
-  } else if (tier === 4) {
-    if (part === ROOT) stand(whole(type, 0.17, 0.7, d), { z: 0.05, cuts: type === OPAL ? [[0.1, 1, 0.1, 0.1]] : broken(0.09) })
-    else {
-      stand(floating(type, 0.315, 0.8, d))
-      spray(0.36, 0.34, 58)
-    }
-  } else if (part === SHARD) stand(floating(type, 0.1, 0.28, d), { y: -0.14 * FLOATING[type]![1] })
-  else {
-    stand(floating(type, 0.26, 0.66, d), { y: -0.33 * FLOATING[type]![1] })
-    spray(-0.05, 0.3, 58)
-  }
-  return c
 }
 /** The specials, in the order of `SPECIALS`. */
 const SPECIAL: ((c: Cluster) => void)[] = [
@@ -382,30 +254,11 @@ function solid(one: Crystal, row: number, out: number[], index: number[], coarse
   const count = (): number => out.length / 7
   if (one.ball) {
     const p = new THREE.IcosahedronGeometry(1, coarse ? 1 : 4).getAttribute('position')
-    const [cut] = one.planes
-    const far = (n: THREE.Vector3): number => (cut ? cut[0] * (one.origin.x + n.x * one.ball!) + cut[1] * (one.origin.y + n.y * one.ball!) + cut[2] * (one.origin.z + n.z * one.ball!) - cut[3] : -1)
-    const add = (n: THREE.Vector3, face = n): void => void out.push(one.origin.x + n.x * one.ball!, one.origin.y + n.y * one.ball!, one.origin.z + n.z * one.ball!, face.x, face.y, face.z, row)
-    const fan = (loop: THREE.Vector3[], face?: THREE.Vector3): void => {
-      const at = count()
-      for (const n of loop) add(n, face)
-      for (let i = 1; i + 1 < loop.length; i++) index.push(at, at + i, at + i + 1)
-    }
-    for (let i = 0; i < p.count; i += 3) {
-      const loop = [0, 1, 2].map((k) => V().fromBufferAttribute(p, i + k).normalize())
-      const kept = loop.flatMap((n, k) => {
-        const next = loop[(k + 1) % 3]!
-        const [a, b] = [far(n), far(next)]
-        return [...(a <= 0 ? [n] : []), ...(a * b < 0 ? [n.clone().lerp(next, a / (a - b)).normalize()] : [])]
-      })
-      if (kept.length > 2) fan(kept)
-    }
-    if (cut) {
-      const n = V(cut[0], cut[1], cut[2])
-      const off = (cut[3] - n.dot(one.origin)) / one.ball
-      const a = V(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize()
-      const b = V().crossVectors(n, a)
-      const wide = Math.sqrt(Math.max(0, 1 - off * off))
-      fan(ring(coarse ? 12 : 40).map((t) => n.clone().multiplyScalar(off).addScaledVector(a, Math.cos(t) * wide).addScaledVector(b, Math.sin(t) * wide)), n)
+    const at = count()
+    for (let i = 0; i < p.count; i++) {
+      const n = V().fromBufferAttribute(p, i).normalize()
+      out.push(one.origin.x + n.x * one.ball, one.origin.y + n.y * one.ball, one.origin.z + n.z * one.ball, n.x, n.y, n.z, row)
+      index.push(at + i)
     }
     return
   }
@@ -459,11 +312,11 @@ vec4 P(int k) { return texelFetch(uPlanes, ivec2(k + 3, int(vRow + 0.5)), 0); }
 int count; bool ball; vec4 origin, axis, own;
 /** How far it is to the far side from a place inside, and which way that looks. */
 float leave(vec3 p, vec3 d, out vec3 n) {
-  if (ball) { vec3 q = p - origin.xyz; float b = dot(q, d), t = -b + sqrt(max(b * b - dot(q, q) + axis.w * axis.w, 0.0)); n = normalize(q + d * t); if (count > 0) { vec4 k = P(0); float c = dot(k.xyz, d); if (c > 1e-4) { float t2 = max((k.w - dot(k.xyz, p)) / c, 0.0); if (t2 < t) { t = t2; n = k.xyz; } } } return t; }
+  if (ball) { vec3 q = p - origin.xyz; float b = dot(q, d), t = -b + sqrt(max(b * b - dot(q, q) + axis.w * axis.w, 0.0)); n = normalize(q + d * t); return t; }
   float best = 9.0; n = -d; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, d); if (c > 1e-4) { float t = (q.w - dot(q.xyz, p)) / c; if (t < best) { best = t; n = q.xyz; } } } return max(best, 0.0);
 }
 /** Distance to the nearest edge of the face that a place is on. */
-float edgeOf(vec3 p, vec3 n) { if (ball) { if (count == 0) return 1.0; vec4 q = P(0); float off = q.w - dot(q.xyz, p); return off > 0.002 ? off : axis.w - length(p - origin.xyz); } float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, n); if (c < 0.995) e = min(e, (q.w - dot(q.xyz, p)) / sqrt(1.0 - c * c)); } return e; }
+float edgeOf(vec3 p, vec3 n) { if (ball) return 1.0; float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); float c = dot(q.xyz, n); if (c < 0.995) e = min(e, (q.w - dot(q.xyz, p)) / sqrt(1.0 - c * c)); } return e; }
 float inside(vec3 p) { if (ball) return axis.w - length(p - origin.xyz); float e = 9.0; for (int i = 0; i < count; i++) { vec4 q = P(i); if (q.y > -0.5) e = min(e, q.w - dot(q.xyz, p)); } return e; }
 /** What a small one skips, as nobody could see it: fewer steps through the inside, no fractures, no second bounce. */
 #ifdef FAR
@@ -473,7 +326,7 @@ const int STEPS = 9;
 #endif
 vec3 seen(vec3 d, float soft) { vec3 w = spin(vTurn, d); vec3 c = room(w, soft); return c + vec3(0.05, 0.052, 0.06) * smoothstep(0.2, -0.6, w.y); }
 void main() {
-  int r = int(vRow + 0.5); origin = texelFetch(uPlanes, ivec2(0, r), 0); axis = texelFetch(uPlanes, ivec2(1, r), 0); own = texelFetch(uPlanes, ivec2(2, r), 0); ball = origin.w < 0.5; count = int(abs(origin.w) + 0.5);
+  int r = int(vRow + 0.5); origin = texelFetch(uPlanes, ivec2(0, r), 0); axis = texelFetch(uPlanes, ivec2(1, r), 0); own = texelFetch(uPlanes, ivec2(2, r), 0); ball = origin.w < 0.5; count = int(origin.w + 0.5);
   float R = axis.w, L = own.x, seed = own.y; int body = int(own.z + 0.5);
   vec3 p = vP, n = ball ? normalize(vSmooth) : vN, d = normalize(p - vEye), v = -spin(vTurn, d); float e = edgeOf(p, n), along = dot(p - origin.xyz, axis.xyz); vec3 side = cross(axis.xyz, n);
   // Growth on the faces: fine steps across or along the sides, low hills, chips at the edges.
@@ -567,10 +420,6 @@ export class Crystals {
 
   constructor() {
     const list: [string, Cluster][] = []
-    for (let type = 0; type < 8; type++) {
-      for (let tier = 0; tier < 6; tier++) list.push([`${type}-${tier}`, basic(type, tier)])
-      list.push([`${type}-${ROOT}`, basic(type, 4, ROOT)], [`${type}-${SHARD}`, basic(type, 5, SHARD)])
-    }
     SPECIAL.forEach((grow, i) => {
       const c = new Cluster(900 + i)
       habitGrain = 0
@@ -598,7 +447,7 @@ export class Crystals {
           row = first
           for (const one of c.list) {
             data.set(
-              [one.origin.x, one.origin.y, one.origin.z, one.ball ? -one.planes.length : one.planes.length, one.axis.x, one.axis.y, one.axis.z, one.radius, one.length, one.seed, one.body, one.along],
+              [one.origin.x, one.origin.y, one.origin.z, one.planes.length, one.axis.x, one.axis.y, one.axis.z, one.radius, one.length, one.seed, one.body, one.along],
               row * WIDE * 4,
             )
             one.planes.forEach((p, i) => data.set(p, (row * WIDE + 3 + i) * 4))

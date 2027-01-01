@@ -36,12 +36,12 @@ export class Batch {
   count = 0
   private readonly buffer: THREE.InstancedInterleavedBuffer
   private readonly shapes: THREE.InstancedBufferGeometry[]
-  /** `far` is a simple shape for when it is small. */
-  constructor(source: THREE.BufferGeometry, material: THREE.Material, most: number, depth?: THREE.Material, far?: THREE.BufferGeometry) {
+  /** `simpler` are shapes for when it is small, and smaller. */
+  constructor(source: THREE.BufferGeometry, material: THREE.Material, most: number, depth?: THREE.Material, ...simpler: (THREE.BufferGeometry | undefined)[]) {
     this.data = new Float32Array(most * 16)
     this.buffer = new THREE.InstancedInterleavedBuffer(this.data, 16)
     this.buffer.setUsage(THREE.DynamicDrawUsage)
-    this.shapes = (far ? [source, far] : [source]).map((from) => {
+    this.shapes = [source, ...simpler.filter((one) => one !== undefined)].map((from) => {
       const g = new THREE.InstancedBufferGeometry()
       g.index = from.index
       for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a)
@@ -58,9 +58,9 @@ export class Batch {
     if (on) this.mesh.layers.enable(1)
     else this.mesh.layers.disable(1)
   }
-  set far(on: boolean) {
-    this.mesh.geometry = this.shapes[on ? this.shapes.length - 1 : 0]!
-  }
+  set far(on: boolean) { this.step = on ? 1 : 0 }
+  /** Which of its shapes it has, from 0 on. */
+  set step(to: number) { this.mesh.geometry = this.shapes[Math.min(to, this.shapes.length - 1)]! }
   begin(): void {
     this.count = 0
   }
