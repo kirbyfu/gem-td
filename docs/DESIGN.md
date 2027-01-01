@@ -136,6 +136,10 @@ on the board: choosing it goes there. Gems used up count with what they became. 
 The whole numbers shown add up to the whole total. A run opened from a save without its history says from which wave it counts.
 Esc or "Look at the board" hides the screen, Space or the big button brings it back.
 
+Finished runs are kept in **History** (the newest 30, with each difficulty's best score never pushed out), opened from the start screen or the results.
+Choosing one rebuilds its final board with its results screen on top; gems can be selected, hovered and grouped with their final level, kills and damage,
+route and coverage work, and nothing can be changed or touch a run in progress.
+
 ## Path display
 
 - A thin line shows the real route, coloured by leg, neutral where legs share the way; T hides it. The maze comes

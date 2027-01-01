@@ -185,6 +185,8 @@ takes the host's word for `dev`, so only `goOn` may call it; opening saves, scen
 never stopped, which `scripts/continued.mjs` checks in `mise run smoke`. What isn't there again: the gems of a draft that is over
 (`sim_state` has 0 placed) and the kinds that rocks were, which no rule reads.
 
+**History of finished runs** (`web/src/history.ts`). When a run ends (won through the finale, or lost; dev runs too, marked as such), the page writes a versioned record to `localStorage` under `gemtd.history`: metadata, final `Save` (captured at the end with `ready: true`, wave clamped to the last round and lives to at least 1 so `restore` rebuilds cleanly), and the per-tower `dealt` breakdown. At most 30 records are kept, and the best real score of each difficulty and slate option is never evicted; older records are dropped first if storage fills, without touching `gemtd.run` or best scores. Unreadable or other-version records remain as summary lines without boards. Viewing a record rebuilds its `Save` with `restore` on a separate simulation handle (`Sim.enterPreview`/`leavePreview`) so any kept or in-progress run stays parked untouched, and reports anything the rules refused.
+
 **Events:** listed with their fields at the top of `sim/game.blood`. A Crit names the gem or slate that dealt it by its middle, (x2, y2):
 `anchorAt` in `web/src/sim.ts` turns that into the anchor. A shot outlives changes to its tower: after an upgrade or a move it is
 the same tower where it stands now, and after a tower was used up the one that took over its kills. There always is one, because
