@@ -103,7 +103,7 @@ export const history = ({ cellOf, SMALL }) => ({
       const spots = await freeCells(game, 5)
       for (const cell of spots) await game.click(cell)
       await game.click(spots[0])
-      await page.keyboard.press('k')
+      await page.click('#panel button:has-text("Keep")')
       await page.keyboard.press(' ')
       await game.finishWave()
     }
@@ -211,12 +211,12 @@ export const history = ({ cellOf, SMALL }) => ({
     const liveSpots = await freeCells(game, 5)
     for (const cell of liveSpots) await game.click(cell)
     await game.click(liveSpots[0])
-    await page.keyboard.press('k')
+    await page.click('#panel button:has-text("Keep")')
     await game.click(liveSpots[0])
     await page.keyboard.press('Shift+Digit3')
     await page.keyboard.press(' ')
     await game.advance(180)
-    await page.keyboard.press('p')
+    await page.keyboard.press('z')
     const midWaveBefore = await game.ask(() => ({
       state: window.gemtd.sim.state(),
       carry: window.gemtd.sim.carry(),

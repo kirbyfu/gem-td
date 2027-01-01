@@ -259,9 +259,9 @@ export function drawGuide(force = false): void {
     const left = view.projectTile(mx - 0.5, my, 0)
     const right = view.projectTile(mx + 0.5, my, 0)
     const tilePx = Math.hypot(right.x - left.x, right.y - left.y)
-    const size = Math.max(10, Math.min(22, Math.round(tilePx * 0.52)))
+    const size = Math.max(7, Math.min(22, Math.round(tilePx * 0.56)))
     ctx.font = `700 ${size}px system-ui, sans-serif`
-    ctx.lineWidth = Math.max(2.5, size * 0.22)
+    ctx.lineWidth = Math.max(2, size * 0.22)
     ctx.strokeStyle = 'rgba(10, 8, 6, 0.88)'
     ctx.strokeText(String(m.rank), center.x, center.y)
     ctx.fillStyle = m.rank === 1 || m.anchor === hovered ? '#fff7dc' : '#f7dfa8'
@@ -280,7 +280,7 @@ function miniMap(id: GuideMode): string {
   const rects = anchors.map((a) => `<rect x="${a % WIDTH}" y="${Math.floor(a / WIDTH)}" width="2.2" height="2.2" />`).join('')
   // Highlight waystones 1 (15,4 -> 30,8), 3 (31,16 -> 62,32), 5 (23,4 -> 46,8) encapsulated by the maze.
   const stops = '<g class="guide-stops"><circle cx="31" cy="9" r="3" /><circle cx="63" cy="32" r="3" /><circle cx="47" cy="9" r="3" /></g>'
-  return `<svg class="guide-mini" viewBox="0 0 80 64" aria-hidden="true"><g fill="currentColor" fill-opacity="0.88">${rects}</g>${stops}</svg>`
+  return `<svg class="guide-mini" viewBox="14 0 60 46" aria-hidden="true"><g fill="currentColor" fill-opacity="0.88">${rects}</g>${stops}</svg>`
 }
 
 function drawButtons(): void {

@@ -18,15 +18,18 @@ export const looks = ({ cellOf, placeHand }) => ({
     /** Chooses a look in the settings. `ask` answers the question that comes first. */
     const choose = async (look, ask) => {
       if (!(await page.locator('#settings').isVisible())) await page.click('#settings-toggle')
+      const loaded = ask ? undefined : page.waitForEvent('load')
       await page.click(`#looks [data-look=${look}]`)
       if (ask) {
         assert.equal(await page.locator('#ask').isVisible(), true, 'it changes the look without asking')
         await game.shot(`looks-ask-${look}`)
       }
       if (ask === 'no') return page.keyboard.press('Escape')
-      const loaded = page.waitForEvent('load')
-      if (ask) await page.click('#ask .go')
-      await loaded
+      if (ask) {
+        const confirmed = page.waitForEvent('load')
+        await page.click('#ask .go')
+        await confirmed
+      } else await loaded
       await drawn()
       assert.equal(await now(), look)
       assert.equal(await starts(), false, 'the start screen is in the way')
