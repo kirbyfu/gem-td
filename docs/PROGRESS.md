@@ -32,7 +32,8 @@ In `web/src/`:
 | `game.ts` | the run being played, and the one way commands go to the simulation |
 | `saved.ts` | the run that the browser keeps by itself |
 | `content.ts` | names, colours and words for every number the simulation uses |
-| `actions.ts` | what a gem can become, and what Space does |
+| `actions.ts`, `keys.ts` | what a gem can become, and what Space and Q W E R do; the one table of keys, also for the Controls in the settings |
+| `card.ts` | the card by the pointer: what a gem, or what a button makes, is part of |
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
 | `history.ts` | finished runs kept in the browser, their list and read-only board inspection |
@@ -79,9 +80,11 @@ Not in the bot, so its effect on balance is unmeasured.
 **Slates are done:** an option on the start screen, off by default, with scores of their own (`sim/slates.blood`,
 `web/src/slates.ts`). Balance not measured since the original's numbers came in.
 
-**Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
+**Rocks in groups are done:** selected and grouped in every phase; Space puts the next gem of the draft on the next one (`fill.ts`).
 
-**Better chances in the draft are done in the rules:** they improve the gems still in hand, and can buy themselves after each wave
+**The page says less and has left-hand keys:** the column is about the round, the panel about the selection; Space is the one gold button. No dimming in a draft.
+
+**Better chances in the draft are done:** they improve the gems still in hand, and with a right-click buy themselves after each wave
 (`sim/chances_tests.blood`). Specials can be made from standing gems while drafting too.
 
 **Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands
