@@ -9,12 +9,13 @@ Tools and tasks are in `.config/mise/conf.d/assets.toml`.
 mise trust && mise install          # once: Blender 5.3.1 (1.3 GB), uv
 mise run art:jeweller               # models and pictures: build/art/jeweller (45 s)
 mise run art:nexus                  # build/art/nexus (6 minutes)
+mise run art:nexus-gems             # build/art/nexus-gems (1 minute)
 mise run audio:jeweller             # build/audio-jeweller; fails on clipping, silence or a click
 mise run audio:nexus                # build/audio-nexus
 mise run web:sound                  # measures the game's sound in a browser
 ```
 
-`dev`, `web:build` and `web:check` run the first four themselves; each is skipped while its scripts and sources are unchanged.
+`dev`, `web:build` and `web:check` run the first five themselves; each is skipped while its scripts and sources are unchanged.
 
 ## Model conventions
 
@@ -88,14 +89,38 @@ To hear changes: `cd web && LOOK=<look> mise exec -- node sound.mjs --save` leav
   coarse one and gives each vertex its joint; `pack.py` lays out the maps. The paving of the floor is drawn in `board.ts`.
 - One model only: `mise exec -- blender --background --factory-startup --python tools/art/nexus/build.py -- endless`, then `uv run --locked --script tools/art/nexus/pack.py`.
 - A model has to stay inside the box given to `Sculpt`, or it is cut off flat.
-- Crystals have no model here: `crystals.ts` grows them, and its shader follows the light through them.
-- **Quality is told by form**, one for each and the same for all types (`basic` in `crystals.ts`); type by colour and by how the crystal grows:
-  Chipped a snapped stump beside its crumbs, Flawed one split in two halves that fell apart, Normal a single whole one, Flawless four round an
-  open middle, Perfect a large one that floats over the root it broke from, Great a heart with a ring of shards turning round it.
-  Rings of bronze belong to the specials alone. `LOOK=nexus mise run web:play tiers` measures the outlines (`web/silhouettes.mjs`).
+- The specials have no model here: `crystals.ts` grows their crystals, and its shader follows the light through them. Rings of bronze belong to them alone.
 - The simple copies (`~`) are for when a tile has fewer than 58 pixels, as with the whole board in view.
-  The wells of light only hint at the type: brighter, they drown the crystal's form from there.
 - `cd web && mise exec -- node play-nexus.mjs [scenario]` photographs everything the look shows, to `build/shots/nexus-3d/`.
+
+### Its gems
+
+`mise run art:nexus-gems` (a minute) carves the 48 basic gems and writes `build/art/nexus-gems/`, 4.9 MB.
+
+- **Every gem is a figure of its own.** The type gives the subject, the quality a larger and richer figure from it:
+
+  | | Chipped | Flawed | Normal | Flawless | Perfect | Great |
+  |---|---|---|---|---|---|---|
+  | Ruby: fire | ember | flame | fire | fire wheel | phoenix egg | phoenix |
+  | Sapphire: frost | ice shard | star | snowflake | ice crown | polar star | comet |
+  | Emerald: growth | bud | sprout | clover | lotus | fir | great tree |
+  | Opal: moon | sickle | moon and star | moon on a wave | crescent and moon | ringed moon | moon that lifts the sea |
+  | Amethyst: dragon | claws | eye | coiled wyrm | head | rearing | spread wings |
+  | Aquamarine: sea | drop | scallop | fish | nautilus | seahorse | kraken |
+  | Diamond: arms | arrowhead | dagger | sword in the stone | shield | helm | winged sword |
+  | Topaz: sun | spark | sunrise | noon | hourglass | scarab | lion |
+
+- **Rules for one:** each quality covers at least 15 % more than the one before and is no lower; a Great is at most 1.3 tiles wide; the outline alone tells it
+  at 30 pixels. `shots-gems.mjs --size` measures that up close, `LOOK=nexus mise run web:play tiers` at the size of the game (`web/silhouettes.mjs`).
+- The figures are in `tools/art/nexus/gems/<gem>.py`, carving, baking and packing in `kit.py`. Some only: `mise exec -- blender --background --factory-startup
+  --python tools/art/nexus/gems/build.py -- 3-4 5-5` (type and quality, from 0).
+- **The stone** is `web/src/looks/nexus/gems.ts`, whose window must stand where `kit.py` bakes it. Colour is what a length of stone lets through (`HOLD`, by type), so
+  how thick a piece is decides whether it is pale or deep; `heart` puts a light inside, where shots leave from too.
+- `hull` cuts a stone whose planes are kept, and light is followed through it from facet to facet: for what should sparkle. Large clear faces hide the form;
+  `clear=False` carves it from dull stone, as for the lion's face.
+- There are three shapes of each: with bevels from 130 pixels a tile on, without, and for the whole board what is left of that on a coarse grid (made while loading).
+  Triangles are sorted from the eye, which halves what the GPU draws in vain; the laptop's GPU slows down by itself under sustained load, so 1 ms more can cost 20.
+- Pictures, sizes and times, to `build/shots/forms/`: `cd web && mise exec -- node shots-gems.mjs`, about a minute; `--look=5,11` for some kinds, large.
 
 ## Nexus's sound and page
 

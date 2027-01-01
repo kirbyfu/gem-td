@@ -900,14 +900,15 @@ const scenarios = {
     await both('silhouettes-shuffled')
     await lay(all, 6)
     await both('silhouettes')
-    const { areas, step, next, any, nextForm, anyForm } = compare(await shapes(game))
+    const { areas, step, rise, next, any, nextForm, anyForm, types, typesForm } = compare(await shapes(game))
     const pair = ({ type, low, high, stands, form }) => `${stands} as they stand and ${form} in form (type ${type}, tiers ${low + 1} and ${high + 1})`
-    console.log(`     areas in tiles: ${areas.join(' ')}, least step ${step.step} (type ${step.type}, from tier ${step.low + 1})\n     least difference of neighbours: ${pair(next)}, ${pair(nextForm)}\n     of any two: ${pair(any)}, ${pair(anyForm)}`)
+    console.log(`     areas in tiles: ${areas.join(' ')}, least step ${step.step} (type ${step.type}, from tier ${step.low + 1})\n     least difference of neighbours: ${pair(next)}, ${pair(nextForm)}\n     of any two: ${pair(any)}, ${pair(anyForm)}\n     least rise in tiles: ${rise.rise} (type ${rise.type}, from tier ${rise.low + 1}); of two types: ${types.stands} as they stand (kinds ${types.a} and ${types.b}) and ${typesForm.form} in form (kinds ${typesForm.a} and ${typesForm.b})`)
     if (LOOK !== 'nexus') return
-    assert.ok(step.step >= 1.04, 'a tier covers no more than the one before')
-    assert.ok(next.stands >= 0.5 && nextForm.form >= 0.45, 'two tiers in a row look alike')
-    // Some room, as the great ones sway.
-    assert.ok(any.stands >= 0.45 && anyForm.form >= 0.2, 'two tiers look alike')
+    // Some room, as they sway. What looks as different as a lotus and a fir still shares 70 % of what the two cover.
+    assert.ok(step.step >= 1.1, 'a tier covers hardly more than the one before')
+    assert.ok(rise.rise >= -0.03, 'a tier is lower than the one before')
+    assert.ok(any.stands >= 0.26 && anyForm.form >= 0.2, 'two tiers look alike')
+    assert.ok(types.stands >= 0.26 && typesForm.form >= 0.16, 'two types look alike')
   },
 
   /** The big moments, frame by frame: a gem placed, a combination, a special and its upgrade, the boss and the finale. */

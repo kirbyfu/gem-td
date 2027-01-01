@@ -40,3 +40,10 @@ dir = "{{config_root}}"
 run = "uv run --locked --script tools/audio/nexus/build.py"
 sources = ["tools/audio/dsp.py", "tools/audio/nexus/*.py", "tools/audio/nexus/*.lock", "tools/audio/nexus/sources.json", "tools/audio/nexus/sources/*.ogg"]
 outputs = ["build/audio-nexus/clips.json"]
+
+[tasks."art:nexus-gems"]
+description = "Carve and bake the gems of the look Nexus, in build/art/nexus-gems; skipped while tools/art/nexus/gems is unchanged"
+dir = "{{config_root}}"
+run = "blender --background --factory-startup --python-exit-code 1 --python tools/art/nexus/gems/build.py --"
+sources = ["tools/art/nexus/gems/*.py"]
+outputs = ["build/art/nexus-gems/gems.json", "build/art/nexus-gems/gems.pack"]

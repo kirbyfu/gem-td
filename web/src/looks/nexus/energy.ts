@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { ENERGY, LIGHT, shader, shared, still, type RGB, type Stage } from './engine'
 
-export const Mote = { Glow: 0, Ember: 1, Smoke: 2, Flash: 3, Drop: 4, Flake: 5, Flame: 6, Plasma: 7, Well: 8 } as const
+export const Mote = { Glow: 0, Ember: 1, Smoke: 2, Flash: 3, Drop: 4, Flake: 5, Flame: 6, Plasma: 7, Well: 8, Star: 9 } as const
 export const Decal = { Scorch: 0, Frost: 1, Acid: 2, Ring: 3, Well: 4, Shade: 5, Cut: 6, Fern: 7, Haze: 8, Wet: 10, Seal: 12 } as const
 export const Beam = { Lance: 0, Jet: 1, Prism: 2, Bolt: 3, Whip: 4, Cold: 5, Comet: 6, Column: 7 } as const
 type Point = readonly [number, number, number]
@@ -21,7 +21,7 @@ void main() {
   vec3 f = flow(p) * d.w; p += f * s * 2.4; v += f * 2.0;
   if (d.x > 0.5 && p.y < 0.03) { p.y = 0.03; v *= 0.1; }
   vec4 e = viewMatrix * vec4(p, 1.0); vec2 w = (viewMatrix * vec4(v, 0.0)).xy; float turn = fract(a.w * 71.3 + a.x * 13.7) * 6.283 + (look == 2.0 ? s * 0.5 : look == 5.0 ? s * 5.0 : 0.0);
-  bool streak = look == 1.0 || look == 4.0; vec2 x = streak && length(w) > 0.02 ? normalize(w) : look == 6.0 ? vec2(0, 1) : look == 3.0 || look == 8.0 ? vec2(1, 0) : vec2(cos(turn), sin(turn));
+  bool streak = look == 1.0 || look == 4.0; vec2 x = streak && length(w) > 0.02 ? normalize(w) : look == 6.0 ? vec2(0, 1) : look == 3.0 || look >= 8.0 ? vec2(1, 0) : vec2(cos(turn), sin(turn));
   float size = c.w * (look == 2.0 ? 0.55 + 1.7 * sqrt(age) : look == 3.0 ? 0.55 + 0.45 * sqrt(age) : look == 6.0 ? 0.6 + 0.8 * age : look == 8.0 ? sin(min(1.0, age * 1.15) * 3.14159) : 1.0 - age * 0.55), long_ = streak ? 1.0 + min(9.0, length(w) * (look == 1.0 ? 1.6 : 0.7)) : 1.0;
   e.xy += x * position.x * size * long_ + vec2(-x.y, x.x) * position.y * size; vUv = position.xy; vC = vec4(c.rgb, age); vD = vec4(look, long_, fract(a.w * 37.7 + a.z * 5.1), s); vW = p + vec3(0.0, position.y * size * 0.5, 0.0); gl_Position = projectionMatrix * e;
 }`
@@ -40,6 +40,8 @@ void main() {
   else if (look == 5) { float k = max(abs(vUv.x) * 2.6 + abs(vUv.y) * 0.5, abs(vUv.y)), f = 1.0 - smoothstep(0.75, 0.85, k); c *= f * (0.45 + 0.9 * step(vUv.x, vUv.y * 0.3)) * (1.0 - age); }
   else if (look == 6) { vec2 q = vec2(vUv.y, vUv.x); float n = n1(vec2(q.x * 0.22 + seed, q.y * 0.20 - vD.w * 0.5 + seed)); float f = smoothstep(0.62, 0.0, length(q * vec2(1.35 + q.y * 0.6, 0.85)) + (n - 0.45) * 1.3 + age * 0.45); c = mix(c * 0.6, vec3(top) * vec3(1.0, 0.75, 0.45), f * f * f) * f * (1.0 - age); }
   else if (look == 7) { float n = n1(vUv * 0.17 + vD.w * 0.25 + seed) , z = sqrt(max(0.0, 1.0 - r * r)); float ball = smoothstep(1.0, 0.8, r), veins = smoothstep(0.09, 0.0, abs(n - 0.5)); c = (c * (0.25 + pow(1.0 - z, 1.6) * 1.1 + veins * 1.4) + mix(c, vec3(top), 0.75) * pow(near, 2.2) * 1.5) * ball * (1.0 - age); cover = ball * 0.4; }
+  else if (look == 9) { // A glint on a facet: four thin rays and a hard point.
+    vec2 q = abs(vUv); float rays = exp(-q.y * 30.0) * pow(max(0.0, 1.0 - q.x), 3.0) + exp(-q.x * 30.0) * pow(max(0.0, 1.0 - q.y), 3.0), core = exp(-r * r * 110.0); c = c * (rays * 0.9 + pow(near, 6.0) * 0.35) + vec3(top) * core * 1.6; }
   else { // A well: black in the middle, with a bright rim that is drawn in.
     float a = atan(vUv.y, vUv.x), k = 0.40; float rim = exp(-abs(r - k) * 22.0) * (0.7 + 0.6 * n1(vec2(a * 0.32 + uTime * 0.7, 0.3))), arms = pow(max(0.0, sin(a * 3.0 + log(r + 0.02) * 6.0 + vD.w * 22.0)), 4.0) * smoothstep(1.0, 0.45, r) * smoothstep(k, k + 0.1, r); cover = smoothstep(k + 0.03, k - 0.05, r) * 0.95; c = c * (rim * 1.5 + arms * 0.7) * (1.0 - cover * 0.9) * smoothstep(1.0, 0.7, r); }
   gl_FragColor = give(c, cover * (1.0 - age));
