@@ -164,7 +164,28 @@ export function moved(from: number, to: number): void {
   if (selected.includes(from)) selected = view.selected = follow(selected)
 }
 
+let parked: { selected: readonly number[]; groups: [number, number[]][]; adding: boolean; counting: boolean } | undefined
+/** Parks the active run's selection and groups while inspecting a board from history. */
+export function parkSelection(): void {
+  if (!parked) parked = { selected: [...selected], groups: groupList().map(([number, group]) => [number, [...group]]), adding, counting }
+  adding = false
+  groups.clear()
+  set([])
+}
+/** Restores the active run's selection and groups after leaving history. */
+export function restoreSelection(): void {
+  if (!parked) return
+  const back = parked
+  parked = undefined
+  adding = back.adding
+  groups.clear()
+  for (const [number, group] of back.groups) groups.set(number, group)
+  before = game.cells
+  set(back.selected, back.counting)
+}
+
 on('start', () => {
+  parked = undefined
   adding = false
   groups.clear()
   set([])

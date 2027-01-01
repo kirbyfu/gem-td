@@ -214,7 +214,7 @@ test "a wish changes neither the next hands nor the fights" {
 
 test "the host reads the luck, the wish and why there can't be one, but not what comes" {
     let run = sim.new_game(lucky_at(0), 0, 1, 0)
-    let out: [u32; 36] = [0; 36]
+    let out: [u32; 37] = [0; 37]
     sim.read_state(run, mut out)
     assert out[31] == 0 && out[32] == 0 && out[33] == 0xffff_ffff && out[34] == 0 && out[35] == 20
     assert sim.dev_command(run, sim.DEV_CHANCES, 0, 8) == 0 && sim.dev_command(run, sim.DEV_GOLD, 0, 124) == 0

@@ -1,7 +1,7 @@
 // The run that the browser keeps by itself, so that a reload or a closed tab doesn't end it. It is always the state from
 // between waves; a wave that was interrupted starts over. "Continue" on the start screen, screens.ts, goes on with it.
 import { recall, remember, forget } from './dom'
-import { building, ended, game, on, sim, startRun } from './game'
+import { building, ended, game, on, restoringView, sim, startRun } from './game'
 import { capture, checkKept, goOn, type Kept, type Save } from './save'
 import { groupList, putGroups } from './selection'
 
@@ -27,6 +27,8 @@ let timer = 0
 const now = (): Save => capture(game.seed, game.state, game.cells, sim.towers, sim.towerCount, sim.counts())
 /** The run as a save. During a wave that is the state from before it. */
 export const current = (): Save => latest ?? now()
+/** The unique id of the run being played, kept across Continue. */
+export const runId = (): string => id
 
 on('leave', flush)
 on('start', () => {
@@ -36,6 +38,7 @@ on('start', () => {
   written = ''
 })
 on('refresh', () => {
+  if (game.viewing || restoringView()) return
   if (building()) {
     latest = now()
     carry = sim.carry()
@@ -56,16 +59,16 @@ function later(): void { timer ||= window.setTimeout(flush, PAUSE) }
 
 /** All of the run for the browser. A run is asked for its marks again, because a refused dev command makes it a dev run and changes nothing else. */
 function stored(save: Save): Stored {
-  const { dev, endless } = sim.state()
-  return { id, save, carry, dev, endless, groups: groupList(), speed: game.pace, auto: game.auto }
+  const { dev, endless, autoRaise } = sim.state()
+  return { id, save, carry, dev, endless, autoRaise, groups: groupList(), speed: game.pace, auto: game.auto }
 }
 
 /** Writes the run down now, if there is something new. */
 export function flush(): void {
   clearTimeout(timer)
   timer = 0
-  // A run that is over, or was only looked at, isn't worth keeping.
-  if (id === '' || untouched !== undefined || !latest || ended()) return
+  // A run that is over, was only looked at, or is parked behind history isn't written now.
+  if (game.viewing || restoringView() || id === '' || untouched !== undefined || !latest || ended()) return
   const kept = stored(latest)
   const text = JSON.stringify(kept)
   if (text === written) return
@@ -99,6 +102,7 @@ export const isHere = (): boolean => written !== '' && !ended() && localStorage.
 
 /** Leaves this run to the page that a reload brings, which goes on with it at once. During a wave that is the state from before it. */
 export function handOver(): void {
+  if (game.viewing || restoringView()) return
   flush()
   if (id === '' || !latest || ended()) return
   // Where that isn't allowed the start screen offers the kept run.

@@ -27,11 +27,12 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 | Keep | Keep one of the five. The other four become rocks | SC2 |
 | Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great, four the Stone of God | SC2 |
 | One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
-| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood. Five Perfect gems of different types make the Stone of God | SC2; when, and the Stone of God this way, ours |
+| Special | Gems from any earlier round, with or without one from this draft, make a special. While the five are being placed, only those that already stand can. It stands where the selected gem stood. Five Perfect gems of different types make the Stone of God | SC2; when, and the Stone of God this way, ours |
 | Left behind | The other ingredients turn into rocks | SC2 |
 | Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
 | Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
 | Wave | Comes when the draft is settled. There is no draft timer | SC2 |
+| Better chances | Bought in the draft they count for the gems still in hand, which keep their type and can only get better. Later they count from the next draft on. On request they are bought by themselves when a wave ends, before the next draw | ours |
 | Building in a wave | No drafting and no rocks removed. Specials, upgrades and better chances are allowed | SC2 |
 | Blocking | A placement that fully closes a leg is refused | ours |
 
@@ -135,6 +136,10 @@ who did it: every gem and slate by its damage to the finale, or on a switch in t
 on the board: choosing it goes there. Gems used up count with what they became. Beside it the gold by source and use, and a few records.
 The whole numbers shown add up to the whole total. A run opened from a save without its history says from which wave it counts.
 Esc or "Look at the board" hides the screen, Space or the big button brings it back.
+
+Finished runs are kept in **History** (the newest 30, with each difficulty's best score never pushed out), opened from the start screen or the results.
+Choosing one rebuilds its final board with its results screen on top; gems can be selected, hovered and grouped with their final level, kills and damage,
+route and coverage work, and nothing can be changed or touch a run in progress.
 
 ## Path display
 

@@ -52,6 +52,7 @@ const TOWER = 12
 const FIRST_SLATE = 80
 const PLACE = 1
 const PRIORITY = 10
+const AUTO_RAISE = 16
 /** No type is wished for. */
 const NONE = 0xffffffff
 /** What the kinds of slates were counted from up to version 4, before the Stone of God came in front of them. */
@@ -162,16 +163,19 @@ export interface Kept {
   carry: number[]
   dev: boolean
   endless: boolean
+  /** Whether the end of a wave buys better chances. Runs kept before there was this have it off. */
+  autoRaise?: boolean
 }
 
 /** A new run that can become a kept one. */
 export interface Resumable extends Run { resume(numbers: readonly number[], dev: boolean): number }
 
 /** Builds a kept run in a new one of its seed, mode, difficulty and options. It is a dev run only if it was one. Answers like `restore`. */
-export function goOn(run: Resumable, { save, carry, dev, endless }: Kept): string[] {
+export function goOn(run: Resumable, { save, carry, dev, endless, autoRaise }: Kept): string[] {
   const lost = restore(run, save)
   if (endless) run.dev(Dev.Endless, 0, 1)
   if (run.resume(carry, dev) !== 0) lost.push('the state of the battles')
+  if (autoRaise) run.command(AUTO_RAISE, 0, 1)
   return lost
 }
 
@@ -179,8 +183,8 @@ export function goOn(run: Resumable, { save, carry, dev, endless }: Kept): strin
 export function checkKept(raw: unknown): Kept | undefined {
   const kept = (raw ?? {}) as Partial<Record<keyof Kept, unknown>>
   const save = check(kept.save)
-  const { id, carry, dev, endless } = kept
+  const { id, carry, dev, endless, autoRaise } = kept
   if (typeof save === 'string' || typeof id !== 'string' || typeof dev !== 'boolean' || typeof endless !== 'boolean') return undefined
   if (save.wave < 1 || save.lives < 1 || !Array.isArray(carry) || !carry.every((value) => Number.isFinite(value) && value >= 0)) return undefined
-  return { id, save, carry: carry as number[], dev, endless }
+  return { id, save, carry: carry as number[], dev, endless, autoRaise: autoRaise === true }
 }

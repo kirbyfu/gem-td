@@ -19,6 +19,7 @@ pub const COMMAND_SLATE: u32 = 12
 pub const COMMAND_MOVE: u32 = 13
 pub const COMMAND_RAISE_LUCK: u32 = 14
 pub const COMMAND_WISH: u32 = 15
+pub const COMMAND_AUTO_RAISE: u32 = 16
 
 /// Commands of `sim_dev`. Numbered apart, because `sim_route` takes both sorts.
 pub const DEV_DRAFT: u32 = 101
@@ -99,6 +100,7 @@ pub fn run_command(mut g: game.Game, command: u32, cell: u64, arg: u32) -> game.
         COMMAND_MOVE => slates.move_to(mut g, cell, arg.to_u64())
         COMMAND_RAISE_LUCK => game.raise_luck(mut g)
         COMMAND_WISH => game.make_wish(mut g, arg.to_u64())
+        COMMAND_AUTO_RAISE => game.set_auto_raise(mut g, arg)
         _ => .Unknown
     }
 }
@@ -226,6 +228,7 @@ pub fn read_state(handle: u64, mut out: [u32]) {
         out[33] = g.wish.to_u32()
         out[34] = if g.lucky { 1 } else { 0 }
         out[35] = answer_code(game.try_wish(g))
+        out[36] = if g.auto_raise { 1 } else { 0 }
     }
 }
 
@@ -295,7 +298,7 @@ pub fn read_cells(handle: u64, mut out: [u32]) {
 priv fn ready(g: game.Game, all: craft.Stock, pool: [u32], cell: u64) -> bool {
     if g.phase == .Choose && craft.combined(g, cell) != content.NONE { return true }
     if craft.is_drafted(g, cell) && slates.makes_any(g, pool, cell) { return true }
-    if !craft.can_craft(g) { return false }
+    if !craft.can_craft(g) || !craft.usable(g, cell) { return false }
     for number in 0..content.RECIPES.len() {
         if craft.makes(all, number, g.kinds[cell]) { return true }
     }
@@ -323,7 +326,7 @@ pub fn read_options(handle: u64, cell: u32, mut out: [u32]) {
             out[3] = content.KINDS[g.towers[tower].kind].next.to_u32()
             out[4] = content.KINDS[g.towers[tower].kind].price
         }
-        if (drafted || tower != content.NONE) && craft.can_craft(g) {
+        if craft.usable(g, anchor) && craft.can_craft(g) {
             let all = craft.stock(g)
             for number in 0..content.RECIPES.len() {
                 if !craft.makes(all, number, game.kind_at(g, anchor)) { continue }
@@ -490,13 +493,15 @@ pub fn read_spell(number: u32, mut out: [f32]) {
     out[9] = content.SPELLS[i].weaken_seconds
 }
 
-/// For each special a bit for each ingredient there is, and 128 when it can be made of what there is. For one that asks for types
+/// For each special a bit for each ingredient there is, gems of this draft too, and 128 when it can be made now: while drafting
+/// of towers alone, and never once the run is over. For one that asks for types
 /// as many of the first bits as there are of them, and from 256 on a bit for each type there is.
 @export("sim_recipe_state")
 pub fn read_recipe_state(handle: u64, mut out: [u32]) -> u32 {
     std.hot.with_box_mut<game.Game, ()>(handle) { g =>
-        let all = craft.stock(g)
-        for number in 0..content.RECIPES.len() { out[number] = craft.ingredients(all, number) }
+        let there = craft.count(g, true)
+        let now = craft.stock(g)
+        for number in 0..content.RECIPES.len() { out[number] = craft.recipe_bits(g, there, now, number) }
     }
     content.RECIPES.len().to_u32()
 }

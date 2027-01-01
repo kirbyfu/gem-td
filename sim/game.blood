@@ -41,6 +41,7 @@
 /// | 33 LuckRaised: the first level follows the ChancesRaised that it comes with | level | gold paid | |
 /// | 34 Wished: a type was chosen for this draft | type | gold paid | |
 /// | 35 Lucky: follows the Placed of a gem that became the one wished for | kind | kind that was dealt | anchor |
+/// | 36 Improved: a gem of the hand got better with the chances, after the ChancesRaised and a LuckRaised | new kind | kind it was | place in the hand, from 0 |
 namespace sim.game
 
 /// Each value crosses to the host as its position in the list.
@@ -170,6 +171,7 @@ pub const TOLL: u32 = 32
 pub const LUCK_RAISED: u32 = 33
 pub const WISHED: u32 = 34
 pub const LUCKY: u32 = 35
+pub const IMPROVED: u32 = 36
 /// Events the host doesn't collect are dropped past this many. No rule reads them.
 const MAX_EVENTS: u64 = 4096
 /// The most frequent ones are dropped earlier, so that they can't crowd out the rest.
@@ -391,6 +393,8 @@ pub struct Game {
     /// The type chosen for this draft, or `NONE`, and whether a gem has become it already.
     pub wish: u64
     pub lucky: bool
+    /// Whether the end of a wave buys better chances and luck by itself.
+    pub auto_raise: bool
     pub kills: u32
     /// Damage to creatures that can't die.
     pub counted: f64
@@ -546,6 +550,7 @@ requires mode < sim.content.MODES.len() && difficulty < sim.content.DIFFICULTIES
         luck: 0
         wish: NONE
         lucky: false
+        auto_raise: false
         kills: 0
         counted: 0.0
         draft_rng: seed ^ DRAFT_STREAM
@@ -656,12 +661,16 @@ const STRIDE: u32 = 0x9e37_79b9
 @overflow(wrap)
 priv fn skip(state: u32, rolls: u32) -> u32 { state + rolls * STRIDE }
 
+/// Where the rolls for gem `i` of the hand after `deals` others are. `deal` rolls twice for each: its type, then its quality.
+priv fn hand_rolls(g: Game, deals: u32, i: u64) -> u32 {
+    skip(g.seed ^ DRAFT_STREAM, 2 * (deals * sim.content.HAND.to_u32() + i.to_u32()))
+}
+
 /// Puts both streams where the draft before `wave` finds them, so that a run that jumps there draws the hands of its
 /// seed. Combat has no such place; any that depends on the wave alone will do.
 pub fn seek(mut g: Game, wave: u32) {
     let deals = wave - 1
-    // `deal` rolls twice for each gem.
-    g.draft_rng = skip(g.seed ^ DRAFT_STREAM, deals * 2 * sim.content.HAND.to_u32())
+    g.draft_rng = hand_rolls(g, deals, 0)
     g.combat_rng = skip(g.seed ^ COMBAT_STREAM, deals * 65536)
 }
 
@@ -701,18 +710,39 @@ pub fn forget_wish(mut g: Game) {
     g.lucky = false
 }
 
+/// What a roll below 100 brings at a level of the chances. A higher level never makes less of the same roll.
+pub fn quality_of(level: u64, rolled: u32) -> u64
+requires rolled < 100
+{
+    let rest = rolled
+    let quality: u64 = 0
+    while rest >= sim.content.CHANCES[level].quality[quality] {
+        rest -= sim.content.CHANCES[level].quality[quality]
+        quality += 1
+    }
+    quality
+}
+
+/// Reads the rolls of the gems still in hand again with the chances of now. They come from the seed and the round, so there is nothing
+/// to keep with a run, and no other hand changes. What the dev mode or luck has put there is never made worse.
+priv fn improve_hand(mut g: Game) {
+    for i in g.placed..sim.content.HAND {
+        let state = skip(hand_rolls(g, g.wave, i), 1)
+        let quality = quality_of(g.level, roll(mut state) % 100)
+        let old = g.hand[i]
+        if quality <= old % sim.content.QUALITIES { continue }
+        g.hand[i] = old - old % sim.content.QUALITIES + quality
+        emit(mut g, IMPROVED, g.hand[i], 0.0, 0.0, old.to_f32(), i)
+    }
+}
+
 /// Rolls a new hand and opens the draft.
 pub fn deal(mut g: Game) {
     // Amethyst is the first type.
     let least: u64 = if sim.content.WAVES[wave_row(g, g.wave + 1)].number < sim.content.FIRST_AMETHYST { 1 } else { 0 }
     for i in 0..sim.content.HAND {
         let gem = least + roll(mut g.draft_rng).to_u64() % (sim.content.TYPES - least)
-        let rest = roll(mut g.draft_rng) % 100
-        let quality: u64 = 0
-        while rest >= sim.content.CHANCES[g.level].quality[quality] {
-            rest -= sim.content.CHANCES[g.level].quality[quality]
-            quality += 1
-        }
+        let quality = quality_of(g.level, roll(mut g.draft_rng) % 100)
         g.hand[i] = gem * sim.content.QUALITIES + quality
         g.drafted[i] = NONE
     }
@@ -859,6 +889,7 @@ pub fn start_wave(mut g: Game) -> Answer {
     .Ok
 }
 
+/// Pays for the next level of the chances. While drafting it counts for the gems that aren't placed yet, else from the next hand on.
 pub fn raise_chances(mut g: Game) -> Answer {
     if ended(g) { return .WrongPhase }
     if g.level + 1 >= sim.content.CHANCES.len() { return .TopLevel }
@@ -870,7 +901,22 @@ pub fn raise_chances(mut g: Game) -> Answer {
     emit(mut g, CHANCES_RAISED, g.level, 0.0, 0.0, 0.0, 0)
     fit_luck(mut g)
     if g.luck > 0 { emit(mut g, LUCK_RAISED, g.luck, 0.0, 0.0, 0.0, 0) }
+    if g.phase == .Draft { improve_hand(mut g) }
     .Ok
+}
+
+/// Switches buying by itself on (1) or off (0). It buys nothing at once: `raise_all` does when a wave ends.
+pub fn set_auto_raise(mut g: Game, on: u32) -> Answer {
+    if ended(g) { return .WrongPhase }
+    if on > 1 { return .Unknown }
+    g.auto_raise = on == 1
+    .Ok
+}
+
+/// Buys levels of the chances, then of luck, for as long as the gold lasts.
+pub fn raise_all(mut g: Game) {
+    while raise_chances(mut g) == .Ok {}
+    while raise_luck(mut g) == .Ok {}
 }
 
 /// Gives the first level of luck with the best chances, and takes all of it from lower ones, which only the dev mode sets.

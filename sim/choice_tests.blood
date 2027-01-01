@@ -262,3 +262,103 @@ test "a part of the five is told with what is there for the rest, and comes afte
     let both = offers(g, opal)
     assert both.len() == 2 && both[0].result == 65 && both[1].result == 79
 }
+
+/// A run in its draft with four of five gems placed, and older gems.
+priv fn drafting(seed: u32) -> sim.game.Game {
+    // Kinds that recipes 0 and 13 take, and some that they don't.
+    let some: [u32; 11] = [6, 18, 24, 4, 10, 16, 22, 28, 34, 0, 48]
+    let g = sim.game.Game.new(seed, 0, 1, 0)
+    let dice = seed * 7919
+    for i in 0..5u32 {
+        assert sim.run_dev_command(mut g, sim.DEV_HAND, i.to_u64(), some[(dice % 9).to_u64()]) == .Ok
+        dice = dice / 3 + seed * 31 + i
+    }
+    for i in 0..4 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
+    for i in 0..7 {
+        assert sim.run_dev_command(mut g, sim.DEV_PUT, old(i).to_u64(), some[(dice % 11).to_u64()]) == .Ok
+        dice = dice / 3 + seed * 101 + i.to_u32()
+    }
+    g
+}
+
+test "while drafting the marks, the options, the offers, the recipes and the commands agree" {
+    let made: u64 = 0
+    let waiting: u64 = 0
+    for seed in 1u32..60 {
+        // By a handle, to ask what the host asks.
+        let run = std.hot.box_new(drafting(seed))
+        let cells: [u32; 5120] = [0; 5120]
+        let options: [u32; 32] = [0; 32]
+        let found: [u32; 448] = [0; 448]
+        let bits: [u32; 32] = [0; 32]
+        sim.read_cells(run, mut cells)
+        let recipes = sim.read_recipe_state(run, mut bits)
+        let any: [bool; 32] = [false; 32]
+        for i in 0..11 {
+            let cell = if i < 4 { spot(i) } else { old(i - 4) }
+            let one: [u32; 1] = [cell]
+            sim.read_options(run, cell, mut options)
+            let count = sim.read_offers(run, one, mut found)
+            assert options[5] == count && (cells[cell.to_u64()] >> 16 & 1 == 1) == (count > 0)
+            if i < 4 { assert count == 0 }
+            for number in 0..recipes {
+                let listed = false
+                for j in 0..count.to_u64() {
+                    if options[6 + j] != number { continue }
+                    listed = true
+                    assert found[j * 14] == sim.COMMAND_SPECIAL && found[j * 14 + 1] == number
+                    for k in 0..5 { assert found[j * 14 + 8 + k] == 0xffff_ffff }
+                }
+                if listed {
+                    any[number.to_u64()] = true
+                    made += 1
+                    let other = drafting(seed)
+                    assert sim.run_command(mut other, sim.COMMAND_SPECIAL, cell.to_u64(), number) == .Ok && other.phase == .Draft && other.placed == 4
+                } else {
+                    assert sim.command(run, sim.COMMAND_SPECIAL, cell, number) != 0
+                }
+            }
+        }
+        for number in 0..recipes.to_u64() {
+            assert (bits[number] & 128 != 0) == any[number]
+            if sim.content.RECIPES[number].types == 0 && bits[number] & 128 == 0 && bits[number] & 7 == 7 { waiting += 1 }
+        }
+        sim.free_game(run)
+    }
+    // Enough of both sorts to say something.
+    assert made > 10 && waiting > 3
+}
+
+test "a recipe shows the gems of the draft as there, but is only ready when the draft can use them" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.hand = [6, 18, 24, 0, 0]
+    for i in 0..3 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
+    let bits = sim.craft.recipe_bits(g, sim.craft.count(g, true), sim.craft.stock(g), 0)
+    assert bits == 1 | 2 | 4
+    // Recipes of part of them name the ones that have to wait, but standing ones first.
+    let two: [u32; 2] = [spot(1), spot(0)]
+    assert fits(g, two)[0].gems[2] == spot(2).to_u64()
+    build(mut g, old(0), 24, 0.0)
+    assert fits(g, two)[0].gems[2] == old(0).to_u64()
+    for i in 3..5 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
+    assert sim.craft.recipe_bits(g, sim.craft.count(g, true), sim.craft.stock(g), 0) == 1 | 2 | 4 | 128
+    g.phase = .Lost
+    assert sim.craft.recipe_bits(g, sim.craft.count(g, true), sim.craft.stock(g), 0) == 1 | 2 | 4
+}
+
+test "while drafting a selection makes what its towers make, whatever drafted gems are in it" {
+    let g = sim.game.Game.new(1, 0, 1, 0)
+    g.hand = [6, 18, 0, 0, 0]
+    for i in 0..2 { assert sim.game.place(mut g, spot(i).to_u64()) == .Ok }
+    build(mut g, old(0), 18, 0.0)
+    build(mut g, old(1), 24, 0.0)
+    let short: [u32; 3] = [spot(0), old(0), old(1)]
+    assert offers(g, short).len() == 0
+    refused(mut g, 8, short, 0, .WrongPhase)
+    build(mut g, old(2), 6, 0.0)
+    let all: [u32; 4] = [spot(0), old(0), old(1), old(2)]
+    let made = offers(g, all)
+    assert made.len() == 1 && made[0].used == [old(0).to_u64(), old(2).to_u64(), old(1).to_u64(), NONE, NONE] && made[0].place == old(0).to_u64()
+    let chosen: [u32; 3] = [old(0), old(2), old(1)]
+    assert sim.run_make(mut g, 8, chosen, 0) == .Ok && g.phase == .Draft && g.placed == 2
+}

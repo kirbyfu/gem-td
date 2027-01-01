@@ -17,6 +17,7 @@ import { placePreview } from './preview'
 import { placeMarks } from './report'
 import { placeLeg } from './route'
 import { begin, goOn, showStart, waiting } from './screens'
+import { listHistory, takeHistoryHandover } from './history'
 import { current, takeOver } from './saved'
 import { select, selection } from './selection'
 import { watchFrames } from './settings'
@@ -104,6 +105,7 @@ const seed = params.get('seed')
 // A page that only changed its look goes on where it was, whatever the address says.
 const left = takeOver()
 if (left) goOn(left)
+else if (takeHistoryHandover()) { /* Reopened history view after changing look. */ }
 else if (seed !== null && params.has('difficulty')) begin(Number(seed) >>> 0, Math.min(5, Number(params.get('difficulty')) | 0), params.has('slates') ? Option.Slates : 0)
 else showStart(seed ?? '')
 // `?dev` opens the dev mode, `?dev=spiral` that scenario too.
@@ -120,4 +122,4 @@ view.loop(frame)
 declare global { interface Window { gemtd: unknown } }
 // For the scripts beside this folder and for the console. Nothing in the game reads it.
 // `picture` is the look's own: what is in it differs from look to look.
-window.gemtd = { sim, view, look, picture: look.picture, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state(), dev: { send: dev, current, openScenario, openText, SCENARIOS } }
+window.gemtd = { sim, view, look, picture: look.picture, game, frame, Command, advance, begin, command, refresh, select, selection, state: () => sim.state(), history: { list: listHistory }, dev: { send: dev, current, openScenario, openText, SCENARIOS } }

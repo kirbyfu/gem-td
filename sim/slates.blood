@@ -88,7 +88,7 @@ pub fn place_of(g: sim.game.Game, number: u64, used: [u64; 4]) -> u64 {
     landing(g, sim.content.SLATES[number].result, used[0], [used[0], other])
 }
 
-/// Whether slates can be made now of what lies on the board, or of drafted gems.
+/// Whether slates can be made now of what lies on the board. Of drafted gems only once all are placed, which `gems_for` sees to.
 priv fn can_join(g: sim.game.Game) -> bool { sim.game.has_slates(g) && sim.craft.can_craft(g) }
 
 /// Takes what recipe `number` needs from `pool`, the earliest of each kind, `must` among them unless that is `NONE`.
@@ -191,6 +191,7 @@ pub fn make_from(mut g: sim.game.Game, cells: [u32], number: u64) -> sim.game.An
     for i in 0..cells.len() {
         if cells[i].to_u64() >= sim.content.CELLS { return .OffBoard }
         if !sim.craft.is_piece(g, cells[i].to_u64()) { return .NoTower }
+        if !sim.craft.usable(g, cells[i].to_u64()) { return .WrongPhase }
         for j in 0..i {
             if cells[j] == cells[i] { return .WrongGems }
         }

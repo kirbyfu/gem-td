@@ -35,6 +35,7 @@ In `web/src/`:
 | `actions.ts` | what a gem can become, and what Space does |
 | `input.ts`, `hover.ts`, `selection.ts` | mouse, fingers and keys; previews; selection and control groups |
 | `hud.ts`, `panel.ts`, `recipes.ts`, `screens.ts` | header and left column; selected gems; recipe book; start, restart and end |
+| `history.ts` | finished runs kept in the browser, their list and read-only board inspection |
 | `events.ts`, `fusion.ts`, `crits.ts`, `report.ts` | reading events into words and moments for the look; which gems go into what; how big a crit is; leaks and best gems |
 | `route.ts`, `coverage.ts`, `preview.ts`, `auras.ts`, `fill.ts`, `slates.ts` | what is to be marked on the board; where the slates lie |
 | `view.ts` | camera, picking, and all that is pointed at or marked, as plain state |
@@ -80,6 +81,9 @@ Not in the bot, so its effect on balance is unmeasured.
 
 **Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
 
+**Better chances in the draft are done in the rules:** they improve the gems still in hand, and can buy themselves after each wave
+(`sim/chances_tests.blood`). Specials can be made from standing gems while drafting too.
+
 **Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.
 
@@ -95,6 +99,8 @@ with it, exactly as it would have gone and as a real run (`sim/resume.blood`). A
 
 **The results screen is done:** damage ranked for the finale and the run, gold and records (`sim/stats.blood`, `results.ts`).
 Aura gems get no credit there for what they add to others.
+
+**History of finished runs is done:** the newest 30 finished runs plus each difficulty's best score are kept in the browser (`history.ts`), and opening one rebuilds its final board on a separate handle with its results screen on top without touching a kept or in-progress run (`play-history.mjs`).
 
 **Looks are swappable** ([LOOKS.md](LOOKS.md)), chosen on the start screen, in the settings or with `?look=`: Jeweller (the default, which the user liked
 best) and Nexus. The first look, Classic, is on the branch `look-classic`; the prototypes, with the unused Storybook, are on `look-prototypes`.
