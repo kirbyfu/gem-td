@@ -114,14 +114,6 @@ export const hidden = ({ cellOf, SMALL }) => {
     }
   }
 
-  /** Fixes the quality, which a busy machine would change between two looks at the page. */
-  async function steady(game) {
-    await game.ask(() => { localStorage['gemtd.quality'] = '1' })
-    await game.page.reload()
-    await game.page.waitForFunction(() => window.gemtd)
-    return game
-  }
-
   /** A run in which the next level of chances, bought after two gems, betters one that is still to come. */
   function bettered() {
     for (let seed = 1; seed < 500; seed++) {
@@ -139,12 +131,12 @@ export const hidden = ({ cellOf, SMALL }) => {
 
   return {
     async hidden(open) {
-      const game = await steady(await open())
+      const game = await open()
       await byPointer(game, 'hidden')
       await byRocks(game, 'hidden')
     },
     async hiddenPhone(open) {
-      const game = await steady(await open({ size: PHONE, touch: true }))
+      const game = await open({ size: PHONE, touch: true })
       await byPointer(game, 'hidden-phone', true)
       await byRocks(game, 'hidden-phone', true)
     },

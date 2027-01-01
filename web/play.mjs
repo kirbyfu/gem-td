@@ -634,7 +634,7 @@ const scenarios = {
       })
       view.loop(window.gemtd.frame)
       const light = sort(wide, high, 0, (i) => with_[i] + with_[i + 1] + with_[i + 2] - without[i] - without[i + 1] - without[i + 2] > 120, 1.1)
-      return { gems: anchors.filter((_, i) => found[i] > beside * beside * 0.2), stray, lit: light.found.filter((count) => count > beside * 2).length, strayLight: light.stray }
+      return { gems: anchors.filter((_, i) => found[i] > (beside * mask.width / innerWidth) ** 2 * 0.2), stray, lit: light.found.filter((count) => count > beside * 2 * (wide / innerWidth) ** 2).length, strayLight: light.stray }
     }, anchors)
     const ALL = { gems: anchors, stray: 0, lit: 5, strayLight: 0 }
     const calm = await marks()
