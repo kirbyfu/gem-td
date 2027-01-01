@@ -200,7 +200,7 @@ export function mainAction(filling = false): Main {
   const { state } = game
   if (state.phase === Phase.Draft) return filling ? { text: '' } : { text: `Place ${HAND - state.placed} more` }
   if (state.phase === Phase.Ready) return { text: `Start ${roundName(state.wave + 1)}`, run: () => void command(Command.Start) }
-  if (state.phase >= Phase.Over) return { text: 'Show results', run: showResults }
+  if (state.phase >= Phase.Over) return { text: 'Show the results', run: showResults }
   if (state.phase === Phase.Choose) return goldAction() ? { text: '' } : { text: 'Choose a gem' }
   return { text: '' }
 }

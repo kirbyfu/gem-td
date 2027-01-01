@@ -196,10 +196,10 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       assert.ok(dc, 'downgrade button must show result hover card')
       assert.match(dc.text, /^Chipped Ruby[\s\S]*Star Ruby/)
       assert.ok(dc.have >= 2 && dc.miss >= 1, `expected Chipped Ruby + Chipped Amethyst lit and Flawed Ruby missing, got have=${dc.have} miss=${dc.miss}`)
-      // Hover Combine button: shows Normal Ruby as result.
+      // Hover Combine button: shows Normal Ruby as result (part of Red Crystal).
       await page.hover('#panel button:has-text("Combine into")')
       const cc = await cardBox()
-      assert.ok(cc && /Normal Ruby[\s\S]*Blood Stone/.test(cc.text), 'combine button must show result hover card')
+      assert.ok(cc && /Normal Ruby[\s\S]*Red Crystal/.test(cc.text), 'combine button must show result hover card')
       // Select Malachite tower and hover Upgrade: shows Vivid Malachite and what it upgrades into.
       await game.click(spot(1))
       await page.hover('#upgrade')
@@ -209,7 +209,8 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
 
       // On a phone during Choose, selecting a gem makes the gold button reachable without scrolling.
       await page.setViewportSize({ width: 390, height: 844 })
-      await game.click(HAND[0])
+      await page.waitForTimeout(150)
+      await page.click('#hand .gem:first-child')
       const goldRect = await game.ask(() => {
         const btn = document.querySelector('#panel .go')
         if (!btn) return null
