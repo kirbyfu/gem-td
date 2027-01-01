@@ -167,6 +167,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       })
       // Board has Flawed Ruby (31) drafted + Chipped Amethyst (0) tower; downgrading Flawed Ruby -> Chipped Ruby (30) completes Star Ruby's Chipped Ruby + Chipped Amethyst (only Flawed Ruby missing since the drafted one is gone).
       await board(game, [31, 31, 6, 12, 18], [0, MALACHITE])
+      await game.click(HAND[0])
       // Hover a hand card during Draft: immediate card, inside viewport, doesn't cover the hand card.
       const handEl = page.locator('#hand .gem:first-child')
       await handEl.hover()
@@ -179,7 +180,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       assert.equal(await cardBox(), null)
 
       // Place the hand and hover a gem on the board: appears after ~120 ms and does not cover the gem.
-      await placeHand(game, HAND)
+      await placeHand(game, HAND.slice(1))
       const gemPt = await game.at(HAND[0])
       await page.mouse.move(gemPt.x, gemPt.y)
       await page.waitForTimeout(220)

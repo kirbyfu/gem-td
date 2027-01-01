@@ -23,6 +23,7 @@ import { COMMAND, Dev, launch, LOOK, openPage, PHASE, recorded, readSigns, sim }
 import { results } from './play-results.mjs'
 import { history } from './play-history.mjs'
 import { guiding } from './play-guide.mjs'
+import { hidden } from './play-hidden.mjs'
 import { blacken, compare, shapes } from './silhouettes.mjs'
 
 const OUT = new URL(`../build/shots/${LOOK}/`, import.meta.url).pathname
@@ -78,6 +79,7 @@ const scenarios = {
   ...results({ SMALL }),
   ...history({ cellOf, SMALL }),
   ...guiding({ cellOf, SMALL }),
+  ...hidden({ cellOf, SMALL }),
   ...looks({ cellOf, placeHand }),
   ...lanes(),
   /** The start screen, a chosen difficulty and seed, and starting over. */
@@ -911,17 +913,17 @@ const scenarios = {
       await page.setViewportSize({ width: size[0], height: size[1] })
       for (const [idx, hand] of hands.entries()) {
         await game.ask((hand) => {
-          const { sim, refresh } = window.gemtd
-          window.origState ??= sim.state.bind(sim)
-          sim.state = () => ({ ...window.origState(), hand })
-          refresh()
+          const { dev, command } = window.gemtd
+          dev.openScenario('early')
+          hand.forEach((kind, i) => dev.send(107, i, kind))
+          for (let i = 0; i < 5; i++) command(1, 20 * 160 + (6 + i * 2) * 2)
         }, hand)
+        assert.equal(await page.locator('#hand .gem').count(), 5)
         await checkFit(`${label} hand ${idx}`)
       }
       // Also check choose phase with a pair ("Flawless Aquamarine" -> "Perfect Aquamarine") and a special ("Paraiba Tourmaline").
       await game.ask(() => {
-        const { dev, sim, refresh } = window.gemtd
-        if (window.origState) { sim.state = window.origState; delete window.origState }
+        const { dev, refresh } = window.gemtd
         dev.openScenario('early')
         // Flawless Aquamarine x2 (combines -> Perfect Aquamarine) + Tourmaline ingredients (Perfect Aquamarine 10, Flawed Opal 25, Flawed Emerald 19)
         ;[9, 9, 10, 25, 19].forEach((k, i) => dev.send(107, i, k))
@@ -938,6 +940,7 @@ const scenarios = {
       const { dev } = window.gemtd
       dev.openScenario('early')
       ;[6, 7, 44, 9, 10].forEach((k, i) => dev.send(107, i, k))
+      for (let i = 0; i < 5; i++) window.gemtd.command(1, 20 * 160 + (6 + i * 2) * 2)
     })
     await both('hand')
     await page.keyboard.press('t')
@@ -1115,12 +1118,15 @@ const scenarios = {
     await page.click('[data-brush="77"]')
     await game.click(spot)
     assert.deepEqual(await kindAt(spot), [3, 77], 'a click on a gem replaces it')
-    // A gem in the hand, which only holds what can be drawn.
+    // A gem in the hand, which only holds what can be drawn. With a tool it shows all five, without one only what is placed.
+    assert.equal(await page.locator('#hand .gem').count(), 5)
     await page.click('#hand .gem:nth-child(2)')
     assert.match(await game.text('#toast'), /^A hand only holds/)
     await page.click('[data-brush="40"]')
     await page.click('#hand .gem:nth-child(2)')
     assert.equal((await game.state()).hand[1], 40)
+    await page.click('[data-brush="40"]')
+    assert.equal(await page.locator('#hand').isVisible(), false)
     // The way stays open.
     await page.click('[data-brush="4294967295"]')
     for (const [x, y] of [[15, 14], [14, 15], [16, 15], [14, 16], [17, 16], [14, 17], [16, 17]]) await game.click(cellOf(x, y))

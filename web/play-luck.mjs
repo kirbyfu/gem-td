@@ -83,9 +83,7 @@ export const lucky = ({ cellOf, SMALL }) => {
       assert.ok(await page.locator('#level').isDisabled())
       await page.keyboard.press('c')
       assert.match(await game.text('#toast'), /already at their best/)
-      // When an unplaced gem in hand improves mid-draft, its card flashes `.improved`.
-      await game.ask(() => window.gemtd.dev.send(107, 2, 10))
-      assert.ok(await page.locator('#hand .gem:nth-child(3).improved').isVisible(), 'improved unplaced card must flash')
+      assert.ok(await page.locator('#hand').isHidden(), 'better chances show nothing of the gems to come')
     },
 
     /** Choosing with the mouse, a refused place, and the gem that comes true. */
