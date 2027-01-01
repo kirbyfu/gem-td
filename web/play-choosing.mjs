@@ -155,6 +155,70 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       await game.shot('choose-alike-towers')
     },
 
+    /** Hover cards on board gems, hand cards, downgrade/combine/special/upgrade buttons, and phone reachability. */
+    async cards(open) {
+      const game = await open()
+      const { page } = game
+      const cardBox = () => game.ask(() => {
+        const el = document.getElementById('card')
+        if (!el || el.hidden) return null
+        const { left, right, top, bottom } = el.getBoundingClientRect()
+        return { left, right, top, bottom, text: el.innerText, pe: getComputedStyle(el).pointerEvents, have: el.querySelectorAll('.have').length, miss: el.querySelectorAll('.miss').length }
+      })
+      // Board has Flawed Ruby (31) drafted + Chipped Amethyst (0) tower; downgrading Flawed Ruby -> Chipped Ruby (30) completes Star Ruby's Chipped Ruby + Chipped Amethyst (only Flawed Ruby missing since the drafted one is gone).
+      await board(game, [31, 31, 6, 12, 18], [0, MALACHITE])
+      // Hover a hand card during Draft: immediate card, inside viewport, doesn't cover the hand card.
+      const handEl = page.locator('#hand .gem:first-child')
+      await handEl.hover()
+      const hc = await cardBox()
+      assert.ok(hc, 'hand card hover should show #card')
+      assert.equal(hc.pe, 'none')
+      assert.match(hc.text, /Flawed Ruby[\s\S]*Star Ruby/)
+      assert.ok(hc.left >= 0 && hc.top >= 0 && hc.right <= 1600 && hc.bottom <= 900, 'card left the screen')
+      await aside(game)
+      assert.equal(await cardBox(), null)
+
+      // Place the hand and hover a gem on the board: appears after ~120 ms and does not cover the gem.
+      await placeHand(game, HAND)
+      const gemPt = await game.at(HAND[0])
+      await page.mouse.move(gemPt.x, gemPt.y)
+      await page.waitForTimeout(220)
+      const bc = await cardBox()
+      assert.ok(bc, 'board gem hover should show #card after delay')
+      assert.match(bc.text, /Flawed Ruby[\s\S]*Star Ruby/)
+      assert.ok(bc.right < gemPt.x - 10 || bc.left > gemPt.x + 10 || bc.bottom < gemPt.y - 10 || bc.top > gemPt.y + 10, 'card must not cover the hovered gem')
+      assert.ok(bc.left >= 0 && bc.top >= 0 && bc.right <= 1600 && bc.bottom <= 900)
+
+      // Select the drafted Flawed Ruby and hover Downgrade: shows Chipped Ruby as result, counting Chipped Ruby itself as lit.
+      await game.click(HAND[0])
+      await page.hover('#panel button:has-text("Downgrade to")')
+      const dc = await cardBox()
+      assert.ok(dc, 'downgrade button must show result hover card')
+      assert.match(dc.text, /^Chipped Ruby[\s\S]*Star Ruby/)
+      assert.ok(dc.have >= 2 && dc.miss >= 1, `expected Chipped Ruby + Chipped Amethyst lit and Flawed Ruby missing, got have=${dc.have} miss=${dc.miss}`)
+      // Hover Combine button: shows Normal Ruby as result.
+      await page.hover('#panel button:has-text("Combine into")')
+      const cc = await cardBox()
+      assert.ok(cc && /Normal Ruby[\s\S]*Blood Stone/.test(cc.text), 'combine button must show result hover card')
+      // Select Malachite tower and hover Upgrade: shows Vivid Malachite and what it upgrades into.
+      await game.click(spot(1))
+      await page.hover('#upgrade')
+      const uc = await cardBox()
+      assert.ok(uc && /Vivid Malachite[\s\S]*Upgrades to[\s\S]*Mighty Malachite/.test(uc.text), 'upgrade button must show result hover card')
+      await aside(game)
+
+      // On a phone during Choose, selecting a gem makes the gold button reachable without scrolling.
+      await page.setViewportSize({ width: 390, height: 844 })
+      await game.click(HAND[0])
+      const goldRect = await game.ask(() => {
+        const btn = document.querySelector('#panel .go')
+        if (!btn) return null
+        const { top, bottom } = btn.getBoundingClientRect()
+        return { top, bottom, scrollTop: document.getElementById('panel').scrollTop }
+      })
+      assert.ok(goldRect && goldRect.top >= 0 && goldRect.bottom <= 844 && goldRect.scrollTop === 0, `phone gold button not reachable without scrolling: ${JSON.stringify(goldRect)}`)
+    },
+
     /** Specials in the middle of a wave that keeps running: by the notice and a key, the recipe book, and a button. */
     async wavecraft(open) {
       const game = await open()

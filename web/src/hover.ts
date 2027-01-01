@@ -1,6 +1,7 @@
 // Shows what a click under the pointer would do. The simulation works out the route it would give.
 import { play } from './audio'
 import { aimAura } from './auras'
+import { hideCard, hoverBoardGem } from './card'
 import { $, signed } from './dom'
 import { at, brushCommand, brushing, building, ERASER, game, isDrafted, isRock, isSlateKind, isTower, kindAt, sim, view, withSlates } from './game'
 import { fillings } from './fill'
@@ -124,6 +125,7 @@ export function hoverChanged(): void {
   }
   ;[...$('hand').children].forEach((card, i) => card.classList.toggle('lit', under === What.Drafted && game.drafted[i] === cell))
   aimAura(...(next ?? (onGem && cell >= 0 ? [cell, kindAt(cell)] : [-1])) as [number, number])
+  hoverBoardGem(onGem && cell >= 0 ? cell : -1, pointer.x, pointer.y, removing || tool || laying)
   hoverRoute(stop, trial?.code === 0 ? trial : undefined, blocks)
   if (!ranges) {
     const one = only()
@@ -143,7 +145,10 @@ export function pointAt(x: number, y: number): void {
   $('tag').style.transform = x < innerWidth - EDGE ? `translate(${x + 18}px, ${y - 34}px)` : `translate(${x - 18}px, ${y - 34}px) translate(-100%, 0)`
   const { target, hover } = view
   view.pointAt(x, y)
-  if (view.target === target && view.hover === hover) return
+  if (view.target === target && view.hover === hover) {
+    if (view.target >= 0 && (standing() === What.Drafted || standing() === What.Tower)) hoverBoardGem(view.target, x, y, game.removing || brushing() || game.moving >= 0)
+    return
+  }
   if (view.target !== target && view.target >= 0 && (game.state.phase === Phase.Draft || brushing() || game.moving >= 0 || (game.removing && isRock(view.target)))) play.hover()
   hoverChanged()
 }
@@ -151,5 +156,6 @@ export function pointAt(x: number, y: number): void {
 export function pointAway(): void {
   pointer.over = false
   view.hover = view.target = -1
+  hideCard()
   hoverChanged()
 }

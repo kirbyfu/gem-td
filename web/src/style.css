@@ -15,7 +15,8 @@ html, body { height: 100%; overflow: hidden; background: #04060c; }
 .drawn #view, .drawn #hud { opacity: 1; }
 
 /* The code moves these over the board. */
-#tag, #leg, #becomes, #filling > div, #box, .leak { position: absolute; left: 0; top: 0; }
+#tag, #card, #leg, #becomes, #filling > div, #box, .leak { position: absolute; left: 0; top: 0; }
+#card { pointer-events: none; z-index: 6; }
 /* These rise from a place and are taken away when their animation ends, so they need one. */
 .float, .lucky { position: absolute; pointer-events: none; }
 .float { animation: gone 1.2s forwards; }

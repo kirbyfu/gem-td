@@ -4,11 +4,11 @@ import { pointBuff, reachWords } from './auras'
 import { KIND_LOOKS, PRIORITIES, TYPES } from './content'
 import { $, button, make, number } from './dom'
 import { fillings, fillNext } from './fill'
-import { building, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, look, on, removeRocks, setMoving, sim, withSlates } from './game'
+import { building, commandAll, ended, game, isDrafted, isSlate, isTower, kindAt, look, on, removeRocks, setMoving, sim, view, withSlates } from './game'
 import { iconOf, named, ROCK_ICON } from './icons'
 import { onPreview, pointsTo, previewed } from './preview'
 import { add, isCounting, only, onSelect, putFirst, sameKind, select, selectedGems, selectedRocks, selectedTowers } from './selection'
-import { BASIC, Command, NONE, Phase, TOWER, type Offer } from './sim'
+import { BASIC, Command, NONE, Phase, QUALITIES, TOWER, What, type Offer } from './sim'
 import { buffsOf, statsOf } from './stats'
 
 const table = (rows: Iterable<[string, string]>): string => `<table>${[...rows].map(([name, value]) => `<tr><td>${name}</td><td>${value}</td></tr>`).join('')}</table>`
@@ -70,26 +70,38 @@ function upgradePart(anchor: number): HTMLElement[] {
 /** Missing ingredient count for sorting recipe rows (ready or closest first). */
 const missingOf = ({ have }: Recipe): number => have.filter((one) => !one).length
 
-/** Recipe rows for a kind (shared with the hover card). Optional `assume` counts that kind as present. */
-export function partOfRecipes(kind: number, assume = false): Recipe[] {
+/** Recipe rows for a kind (shared with the hover card).
+    When `assume` is true, counts `kind` itself as present and ignores anchors in `gone` (e.g. gems used up by an action). */
+export function partOfRecipes(kind: number, options: { assume?: boolean; gone?: ReadonlySet<number> } = {}): Recipe[] {
+  const { assume = false, gone } = options
   const all = [...specials(), ...(withSlates() ? slates() : [])].filter(({ slots }) => slots.some((able) => able.includes(kind)))
-  const mapped = !assume ? all : all.map((recipe) => {
+  const mapped = !assume && !gone ? all : all.map((recipe) => {
+    // Recompute which ingredients will be present after `gone` anchors are consumed and `kind` exists.
+    const slateRecipe = recipe.number >= sim.recipes.length
+    const pool: number[] = slateRecipe
+      ? [...[...view.slates.all.values()].filter((s) => !gone?.has(s.anchor)).map((s) => s.kind), ...view.pieces.filter((p) => p.what === What.Drafted && !gone?.has(p.anchor)).map((p) => p.kind), ...(assume ? [kind] : [])]
+      : [...view.pieces.filter((p) => (p.what === What.Tower || p.what === What.Drafted) && !gone?.has(p.anchor)).map((p) => p.kind), ...(assume ? [kind] : [])]
     if (recipe.among) {
-      const type = Math.floor(kind / 6)
-      if (recipe.among[type]) return recipe
-      const among = recipe.among.with(type, true)
+      const quality = Math.floor(recipe.slots[0]![0]! % QUALITIES)
+      const among = TYPES.map((_, type) => pool.includes(type * QUALITIES + quality))
       const count = among.filter(Boolean).length
       return { ...recipe, among, have: recipe.have.map((_, i) => i < count) }
     }
-    const idx = recipe.slots.findIndex((able, i) => !recipe.have[i] && able.includes(kind))
-    return idx < 0 ? recipe : { ...recipe, have: recipe.have.with(idx, true) }
+    const left = [...pool]
+    const have = recipe.slots.map((able) => {
+      const at = left.findIndex((one) => able.includes(one))
+      if (at < 0) return false
+      left.splice(at, 1)
+      return true
+    })
+    return { ...recipe, have }
   })
-  return mapped.sort((a, b) => Number(b.offer !== undefined) - Number(a.offer !== undefined) || missingOf(a) - missingOf(b) || a.number - b.number)
+  return mapped.sort((a, b) => missingOf(a) - missingOf(b) || Number(b.offer !== undefined) - Number(a.offer !== undefined) || a.number - b.number)
 }
 
 /** Markup for the "Part of" list (shared by the panel and the hover card). */
 export function recipeRowsMarkup(recipes: readonly Recipe[]): string {
-  return recipes.map((recipe) => `<li>${iconOf(recipe.result)}<b>${KIND_LOOKS[recipe.result]!.name}</b> ${ingredients(recipe)}</li>`).join('')
+  return recipes.map((recipe) => `<li class="${missingOf(recipe) === 0 ? 'ready' : ''}">${iconOf(recipe.result)}<b>${KIND_LOOKS[recipe.result]!.name}</b> ${ingredients(recipe)}</li>`).join('')
 }
 
 /** The specials and slates that a kind is part of, and which of the other gems are there. */
@@ -100,8 +112,8 @@ function becomes(kind: number): HTMLElement[] {
 
 /** The gems of a recipe, with those that are missing dimmed. */
 export const ingredients = ({ slots, have, among }: Recipe): string => among
-  ? `<small class="among"><span class="types">${among.map((there, i) => `<span class="${there ? 'have' : ''}" title="${KIND_LOOKS[slots[0]![i]!]!.name}">${iconOf(slots[0]![i]!)}</span>`).join('')}</span> <b>${have.filter(Boolean).length} of ${slots.length} Perfects</b></small>`
-  : `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : ''}">${eitherOf(able)}</span>`).join(' ')}</small>`
+  ? `<small class="among"><span class="types">${among.map((there, i) => `<span class="${there ? 'have' : 'miss'}" title="${KIND_LOOKS[slots[0]![i]!]!.name}">${iconOf(slots[0]![i]!)}</span>`).join('')}</span> <b>${have.filter(Boolean).length} of ${slots.length} Perfects</b></small>`
+  : `<small>${slots.map((able, i) => `<span class="${have[i] ? 'have' : 'miss'}">${eitherOf(able)}</span>`).join(' ')}</small>`
 /** Kinds of which one will do. */
 const eitherOf = (kinds: readonly number[]): string => kinds.map(named).join(' <i class="or">or</i> ')
 

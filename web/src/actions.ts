@@ -1,6 +1,6 @@
 // What can be made of the selected gems, in words, and what Space / Q W E R do.
 // The simulation says what is possible and which gems go for it; an action then uses exactly those.
-import { KIND_LOOKS, TYPES } from './content'
+import { TYPES } from './content'
 import { button } from './dom'
 import { command, ended, game, isDrafted, isSlate, isTower, kindAt, makeFrom, on, roundName, setMoving, sim, view } from './game'
 import { named } from './icons'
@@ -123,23 +123,7 @@ export function runSlot(index: number): boolean {
   return false
 }
 
-/** Short explanation for an offer's tooltip, without cluttering the panel. */
-export function offerTitle({ command: kind, used, place }: Offer): string {
-  const [stays, ...others] = used
-  const lines: string[] = []
-  if (kind === Command.Combine) lines.push(`Uses ${used.length} ${KIND_LOOKS[kindAt(stays!)]!.name}`)
-  else if (others.length > 0) lines.push(`Uses ${others.map((anchor) => KIND_LOOKS[kindAt(anchor)]!.name).join(', ')}`)
-  if (kind === Command.Slate && isDrafted(stays!)) lines.push('Lies in the floor, opening its tile')
-  if (place !== stays) lines.push('Placed away from another of its family, where the board shows')
-  return lines.join('. ')
-}
-
-export const actionButton = (action: Action): HTMLButtonElement => {
-  const one = button(`${action.text}${action.key ? ` <kbd>${action.key}</kbd>` : ''}`, action.run, action.gold ? 'go' : '')
-  const tip = offerTitle(action.offer)
-  if (tip) one.title = tip
-  return one
-}
+export const actionButton = (action: Action): HTMLButtonElement => button(`${action.text}${action.key ? ` <kbd>${action.key}</kbd>` : ''}`, action.run, action.gold ? 'go' : '')
 
 // ---------- Specials and slates ----------
 

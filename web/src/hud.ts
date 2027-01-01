@@ -186,7 +186,6 @@ function drawReady(): void {
     const chip = button(`${named(result)}${offer ? '' : ' · after placing'}`, () => { if (offer) showOffer(offer) }, 'chip')
     chip.disabled = !offer
     chip.dataset.kind = String(result)
-    chip.title = offer ? 'Ready: select its gems' : 'All ingredients on the board; make after placing'
     pointsTo(chip, offer)
     return chip
   }))

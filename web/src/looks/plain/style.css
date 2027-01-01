@@ -52,6 +52,9 @@ header h1 { display: none; }
 #legend i { display: inline-block; width: 20px; height: 8px; background: #f00; }
 #legend i.wide { background: linear-gradient(90deg, #f00, #6c0); }
 #tag, #leg, #becomes, #filling > div, .leak { padding: 1px 6px; background: #111; white-space: nowrap; }
+#card { max-width: 280px; padding: 6px 8px; background: #1a1a1a; border: 1px solid #888; }
+#card .becomes { list-style: none; padding: 0; margin-top: 4px; }
+.miss { opacity: 0.55; }
 #box { border: 1px solid #8f8; }
 #title { position: absolute; left: 50%; top: 25%; opacity: 0; }
 #title b { font-size: 40px; }
