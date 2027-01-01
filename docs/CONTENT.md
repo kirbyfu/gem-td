@@ -307,8 +307,10 @@ Creatures 1.50 s apart, ten a wave, and 10 × (wave / 4 + 1) gold a wave with no
 
 - **Board:** the seven waystones are the map's, but the last leg is 6 tiles instead of about 21.
 - **Kill credit** is shared by damage (the user's decision).
-- **Making specials** is allowed whenever the draft is settled, also from standing gems before a wave. SC2 only takes gems of the hand before a wave and
-  standing ones during it.
+- **Making specials** is allowed at any time, also from standing gems before a wave and while the hand is being placed. Gems of the hand only count once
+  all five are placed. SC2 only takes gems of the hand before a wave and standing ones during it.
+- **Better chances bought in a draft** count for the gems of it that aren't placed yet: the same rolls are read with the new chances, so a gem keeps its type
+  and can only get better (the user's decision). They can also be bought by themselves at the end of each wave.
 - **Who is attacked first** is our own rule (DESIGN.md). Emerald, Sapphire and Gold pass their attacks on from there as in SC2, except when
   the player ordered the target, and creatures that shots in flight will kill come last.
 - **Chains** go to the nearest creature they haven't struck, if there is one.

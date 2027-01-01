@@ -27,11 +27,12 @@ there under "Where ours differs". Below, **SC2** and **WC3** say which version a
 | Keep | Keep one of the five. The other four become rocks | SC2 |
 | Combine | 2 alike (type and quality) from this draft make one a quality higher, 4 make it two higher. Two Perfect make a Great, four the Stone of God | SC2 |
 | One-round special | If this draft holds a whole recipe, take the special as this round's keep | SC2 |
-| Special | Gems from any earlier round, with or without one from this draft, make a special. It stands where the selected gem stood. Five Perfect gems of different types make the Stone of God | SC2; when, and the Stone of God this way, ours |
+| Special | Gems from any earlier round, with or without one from this draft, make a special. While the five are being placed, only those that already stand can. It stands where the selected gem stood. Five Perfect gems of different types make the Stone of God | SC2; when, and the Stone of God this way, ours |
 | Left behind | The other ingredients turn into rocks | SC2 |
 | Downgrade | Lower this round's gem one quality; that is the keep | SC2 |
 | Rocks | Remove for free. A new gem needs a free spot, so clear the rock first | SC2 |
 | Wave | Comes when the draft is settled. There is no draft timer | SC2 |
+| Better chances | Bought in the draft they count for the gems still in hand, which keep their type and can only get better. Later they count from the next draft on. On request they are bought by themselves when a wave ends, before the next draw | ours |
 | Building in a wave | No drafting and no rocks removed. Specials, upgrades and better chances are allowed | SC2 |
 | Blocking | A placement that fully closes a leg is refused | ours |
 

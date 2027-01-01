@@ -56,8 +56,8 @@ function later(): void { timer ||= window.setTimeout(flush, PAUSE) }
 
 /** All of the run for the browser. A run is asked for its marks again, because a refused dev command makes it a dev run and changes nothing else. */
 function stored(save: Save): Stored {
-  const { dev, endless } = sim.state()
-  return { id, save, carry, dev, endless, groups: groupList(), speed: game.pace, auto: game.auto }
+  const { dev, endless, autoRaise } = sim.state()
+  return { id, save, carry, dev, endless, autoRaise, groups: groupList(), speed: game.pace, auto: game.auto }
 }
 
 /** Writes the run down now, if there is something new. */

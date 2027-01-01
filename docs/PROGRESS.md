@@ -80,6 +80,9 @@ Not in the bot, so its effect on balance is unmeasured.
 
 **Rocks in groups are done:** selected and grouped in every phase; G puts the next gem of the draft on the next one (`fill.ts`).
 
+**Better chances in the draft are done in the rules:** they improve the gems still in hand, and can buy themselves after each wave
+(`sim/chances_tests.blood`). Specials can be made from standing gems while drafting too.
+
 **Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.
 

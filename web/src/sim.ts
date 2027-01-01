@@ -26,6 +26,8 @@ export const Phase = { Draft: 0, Choose: 1, Ready: 2, Wave: 3, Over: 4, Lost: 5 
 export const Command = {
   Now: 0, Place: 1, Keep: 2, Combine: 3, Clear: 4, Start: 5, RaiseChances: 6, Downgrade: 7, Special: 8, Upgrade: 9, Priority: 10, Focus: 11, Slate: 12, Move: 13,
   RaiseLuck: 14, Wish: 15,
+  /** Switches with `arg` 1 or 0 whether the end of a wave buys better chances and luck by itself. */
+  AutoRaise: 16,
 } as const
 /** What a run can be begun with, as bits. */
 export const Option = { Slates: 1 } as const
@@ -34,7 +36,7 @@ export const Event = {
   Placed: 1, Kept: 2, Rocked: 3, Combined: 4, Cleared: 5, WaveStarted: 6, Spawned: 7, Fired: 8, Hit: 9, Died: 10, Leaked: 11,
   WaveEnded: 12, Scored: 13, Lost: 14, ChancesRaised: 15, Beam: 16, SpecialMade: 17, Upgraded: 18, Downgraded: 19, Crit: 20,
   Stunned: 21, GoldFound: 22, LevelUp: 23, FinaleStarted: 24, Nova: 25,
-  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32, LuckRaised: 33, Wished: 34, Lucky: 35,
+  Cast: 26, Blast: 27, Moved: 28, SlateMade: 29, SlateTaken: 30, Lifted: 31, Toll: 32, LuckRaised: 33, Wished: 34, Lucky: 35, Improved: 36,
 } as const
 /** Bits of a creature's effects. */
 export const Effect = { Slow: 1, Poison: 2, Burn: 4, Stun: 8, Weakened: 16, Marked: 32, Lifted: 64 } as const
@@ -60,6 +62,8 @@ export interface State {
   luck: number; luckPrice: number
   /** The type wished for in this draft, or `NONE`; whether a gem has become it; and the answer code to a wish now. */
   wish: number; lucky: boolean; wishAnswer: number
+  /** Whether the end of a wave buys better chances and luck by itself. */
+  autoRaise: boolean
 }
 /** What was counted in a run, in the places that sim/stats.blood lists. */
 export interface Stats {
@@ -338,7 +342,7 @@ export class Sim {
       phase: s[0]!, wave: s[1]!, waves: s[2]!, lives: s[3]!, fullLives: s[4]!, gold: s[5]!, level: s[6]!,
       levelPrice: s[7]!, kills: s[8]!, alive: s[9]!, length: s[10]!, tick: s[11]!, placed: s[12]!, hand: Array.from(s.subarray(13, 18)),
       mode: s[18]!, difficulty: s[19]!, score: s[20]!, dev: s[21] === 1, endless: s[22] === 1, drafted: Array.from(s.subarray(23, 28)), options: s[28]!, number: s[29]!, numbers: s[30]!,
-      luck: s[31]!, luckPrice: s[32]!, wish: s[33]!, lucky: s[34] === 1, wishAnswer: s[35]!,
+      luck: s[31]!, luckPrice: s[32]!, wish: s[33]!, lucky: s[34] === 1, wishAnswer: s[35]!, autoRaise: s[36] === 1,
     }
   }
 
@@ -461,7 +465,8 @@ export class Sim {
   /** Whether a slate of a kind may lie on a place, one that is there now left out: 0, or why not. */
   lay(kind: number, cell: number, without = NONE): number { return this.wasm.sim_lay(this.run, kind, cell, without) >>> 0 }
 
-  /** Per recipe, a bit for each ingredient there is and bit 7 when all are. For one that takes any types, from bit 8 on one for each type there is. */
+  /** Per recipe, a bit for each ingredient there is, gems of this draft too, and bit 7 when it can be made now: while drafting of towers alone,
+      so all ingredients without bit 7 means after placing. For one that takes any types, from bit 8 on one for each type there is. */
   recipeState(): number[] {
     const count = this.wasm.sim_recipe_state(this.run, this.u32.at, this.u32.length)
     return Array.from(this.u32.view.subarray(0, count))

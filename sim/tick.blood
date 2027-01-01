@@ -40,6 +40,8 @@ pub fn end_wave(mut g: sim.game.Game) {
         return
     }
     sim.game.emit(mut g, sim.game.WAVE_ENDED, g.wave.to_u64(), 0.0, 0.0, 0.0, 0)
+    // All its gold is there now, and the next hand isn't yet.
+    if g.auto_raise { sim.game.raise_all(mut g) }
     sim.game.deal(mut g)
 }
 

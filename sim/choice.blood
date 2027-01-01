@@ -28,7 +28,8 @@ pub struct Fit {
 }
 
 /// Specials first, then slates, combining, keeping and downgrading. One gem takes the others it needs from all there are, as the
-/// commands without a choice do. Of several, only they are used, the earliest of each kind.
+/// commands without a choice do. Of several, only they are used, the earliest of each kind. While drafting, gems of the draft are
+/// passed over.
 pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
     let all: Vec<Offer> = []
     for one in cells {
@@ -36,9 +37,13 @@ pub fn offers(g: sim.game.Game, cells: [u32]) -> Vec<Offer> {
     }
     if cells.len() == 0 { return all }
     let alone = cells.len() == 1
+    let able: Vec<u32> = []
+    for one in cells {
+        if sim.craft.usable(g, one.to_u64()) { able.push(one) }
+    }
     if sim.craft.can_craft(g) {
         for number in 0..sim.content.RECIPES.len() {
-            let used = if alone { sim.craft.gather(g, cells[0].to_u64(), number) } else { place(g, cells, number) }
+            let used = if alone { sim.craft.gather(g, cells[0].to_u64(), number) } else { place(g, able, number) }
             if !sim.craft.filled(number, used) { continue }
             let first = first_of(cells, used)
             all.push(Offer { command: sim.COMMAND_SPECIAL, arg: number.to_u32(), result: sim.content.RECIPES[number].result, used: in_front(used, first), place: first })
@@ -123,7 +128,10 @@ pub fn fits(g: sim.game.Game, cells: [u32]) -> Vec<Fit> {
             chosen |= 1u32 << i.to_u32()
             count += 1
         }
-        if count == cells.len() { all.push(Fit { number, chosen, gems: sim.craft.complete(g, number, used) }) }
+        if count != cells.len() { continue }
+        // What can be used now first, then gems that have to wait for the end of the draft.
+        let gems = sim.craft.complete(g, number, used, sim.craft.takes_drafted(g))
+        all.push(Fit { number, chosen, gems: sim.craft.complete(g, number, gems, true) })
     }
     if sim.game.has_slates(g) {
         for number in 0..sim.content.SLATES.len() { push_slate_fit(g, mut all, cells, number) }
