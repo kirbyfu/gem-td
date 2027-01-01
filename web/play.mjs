@@ -71,7 +71,7 @@ const scenarios = {
   ...slating({ cellOf, placeHand, SMALL }),
   ...crits(OUT),
   ...stone({ placeHand, SMALL }),
-  ...lucky({ cellOf, SMALL }),
+  ...lucky({ cellOf, placeHand, SMALL }),
   ...continuing({ cellOf, SMALL }),
   ...kinds({ placeHand, SMALL }),
   ...coins({ OUT, SMALL }),

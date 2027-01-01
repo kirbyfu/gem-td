@@ -46,10 +46,12 @@ export const readSigns = () => {
   })
 }
 
-export async function openPage(browser, { size = [1600, 900], touch = false, query = '' } = {}) {
+export async function openPage(browser, { size = [1600, 900], touch = false, query = '', autocast = false } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })
   // As if chosen in the settings before, so that it outlasts reloads.
   await context.addInitScript((look) => { try { localStorage['gemtd.look'] ??= JSON.stringify(look) } catch { /* A scenario may forbid storage. */ } }, LOOK)
+  // New runs buy better chances by themselves, which would spend the gold that the scenarios count on.
+  if (!autocast) await context.addInitScript(() => { try { localStorage['gemtd.autocast'] ??= 'false' } catch { /* As above. */ } })
   const page = await context.newPage()
   const problems = []
   page.on('console', (message) => ['error', 'warning'].includes(message.type()) && problems.push(message.text()))

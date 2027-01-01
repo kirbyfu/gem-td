@@ -3,7 +3,7 @@ import { play } from './audio'
 import { actions, canRaise, goldAction, likelyFor, mainAction, raisePrice, slates, specials } from './actions'
 import { dev } from './dev'
 import { COLOURS, CREATURES, KIND_LOOKS, kindName, QUALITY_NAMES, TYPES } from './content'
-import { $, button, dot, make, number, retrigger } from './dom'
+import { $, button, dot, make, number, remember, retrigger } from './dom'
 import { fillNext, fillings } from './fill'
 import { building, command, ended, ERASER, game, isSlateKind, look, NO_BRUSH, on, roundMark, RoundName, roundName, setRemoving, sim, view, withSlates } from './game'
 import { iconOf, named } from './icons'
@@ -202,7 +202,10 @@ export function setAuto(value: boolean): void {
 export function setAutoRaise(value: boolean): void {
   // At the top there is nothing left to buy.
   if (raisePrice() === 0 || value === game.state.autoRaise) return
-  if (command(Command.AutoRaise, 0, Number(value))) play.click()
+  if (!command(Command.AutoRaise, 0, Number(value))) return
+  // New runs begin as the last one was set. What is tried out in the dev mode says nothing about that.
+  if (!game.state.dev) remember('autocast', value)
+  play.click()
 }
 
 /** Buys the next level of the chances, and after the last of luck. */

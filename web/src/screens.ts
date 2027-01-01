@@ -2,13 +2,13 @@
 import { play } from './audio'
 import { DIFFICULTIES, MODES } from './content'
 import { $, button, forget, make, number, recall, remember, toast } from './dom'
-import { ended, game, look, newSeed, on, roundName, startRun } from './game'
+import { ended, game, look, newSeed, on, roundName, sim, startRun } from './game'
 import { drawStartGuide } from './guide'
 import { historyLabel, leaveToList, recordFinished, recordToResults, saveHistoryHandover, showHistory, type HistoryRecord } from './history'
 import type { LookEntry } from './look'
 import { arrive, liveResults, results } from './results'
 import { flush, handOver, isHere, kept, resume } from './saved'
-import { Option, Phase } from './sim'
+import { Command, Option, Phase } from './sim'
 
 const DIALOGS = ['start', 'ask', 'end', 'history']
 /** Whether something is open that the game waits for. */
@@ -142,7 +142,8 @@ export function begin(seed: number, chosen: number, extras = 0): void {
   remember('slates', (extras & Option.Slates) !== 0)
   difficulty = chosen
   options = extras
-  startRun(seed, chosen, 0, extras)
+  // Better chances are bought by themselves unless the player has switched that off, in this run or one before.
+  startRun(seed, chosen, 0, extras, () => { if (recall('autocast', true)) sim.command(Command.AutoRaise, 0, 1) })
 }
 on('start', close)
 

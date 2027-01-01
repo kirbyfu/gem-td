@@ -10,7 +10,7 @@ const [DIAMOND, RUBY] = [2, 5]
 const perfect = (type) => type * 6 + PERFECT
 const percent = (level) => `${Math.round((sim.luck(level).rolls / sim.luck(level).of) * 100)}%`
 
-export const lucky = ({ cellOf, SMALL }) => {
+export const lucky = ({ cellOf, placeHand, SMALL }) => {
   const HAND = [0, 1, 2, 3, 4].map((i) => cellOf(17 + 2 * i, 28))
   /** A draft with the best chances and nothing on the board. */
   const save = (seed, luck, gold, more = {}) => ({ v: 5, options: 0, seed, mode: 0, difficulty: NORMAL, wave: WAVE, gold, lives: 15, chances: TOP, kills: 0, hand: [0, 7, 14, 21, 36], placed: [], ready: false, rocks: [], towers: [], ...(luck > 0 && { luck }), ...more })
@@ -39,6 +39,39 @@ export const lucky = ({ cellOf, SMALL }) => {
   const widest = (game) => game.ask(() => Math.max(...[...document.querySelectorAll('#luck .types button')].map((one) => one.scrollWidth - one.clientWidth)))
 
   return {
+    /** A new run buys better chances by itself, until that is switched off: then the next ones don't either. */
+    async autocastDefault(open) {
+      const game = await open({ query: '?seed=5&difficulty=0', autocast: true })
+      const { page } = game
+      const on = () => game.ask(() => window.gemtd.state().autoRaise)
+      const begin = (seed) => game.ask((seed) => window.gemtd.begin(seed, 0), seed)
+      assert.equal(await on(), true)
+      assert.ok(await page.locator('#level.autocast').isVisible())
+      await placeHand(game)
+      await game.ask((keep) => window.gemtd.command(keep, window.gemtd.game.drafted[0]), COMMAND.KEEP)
+      assert.equal((await game.state()).level, 0)
+      await page.keyboard.press(' ')
+      const after = await game.finishWave()
+      assert.ok(after.level > 0 && after.gold < after.levelPrice, 'the gold of the wave goes into chances')
+      assert.equal(after.dev, false)
+      await begin(6)
+      assert.equal(await on(), true)
+      await page.keyboard.press('Shift+C')
+      assert.equal(await on(), false)
+      await begin(7)
+      assert.equal(await on(), false, 'switched off, it stays off')
+      await page.goto(page.url())
+      await page.waitForFunction(() => window.gemtd)
+      assert.equal(await on(), false)
+      await page.click('#level', { button: 'right' })
+      await begin(8)
+      assert.equal(await on(), true)
+      // What the dev mode tries out changes nothing for real runs.
+      await game.open('mid', true)
+      assert.equal(await on(), false)
+      await begin(9)
+      assert.equal(await on(), true)
+    },
     /** The levels: the first with the best chances, the others with the same button and key. */
     async luckLevels(open) {
       const game = await open()
