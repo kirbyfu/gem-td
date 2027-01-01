@@ -191,6 +191,25 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
 
       // Select the drafted Flawed Ruby and hover Downgrade: shows Chipped Ruby as result, counting Chipped Ruby itself as lit.
       await game.click(HAND[0])
+      // No action button's text may collide with its hotkey label.
+      const kbdOverlap = await game.ask(() => {
+        const hits = []
+        for (const btn of document.querySelectorAll('#panel .action button')) {
+          const kbd = btn.querySelector('kbd')
+          if (!kbd) continue
+          const kb = kbd.getBoundingClientRect()
+          const range = document.createRange()
+          for (const node of btn.childNodes) {
+            if (node === kbd) continue
+            range.selectNodeContents(node)
+            for (const r of range.getClientRects()) {
+              if (r.width > 0 && r.height > 0 && r.right > kb.left - 1 && r.left < kb.right && r.bottom > kb.top && r.top < kb.bottom) hits.push(btn.innerText)
+            }
+          }
+        }
+        return hits
+      })
+      assert.deepEqual(kbdOverlap, [], `panel button text collides with <kbd>: ${kbdOverlap.join('; ')}`)
       await page.hover('#panel button:has-text("Downgrade to")')
       const dc = await cardBox()
       assert.ok(dc, 'downgrade button must show result hover card')

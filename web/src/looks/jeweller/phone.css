@@ -8,8 +8,8 @@
 
   #round { left: 0; right: 0; top: 46px; width: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; padding: 3px 4px 0; }
   #round > * { grid-column: 1 / 3; }
-  /* There are no keys. */
-  #hud kbd { display: none; }
+  /* There are no keys or hover. */
+  #hud kbd, #card { display: none !important; }
   #next { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: repeat(3, auto); column-gap: 8px; padding-bottom: 3px; }
   #next > * { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #next h2 { font-size: 20px; }

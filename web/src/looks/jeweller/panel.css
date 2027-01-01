@@ -26,6 +26,8 @@
 #panel .action { margin-bottom: 8px; }
 #panel h2 + .action { margin-top: 9px; }
 #panel .action button, #panel #upgrade { position: relative; width: 100%; min-height: 38px; padding: 5px 34px 6px 11px; font-size: 17.5px; line-height: 1.12; text-align: left; }
+#panel .action button.go { padding-right: 54px; }
+#panel .action button .named { display: inline; white-space: normal; }
 #panel :is(.action button, #upgrade) kbd { position: absolute; right: 11px; top: 50%; translate: 0 -50%; }
 #panel .action button:has(.icon) { padding-left: 49px; }
 #panel .action button .icon { position: absolute; left: 6px; top: 50%; translate: 0 -50%; width: 36px; height: 36px; margin: 0; }
@@ -173,7 +175,9 @@ small .miss .icon { opacity: 0.42; filter: grayscale(0.55); }
   #panel td em { font-size: 12px; }
   #panel > button { margin-bottom: 5px; font-size: 15px; }
   #panel .action { margin-bottom: 6px; }
-  #panel .action button, #panel #upgrade { min-height: 34px; padding: 3px 28px 4px 8px; font-size: 16px; }
+  #panel .action button, #panel #upgrade { min-height: 34px; padding: 3px 30px 4px 8px; font-size: 16px; }
+  #panel .action button.go { padding-right: 50px; }
+  #panel :is(.action button, #upgrade) kbd { right: 8px; }
   .choice button { padding: 3px 5px 4px; font-size: 12.5px; }
   .buffs { font-size: 12.5px; }
   .becomes li { margin-bottom: 4px; padding-left: 42px; }

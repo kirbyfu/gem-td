@@ -109,6 +109,7 @@ function placeForRect(rect: DOMRect, preferAbove = false): void {
 
 /** Called from `hover.ts` when board hover state changes. Shows the card after ~120 ms for a gem on the board. */
 export function hoverBoardGem(anchor: number, x: number, _y: number, quiet: boolean): void {
+  if (matchMedia('(hover: none)').matches) return
   pointerX = x
   if (uiTarget) return
   if (anchor < 0 || quiet || !isGem(anchor)) {
@@ -170,6 +171,7 @@ function targetInfo(el: HTMLElement): { kind: number; assume: boolean; gone?: Re
 const TRIGGERS = '#hand .gem[data-kind], #panel .action button[data-result], #panel #upgrade[data-result], #ready .chip[data-kind], #book .recipe[data-kind]'
 
 function showForElement(el: HTMLElement): void {
+  if (matchMedia('(hover: none)').matches) return
   clearTimer()
   boardCell = -1
   const info = targetInfo(el)

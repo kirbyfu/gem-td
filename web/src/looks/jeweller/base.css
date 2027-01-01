@@ -163,7 +163,7 @@ h1 { display: flex; align-items: center; font: 600 27px/1 var(--capitals); lette
 #level.poor { color: rgb(211 193 160 / 64%); }
 #level .auto-switch { display: none; margin-left: auto; padding: 1px 6px; font: 600 11px/1.3 'Jeweller Sans', sans-serif; color: var(--dim); border: 1px solid var(--hair); }
 #level .auto-switch.on { color: #241606; background: var(--brass); border-color: var(--brass); }
-#level.autocast { padding-inline: 6px; border: 1px solid var(--brass); box-shadow: inset 0 0 8px rgb(247 207 133 / 28%), 0 0 6px rgb(211 171 107 / 32%); animation: autocast-pulse 1.8s ease-in-out infinite; }
+#level.autocast { width: calc(100% + 10px); margin-inline: -5px; padding-inline: 4px; border: 1px solid var(--brass); box-shadow: inset 0 0 8px rgb(247 207 133 / 28%), 0 0 6px rgb(211 171 107 / 32%); animation: autocast-pulse 1.8s ease-in-out infinite; }
 @keyframes autocast-pulse { 0%, 100% { border-color: #d3ab6b; box-shadow: inset 0 0 6px rgb(247 207 133 / 22%), 0 0 4px rgb(211 171 107 / 24%); } 50% { border-color: #fff0c2; box-shadow: inset 0 0 12px rgb(255 230 160 / 42%), 0 0 10px rgb(247 207 133 / 55%); } }
 #odds { order: 3; padding-top: 2px; }
 #rocks.on { padding: 2px 8px; color: #1d0f06; background: #d99065; border-color: transparent; }
@@ -230,7 +230,7 @@ h1 { display: flex; align-items: center; font: 600 27px/1 var(--capitals); lette
   #main:has(.icon) { padding-left: 37px; padding-right: 4px; font-size: 16px; }
   #main:has(.icon) kbd { right: 6px; top: 11px; }
   #main .icon { left: 3px; width: 31px; height: 31px; }
-  #rocks, #level { font-size: 15.5px; min-height: 25px; }
+  #rocks, #level { font-size: 14.5px; min-height: 25px; }
   #odds .icon { width: 29px; height: 29px; }
   #luck { gap: 3px; padding: 5px 0 6px; }
   #luck .types button { height: 25px; padding: 0; font: 500 12px/1 'Jeweller Sans', sans-serif; letter-spacing: 0; }
