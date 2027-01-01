@@ -1,6 +1,7 @@
 // The models from tools/art/jeweller, and the one material that all metal, enamel and rock is made of.
 import * as THREE from 'three'
 import { shared, SHARED_GLSL } from './light'
+import { MASKED, maskOf, type Marked } from './outline'
 
 import settingsPack from '../../../../build/art/jeweller/settings.pack?url'
 import settingsList from '../../../../build/art/jeweller/settings.json?url'
@@ -138,7 +139,7 @@ function partUniforms(parts: Part[]): Record<string, THREE.IUniform> {
 }
 
 /** `rock` leaves out what only metal needs, and the other way round. */
-function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMaterial, THREE.MeshDepthMaterial] {
+function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMaterial, THREE.MeshDepthMaterial, THREE.ShaderMaterial] {
   const own = { ...partUniforms(parts), uClock: shared.uTime, uSize: { value: size } }
   const vertex = (shader: { vertexShader: string; uniforms: Record<string, THREE.IUniform> }, depth: boolean): void => {
     Object.assign(shader.uniforms, own)
@@ -222,16 +223,22 @@ function material({ parts, size }: Model, rock: boolean): [THREE.MeshPhysicalMat
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking })
   depth.onBeforeCompile = (shader) => vertex(shader, true)
   depth.customProgramCacheKey = () => 'kit-depth'
-  return [main, depth]
+  const mask = maskOf(/* glsl */`${VERTEX_HEAD}
+    void main() { vec3 p = position * uSize, unused = vec3(0.0); moveParts(p, unused); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0); }`, 'instanceMatrix[3].xz', own)
+  return [main, depth, mask]
 }
 
 /** All copies of one model. */
-export class Batch {
+export class Batch implements Marked {
   readonly mesh: THREE.InstancedMesh
   readonly model: Model
   private readonly color: THREE.InstancedBufferAttribute
   private readonly motion: THREE.InstancedBufferAttribute
   count = 0
+  /** How many of them, from the first on, belong to new gems and are outlined. */
+  marked = 0
+  private readonly main: THREE.Material
+  private readonly mask: THREE.Material
 
   constructor(name: string, most: number, { rock = false, shadows = true } = {}) {
     this.model = models.get(name)!
@@ -243,16 +250,26 @@ export class Batch {
     this.motion = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4)
     geometry.setAttribute('iColor', this.color)
     geometry.setAttribute('iMotion', this.motion)
-    const [main, depth] = material(this.model, rock)
+    const [main, depth, mask] = material(this.model, rock)
+    this.main = main
+    this.mask = mask
     this.mesh = new THREE.InstancedMesh(geometry, main, most)
     this.mesh.customDepthMaterial = depth
     this.mesh.frustumCulled = false
+    this.mesh.layers.enable(MASKED)
     this.mesh.castShadow = this.mesh.receiveShadow = shadows
     this.mesh.count = 0
     for (const one of [this.mesh.instanceMatrix, this.color, this.motion]) one.setUsage(THREE.DynamicDrawUsage)
   }
 
-  begin(): void { this.count = 0 }
+  begin(): void { this.count = this.marked = 0 }
+  /** Shows only the marked ones, flat, or all of them as they are. */
+  masking(on: boolean): void {
+    const { mesh } = this
+    mesh.material = on ? this.mask : this.main
+    mesh.count = on ? this.marked : this.count
+    mesh.visible = mesh.count > 0
+  }
   put(matrix: THREE.Matrix4, r = 1, g = 1, b = 1, flash = 0, gait = 0, own = 0, aim = 0, open = -1): void {
     if (this.count >= this.mesh.instanceMatrix.count) return
     const at = this.count++

@@ -328,6 +328,10 @@ export class Stage {
     for (let i = 1; i < 7; i++) this.chain.push(new THREE.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), { ...thin, depthBuffer: false }))
   }
 
+  /** Of the picture that the board is drawn into. */
+  get wide(): number { return this.hdr.width }
+  get high(): number { return this.hdr.height }
+
   /** A light for this frame only. `free` ones are not blocked by columns. */
   lamp(x: number, y: number, z: number, reach: number, r: number, g: number, b: number, free = 0): void {
     if (this.lampCount >= LAMPS || r + g + b < 0.004) return

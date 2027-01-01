@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { KIND_LOOKS } from '../../content'
 import type { Picture, Settings, Stage } from '../../look'
 import { worldX, worldZ } from '../../places'
-import { CELLS, CREATURE, kindOf, LEGS, middle, What, whatOf, type Sim } from '../../sim'
+import { CELLS, CREATURE, LEGS, middle, What, whatOf, type Sim } from '../../sim'
 import type { AuraSort, Coverage, RouteMarks, View } from '../../view'
 import { Beasts } from './beasts'
 import { Board } from './board'
@@ -15,6 +15,7 @@ import { Beam, Decal, Energy, Mote } from './energy'
 import { Gems } from './gems'
 import { paintIcons } from './icons'
 import { Numbers } from './numbers'
+import { Outline } from './outline'
 import { Ribbon } from './ribbon'
 import { Sign, Signs } from './signs'
 import { Plates } from './slates'
@@ -23,7 +24,7 @@ import { looks, Towers } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 export const KINDS = KIND_LOOKS.map((look) => color(look.color))
-const [BONE, AMBER, READY, DOOMED, BAD, STONE, PREY, OTHER, FLIGHT] = ['#fff6e8', '#ffb347', '#6dff9c', '#ff7a35', '#ff2e1c', '#a8a29a', '#ff3a20', '#b05444', '#d8e8ff'].map(color) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color]
+const [BONE, AMBER, READY, DOOMED, BAD, PREY, OTHER, FLIGHT] = ['#fff6e8', '#ffb347', '#6dff9c', '#ff7a35', '#ff2e1c', '#ff3a20', '#b05444', '#d8e8ff'].map(color) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color]
 const AURAS: Record<AuraSort, THREE.Color> = { speed: color('#ff9fd8'), damage: color('#b9a0ff') }
 /** From no damage to the most. The first is only for places that nothing reaches. */
 const DAMAGE = ['#a01424', '#6e2a10', '#c85f12', '#f0b429', '#9be27a', '#e6fff6'].map(color)
@@ -43,6 +44,8 @@ export class NexusPicture implements Picture {
   readonly combat: Combat
   readonly numbers: Numbers
   readonly signs = new Signs()
+  /** Round the new gems. */
+  readonly outline = new Outline()
   readonly route = new Ribbon({ half: 0.135, apart: 2.5, speed: 0.6 }, 3)
   /** Legs in the course that a placement would give them. */
   readonly trial = new Ribbon({ half: 0.17, apart: 1.6, speed: 1.4 }, 3.1)
@@ -88,7 +91,7 @@ export class NexusPicture implements Picture {
     this.beasts = new Beasts(beasts, this.signs)
     this.combat = new Combat(this.energy, this.towers, this.beasts, this.crystals)
     this.numbers = new Numbers(view.camera)
-    studio.scene.add(board.group, this.plates.mesh, this.towers.group, this.beasts.group, this.combat.group, this.energy.group, ...this.signs.meshes, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
+    studio.scene.add(board.group, this.plates.mesh, this.towers.group, this.beasts.group, this.combat.group, this.energy.group, ...this.signs.meshes, this.outline.mesh, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
   }
   private get ribbons(): Ribbon[] { return [this.route, this.trial, this.lit, this.coverage] }
   // For the scripts that check and time it.
@@ -124,6 +127,7 @@ export class NexusPicture implements Picture {
     this.numbers.mesh.visible = true
     const hidden = this.ribbons.filter(({ mesh }) => !mesh.visible)
     for (const { mesh } of hidden) mesh.visible = true
+    this.outline.show([{ anchor: 0, x: 0, z: 0, falling: false }], 1)
     board.draw(0, 1, -2, false, undefined, e, studio)
     e.flush()
     this.signs.flush()
@@ -135,9 +139,11 @@ export class NexusPicture implements Picture {
       if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(studio.scene, view.camera)
       else renderer.compile(studio.scene, view.camera)
       studio.aim(0, 0, 40)
+      this.outline.paint(renderer, towers.group, towers.models, view.camera, studio.wide, studio.high, 40, 1)
       studio.render(view.camera)
     }
     for (const { mesh } of hidden) mesh.visible = false
+    this.outline.show([], 0)
     await paintIcons(studio, towers, this.plates, board)
     this.beasts.reset()
     e.clear()
@@ -238,7 +244,7 @@ export class NexusPicture implements Picture {
     towers.frustum = this.frustum.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
 
     this.crowding(this.crowded)
-    towers.draw(sim, step, view.speed, studio, energy)
+    towers.draw(sim, step, view.speed, studio, energy, this.drafted)
     this.beasts.draw(sim, alpha, step, this.caught ** 2, energy, studio)
     this.plates.draw()
     if (sim.ticks !== this.lastTick) {
@@ -250,7 +256,7 @@ export class NexusPicture implements Picture {
     const target = view.target >= 0 ? middle(view.target) : undefined
     board.draw(step, view.lives, view.rockTool ? view.target : -2, view.building, target && [worldX(target[0]), worldZ(target[1])], energy, studio)
     this.drawSigns()
-    this.drawDrafted()
+    this.markDrafted(step)
     this.drawFocus(sim)
     this.drawPointers()
     this.drawPlan()
@@ -264,6 +270,7 @@ export class NexusPicture implements Picture {
     this.dark *= Math.exp(-dt * 0.9)
     studio.hush.value += (Math.max(towers.hush(), this.dark) - studio.hush.value) * (1 - Math.exp(-dt * 22))
     studio.flash.value *= Math.exp(-dt * 9)
+    this.outline.paint(this.renderer, towers.group, towers.models, camera, studio.wide, studio.high, tile, this.ratio)
     studio.render(camera)
   }
   /** The more there is on the board the fewer small things each moment gets, or none of them could be told apart. */
@@ -289,9 +296,10 @@ export class NexusPicture implements Picture {
     const now = shared.uTime.value
     const { view, sim, signs } = this
     const hazes: { x: number; z: number; reach: number; kind: number; seed: number }[] = []
-    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void => {
+    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number, fresh = false): void => {
       if (ready && !view.covers(anchor)) {
-        signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
+        // A new gem has its outline, which a ring would cross.
+        if (!fresh) signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
         signs.up(Sign.Ready, x, high + (still ? 0 : Math.sin(now * 4) * 0.06), z, 0.4, READY, 1.15, 1)
       }
       if (!view.highlight.has(kind)) return
@@ -307,7 +315,7 @@ export class NexusPicture implements Picture {
     for (const { anchor, x, z, what, kind, ready } of view.pieces) {
       if (what === What.Rock) continue
       if (what === What.Tower) haze(x, z, kind, anchor)
-      mark(anchor, x, z, kind, ready, 1.45)
+      mark(anchor, x, z, kind, ready, 1.45, what === What.Drafted)
     }
     for (const { anchor, x, z, kind, ready } of view.slates.all.values()) {
       haze(x, z, kind, anchor)
@@ -320,23 +328,9 @@ export class NexusPicture implements Picture {
     }
   }
 
-  /** Fine circles that close on the new gems while there are any to choose from. */
-  private drawDrafted(): void {
-    if (this.drafted.size === 0) return
-    const { view } = this
-    const { picked } = view
-    const calm = view.selected.length > 0 || view.plan !== undefined
-    let i = 0
-    for (const { anchor, what, kind } of view.pieces) {
-      if (what !== What.Drafted) continue
-      const chosen = anchor === picked
-      const power = chosen ? 1 : calm || picked >= 0 ? 0.3 : 0.75
-      const end = 0.56 + KIND_LOOKS[kind]!.step * 0.04
-      const way = still ? 0.8 : (shared.uTime.value / 0.55 + i++ * 0.618) % 1
-      const radius = still ? 0.9 : (chosen ? 1.6 : 1.4) + (end - 1.4) * way ** 1.8
-      this.ringAt(anchor, radius, KINDS[kind]!, power * Math.min(1, way * 5), chosen ? 0.045 : 0.03, { dashes: 4, spin: 0 })
-      this.ringAt(anchor, end, KINDS[kind]!, power * 0.8, chosen ? 0.045 : 0.025, {})
-    }
+  /** One mark for all new gems, whatever is selected or pointed at. */
+  private markDrafted(step: number): void {
+    this.outline.show(this.view.pieces.filter(({ what }) => what === What.Drafted).map(({ anchor, x, z }) => ({ anchor, x, z, falling: this.towers.falling(anchor) })), step)
   }
 
   /** Claws round each creature that a tower was told to attack. */
@@ -367,6 +361,11 @@ export class NexusPicture implements Picture {
       else signs.brackets(wx, wz, 0.54, tint, removing && !doomed ? 0.4 : 1, doomed ? 0.05 : 0.035)
       if (doomed) for (const turn of [1, -1]) signs.line(wx - 0.3, wz - 0.3 * turn, wx + 0.3, wz + 0.3 * turn, DOOMED, 0.05, 0)
     }
+    // A card points out its gem as the pointer would.
+    if (view.spotlight >= 0 && view.spotlight !== view.target) {
+      const [x, y] = middle(view.spotlight)
+      signs.brackets(worldX(x), worldZ(y), 0.54, BONE, 1, 0.035)
+    }
     const beat = still ? 0 : Math.sin(now * 6) * 0.025
     for (const anchor of view.selected) {
       if (view.covers(anchor)) continue
@@ -376,12 +375,7 @@ export class NexusPicture implements Picture {
         signs.brackets(worldX(x), worldZ(y), 0.56 + beat, BONE, 1, 0.055)
         this.ringAt(anchor, 0.78 + beat, BONE, 1, 0.045)
       } else if (rock) signs.brackets(worldX(x), worldZ(y), 0.54 + beat, BONE, 1, 0.045)
-      else {
-        const kind = kindOf(view.cells[anchor]!)
-        const wide = looks[kind]!.tier === 7 ? 1.02 : looks[kind]!.tier === 6 ? 0.80 : looks[kind]!.tier === 5 ? 0.76 : 0.70
-        this.ringAt(anchor, wide + beat, BONE, 1, 0.045)
-        this.ringAt(anchor, wide + 0.11 + beat, KINDS[kind]!, 0.8, 0.02)
-      }
+      else this.select(anchor)
     }
     // Many circles get fainter, so that they don't hide the board.
     const many = view.selected.length > 1 ? view.ranges.length : 1
@@ -393,6 +387,12 @@ export class NexusPicture implements Picture {
     }
   }
 
+  /** The one ring of a selected gem. */
+  private select(anchor: number): void {
+    const { tier } = looks[this.view.kindAt(anchor)]!
+    const wide = tier === 7 ? 1.02 : tier === 6 ? 0.80 : tier === 5 ? 0.76 : 0.70
+    this.ringAt(anchor, wide + (still ? 0 : Math.sin(shared.uTime.value * 6) * 0.025), BONE, 1, 0.045)
+  }
   private link(from: number, to: number, tint: THREE.Color, half: number, speed: number): void {
     const [[ax, ay], [bx, by]] = [middle(from), middle(to)]
     const long = Math.hypot(bx - ax, by - ay) || 1
@@ -401,26 +401,21 @@ export class NexusPicture implements Picture {
     const [dx, dy] = [((bx - ax) / long) * off, ((by - ay) / long) * off]
     this.signs.line(worldX(ax + dx), worldZ(ay + dy), worldX(bx - dx), worldZ(by - dy), tint, half, still ? 0 : speed)
   }
-  /** What an action takes and where its result stands. */
+  /** What an action takes and where its result stands, with one ring each. What only turns to rock has no mark. */
   private drawPlan(): void {
     const { plan } = this.view
     if (!plan) return
     const beat = still ? 0 : Math.sin(shared.uTime.value * 5) * 0.03
     const [stays, ...others] = plan.used
-    for (const anchor of plan.rest) this.ringAt(anchor, 0.74, STONE, 0.75, 0.035, { dashes: 7, over: true })
     for (const anchor of others) {
-      this.ringAt(anchor, 0.76 + beat, AMBER, 1, 0.055)
+      if (anchor !== plan.place) this.ringAt(anchor, 0.76 + beat, AMBER, 1, 0.055)
       this.link(anchor, stays!, AMBER, 0.13, 1.7)
     }
     if (stays === undefined) return
-    if (plan.place !== stays) {
-      this.ringAt(stays, 0.76 + beat, AMBER, 1, 0.055)
-      this.ringAt(plan.place, 0.7, BONE, 1, 0.045)
-      this.link(stays, plan.place, BONE, 0.13, 1.7)
-    } else {
-      this.ringAt(stays, 0.7, BONE, 1, 0.045)
-      this.ringAt(stays, 0.93 + beat, others.length > 0 ? AMBER : BONE, others.length > 0 ? 1 : 0.6, others.length > 0 ? 0.06 : 0.025)
-    }
+    if (plan.place === stays) return this.select(stays)
+    this.ringAt(stays, 0.76 + beat, AMBER, 1, 0.055)
+    this.ringAt(plan.place, 0.7, BONE, 1, 0.045)
+    this.link(stays, plan.place, BONE, 0.13, 1.7)
   }
   /** Where the buffs of a gem come from, and what its own reach. */
   private drawAura(): void {

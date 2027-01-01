@@ -578,58 +578,88 @@ const scenarios = {
     }
     await game.ask(() => window.gemtd.view.home())
     await page.waitForTimeout(100)
-    /**
-     * The new gems that circles close in on, the gem that is pointed at, and whether its
-     * circles are the strongest.
-     */
-    const marking = () => game.ask(async (anchors) => {
-      const { view } = window.gemtd
-      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame)
-      const rings = anchors.map(() => new Set())
-      const power = anchors.map(() => 0)
-      for (let i = 0; i < 20; i++) {
-        await new Promise(requestAnimationFrame)
-        for (const { kind, x, z, power: strong, radius } of window.signs()) {
-          const at = kind === 0 ? anchors.findIndex((anchor) => x === (anchor % 80) / 2 - 19.5 && z === Math.floor(anchor / 80) / 2 - 15.5) : -1
-          if (at < 0) continue
-          rings[at].add(radius)
-          power[at] = Math.max(power[at], strong)
-        }
-      }
-      const at = anchors.indexOf(view.picked)
-      return {
-        // One that closes in has another size in every frame. A beat is slight.
-        closing: rings.filter((radii) => radii.size > 6 && Math.max(...radii) - Math.min(...radii) > 0.3).length,
-        circled: rings.filter((radii) => radii.size > 0).length,
-        picked: view.picked,
-        strongest: at >= 0 && power.every((strong, i) => i === at || strong < power[at]),
-      }
-    }, anchors)
     await game.ask(readSigns)
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: -1, strongest: false })
-    // A second of it, a twentieth at a time.
-    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
-    await page.waitForTimeout(400)
-    await game.ask(() => window.gemtd.view.loop(null))
-    for (let i = 0; i < 20; i++) {
-      await game.ask(async () => {
-        const { sim, view } = window.gemtd
-        for (let i = 0; i < 2; i++) view.render(sim, 1, 1 / 60)
-        await new Promise(requestAnimationFrame)
-        view.render(sim, 1, 1 / 60)
+    /** What is drawn at each new gem to tell something, without the large circles of a range, and how strong its outline is. */
+    const marks = () => game.ask(async (anchors) => {
+      const { picture } = window.gemtd
+      for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame)
+      const all = window.signs()
+      return anchors.map((anchor) => {
+        const own = all.filter(({ x, z, radius }) => x === (anchor % 80) / 2 - 19.5 && z === Math.floor(anchor / 80) / 2 - 15.5 && radius < 1.3)
+        return {
+          outline: picture.outline.strength.get(anchor) ?? 0,
+          // A ring that shows through what stands before it is drawn twice.
+          rings: new Set(own.filter(({ kind }) => kind === 0).map(({ radius }) => radius)).size,
+          signs: own.map(({ kind, power }) => `${kind} at ${power.toFixed(2)}`).sort(),
+        }
       })
-      await page.screenshot({ path: `${OUT}drafted-film-${String(i * 5).padStart(3, '0')}.png`, clip: { x: 500, y: 130, width: 480, height: 320 } })
-    }
-    await game.ask(() => window.gemtd.view.loop(window.gemtd.frame))
+    }, anchors)
+    /**
+     * Which gems the outline is drawn round: reads the shapes that it is made from, and what of the picture it changes. Names whatever
+     * lies somewhere else.
+     */
+    const outlined = () => game.ask(async (anchors) => {
+      const { picture, sim, view } = window.gemtd
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      if (!picture.outline.mesh.visible) return { gems: [], stray: 0, lit: 0, strayLight: 0 }
+      const at = anchors.map((anchor) => view.project(anchor))
+      const beside = view.project(anchors[0] + 2).x - at[0].x
+      /** Of pixels, from the bottom up if so: those that are `on`, by the gem they belong to, and how many belong to none. */
+      const sort = (wide, high, up, on, reach) => {
+        const found = anchors.map(() => 0)
+        let stray = 0
+        for (let i = 0; i < wide * high; i++) {
+          if (!on(i * 4)) continue
+          const [x, y] = [((i % wide) + 0.5) / wide * innerWidth, Math.abs(up - (Math.floor(i / wide) + 0.5) / high) * innerHeight]
+          const own = at.findIndex((gem) => Math.abs(gem.x - x) < beside * reach && Math.abs(gem.y - y) < beside * (reach + 0.6))
+          if (own < 0) stray++
+          else found[own]++
+        }
+        return { found, stray }
+      }
+      const { mask } = picture.outline
+      const shapes = new Uint8Array(mask.width * mask.height * 4)
+      await picture.renderer.readRenderTargetPixelsAsync(mask, 0, 0, mask.width, mask.height, shapes)
+      const { found, stray } = sort(mask.width, mask.height, 1, (i) => Math.max(shapes[i], shapes[i + 1], shapes[i + 2], shapes[i + 3]) > 128, 0.75)
+      // The same moment with and without it.
+      const canvas = picture.renderer.domElement
+      const [wide, high] = [canvas.width, canvas.height]
+      const pen = new OffscreenCanvas(wide, high).getContext('2d', { willReadFrequently: true })
+      view.loop(null)
+      const [without, with_] = [false, true].map((on) => {
+        picture.outline.mesh.material.visible = on
+        view.render(sim, 1, 0)
+        pen.drawImage(canvas, 0, 0)
+        return pen.getImageData(0, 0, wide, high).data
+      })
+      view.loop(window.gemtd.frame)
+      const light = sort(wide, high, 0, (i) => with_[i] + with_[i + 1] + with_[i + 2] - without[i] - without[i + 1] - without[i + 2] > 120, 1.1)
+      return { gems: anchors.filter((_, i) => found[i] > beside * beside * 0.2), stray, lit: light.found.filter((count) => count > beside * 2).length, strayLight: light.stray }
+    }, anchors)
+    const ALL = { gems: anchors, stray: 0, lit: 5, strayLight: 0 }
+    const calm = await marks()
+    for (const { outline, rings } of calm) assert.deepEqual({ outline, rings }, { outline: 1, rings: 0 })
+    assert.deepEqual(await outlined(), ALL)
+    await page.setViewportSize({ width: SMALL[0], height: SMALL[1] })
+    assert.deepEqual(await outlined(), ALL, 'the outline is lost with the size of the window')
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.waitForTimeout(400)
+    /** Those that nothing was done to or planned for are marked as ever. Answers the rings of each. */
+    const same = async (chosen) => {
+      const used = await game.ask(() => window.gemtd.view.plan?.used ?? [])
+      const now = await marks()
+      for (const [i, anchor] of anchors.entries()) if (anchor !== chosen && !used.includes(anchor)) assert.deepEqual(now[i], calm[i], `gem ${i} is marked otherwise`)
+      assert.ok(now.every(({ outline }) => outline === 1), 'an outline got weaker')
+      assert.ok(now.every(({ rings }) => rings <= 1), 'more than one ring round a gem')
+      return now.map(({ rings }) => rings)
+    }
 
     // A card points out its gem, and a gem its card.
     const spotlight = () => game.ask(() => window.gemtd.view.spotlight)
     await page.hover('#hand .gem:nth-child(3)')
     assert.equal(await spotlight(), anchors[2])
     await page.waitForTimeout(200)
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[2], strongest: true })
+    assert.ok((await marks())[2].signs.some((sign) => sign.startsWith('2 ')), 'no brackets round the gem of the card')
+    await same(anchors[2])
     await game.shot('drafted-card')
     await away()
     assert.equal(await spotlight(), -1)
@@ -638,30 +668,34 @@ const scenarios = {
     await page.waitForTimeout(250)
     assert.equal(await page.locator('#hand .gem.lit').count(), 1)
     assert.ok(await page.locator('#hand .gem:nth-child(4).lit').isVisible())
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[3], strongest: true })
+    await same(anchors[3])
     await game.shot('drafted-gem')
     await away()
     assert.equal(await page.locator('#hand .gem.lit').count(), 0)
 
-    // While one is selected the others calm down.
+    // Selecting one puts one ring round it, and changes nothing about the others: also those that the plan would turn to rock.
+    for (const [i, anchor] of anchors.entries()) {
+      await game.click(anchor)
+      await away()
+      assert.equal((await same(anchor))[i], 1)
+      if (i === 1) await game.shot('drafted-selected')
+      if (i === 1) assert.deepEqual(await outlined(), ALL)
+      await page.keyboard.press('Escape')
+    }
     await game.click(anchors[1])
-    await away()
-    assert.deepEqual(await marking(), { closing: 5, circled: 5, picked: anchors[1], strongest: true })
-    await game.shot('drafted-selected')
+    await page.hover('#panel button:has-text("Keep")')
+    assert.equal(await game.ask(() => window.gemtd.view.plan.rest.length), 4)
+    assert.deepEqual(await same(anchors[1]), [0, 1, 0, 0, 0])
     await page.keyboard.press('Escape')
 
     await keep(game, anchors[0])
-    const left = await game.ask(async (anchors) => {
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-      return window.signs().filter(({ kind, x, z }) => kind === 0 && anchors.some((anchor) => x === (anchor % 80) / 2 - 19.5 && z === Math.floor(anchor / 80) / 2 - 15.5)).length
-    }, anchors.slice(1))
-    assert.equal(left, 0, 'circles go on after the choice')
+    assert.deepEqual(await outlined(), { gems: [], stray: 0, lit: 0, strayLight: 0 }, 'the outline goes on after the choice')
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { closing: 0, circled: 0, picked: -1, strongest: false })
+    assert.ok((await marks()).every(({ outline, rings }) => outline === 0 && rings === 0))
     await both('kept')
 
-    // Who asked for less motion gets circles round each that stand still.
+    // Who asked for less motion gets the same.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await page.waitForFunction(() => window.gemtd)
@@ -671,7 +705,7 @@ const scenarios = {
     for (const anchor of anchors) await game.click(anchor)
     await away()
     await page.waitForTimeout(700)
-    assert.deepEqual(await marking(), { closing: 0, circled: 5, picked: -1, strongest: false })
+    assert.deepEqual(await outlined(), ALL)
     await game.shot('drafted-calm')
   },
 

@@ -6,7 +6,7 @@ import { shared } from './light'
 export const Sign = {
   /** Radius, half the width of the line, dashes (0: none), turns a second. */
   Ring: 0,
-  /** Radius, strength: the ground within a range, turned on an engine. */
+  /** Radius, strength: the ground within a range, faintly tinted. */
   Area: 1,
   /** Half its side, half the width: corners of a square. */
   Brackets: 2,
@@ -49,10 +49,7 @@ void main() {
     if (vD.z > 0.5) { float t = fract(atan(p.y, p.x) / 6.2831853 * vD.z + uTime * vD.w); float w = px * vD.z / (6.2831853 * vD.x); o *= smoothstep(0.0, w, t) * smoothstep(0.62 + w, 0.62, t); }
   } else if (vKind == 1) {
     if (r > vD.x) discard;
-    // Fine waves from the middle, as on the back of a watch, that fade into the light when they are too fine to see.
-    float an = atan(p.y, p.x), wave = 0.5 + 0.5 * sin(r * 9.0 + sin(an * 24.0) * 0.9), sharp = clamp(1.0 - px * 5.0, 0.0, 1.0);
-    float k = mix(0.5, wave * wave, sharp * 0.8) * (0.35 + 0.65 * pow(r / vD.x, 3.0));
-    o = vec4(vC.rgb * k * 0.16 * vD.y, 0.0);
+    o = vec4(vC.rgb * 0.032 * vD.y, 0.0);
   } else if (vKind == 2) {
     float d = abs(box(p, vec2(vD.x - 0.05)) - 0.05); float corner = min(abs(p.x), abs(p.y)); if (corner < vD.x * 0.42) d = 9.0;
     o = cut(d, vD.y);

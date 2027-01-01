@@ -178,14 +178,8 @@ export class View {
     return far.indexOf(Math.min(...far))
   }
 
-  /** The anchor of the new gem that is pointed out, on the board, by its card or as the only one selected, or -1. */
-  get picked(): number {
-    const drafted = (anchor: number): boolean => anchor >= 0 && whatOf(this.cells[anchor]!) === What.Drafted
-    return [this.spotlight, this.target, this.selected.length === 1 ? this.selected[0]! : -1].find(drafted) ?? -1
-  }
-
-  /** Whether the plan marks this gem, so that it needs no other ring. */
-  covers(anchor: number): boolean { return this.plan !== undefined && (this.plan.used.includes(anchor) || this.plan.rest.includes(anchor)) }
+  /** Whether the plan marks this gem, so that it needs no other ring. What only turns to rock has no mark. */
+  covers(anchor: number): boolean { return this.plan?.used.includes(anchor) === true }
 
   /** Whether a click on the target would take away what is there, with one of the tools for that. */
   get dooms(): boolean {

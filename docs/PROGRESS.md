@@ -52,6 +52,7 @@ In `web/src/looks/jeweller/`, and much the same in `nexus/`:
 | `index.ts`, `framing.ts`, `dress.ts` | puts it together; camera and times; what is added to the page |
 | `picture.ts`, `towers.ts`, `stones.ts`, `slates.ts`, `creatures.ts`, `combat.ts`, `board.ts`, `ribbon.ts`, `fx.ts` | drawing, all instanced. In Nexus `gems.ts` (basic gems), `crystals.ts` (specials), `beasts.ts`, `energy.ts` |
 | `signs.ts`, `numbers.ts` | rings, brackets and what marks effects on creatures; damage of critical hits and gold |
+| `outline.ts` | the glowing outline of the new gems: a mask of those alone, and a quad for each that turns it into a line and a glow. Only drawn in a draft |
 | `kit.ts`, `light.ts`, `icons.ts` | the models, light and grading, pictures for the page. In Nexus `stock.ts`, `engine.ts` |
 | `feel.ts`, `hear.ts` | what sight and which sound each event has |
 | `sound.ts`, `audio-*.ts` | effects, the live score, the mix |

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { KIND_LOOKS } from '../../content'
 import type { Picture, Settings, Stage } from '../../look'
 import { worldX, worldZ } from '../../places'
-import { CELLS, CREATURE, kindOf, LEGS, middle, What, whatOf, type Sim } from '../../sim'
+import { CELLS, CREATURE, LEGS, middle, What, whatOf, type Sim } from '../../sim'
 import type { AuraSort, Coverage, RouteMarks, View } from '../../view'
 import { Board } from './board'
 import { Combat } from './combat'
@@ -13,6 +13,7 @@ import { iconOf, paintIcons } from './icons'
 import { imagesLoaded, loadModels, loadTextures } from './kit'
 import { Light, shared } from './light'
 import { Numbers } from './numbers'
+import { Outline } from './outline'
 import { Ribbon } from './ribbon'
 import { Sign, Signs } from './signs'
 import { Plates } from './slates'
@@ -21,7 +22,7 @@ import { looks, makeLooks, Towers } from './towers'
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex)
 export const KINDS = KIND_LOOKS.map((look) => color(look.color))
-const [IVORY, GOLD, BRASS, READY, DOOMED, BAD, STONE, PREY, OTHER, FLIGHT] = ['#fff3da', '#ffc34f', '#d9ac62', '#74f0a4', '#ff7a35', '#ff3a2c', '#b4b0a8', '#ff4632', '#b06a5c', '#cfe9ff'].map(color) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color]
+const [IVORY, GOLD, BRASS, READY, DOOMED, BAD, PREY, OTHER, FLIGHT] = ['#fff3da', '#ffc34f', '#d9ac62', '#74f0a4', '#ff7a35', '#ff3a2c', '#ff4632', '#b06a5c', '#cfe9ff'].map(color) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color]
 const AURAS: Record<AuraSort, THREE.Color> = { speed: color('#ff9fd8'), damage: color('#b9a0ff') }
 /** From no damage to the most. The first is only for places that nothing reaches. */
 const DAMAGE = ['#c4283a', '#8f3a14', '#cf7a1e', '#e2c23a', '#8fe08a', '#d6fff2'].map(color)
@@ -40,6 +41,8 @@ export class JewellerPicture implements Picture {
   readonly combat: Combat
   readonly numbers: Numbers
   readonly signs = new Signs()
+  /** Round the new gems. */
+  readonly outline = new Outline()
   readonly route = new Ribbon({ half: 0.125, apart: 2.5, speed: 0 }, 2)
   /** Legs in the course that a placement would give them. */
   readonly trial = new Ribbon({ half: 0.155, apart: 1.6, speed: 1 }, 3)
@@ -89,7 +92,7 @@ export class JewellerPicture implements Picture {
     this.creatures = new Creatures(this.effects, this.signs, this.towers.stones)
     this.combat = new Combat(this.effects, this.towers, this.creatures)
     this.numbers = new Numbers(view.camera)
-    scene.add(light.sun, light.sun.target, this.board.group, this.plates.mesh, this.towers.group, this.creatures.group, this.effects.group, ...this.signs.meshes, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
+    scene.add(light.sun, light.sun.target, this.board.group, this.plates.mesh, this.towers.group, this.creatures.group, this.effects.group, ...this.signs.meshes, this.outline.mesh, ...this.ribbons.map(({ mesh }) => mesh), this.numbers.mesh)
   }
   private get ribbons(): Ribbon[] { return [this.route, this.trial, this.lit, this.coverage] }
   // For the scripts that check and time it.
@@ -123,12 +126,15 @@ export class JewellerPicture implements Picture {
     for (const { mesh } of hidden) mesh.visible = true
     this.effects.flush(0)
     this.signs.flush()
+    this.outline.show([{ anchor: 0, x: 0, z: 0, falling: false }], 1)
     this.board.draw(0, 1, false, -2, false, undefined)
     // Where shaders can't be compiled beside the page, asking for it only gives a warning.
     if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, view.camera)
     else renderer.compile(scene, view.camera)
+    this.outline.paint(renderer, this.towers.group, this.towers.models, view.camera, this.light.width, this.light.height, 40, 1)
     this.light.render(scene, view.camera)
     for (const { mesh } of hidden) mesh.visible = false
+    this.outline.show([], 0)
     await paintIcons(this.light, this.towers, this.plates)
     this.creatures.reset()
     this.effects.clear()
@@ -228,7 +234,7 @@ export class JewellerPicture implements Picture {
     light.aim(view.focus.x, view.focus.z, high * camera.aspect)
     towers.frustum = this.frustum.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
 
-    towers.draw(sim, step, view.speed, effects)
+    towers.draw(sim, step, view.speed, effects, this.drafted)
     this.creatures.draw(sim, alpha, step, this.caught ** 2)
     towers.end()
     this.plates.draw()
@@ -240,7 +246,7 @@ export class JewellerPicture implements Picture {
     const target = view.target >= 0 ? middle(view.target) : undefined
     this.board.draw(step, view.lives, view.waving, view.rockTool ? view.target : -2, view.building, target && [worldX(target[0]), worldZ(target[1])])
     this.drawSigns()
-    this.drawDrafted()
+    this.markDrafted(step)
     this.drawFocus(sim)
     this.drawPointers()
     this.drawPlan()
@@ -253,6 +259,7 @@ export class JewellerPicture implements Picture {
     this.signs.flush()
     light.hush.value += (towers.hush() - light.hush.value) * (1 - Math.exp(-dt * 22))
     light.flash.value *= Math.exp(-dt * 9)
+    this.outline.paint(this.renderer, towers.group, towers.models, camera, light.width, light.height, tile * light.share, this.ratio * light.share)
     light.render(this.scene, camera)
   }
   private readonly frustum = new THREE.Frustum()
@@ -268,9 +275,10 @@ export class JewellerPicture implements Picture {
     const now = shared.uTime.value
     const { view, sim, signs } = this
     const hazes: { x: number; z: number; reach: number; kind: number; seed: number }[] = []
-    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number): void => {
+    const mark = (anchor: number, x: number, z: number, kind: number, ready: boolean, high: number, fresh = false): void => {
       if (ready && !view.covers(anchor)) {
-        signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
+        // A new gem has its outline, which a ring would cross.
+        if (!fresh) signs.ring(x, z, 0.62, READY, 0.9, 0.03, { dashes: 8, spin: still ? 0 : 0.5, over: true })
         signs.up(Sign.Ready, x, high + (still ? 0 : Math.sin(now * 4) * 0.06), z, 0.4, READY, 1.15, 1)
       }
       if (!view.highlight.has(kind)) return
@@ -286,7 +294,7 @@ export class JewellerPicture implements Picture {
     for (const { anchor, x, z, what, kind, ready } of view.pieces) {
       if (what === What.Rock) continue
       if (what === What.Tower) haze(x, z, kind, anchor)
-      mark(anchor, x, z, kind, ready, 1.45)
+      mark(anchor, x, z, kind, ready, 1.45, what === What.Drafted)
     }
     for (const { anchor, x, z, kind, ready } of view.slates.all.values()) {
       haze(x, z, kind, anchor)
@@ -299,23 +307,9 @@ export class JewellerPicture implements Picture {
     }
   }
 
-  /** Fine circles that close on the new gems while there are any to choose from. */
-  private drawDrafted(): void {
-    if (this.drafted.size === 0) return
-    const { view } = this
-    const { picked } = view
-    const calm = view.selected.length > 0 || view.plan !== undefined
-    let i = 0
-    for (const { anchor, what, kind } of view.pieces) {
-      if (what !== What.Drafted) continue
-      const chosen = anchor === picked
-      const power = chosen ? 1 : calm || picked >= 0 ? 0.3 : 0.75
-      const end = 0.56 + KIND_LOOKS[kind]!.step * 0.04
-      const way = still ? 0.8 : (shared.uTime.value / 0.55 + i++ * 0.618) % 1
-      const radius = still ? 0.9 : (chosen ? 1.6 : 1.4) + (end - 1.4) * way ** 1.8
-      this.ringAt(anchor, radius, KINDS[kind]!, power * Math.min(1, way * 5), chosen ? 0.045 : 0.03, { dashes: 4, spin: 0 })
-      this.ringAt(anchor, end, KINDS[kind]!, power * 0.8, chosen ? 0.045 : 0.025, {})
-    }
+  /** One mark for all new gems, whatever is selected or pointed at. */
+  private markDrafted(step: number): void {
+    this.outline.show(this.view.pieces.filter(({ what }) => what === What.Drafted).map(({ anchor, x, z }) => ({ anchor, x, z, falling: this.towers.falling(anchor) })), step)
   }
 
   /** Claws round each creature that a tower was told to attack. */
@@ -346,6 +340,11 @@ export class JewellerPicture implements Picture {
       else signs.brackets(wx, wz, 0.52, tint, removing && !doomed ? 0.4 : 1, doomed ? 0.05 : 0.035)
       if (doomed) for (const turn of [1, -1]) signs.line(wx - 0.3, wz - 0.3 * turn, wx + 0.3, wz + 0.3 * turn, DOOMED, 0.05, 0)
     }
+    // A card points out its gem as the pointer would.
+    if (view.spotlight >= 0 && view.spotlight !== view.target) {
+      const [x, y] = middle(view.spotlight)
+      signs.brackets(worldX(x), worldZ(y), 0.52, IVORY, 1, 0.035)
+    }
     const beat = still ? 0 : Math.sin(now * 6) * 0.025
     for (const anchor of view.selected) {
       if (view.covers(anchor)) continue
@@ -355,10 +354,7 @@ export class JewellerPicture implements Picture {
         signs.brackets(worldX(x), worldZ(y), 0.56 + beat, IVORY, 1, 0.055)
         this.ringAt(anchor, 0.78 + beat, IVORY, 1, 0.045)
       } else if (rock) signs.brackets(worldX(x), worldZ(y), 0.54 + beat, IVORY, 1, 0.045)
-      else {
-        this.ringAt(anchor, 0.68 + beat, IVORY, 1, 0.045)
-        this.ringAt(anchor, 0.79 + beat, KINDS[kindOf(view.cells[anchor]!)]!, 0.8, 0.02)
-      }
+      else this.select(anchor)
     }
     // Many circles get fainter, so that they don't hide the board.
     const many = view.selected.length > 1 ? view.ranges.length : 1
@@ -370,6 +366,10 @@ export class JewellerPicture implements Picture {
     }
   }
 
+  /** The one ring of a selected gem. */
+  private select(anchor: number): void {
+    this.ringAt(anchor, 0.7 + (still ? 0 : Math.sin(shared.uTime.value * 6) * 0.025), IVORY, 1, 0.045)
+  }
   private link(from: number, to: number, tint: THREE.Color, half: number, speed: number): void {
     const [[ax, ay], [bx, by]] = [middle(from), middle(to)]
     const long = Math.hypot(bx - ax, by - ay) || 1
@@ -378,26 +378,21 @@ export class JewellerPicture implements Picture {
     const [dx, dy] = [((bx - ax) / long) * off, ((by - ay) / long) * off]
     this.signs.line(worldX(ax + dx), worldZ(ay + dy), worldX(bx - dx), worldZ(by - dy), tint, half, still ? 0 : speed)
   }
-  /** What an action takes and where its result stands. */
+  /** What an action takes and where its result stands, with one ring each. What only turns to rock has no mark. */
   private drawPlan(): void {
     const { plan } = this.view
     if (!plan) return
     const beat = still ? 0 : Math.sin(shared.uTime.value * 5) * 0.03
     const [stays, ...others] = plan.used
-    for (const anchor of plan.rest) this.ringAt(anchor, 0.74, STONE, 0.75, 0.035, { dashes: 7, over: true })
     for (const anchor of others) {
-      this.ringAt(anchor, 0.76 + beat, GOLD, 1, 0.055)
+      if (anchor !== plan.place) this.ringAt(anchor, 0.76 + beat, GOLD, 1, 0.055)
       this.link(anchor, stays!, GOLD, 0.13, 1.7)
     }
     if (stays === undefined) return
-    if (plan.place !== stays) {
-      this.ringAt(stays, 0.76 + beat, GOLD, 1, 0.055)
-      this.ringAt(plan.place, 0.7, IVORY, 1, 0.045)
-      this.link(stays, plan.place, IVORY, 0.13, 1.7)
-    } else {
-      this.ringAt(stays, 0.7, IVORY, 1, 0.045)
-      this.ringAt(stays, 0.93 + beat, others.length > 0 ? GOLD : IVORY, others.length > 0 ? 1 : 0.6, others.length > 0 ? 0.06 : 0.025)
-    }
+    if (plan.place === stays) return this.select(stays)
+    this.ringAt(stays, 0.76 + beat, GOLD, 1, 0.055)
+    this.ringAt(plan.place, 0.7, IVORY, 1, 0.045)
+    this.link(stays, plan.place, IVORY, 0.13, 1.7)
   }
   /** Where the buffs of a gem come from, and what its own reach. */
   private drawAura(): void {

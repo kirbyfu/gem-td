@@ -229,6 +229,12 @@ export class Towers {
     for (const b of this.batches.values()) b.begin()
     this.wells.begin()
   }
+  /** The models that stand on the board, for the outline of the new ones. */
+  get models(): Iterable<Batch> { return this.batches.values() }
+  /** Whether a gem is still on its way down. */
+  falling(anchor: number): boolean { return this.drops.has(anchor) }
+  /** All that was put so far is of new gems. */
+  private mark(): void { for (const b of this.batches.values()) b.marked = b.count }
   end(): void {
     for (const b of this.batches.values()) b.end()
     this.wells.end()
@@ -362,12 +368,17 @@ export class Towers {
   }
 
   /** Draws all, and their light on the ground. */
-  draw(sim: Sim, dt: number, pace: number, stage: Stage, e: Energy): void {
+  draw(sim: Sim, dt: number, pace: number, stage: Stage, e: Energy, drafted: ReadonlySet<number>): void {
     this.follow(sim, dt, pace)
     const now = shared.uTime.value
     this.begin()
     this.sparks = e
-    for (const s of this.states.values()) {
+    // New gems go first, so that they can be drawn without the others.
+    const all = [...this.states.values()]
+    const fresh = drafted.size > 0 ? all.filter(({ anchor }) => drafted.has(anchor)) : []
+    const order = fresh.length > 0 ? [...fresh, ...all.filter(({ anchor }) => !drafted.has(anchor))] : all
+    for (const [i, s] of order.entries()) {
+      if (i === fresh.length) this.mark()
       s.lift = 0
       s.size = 1
       const fusion = this.fusions.get(s.anchor)
@@ -395,6 +406,7 @@ export class Towers {
         e.mote({ x: s.x + (Math.random() - 0.5) * 0.7, y: 0.45 + Math.random() * 0.3, z: s.z - 0.1 + Math.random() * 0.3, vy: 0.12, look: Mote.Ember, life: 1.8, size: 0.013, c: { r: c.r * 1.5, g: c.g * 1.5, b: c.b * 1.5 }, flow: 0.25 })
       }
     }
+    if (fresh.length === all.length) this.mark()
     this.leaving = this.leaving.filter(({ until }) => until > now)
     for (const { state } of this.leaving) if (![...this.fusions.values()].some(({ parts }) => parts.some(({ x, z }) => x === state.x && z === state.z))) this.put(state)
     this.sparks = undefined
@@ -428,6 +440,7 @@ export class Towers {
   warm(): void {
     this.begin()
     for (let kind = 0; kind < looks.length; kind++) if (!KIND_LOOKS[kind]!.slate) { const [x, y] = middle(kind * 4 + 800); this.put({ ...stateOf(kind, kind, worldX(x), worldZ(y)) }) }
+    this.mark()
     this.end()
   }
 }

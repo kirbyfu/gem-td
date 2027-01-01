@@ -119,8 +119,8 @@ slow heavy towers off targets that are already dying.
 
 ## Choosing gems
 
-What an action takes is on the board before it is pressed: gold rings round the gems it uses, arrows to the one that stays, the
-result's name above that one, and grey broken rings round what only turns to rock. Pointing at another button, card or recipe
+What an action takes is on the board before it is pressed: a gold ring round each gem it uses, arrows to the one that stays, and the
+result's name above that one. What only turns to rock has no mark of its own, and no gem ever has two rings. Pointing at another button, card or recipe
 shows that one. One selected gem takes what it needs by itself. Several selected gems make only what they make together, of
 just those gems, drafted ones and towers alike; the first one selected stays, and a click on another moves that. One press
 does it, without asking again. Specials can be made during a wave.
@@ -195,10 +195,12 @@ header leaves no room. Quick critical hits of one gem, or one on several creatur
 nine numbers show, two of them huge, and none covers another: next to each other they step aside or up while still over their own
 gem, and without room the bigger one wins. The setting "Damage numbers" turns them off.
 
-**New gems:** until one is kept, circles in the colour of each new gem close in on it, one after another in 0.4 s, faster
-and faster, and vanish at its edge. They are thin and half see-through, a hint and not a sign, and lie over
-floor and rocks but under every gem: nothing bright is ever drawn over one. Older gems keep their full light and colour. The new gem that is pointed at, on the board or by its card,
-or selected has stronger circles, and those of the others fade. With less motion asked for, one circle round each stands still.
+**New gems:** until one is kept, each has a glowing outline that hugs its silhouette, gem and setting as one shape, in the same warm
+light for all types. It comes up as the gem lands and then stands still; a gem that stands before it hides its part of it. It is the only mark that says "of this draft", and nothing that is done to one gem
+changes that of another: pointing at one, on the board or by its card, puts brackets round it, and selecting it one ring. One that can become something has
+the green arrow over it without the broken ring that older gems have. Older gems keep their full light and colour.
+
+**Ranges:** a single circle has a clear edge and a faint, even tint inside, without a pattern.
 
 ## Architecture
 

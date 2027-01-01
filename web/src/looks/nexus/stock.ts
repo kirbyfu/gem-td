@@ -1,6 +1,7 @@
 // Loads what art/ sculpted and baked, and draws many copies of one model with one call.
 import * as THREE from 'three'
 import { casts, LIGHT, shader, TURN } from './engine'
+import { MASKED, maskOf, type Marked } from './outline'
 
 const files = import.meta.glob<string>('../../../../build/art/nexus/*.{webp,bin,json}', { eager: true, query: '?url', import: 'default' })
 const url = (name: string): string => files[`../../../../build/art/nexus/${name}`]!
@@ -29,11 +30,23 @@ async function models(name: string): Promise<Record<string, Model>> {
   )
 }
 
+/** Places everything as the shadow's material does. One for each of those. */
+const flats = new WeakMap<THREE.Material, THREE.Material>()
+function flat(depth: THREE.Material): THREE.Material | undefined {
+  if (!(depth instanceof THREE.ShaderMaterial)) return undefined
+  if (!flats.has(depth)) flats.set(depth, maskOf(depth.vertexShader, 'aPos.xz', depth.uniforms, depth.defines))
+  return flats.get(depth)
+}
+
 /** Copies, each four times four numbers: place and size, turn as a quaternion, colour and flash, and four of the material's own. */
-export class Batch {
+export class Batch implements Marked {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>
   readonly data: Float32Array
   count = 0
+  /** How many of them, from the first on, belong to new gems and are outlined. */
+  marked = 0
+  private readonly mask: THREE.Material | undefined
+  private own: THREE.Material | undefined
   private readonly buffer: THREE.InstancedInterleavedBuffer
   private readonly shapes: THREE.InstancedBufferGeometry[]
   /** `simpler` are shapes for when it is small, and smaller. */
@@ -51,7 +64,10 @@ export class Batch {
     })
     this.mesh = new THREE.Mesh(this.shapes[0]!, material)
     this.mesh.frustumCulled = false
-    if (depth) casts(this.mesh, depth)
+    if (!depth) return
+    casts(this.mesh, depth)
+    this.mask = flat(depth)
+    this.mesh.layers.enable(MASKED)
   }
   /** Whether it throws a shadow, if it can. */
   set shadow(on: boolean) {
@@ -62,7 +78,16 @@ export class Batch {
   /** Which of its shapes it has, from 0 on. */
   set step(to: number) { this.mesh.geometry = this.shapes[Math.min(to, this.shapes.length - 1)]! }
   begin(): void {
-    this.count = 0
+    this.count = this.marked = 0
+  }
+  /** Shows only the marked ones, flat, or all of them as they are. */
+  masking(on: boolean): void {
+    const { mesh, mask } = this
+    if (!mask) return
+    if (on) this.own = mesh.material
+    mesh.material = on ? mask : this.own!
+    mesh.geometry.instanceCount = on ? this.marked : this.count
+    mesh.visible = mesh.geometry.instanceCount > 0
   }
   add(p: THREE.Vector3, size: number, q: THREE.Quaternion, c: { r: number; g: number; b: number }, flash = 0, a0 = 0, a1 = 0, a2 = 0, a3 = 0): void {
     const at = this.count * 16,

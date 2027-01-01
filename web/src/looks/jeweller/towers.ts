@@ -8,6 +8,7 @@ import type { Piece } from '../../view'
 import { still, type Effects } from './fx'
 import { shared } from './light'
 import { Batch, models, type Model } from './kit'
+import type { Marked } from './outline'
 import { Body, cuts, Stones } from './stones'
 
 export interface Look { base: string; holder: string; cut: string; size: number; seat: number; color: THREE.Color; body: number; ior: number; spread: number; side: THREE.Color; light: THREE.Color; enamel: THREE.Color; tier: number }
@@ -235,6 +236,15 @@ export class Towers {
       this.stones.put(look.cut, stone, look.color, Body.Clear, glow, s.own + i, look.ior, look.spread)
     }
   }
+  /** The models that stand on the board, for the outline of the new ones. */
+  get models(): Marked[] { return [...this.batches.values(), ...this.stones.cuts] }
+  /** Whether a gem is still on its way down. */
+  falling(anchor: number): boolean { return this.drops.has(anchor) }
+  /** All that was put so far is of new gems. */
+  private mark(): void {
+    for (const batch of this.batches.values()) batch.marked = batch.count
+    this.stones.mark()
+  }
   end(): void {
     for (const batch of this.batches.values()) batch.end()
     this.stones.end()
@@ -270,11 +280,16 @@ export class Towers {
   }
 
   /** Begins a frame. `end` is for the caller, once creatures have set their stones too. */
-  draw(sim: Sim, dt: number, speed: number, effects: Effects): void {
+  draw(sim: Sim, dt: number, speed: number, effects: Effects, drafted: ReadonlySet<number>): void {
     this.follow(sim, dt, speed)
     const now = shared.uTime.value
     this.begin()
-    for (const s of this.states.values()) {
+    // New gems go first, so that they can be drawn without the others.
+    const all = [...this.states.values()]
+    const fresh = drafted.size > 0 ? all.filter(({ anchor }) => drafted.has(anchor)) : []
+    const order = fresh.length > 0 ? [...fresh, ...all.filter(({ anchor }) => !drafted.has(anchor))] : all
+    for (const [i, s] of order.entries()) {
+      if (i === fresh.length) this.mark()
       const fusion = this.fusions.get(s.anchor)
       s.height = 0
       s.scale = 1
@@ -294,6 +309,7 @@ export class Towers {
       }
       this.put(s.kind, s)
     }
+    if (fresh.length === all.length) this.mark()
     this.leaving = this.leaving.filter(({ until }) => until > now)
     for (const { state } of this.leaving) if (![...this.fusions.values()].some(({ parts }) => parts.some(({ x, z }) => x === state.x && z === state.z))) this.put(state.kind, state)
   }
@@ -326,6 +342,7 @@ export class Towers {
       this.far = far
       for (let kind = 0; kind < looks.length; kind++) if (!KIND_LOOKS[kind]!.slate) this.put(kind, { ...stateOf(0, kind), x: (kind % 10) - 5, z: Math.floor(kind / 10) - 4 })
     }
+    this.mark()
     this.end()
   }
 }

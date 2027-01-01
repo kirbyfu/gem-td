@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import cutsFile from '../../../../build/art/jeweller/cuts.json?url'
 import { shared, SHARED_GLSL } from './light'
+import { MASKED, maskOf, type Marked } from './outline'
 
 type Plane = [number, number, number, number]
 interface Cuts { planes: Record<string, Plane[]>; domes: Record<string, [number, number, number, number]>; size: number[]; seat: number[] }
@@ -240,12 +241,15 @@ void main() {
 
 /** Small diamonds are many: a finest gem has twelve. */
 const mostOf = (name: string): number => (name === 'round1' ? 3000 : 220)
-class Cut {
+const MASK = maskOf('void main() { gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }', 'instanceMatrix[3].xz', {})
+class Cut implements Marked {
   readonly mesh: THREE.InstancedMesh
   readonly body: THREE.InstancedBufferAttribute
   readonly light: THREE.InstancedBufferAttribute
   readonly most: number
   count = 0
+  marked = 0
+  private readonly material: THREE.Material
   constructor(name: string, room: THREE.CubeTexture) {
     const most = this.most = mostOf(name)
     this.body = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4)
@@ -260,10 +264,19 @@ class Cut {
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: planes ? { FACETS } : {},
       uniforms: { ...shared, ...effort, room: { value: room }, ...(planes ? { uPlanes: { value: four }, uFacets: { value: planes.length } } : { uAxes: { value: new THREE.Vector4(...axes) } }) },
     })
+    this.material = material
     this.mesh = new THREE.InstancedMesh(geometry, material, most)
     this.mesh.frustumCulled = false
+    this.mesh.layers.enable(MASKED)
     this.mesh.castShadow = true
     this.mesh.count = 0
+  }
+  /** As `Batch` in kit.ts has it. */
+  masking(on: boolean): void {
+    const { mesh } = this
+    mesh.material = on ? MASK : this.material
+    mesh.count = on ? this.marked : this.count
+    mesh.visible = mesh.count > 0
   }
 }
 
@@ -274,7 +287,10 @@ export class Stones {
   constructor(room: THREE.CubeTexture) { this.room = room }
 
   get meshes(): THREE.Mesh[] { return [...this.byName.values()].map(({ mesh }) => mesh) }
-  begin(): void { for (const cut of this.byName.values()) cut.count = 0 }
+  begin(): void { for (const cut of this.byName.values()) cut.count = cut.marked = 0 }
+  get cuts(): Iterable<Marked> { return this.byName.values() }
+  /** All that was put so far is of new gems. */
+  mark(): void { for (const cut of this.byName.values()) cut.marked = cut.count }
   put(name: string, matrix: THREE.Matrix4, color: THREE.Color, body: number, charge: number, own: number, ior: number, spread: number): void {
     let cut = this.byName.get(name)
     if (!cut) {

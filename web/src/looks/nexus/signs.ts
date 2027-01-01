@@ -6,7 +6,7 @@ import { shared } from './engine'
 export const Sign = {
   /** Radius, half the width of the line, dashes (0: none), turns a second. */
   Ring: 0,
-  /** Radius, strength: the ground within a range. */
+  /** Radius, strength: the ground within a range, faintly tinted. */
   Area: 1,
   /** Half its side, half the width: corners of a square, cut off. */
   Brackets: 2,
@@ -57,9 +57,7 @@ void main() {
     if (vD.z > 0.5) { float t = fract(atan(p.y, p.x) / 6.2831853 * vD.z + uTime * vD.w), w = px * vD.z / (6.2831853 * vD.x); o *= smoothstep(0.0, w, t) * smoothstep(0.60 + w, 0.60, t); }
   } else if (vKind == 1) {
     if (r > vD.x) discard;
-    // Fine rays from its edge inwards.
-    float an = atan(p.y, p.x), n = max(24.0, floor(vD.x * 14.0)), ray = abs(fract(an / 6.2831853 * n) - 0.5) * 6.2831853 / n * r, k = pow(r / vD.x, 6.0);
-    o = vec4(vC.rgb * (k * 0.11 + inside(ray - 0.007) * pow(r / vD.x, 14.0) * 0.5 + 0.018) * vD.y, 0.0);
+    o = vec4(vC.rgb * 0.026 * vD.y, 0.0);
   } else if (vKind == 2) {
     vec2 q = abs(p); float d = abs(max(max(q.x, q.y) - vD.x, (q.x + q.y) * 0.7071 - vD.x * 1.19)); if (min(q.x, q.y) < vD.x * 0.40) d = 9.0;
     o = cut(d, vD.y);

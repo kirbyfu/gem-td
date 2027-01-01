@@ -194,6 +194,9 @@ export class Light {
   }
   private wide = 1
   private high = 1
+  /** Of the picture that the board is drawn into. */
+  get width(): number { return this.target.width }
+  get height(): number { return this.target.height }
   /** The share of the window's pixels that the board is drawn with, each way. */
   share = 1
   private last = 0

@@ -22,7 +22,7 @@ view, and answers a `Look`:
 | `dress` | optional: adds elements to cards, panel, recipes and dialogs that CSS alone can't |
 
 What is pointed at, selected, planned or considered isn't an event. It is plain state in `View` (`web/src/view.ts`), and the look reads it in
-each `draw`: `target`, `selected`, `ranges`, `plan`, `aura`, `ghost`, `filling`, `highlight`, `picked`, `dooms`, `prey()`. The board is `view.pieces`
+each `draw`: `target`, `selected`, `ranges`, `plan`, `aura`, `ghost`, `filling`, `highlight`, `spotlight`, `dooms`, `prey()`. The board is `view.pieces`
 and `view.slates`, creatures and shots are in `sim`. What the next gem is, a look never shows: `filling` is only the rock that it goes on. While `moments` are called the board is still the one from before, so gems that go into something can be shown
 going.
 
@@ -54,7 +54,7 @@ the rest is the look's stylesheet. The body has `data-look`, elements about one 
 1. Start from the contract in `look.ts`, with Jeweller's folder as the example to copy from. Give it an entry in `LOOKS` in `look.ts`, only for `import.meta.env.DEV` until it is done.
 2. Play with `mise run dev` and `?look=<id>`. The dev mode's scenarios (backtick) show every situation.
 3. `LOOK=<id> mise run web:play` plays the scenarios, without `LOOK` with Jeweller. Pictures go to `build/shots/<id>/`.
-   Some read what the look draws: `picture.numbers` with `shown` and `clock` and `picture.signs` (`readSigns` in `web/page.mjs`),
+   Some read what the look draws: `picture.numbers` with `shown` and `clock`, `picture.signs` (`readSigns` in `web/page.mjs`) and `picture.outline` round new gems,
    as Jeweller and Nexus have them. Every look has to pass them all, also those for small windows.
 4. `LOOK=<id> mise run web:frames` times it, if its picture has a WebGL `renderer`. The budget is in [DESIGN.md](DESIGN.md).
 
