@@ -63,7 +63,7 @@ In `web/src/looks/jeweller/`, and much the same in `nexus/`:
 
 **Milestone 3, look, sound and feel, is done.** See [ASSETS.md](ASSETS.md).
 
-**Dev mode is done:** scenarios, saves, free placement and run settings, on the live build too (backtick or `?dev`). See
+**Dev mode is done:** scenarios, saves, free placement and run settings, on the live build too (backtick, the settings or `?dev`). See
 `sim/dev.blood` and INTERFACE.md. Its scenarios stand in the spiral maze (`mise run scenarios`), all on Normal but the last boss, on Hard. A state copied as text opens anywhere, so use
 it for bug reports.
 
@@ -87,8 +87,8 @@ Not in the bot, so its effect on balance is unmeasured.
 **What a gem is shows only once it is placed:** `state.hand` holds all five, and the page keeps quiet about the rest (`hud.ts`, `reveal.ts`).
 `web:play hidden` and its two neighbours deal different hands and compare the whole page (`play-hidden.mjs`).
 
-**Better chances in the draft are done:** they improve the gems still to be placed, and with a right-click buy themselves after each wave
-(`sim/chances_tests.blood`). Specials can be made from standing gems while drafting too.
+**Better chances in the draft are done:** they improve the gems still to be placed, and buy themselves after each wave while autocast
+is on (`sim/chances_tests.blood`); what the next level changes is on a card (`chances.ts`). Specials can be made from standing gems while drafting too.
 
 **Critical hits are done:** a number, sight and sound by size (`crits.ts`, `numbers.ts`). The number stands
 over the gem that dealt it, which the Crit event names.

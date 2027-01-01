@@ -280,10 +280,10 @@ function draw(): void {
 $('dev-toggle').onclick = () => {
   play.click()
   toggleDev()
-}
-$('start-dev').onclick = () => {
-  play.click()
-  toggleDev()
+  // In a small window the settings would lie over it.
+  if (!isOpen()) return
+  $('settings').hidden = true
+  $('settings-toggle').classList.remove('on')
 }
 $('dev-close').onclick = () => {
   play.click()

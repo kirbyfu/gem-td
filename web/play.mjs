@@ -1257,7 +1257,9 @@ const scenarios = {
   async devtouch(open) {
     const game = await open({ size: SMALL, touch: true })
     const { page } = game
-    await page.tap('#start-dev')
+    await page.tap('#play')
+    await page.tap('#settings-toggle')
+    await page.tap('#dev-toggle')
     await page.tap('[data-scenario=mid]')
     await page.tap('[data-tab=gems]')
     await page.tap('[data-brush="34"]')
