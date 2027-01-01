@@ -89,7 +89,7 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
       await page.hover('#panel button:has-text("Keep")')
       shown = await plan(game)
       assert.deepEqual([shown.used, shown.rest.length], [[b], 4])
-      assert.equal(await game.text('#becomes'), 'stays')
+      assert.ok(await page.locator('#becomes').isHidden(), 'a gem that is kept needs no word')
       await page.hover('#hand .gem:nth-child(5)')
       assert.equal((await plan(game)).used[0], rest, 'a card shows its own gem')
       await aside(game)
@@ -192,8 +192,20 @@ export const choosing = ({ cellOf, placeHand, SMALL }) => {
 
       // Select the drafted Flawed Ruby and hover Downgrade: shows Chipped Ruby as result, counting Chipped Ruby itself as lit.
       await game.click(HAND[0])
-      // The panel says it all now, so the card mustn't lie over its buttons.
+      // The selected gem still says what it is, but its card mustn't lie over the buttons of the panel, nor on the name of the result.
       await page.waitForTimeout(220)
+      const sc = await cardBox()
+      assert.match(sc?.text ?? '', /Flawed Ruby[\s\S]*Star Ruby/)
+      const covered = await game.ask(() => {
+        const card = document.getElementById('card').getBoundingClientRect()
+        return ['panel', 'becomes'].filter((id) => {
+          const box = document.getElementById(id).getBoundingClientRect()
+          return box.width > 0 && card.right > box.left && card.left < box.right && card.bottom > box.top && card.top < box.bottom
+        })
+      })
+      assert.deepEqual(covered, [])
+      await game.shot('card-selected')
+      await aside(game)
       assert.equal(await cardBox(), null)
       // No action button's text may collide with its hotkey label.
       const kbdOverlap = await game.ask(() => {

@@ -76,9 +76,12 @@ function placeForBoard(anchor: number): void {
   // The panel has buttons that the card mustn't lie on.
   const panel = $('panel')
   const right = panel.hidden ? innerWidth : Math.min(innerWidth, panel.getBoundingClientRect().left)
-  let x = Math.max(gx + GEM_PAD, pointerX + 16)
+  // Nor on the name of what the gem would become, which stands over it.
+  const label = $('becomes')
+  const pad = label.hidden || view.plan?.place !== anchor ? GEM_PAD : Math.max(GEM_PAD, label.getBoundingClientRect().width / 2 + 8)
+  let x = Math.max(gx + pad, pointerX + 16)
   let y = clamp(gy - h / 2, EDGE, innerHeight - h - EDGE)
-  if (x + w > right - EDGE) x = Math.min(gx - GEM_PAD, pointerX - 16) - w
+  if (x + w > right - EDGE) x = Math.min(gx - pad, pointerX - 16) - w
   if (x < EDGE) {
     x = clamp(gx - w / 2, EDGE, innerWidth - w - EDGE)
     y = gy - GEM_PAD - h >= EDGE ? gy - GEM_PAD - h : clamp(gy + GEM_PAD, EDGE, innerHeight - h - EDGE)
@@ -116,8 +119,7 @@ export function hoverBoardGem(anchor: number, x: number, _y: number, quiet: bool
   if (matchMedia('(hover: none)').matches) return
   pointerX = x
   if (uiTarget) return
-  // The panel says all of it about the gem that is selected.
-  if (anchor < 0 || quiet || !isGem(anchor) || anchor === only()) {
+  if (anchor < 0 || quiet || !isGem(anchor)) {
     if (boardCell >= 0 || timer) {
       clearTimer()
       boardCell = -1
@@ -209,5 +211,5 @@ on('refresh', () => {
   }
 })
 onSelect(() => {
-  if ((uiTarget && !uiTarget.isConnected) || (boardCell >= 0 && boardCell === only())) hideCard()
+  if (uiTarget && !uiTarget.isConnected) hideCard()
 })

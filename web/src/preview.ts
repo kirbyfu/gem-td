@@ -17,8 +17,10 @@ function draw(): void {
   const offer = previewed()
   view.plan = offer
   const label = $('becomes')
-  label.hidden = !offer
-  if (offer) label.innerHTML = offer.command === Command.Keep ? 'stays' : `<i>→</i> ${named(offer.result)}`
+  // A gem that is kept as it is needs no word for it.
+  const makes = offer !== undefined && offer.command !== Command.Keep
+  label.hidden = !makes
+  if (makes) label.innerHTML = `<i>→</i> ${named(offer.result)}`
   placePreview()
   for (const listener of listeners) listener()
 }
